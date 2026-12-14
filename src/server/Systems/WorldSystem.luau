@@ -490,7 +490,7 @@ end
 
 -- Quels décors dans quel monde : { constructeur, nombre }.
 local DECOR: { [string]: { { builder: Builder, count: number } } } = {
-	ville = { { builder = roundTree, count = 14 }, { builder = flower, count = 40 } },
+	ville = { { builder = roundTree, count = 22 }, { builder = flower, count = 60 } },
 	prairie = {
 		{ builder = roundTree, count = 14 },
 		{ builder = flower, count = 70 },
@@ -603,7 +603,7 @@ function WorldSystem.randomOffRoad(world: GameData.WorldInfo, margin: number, rn
 	for _ = 1, 30 do
 		p = WorldSystem.randomPoint(world, 0, world.half - margin, r)
 		local offset = p - world.origin
-		local nearCity = world.index == 0 and offset.Magnitude < 160 -- place et bases
+		local nearCity = world.index == 0 and offset.Magnitude < 215 -- place et bases
 		if math.abs(offset.X) > ROAD_CLEARANCE and not nearCity then
 			return p
 		end
@@ -839,7 +839,7 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	if world.index ~= 0 then
 		return
 	end
-	local radius = 50
+	local radius = 65
 	-- Place octogonale en dalles (deux carrés tournés de 45°), avec un bord plus foncé.
 	for _, angle in { 0, 45 } do
 		local rotation = CFrame.Angles(0, math.rad(angle), 0)
@@ -1181,7 +1181,7 @@ local function buildPaths(world: GameData.WorldInfo, parent: Instance)
 	end
 	if world.index == 0 then
 		local segments = 40
-		local radius = 92
+		local radius = 120
 		for i = 0, segments - 1 do
 			local a1 = i / segments * math.pi * 2
 			local a2 = (i + 1) / segments * math.pi * 2

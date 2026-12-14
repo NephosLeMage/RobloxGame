@@ -22,4 +22,13 @@ function Format.number(n: number): string
 	return text .. SUFFIXES[index]
 end
 
+-- Durée lisible : 75 -> "1:15", 42 -> "42s".
+function Format.duration(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	if seconds < 60 then
+		return `{seconds}s`
+	end
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
 return Format

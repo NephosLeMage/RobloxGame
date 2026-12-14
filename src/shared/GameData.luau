@@ -372,12 +372,12 @@ end
 
 -- Les chiffres de chaque monde (k = numéro du monde, de 1 à 15).
 GameData.WORLD_SIZE = 300 -- chaque monde est un carré de 300 studs
-GameData.CITY_HALF = 200 -- la Ville des bases fait 400 x 400
+GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number
-	return nice(100 * 6 ^ (k - 1)) -- chaque monde : œuf 6 fois plus cher
+	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
 end
 local function unlockPrice(k: number): number
-	return if k == 1 then 0 else nice(eggPrice(k) * 3)
+	return if k == 1 then 0 else nice(eggPrice(k) * 8)
 end
 
 ------------------------------------------------------------------------
@@ -403,8 +403,8 @@ local pets: { [string]: PetInfo } = {
 	etoilou = pet("Starry", "Epic", 50, rgb(255, 225, 90)),
 }
 for k, theme in THEMES do
-	-- Revenu : un pet Commun rembourse son œuf en environ 80 secondes.
-	local common = nice(eggPrice(k) / 80)
+	-- Revenu : un pet Commun rembourse son œuf en environ 2 minutes.
+	local common = nice(eggPrice(k) / 120)
 	local third = theme.pets[3]
 	pets[theme.pets[1].id] = pet(theme.pets[1].name, "Common", common, theme.pets[1].color)
 	pets[theme.pets[2].id] = pet(theme.pets[2].name, "Rare", nice(common * 3), theme.pets[2].color)
@@ -463,7 +463,7 @@ table.insert(eggs, {
 	id = "celeste",
 	name = "Sky Egg",
 	world = "vip",
-	price = 500000,
+	price = 2000000,
 	color = rgb(255, 245, 200),
 	drops = {
 		{ pet = "nuageon", weight = 55 },
@@ -546,9 +546,9 @@ for k, theme in THEMES do
 		id = theme.id,
 		name = theme.chestName,
 		color = theme.chestColor,
-		crackTime = math.min(10 + 10 * (k - 1), 150),
-		coinsMin = nice(price * 1.5),
-		coinsMax = nice(price * 4),
+		crackTime = math.min(15 + 12 * (k - 1), 180),
+		coinsMin = nice(price * 1),
+		coinsMax = nice(price * 2.5),
 		itemChance = 0.15,
 		-- Le pet Rare ou le meilleur pet du monde.
 		drops = { { pet = theme.pets[2].id, weight = 85 }, { pet = theme.pets[3].id, weight = 15 } },
@@ -742,7 +742,7 @@ GameData.Upgrades = table.freeze({
 		name = "Fast Cracking",
 		description = "-10% time to crack a chest",
 		maxLevel = 5,
-		basePrice = 500,
+		basePrice = 1500,
 		priceGrowth = 4,
 	},
 	{
@@ -750,7 +750,7 @@ GameData.Upgrades = table.freeze({
 		name = "Running Boots",
 		description = "+3 walk speed (get home faster)",
 		maxLevel = 10,
-		basePrice = 300,
+		basePrice = 900,
 		priceGrowth = 4,
 	},
 	{
@@ -758,7 +758,7 @@ GameData.Upgrades = table.freeze({
 		name = "Pet Slot",
 		description = "+1 equipped pet at once",
 		maxLevel = 3,
-		basePrice = 5000,
+		basePrice = 15000,
 		priceGrowth = 20,
 	},
 	{
@@ -766,8 +766,32 @@ GameData.Upgrades = table.freeze({
 		name = "Shiny Treasure",
 		description = "+25% coins from chests",
 		maxLevel = 5,
-		basePrice = 1000,
+		basePrice = 3000,
 		priceGrowth = 5,
+	},
+	{
+		id = "benches",
+		name = "Workbench",
+		description = "+1 workbench in your house (crack more chests at once)",
+		maxLevel = 3,
+		basePrice = 25000,
+		priceGrowth = 30,
+	},
+	{
+		id = "security",
+		name = "Base Lock",
+		description = "+10s lock time (press the red button at your door)",
+		maxLevel = 5,
+		basePrice = 8000,
+		priceGrowth = 6,
+	},
+	{
+		id = "expand",
+		name = "Bigger Base",
+		description = "Bigger plot with 2 more workbenches in the garden",
+		maxLevel = 2,
+		basePrice = 1000000,
+		priceGrowth = 200,
 	},
 } :: { UpgradeInfo })
 

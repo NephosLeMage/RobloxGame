@@ -37,7 +37,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2122339054,
 		name = "Starter pack",
 		description = "The exclusive pet Starry, 5,000 coins and a 30 min x2 boost",
-		price = 149,
+		price = 249,
 		icon = "gift",
 	},
 	{
@@ -45,7 +45,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2120407290,
 		name = "Coins x2",
 		description = "All coins you earn are doubled",
-		price = 399,
+		price = 699,
 		icon = "coins",
 	},
 	{
@@ -53,7 +53,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2121151071,
 		name = "Pet Slots +3",
 		description = "Equip 3 more pets at once",
-		price = 349,
+		price = 499,
 		icon = "slots",
 	},
 	{
@@ -61,7 +61,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2121115255,
 		name = "Fast Crack",
 		description = "Chest codes crack 2x faster",
-		price = 249,
+		price = 399,
 		icon = "chest",
 	},
 	{
@@ -69,7 +69,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2121535024,
 		name = "VIP Carrier",
 		description = "No slowdown while carrying a chest",
-		price = 199,
+		price = 349,
 		icon = "base",
 	},
 	{
@@ -77,7 +77,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2120353211,
 		name = "Offline Earnings",
 		description = "Earn half your income while offline (12h max)",
-		price = 299,
+		price = 449,
 		icon = "offline",
 	},
 	{
@@ -85,7 +85,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2121144935,
 		name = "VIP World",
 		description = "Access to the Sky Garden, its chests and its egg",
-		price = 299,
+		price = 499,
 		icon = "vip",
 	},
 } :: { PassInfo })

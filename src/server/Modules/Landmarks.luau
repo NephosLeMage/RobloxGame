@@ -844,7 +844,7 @@ end
 local function city(origin: Vector3, folder: Instance)
 	for i = 0, 3 do
 		local angle = math.rad(45 + 90 * i)
-		lamp(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 48, folder)
+		lamp(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 58, folder)
 	end
 	for _, building in
 		{
@@ -872,7 +872,7 @@ local function city(origin: Vector3, folder: Instance)
 		}
 	do
 		local angle = math.rad(building.angle)
-		local position = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 72
+		local position = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 95
 		shopBuilding(
 			position,
 			origin,
@@ -884,16 +884,16 @@ local function city(origin: Vector3, folder: Instance)
 		)
 	end
 	-- Jouets géants autour de la ville, derrière les bases.
-	giantDie(origin + Vector3.new(170, 0, 150), 26, rgb(255, 255, 255), rgb(40, 40, 50), folder)
-	giantDie(origin + Vector3.new(-175, 0, 165), 22, rgb(240, 60, 70), rgb(255, 255, 255), folder)
-	giantDie(origin + Vector3.new(-165, 0, -160), 24, rgb(40, 40, 55), rgb(255, 255, 255), folder)
-	giantDie(origin + Vector3.new(175, 0, -60), 18, rgb(255, 255, 255), rgb(240, 60, 70), folder)
-	giantLollipop(origin + Vector3.new(-180, 0, 40), rgb(255, 110, 180), folder)
-	giantLollipop(origin + Vector3.new(180, 0, 60), rgb(110, 200, 255), folder)
-	giantLollipop(origin + Vector3.new(150, 0, -175), rgb(255, 200, 60), folder)
+	giantDie(origin + Vector3.new(221, 0, 195), 26, rgb(255, 255, 255), rgb(40, 40, 50), folder)
+	giantDie(origin + Vector3.new(-228, 0, 214), 22, rgb(240, 60, 70), rgb(255, 255, 255), folder)
+	giantDie(origin + Vector3.new(-214, 0, -208), 24, rgb(40, 40, 55), rgb(255, 255, 255), folder)
+	giantDie(origin + Vector3.new(228, 0, -78), 18, rgb(255, 255, 255), rgb(240, 60, 70), folder)
+	giantLollipop(origin + Vector3.new(-234, 0, 52), rgb(255, 110, 180), folder)
+	giantLollipop(origin + Vector3.new(234, 0, 78), rgb(110, 200, 255), folder)
+	giantLollipop(origin + Vector3.new(195, 0, -228), rgb(255, 200, 60), folder)
 	-- Arches géantes aux deux sorties de la ville (route des mondes et zone VIP).
 	giantArch(
-		origin + Vector3.new(0, 0, 175),
+		origin + Vector3.new(0, 0, 228),
 		origin,
 		22,
 		rgb(255, 205, 50),
@@ -901,16 +901,16 @@ local function city(origin: Vector3, folder: Instance)
 		folder
 	)
 	giantArch(
-		origin + Vector3.new(0, 0, -175),
+		origin + Vector3.new(0, 0, -228),
 		origin,
 		22,
 		rgb(255, 205, 50),
 		rgb(255, 110, 180),
 		folder
 	)
-	balloon(origin + Vector3.new(160, 70, -140), Color3.fromRGB(255, 110, 110), folder)
-	balloon(origin + Vector3.new(-150, 85, 120), Color3.fromRGB(110, 180, 255), folder)
-	balloon(origin + Vector3.new(60, 95, 170), Color3.fromRGB(255, 210, 80), folder)
+	balloon(origin + Vector3.new(208, 70, -182), Color3.fromRGB(255, 110, 110), folder)
+	balloon(origin + Vector3.new(-195, 85, 156), Color3.fromRGB(110, 180, 255), folder)
+	balloon(origin + Vector3.new(78, 95, 221), Color3.fromRGB(255, 210, 80), folder)
 end
 
 local BUILDERS: { [string]: (Vector3, Instance) -> () } = {

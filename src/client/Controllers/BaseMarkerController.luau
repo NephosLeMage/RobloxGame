@@ -22,8 +22,20 @@ local function refreshPrompts(bases: Instance)
 					if prompt.Name == "Voler" and mine then
 						prompt.Enabled = false
 					elseif prompt.Name == "Etabli" then
-						prompt.Enabled = mine
+						-- "Active" = false : établi pas encore débloqué (décidé par le serveur).
+						prompt.Enabled = mine and prompt:GetAttribute("Active") ~= false
+					elseif prompt.Name == "Verrou" and not mine then
+						prompt.Enabled = false
 					end
+				end
+				-- Le mur laser du verrou ne bloque pas le propriétaire (collision seulement chez lui).
+				if
+					prompt.Name == "MurLaser"
+					and prompt:IsA("BasePart")
+					and mine
+					and prompt.CanCollide
+				then
+					prompt.CanCollide = false
 				end
 			end
 		end

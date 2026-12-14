@@ -25,7 +25,7 @@ export type PlayerData = {
 	nextUid: number,
 	pets: { OwnedPet },
 	upgrades: { [string]: number }, -- id de l'amélioration -> niveau
-	cracking: Cracking?,
+	benches: { [string]: Cracking }, -- coffres en train d'être craqués, par établi ("1" à "8")
 	worlds: { [string]: boolean }, -- mondes débloqués (id -> true)
 	boostUntil: number, -- heure os.time() de fin du boost x2 (0 = pas de boost)
 	lastOnline: number, -- heure os.time() de la dernière sauvegarde (gains hors ligne)

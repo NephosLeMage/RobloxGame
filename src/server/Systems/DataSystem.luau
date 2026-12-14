@@ -46,7 +46,7 @@ local function defaultData(): PlayerData
 		nextUid = 1,
 		pets = {},
 		upgrades = {},
-		cracking = nil,
+		benches = {},
 		worlds = {},
 		boostUntil = 0,
 		lastOnline = 0,
@@ -127,14 +127,25 @@ local function sanitize(raw: any): PlayerData
 			end
 		end
 	end
-	local cracking = raw.cracking
-	if
-		typeof(cracking) == "table"
-		and typeof(cracking.chest) == "string"
-		and GameData.Chests[cracking.chest] ~= nil
-		and isValidNumber(cracking.finishAt)
-	then
-		data.cracking = { chest = cracking.chest, finishAt = cracking.finishAt }
+	local function validCracking(cracking: any): boolean
+		return typeof(cracking) == "table"
+			and typeof(cracking.chest) == "string"
+			and GameData.Chests[cracking.chest] ~= nil
+			and isValidNumber(cracking.finishAt)
+	end
+	if typeof(raw.benches) == "table" then
+		for slot = 1, 8 do
+			local cracking = raw.benches[tostring(slot)]
+			if validCracking(cracking) then
+				data.benches[tostring(slot)] =
+					{ chest = cracking.chest, finishAt = cracking.finishAt }
+			end
+		end
+	end
+	-- Ancien format (un seul établi) : le coffre va sur l'établi 1.
+	local old = raw.cracking
+	if validCracking(old) and not data.benches["1"] then
+		data.benches["1"] = { chest = old.chest, finishAt = old.finishAt }
 	end
 	return data
 end

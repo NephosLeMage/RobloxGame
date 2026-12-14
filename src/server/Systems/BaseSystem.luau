@@ -29,10 +29,26 @@ local GateSystem = require(Systems:WaitForChild("GateSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local BASE_COUNT = 8
-local BASE_RADIUS = 120 -- distance des bases au centre
+local BASE_RADIUS = 165 -- distance des bases au centre
+local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
+local LOCK_COOLDOWN = 60 -- secondes avant de pouvoir reverrouiller
 local BASE_SIZE = 40
 
 local BaseSystem = {}
+
+-- Un établi : un emplacement où craquer un coffre. Les 4 premiers sont dans la maison,
+-- les suivants (agrandissement de la base) sont dans le jardin, sous un petit kiosque.
+type Bench = {
+	slot: string, -- "1" à "8" (clé dans data.benches)
+	part: BasePart,
+	prompt: ProximityPrompt,
+	stealPrompt: ProximityPrompt,
+	status: TextLabel,
+	bar: Frame, -- barre de progression du craquage
+	display: Model?, -- coffre posé sur l'établi
+	displayedChest: string?,
+	inside: boolean, -- dans la maison (protégé par le verrou)
+}
 
 type Base = {
 	model: Model,
@@ -40,11 +56,14 @@ type Base = {
 	owner: Player?,
 	sign: TextLabel,
 	plate: TextLabel, -- nom écrit sur le panneau jaune de la façade
-	status: TextLabel,
-	prompt: ProximityPrompt,
-	stealPrompt: ProximityPrompt,
-	display: Model?, -- coffre posé sur l'établi
-	displayedChest: string?,
+	benches: { Bench },
+	extension: Model?, -- agrandissement (sol + établis du jardin)
+	extensionLevel: number,
+	lockUntil: number, -- heure os.clock() de fin du verrou
+	lockReadyAt: number, -- heure os.clock() où le verrou peut resservir
+	barrier: BasePart, -- mur laser de la porte
+	lockPrompt: ProximityPrompt,
+	lockLabel: TextLabel,
 }
 
 local bases: { Base } = {}
@@ -97,6 +116,92 @@ local function makeBillboard(
 	return label
 end
 
+-- Fabrique un établi (avec ses invites et son minuteur) à l'endroit donné.
+local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent: Instance): Bench
+	local bench = part({
+		Name = "Etabli",
+		Size = Vector3.new(8, 2.6, 5),
+		CFrame = cframe,
+		Color = Color3.fromRGB(90, 110, 160),
+	})
+	bench.Parent = parent
+	part({
+		Name = "Lumiere",
+		Size = Vector3.new(8.4, 0.4, 5.4),
+		CFrame = cframe * CFrame.new(0, 1.4, 0),
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(80, 220, 255),
+		CanCollide = false,
+	}).Parent =
+		parent
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Etabli"
+	prompt.ActionText = "Place chest"
+	prompt.ObjectText = `Workbench {slot}`
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = bench
+
+	-- Invite pour les autres joueurs : voler le coffre (le client la cache sur sa propre base).
+	local stealPrompt = Instance.new("ProximityPrompt")
+	stealPrompt.Name = "Voler"
+	stealPrompt.ActionText = "Steal chest"
+	stealPrompt.ObjectText = `Workbench {slot}`
+	stealPrompt.HoldDuration = 2
+	stealPrompt.MaxActivationDistance = 8
+	stealPrompt.RequiresLineOfSight = false
+	stealPrompt.KeyboardKeyCode = Enum.KeyCode.F
+	stealPrompt.Enabled = false
+	stealPrompt.Parent = bench
+
+	-- Gros minuteur au-dessus du coffre, toujours visible (même à travers la porte).
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(240, 86)
+	billboard.StudsOffset = Vector3.new(0, 6.5, 0)
+	billboard.MaxDistance = 60
+	billboard.AlwaysOnTop = true
+	billboard.Parent = bench
+	local status = Instance.new("TextLabel")
+	status.Size = UDim2.new(1, 0, 0, 58)
+	status.BackgroundTransparency = 1
+	status.TextColor3 = Color3.new(1, 1, 1)
+	status.Font = Enum.Font.FredokaOne
+	status.TextScaled = true
+	status.Text = ""
+	status.Parent = billboard
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(35, 25, 45)
+	stroke.Parent = status
+	local barBack = Instance.new("Frame")
+	barBack.Size = UDim2.new(0.8, 0, 0, 18)
+	barBack.Position = UDim2.new(0.1, 0, 0, 62)
+	barBack.BackgroundColor3 = Color3.fromRGB(35, 25, 45)
+	barBack.Visible = false
+	barBack.Parent = billboard
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = barBack
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.fromScale(0, 1)
+	bar.BackgroundColor3 = Color3.fromRGB(255, 210, 60)
+	bar.Parent = barBack
+	corner:Clone().Parent = bar
+
+	return {
+		slot = slot,
+		part = bench,
+		prompt = prompt,
+		stealPrompt = stealPrompt,
+		status = status,
+		bar = bar,
+		display = nil,
+		displayedChest = nil,
+		inside = inside,
+	}
+end
+
 local function buildBase(index: number, folder: Folder): Base
 	-- Décalé d'un demi-cran pour laisser la route (axe Z) libre.
 	local angle = (index - 0.5) / BASE_COUNT * math.pi * 2
@@ -109,6 +214,7 @@ local function buildBase(index: number, folder: Folder): Base
 
 	-- Chaque base a sa couleur (sol, murets, arche).
 	local accent = BASE_COLORS[(index - 1) % #BASE_COLORS + 1]
+	model:SetAttribute("Accent", accent)
 
 	-- Sol : plateforme à la couleur de la base, avec un bord épais plus foncé.
 	local h, sat, v = accent:ToHSV()
@@ -450,47 +556,46 @@ local function buildBase(index: number, folder: Folder): Base
 		end
 	end
 
-	-- L'établi à coffres, au fond de la base.
-	local bench = part({
-		Name = "Etabli",
-		Size = Vector3.new(10, 3, 6),
-		CFrame = center * CFrame.new(0, 2.5, 12),
-		Color = Color3.fromRGB(90, 110, 160),
+	-- Les 4 établis de la maison (2 rangées de 2, une allée au milieu).
+	local benches: { Bench } = {}
+	for slot, offset in { { -6.5, 6.5 }, { 6.5, 6.5 }, { -6.5, 14.5 }, { 6.5, 14.5 } } do
+		table.insert(
+			benches,
+			buildBench(tostring(slot), center * CFrame.new(offset[1], 2.4, offset[2]), true, model)
+		)
+	end
+
+	-- Verrou de la base : un gros bouton près de la porte et un mur laser dans l'entrée.
+	local barrier = part({
+		Name = "MurLaser",
+		Size = Vector3.new(10, 9, 0.4),
+		CFrame = center * CFrame.new(0, 5.5, houseFront),
+		Color = Color3.fromRGB(255, 60, 80),
+		Material = Enum.Material.ForceField,
+		Transparency = 1,
+		CanCollide = false,
+		CastShadow = false,
 	})
-	bench.Parent = model
-	part({
-		Name = "Lumiere",
-		Size = Vector3.new(10.4, 0.4, 6.4),
-		CFrame = bench.CFrame * CFrame.new(0, 1.6, 0),
+	barrier.Parent = model
+	wallPart("PiedBouton", Vector3.new(1.2, 3, 1.2), CFrame.new(-11, 2.5, houseFront - 3), trim)
+	local button = part({
+		Name = "BoutonVerrou",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.8, 2.2, 2.2),
+		CFrame = center * CFrame.new(-11, 4.3, houseFront - 3) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 70, 80),
 		Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(80, 220, 255),
-	}).Parent =
-		model
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "Etabli"
-	prompt.ActionText = "Place chest"
-	prompt.ObjectText = "Workbench"
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = bench
-
-	-- Invite pour les autres joueurs : voler le coffre (le client la cache sur sa propre base).
-	local stealPrompt = Instance.new("ProximityPrompt")
-	stealPrompt.Name = "Voler"
-	stealPrompt.ActionText = "Steal chest"
-	stealPrompt.ObjectText = "Workbench"
-	stealPrompt.HoldDuration = 2
-	stealPrompt.MaxActivationDistance = 12
-	stealPrompt.RequiresLineOfSight = false
-	stealPrompt.KeyboardKeyCode = Enum.KeyCode.F
-	stealPrompt.Enabled = false
-	stealPrompt.Parent = bench
-
-	local status = makeBillboard(bench, UDim2.fromOffset(220, 46), Vector3.new(0, 5, 0), 45)
-	-- Toujours visible, même vu à travers la porte (sinon le haut de la porte le coupe).
-	local statusGui = status.Parent :: BillboardGui
-	statusGui.AlwaysOnTop = true
+	})
+	button.Parent = model
+	local lockPrompt = Instance.new("ProximityPrompt")
+	lockPrompt.Name = "Verrou"
+	lockPrompt.ActionText = "Lock base"
+	lockPrompt.ObjectText = "Security"
+	lockPrompt.MaxActivationDistance = 8
+	lockPrompt.RequiresLineOfSight = false
+	lockPrompt.KeyboardKeyCode = Enum.KeyCode.R
+	lockPrompt.Parent = button
+	local lockLabel = makeBillboard(button, UDim2.fromOffset(170, 36), Vector3.new(0, 2.5, 0), 50)
 
 	-- Panneau avec le nom du propriétaire.
 	local post = part({
@@ -546,11 +651,14 @@ local function buildBase(index: number, folder: Folder): Base
 		owner = nil,
 		sign = sign,
 		plate = plate,
-		status = status,
-		prompt = prompt,
-		stealPrompt = stealPrompt,
-		display = nil,
-		displayedChest = nil,
+		benches = benches,
+		extension = nil,
+		extensionLevel = 0,
+		lockUntil = 0,
+		lockReadyAt = 0,
+		barrier = barrier,
+		lockPrompt = lockPrompt,
+		lockLabel = lockLabel,
 	}
 end
 
@@ -581,19 +689,19 @@ local function crackTimeFor(player: Player, data: Types.PlayerData, chestId: str
 	return seconds
 end
 
--- Affiche (ou enlève) le coffre posé sur l'établi.
-local function setDisplay(base: Base, chestId: string?)
-	if base.displayedChest == chestId then
+-- Affiche (ou enlève) le coffre posé sur un établi.
+local function setDisplay(base: Base, bench: Bench, chestId: string?)
+	if bench.displayedChest == chestId then
 		return
 	end
-	if base.display then
-		base.display:Destroy()
-		base.display = nil
+	if bench.display then
+		bench.display:Destroy()
+		bench.display = nil
 	end
-	base.displayedChest = chestId
+	bench.displayedChest = chestId
 	if chestId then
 		local model = ChestSystem.buildChestModel(chestId)
-		model:PivotTo(base.center * CFrame.new(0, 5.6, 12))
+		model:PivotTo(bench.part.CFrame * CFrame.new(0, 3.1, 0))
 		-- Étincelles pendant le craquage.
 		local body = model.PrimaryPart
 		if body then
@@ -604,49 +712,296 @@ local function setDisplay(base: Base, chestId: string?)
 			)
 		end
 		model.Parent = base.model
-		base.display = model
+		bench.display = model
 	end
 end
 
--- Met à jour le texte de l'établi selon l'état du craquage.
+-- Nombre d'établis utilisables : 1 + amélioration "Workbench" + 2 par agrandissement.
+local function benchCount(data: Types.PlayerData): number
+	return 1
+		+ DataSystem.getUpgradeLevel(data, "benches")
+		+ 2 * DataSystem.getUpgradeLevel(data, "expand")
+end
+
+local function isLocked(base: Base): boolean
+	return os.clock() < base.lockUntil
+end
+
+local onPromptTriggered: (base: Base, bench: Bench, player: Player) -> ()
+local onStealTriggered: (base: Base, bench: Bench, thief: Player) -> ()
+
+local function wireBench(base: Base, bench: Bench)
+	bench.prompt.Triggered:Connect(function(player)
+		onPromptTriggered(base, bench, player)
+	end)
+	bench.stealPrompt.Triggered:Connect(function(player)
+		onStealTriggered(base, bench, player)
+	end)
+end
+
+-- Agrandissement de la base : le terrain grandit et des établis apparaissent dans le jardin,
+-- sous de petits kiosques (ils ne sont pas protégés par le verrou de la maison !).
+local function buildExtension(base: Base, level: number)
+	if base.extensionLevel == level then
+		return
+	end
+	if base.extension then
+		base.extension:Destroy()
+		base.extension = nil
+	end
+	for i = #base.benches, HOUSE_BENCHES + 1, -1 do
+		local bench = base.benches[i]
+		if bench.display then
+			bench.display:Destroy()
+		end
+		table.remove(base.benches, i)
+	end
+	base.extensionLevel = level
+	if level <= 0 then
+		return
+	end
+	local accent = base.model:GetAttribute("Accent")
+	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
+	local h, sat, v = color:ToHSV()
+	local model = Instance.new("Model")
+	model.Name = "Agrandissement"
+	local center = base.center
+	local inner = BASE_SIZE / 2
+	local half = inner + 6 * level
+	local band = half - inner
+	local function strip(size: Vector3, offset: Vector3)
+		part({
+			Name = "Sol",
+			Size = size,
+			CFrame = center * CFrame.new(offset + Vector3.new(0, 0.4, 0)),
+			Color = Color3.fromHSV(h, sat, v * 0.7),
+		}).Parent =
+			model
+		part({
+			Name = "Dessus",
+			Size = size - Vector3.new(1.5, -0.01, 1.5),
+			CFrame = center * CFrame.new(offset + Vector3.new(0, 0.55, 0)),
+			Color = Color3.fromHSV(h, sat * 0.25, 1),
+		}).Parent =
+			model
+	end
+	for _, side in { -1, 1 } do
+		strip(Vector3.new(half * 2, 1, band), Vector3.new(0, 0, side * (inner + band / 2)))
+		strip(Vector3.new(band, 1, inner * 2), Vector3.new(side * (inner + band / 2), 0, 0))
+		for _, z in { -1, 1 } do
+			local knob = Build.gloss(part({
+				Name = "Boule",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 2.8,
+				CFrame = center * CFrame.new(side * (half - 0.5), 1.7, z * (half - 0.5)),
+				Color = color,
+				CanCollide = false,
+			}))
+			knob.Parent = model
+		end
+	end
+	-- Les établis du jardin, chacun sous un kiosque.
+	local spots = { { 23, 6 }, { 29, -6 } }
+	for k = 1, level do
+		for _, side in { -1, 1 } do
+			local spot = spots[k]
+			local cframe = center
+				* CFrame.new(side * spot[1], 2.4, spot[2])
+				* CFrame.Angles(0, math.rad(90), 0)
+			local slot = tostring(HOUSE_BENCHES + (k - 1) * 2 + (if side < 0 then 1 else 2))
+			local bench = buildBench(slot, cframe, false, model)
+			for _, x in { -4.5, 4.5 } do
+				for _, z in { -3, 3 } do
+					part({
+						Name = "Poteau",
+						Size = Vector3.new(0.6, 8, 0.6),
+						CFrame = cframe * CFrame.new(x, 2.8, z),
+						Color = Color3.new(1, 1, 1),
+					}).Parent =
+						model
+				end
+			end
+			Build.gloss(part({
+				Name = "Toit",
+				Size = Vector3.new(11, 0.8, 8),
+				CFrame = cframe * CFrame.new(0, 7.2, 0),
+				Color = color,
+			})).Parent =
+				model
+			Build.gloss(part({
+				Name = "Boule",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 1.6,
+				CFrame = cframe * CFrame.new(0, 8.2, 0),
+				Color = Color3.fromRGB(255, 230, 120),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})).Parent =
+				model
+			table.insert(base.benches, bench)
+			wireBench(base, bench)
+		end
+	end
+	model.Parent = base.model
+end
+
+-- Pousse hors de la maison les autres joueurs quand la base est verrouillée.
+local function pushIntruders(base: Base)
+	for _, other in Players:GetPlayers() do
+		if other ~= base.owner then
+			local character = other.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if character and root then
+				local localPos = base.center:PointToObjectSpace(root.Position)
+				if
+					math.abs(localPos.X) < 15
+					and localPos.Z > -1
+					and localPos.Z < 19
+					and localPos.Y < 20
+				then
+					character:PivotTo(base.center * CFrame.new(0, 4, -12))
+					Remotes.Notify:FireClient(other, "🔒 This base is locked!")
+				end
+			end
+		end
+	end
+end
+
+-- Met à jour les établis, le verrou et l'agrandissement d'une base.
 local function refreshBase(base: Base)
 	local owner = base.owner
 	local data = owner and DataSystem.get(owner)
+	local now = os.clock()
 	if not owner or not data then
-		base.status.Text = ""
-		base.prompt.Enabled = false
-		base.stealPrompt.Enabled = false
-		setDisplay(base, nil)
+		buildExtension(base, 0)
+		for _, bench in base.benches do
+			bench.status.Text = ""
+			local barBack = bench.bar.Parent :: Frame
+			barBack.Visible = false
+			bench.prompt.Enabled = false
+			bench.prompt:SetAttribute("Active", false)
+			bench.stealPrompt.Enabled = false
+			setDisplay(base, bench, nil)
+		end
+		base.lockUntil = 0
+		base.lockReadyAt = 0
+		base.barrier.Transparency = 1
+		base.barrier.CanCollide = false
+		base.lockPrompt.Enabled = false
+		base.lockLabel.Text = ""
 		return
 	end
-	base.prompt.Enabled = true
-	-- Un coffre légendaire acheté attend : il se pose tout seul sur l'établi libre.
-	if not data.cracking and data.pendingChests > 0 then
-		data.pendingChests -= 1
-		data.cracking =
-			{ chest = "legendaire", finishAt = os.time() + crackTimeFor(owner, data, "legendaire") }
-		DataSystem.replicate(owner)
-	end
-	local cracking = data.cracking
-	base.stealPrompt.Enabled = cracking ~= nil and cracking.chest ~= "legendaire"
-	if cracking then
-		setDisplay(base, cracking.chest)
-		local remaining = cracking.finishAt - os.time()
-		if remaining > 0 then
-			base.status.Text = `Cracking the code... {remaining}s`
-			base.status.TextColor3 = Color3.fromRGB(255, 230, 120)
-			base.prompt.ActionText = "Please wait..."
-		else
-			base.status.Text = "Code cracked! Press E"
-			base.status.TextColor3 = Color3.fromRGB(120, 255, 140)
-			base.prompt.ActionText = "Open chest"
+	buildExtension(base, DataSystem.getUpgradeLevel(data, "expand"))
+	local count = benchCount(data)
+	local houseOpen = 1 + DataSystem.getUpgradeLevel(data, "benches")
+
+	-- Un coffre légendaire acheté attend : il se pose tout seul sur un établi libre.
+	if data.pendingChests > 0 then
+		for i = 1, count do
+			local slot = tostring(i)
+			if not data.benches[slot] then
+				data.pendingChests -= 1
+				data.benches[slot] = {
+					chest = "legendaire",
+					finishAt = os.time() + crackTimeFor(owner, data, "legendaire"),
+				}
+				DataSystem.replicate(owner)
+				break
+			end
 		end
-	else
-		setDisplay(base, nil)
-		base.status.Text = "Place a chest here"
-		base.status.TextColor3 = Color3.new(1, 1, 1)
-		base.prompt.ActionText = "Place chest"
 	end
+
+	local locked = isLocked(base)
+	for index, bench in base.benches do
+		local barBack = bench.bar.Parent :: Frame
+		local usable = if bench.inside then index <= houseOpen else index <= count
+		bench.prompt.Enabled = usable
+		bench.prompt:SetAttribute("Active", usable)
+		if not usable then
+			bench.stealPrompt.Enabled = false
+			setDisplay(base, bench, nil)
+			bench.status.Text = "🔒 Buy a Workbench upgrade"
+			bench.status.TextColor3 = Color3.fromRGB(200, 200, 210)
+			barBack.Visible = false
+			continue
+		end
+		local cracking = data.benches[bench.slot]
+		bench.stealPrompt.Enabled = cracking ~= nil
+			and cracking.chest ~= "legendaire"
+			and not (locked and bench.inside)
+		if cracking then
+			setDisplay(base, bench, cracking.chest)
+			local remaining = cracking.finishAt - os.time()
+			if remaining > 0 then
+				local total = math.max(remaining, crackTimeFor(owner, data, cracking.chest))
+				bench.status.Text = `⏳ {Format.duration(remaining)}`
+				bench.status.TextColor3 = Color3.fromRGB(255, 230, 120)
+				bench.prompt.ActionText = "Please wait..."
+				barBack.Visible = true
+				bench.bar.Size = UDim2.fromScale(1 - remaining / total, 1)
+			else
+				bench.status.Text = "✅ Cracked! Press E"
+				bench.status.TextColor3 = Color3.fromRGB(120, 255, 140)
+				bench.prompt.ActionText = "Open chest"
+				barBack.Visible = false
+			end
+		else
+			setDisplay(base, bench, nil)
+			bench.status.Text = "Place a chest here"
+			bench.status.TextColor3 = Color3.new(1, 1, 1)
+			bench.prompt.ActionText = "Place chest"
+			barBack.Visible = false
+		end
+	end
+
+	-- Le verrou.
+	base.lockPrompt.Enabled = true
+	if locked then
+		base.lockLabel.Text = `🔒 Locked {math.ceil(base.lockUntil - now)}s`
+		base.lockLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
+		base.lockPrompt.ActionText = "Locked"
+		base.barrier.Transparency = 0.2
+		base.barrier.CanCollide = true
+		pushIntruders(base)
+	else
+		base.barrier.Transparency = 1
+		base.barrier.CanCollide = false
+		if now < base.lockReadyAt then
+			base.lockLabel.Text = `Recharging {math.ceil(base.lockReadyAt - now)}s`
+			base.lockLabel.TextColor3 = Color3.fromRGB(200, 200, 210)
+			base.lockPrompt.ActionText = "Recharging..."
+		else
+			base.lockLabel.Text = "🔓 Lock ready!"
+			base.lockLabel.TextColor3 = Color3.fromRGB(120, 255, 140)
+			base.lockPrompt.ActionText = "Lock base"
+		end
+	end
+end
+
+local function onLockTriggered(base: Base, player: Player)
+	if base.owner ~= player then
+		return
+	end
+	local data = DataSystem.get(player)
+	local now = os.clock()
+	if not data or isLocked(base) then
+		return
+	end
+	if now < base.lockReadyAt then
+		Remotes.Notify:FireClient(
+			player,
+			`The lock is recharging ({math.ceil(base.lockReadyAt - now)}s)`
+		)
+		return
+	end
+	local seconds = 20 + 10 * DataSystem.getUpgradeLevel(data, "security")
+	base.lockUntil = now + seconds
+	base.lockReadyAt = base.lockUntil + LOCK_COOLDOWN
+	Remotes.Notify:FireClient(
+		player,
+		`🔒 Base locked for {seconds}s! Workbenches inside are safe.`
+	)
+	refreshBase(base)
 end
 
 -- Tire au sort la récompense d'un coffre et la donne au joueur.
@@ -676,30 +1031,27 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 	return { chest = chestId, coins = coins }
 end
 
-local function onPromptTriggered(base: Base, player: Player)
+function onPromptTriggered(base: Base, bench: Bench, player: Player)
 	if base.owner ~= player then
 		Remotes.Notify:FireClient(player, "This is not your base!")
 		return
 	end
 	local data = DataSystem.get(player)
-	if not data then
+	if not data or not bench.prompt.Enabled then
 		return
 	end
 
-	local cracking = data.cracking
+	local cracking = data.benches[bench.slot]
 	if cracking then
 		local remaining = cracking.finishAt - os.time()
 		if remaining > 0 then
-			Remotes.Notify:FireClient(player, `{remaining} more seconds of cracking...`)
+			Remotes.Notify:FireClient(player, `{Format.duration(remaining)} more of cracking...`)
 			return
 		end
-		data.cracking = nil
+		data.benches[bench.slot] = nil
 		local reward = giveReward(player, data, cracking.chest)
 		DataSystem.replicate(player)
 		Remotes.RewardGiven:FireClient(player, reward)
-		if reward.coins then
-			print(`[BaseSystem] {player.Name} gagne {Format.number(reward.coins)} pièces`)
-		end
 		refreshBase(base)
 		return
 	end
@@ -709,18 +1061,23 @@ local function onPromptTriggered(base: Base, player: Player)
 		Remotes.Notify:FireClient(player, "Go find a chest out in the worlds! Farther = better.")
 		return
 	end
-	data.cracking = { chest = chestId, finishAt = os.time() + crackTimeFor(player, data, chestId) }
+	data.benches[bench.slot] =
+		{ chest = chestId, finishAt = os.time() + crackTimeFor(player, data, chestId) }
 	refreshBase(base)
 end
 
--- Un autre joueur vole le coffre posé sur l'établi.
-local function onStealTriggered(base: Base, thief: Player)
+-- Un autre joueur vole le coffre posé sur un établi.
+function onStealTriggered(base: Base, bench: Bench, thief: Player)
 	local owner = base.owner
 	if not owner or owner == thief then
 		return
 	end
+	if isLocked(base) and bench.inside then
+		Remotes.Notify:FireClient(thief, "🔒 This base is locked!")
+		return
+	end
 	local data = DataSystem.get(owner)
-	local cracking = data and data.cracking
+	local cracking = data and data.benches[bench.slot]
 	if not data or not cracking or cracking.chest == "legendaire" then
 		return
 	end
@@ -731,7 +1088,7 @@ local function onStealTriggered(base: Base, thief: Player)
 	if not BaseSystem.getBase(thief) then
 		return
 	end
-	data.cracking = nil
+	data.benches[bench.slot] = nil
 	refreshBase(base)
 	ChestSystem.giveCarried(thief, cracking.chest, owner)
 	Remotes.Notify:FireClient(
@@ -740,17 +1097,24 @@ local function onStealTriggered(base: Base, thief: Player)
 	)
 end
 
--- Remet un coffre volé sur l'établi de son propriétaire (si l'établi est libre).
+-- Remet un coffre volé sur un établi libre de son propriétaire.
 local function returnToBase(owner: Player, chestId: string): boolean
 	local base = BaseSystem.getBase(owner)
 	local data = DataSystem.get(owner)
-	if not base or not data or data.cracking then
+	if not base or not data then
 		return false
 	end
-	data.cracking = { chest = chestId, finishAt = os.time() + crackTimeFor(owner, data, chestId) }
-	refreshBase(base)
-	Remotes.Notify:FireClient(owner, "Your stolen chest is back on your workbench!")
-	return true
+	for i = 1, benchCount(data) do
+		local slot = tostring(i)
+		if not data.benches[slot] then
+			data.benches[slot] =
+				{ chest = chestId, finishAt = os.time() + crackTimeFor(owner, data, chestId) }
+			refreshBase(base)
+			Remotes.Notify:FireClient(owner, "Your stolen chest is back on a workbench!")
+			return true
+		end
+	end
+	return false
 end
 
 local function assignBase(player: Player)
@@ -796,11 +1160,11 @@ function BaseSystem.start()
 	folder.Name = "Bases"
 	for index = 1, BASE_COUNT do
 		local base = buildBase(index, folder)
-		base.prompt.Triggered:Connect(function(player)
-			onPromptTriggered(base, player)
-		end)
-		base.stealPrompt.Triggered:Connect(function(player)
-			onStealTriggered(base, player)
+		for _, bench in base.benches do
+			wireBench(base, bench)
+		end
+		base.lockPrompt.Triggered:Connect(function(player)
+			onLockTriggered(base, player)
 		end)
 		table.insert(bases, base)
 	end
