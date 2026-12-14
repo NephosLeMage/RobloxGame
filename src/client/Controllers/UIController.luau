@@ -947,9 +947,9 @@ local function build()
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				local world, zone = GameData.getZoneAt(root.Position)
-				if world and zone then
-					zoneLabel.Text = `📍 {world.name} · {zone.name}`
+				local world = GameData.getZoneAt(root.Position)
+				if world and world.index > 0 then
+					zoneLabel.Text = `📍 Monde {world.index} · {world.name}`
 				elseif world then
 					zoneLabel.Text = `📍 {world.name}`
 				else
@@ -962,30 +962,33 @@ local function build()
 	end)
 end
 
--- Met à jour le texte des portails pour CE joueur (débloqué ou non).
-local function refreshPortals()
-	local folder = Workspace:FindFirstChild("Portails")
+-- Met à jour les barrières pour CE joueur : une barrière ouverte devient traversable
+-- (seulement chez ce joueur ; le serveur vérifie aussi, voir GateSystem).
+local function refreshGates()
+	local folder = Workspace:FindFirstChild("Barrieres")
 	if not folder then
 		return
 	end
 	local vip = player:GetAttribute("VIP") == true
-	for _, portal in folder:GetChildren() do
-		local worldId = portal:GetAttribute("World")
+	for _, gate in folder:GetChildren() do
+		local worldId = gate:GetAttribute("World")
 		local world = typeof(worldId) == "string" and GameData.getWorld(worldId)
-		local disc = portal:FindFirstChild("Disque")
-		if world and disc and portal:GetAttribute("IsReturn") ~= true then
+		local wall = gate:FindFirstChild("Mur")
+		if world and wall and wall:IsA("BasePart") then
 			local unlocked = if world.vip
 				then vip
 				else (world.unlockPrice <= 0 or state.worlds[world.id] == true)
-			local panel = disc:FindFirstChild("Panneau")
+			wall.CanCollide = not unlocked
+			wall.Transparency = if unlocked then 0.85 else 0.1
+			local panel = wall:FindFirstChild("Panneau")
 			local status = panel and panel:FindFirstChild("Etat")
 			if status and status:IsA("TextLabel") then
 				status.Text = if unlocked
-					then "✅ Entrer"
+					then "✅ Ouvert"
 					elseif world.vip then "⭐ VIP"
 					else `🔒 {Format.number(world.unlockPrice)} pièces`
 			end
-			local prompt = disc:FindFirstChild("Debloquer")
+			local prompt = gate:FindFirstChild("Debloquer", true)
 			if prompt and prompt:IsA("ProximityPrompt") then
 				prompt.Enabled = not unlocked
 			end
@@ -997,7 +1000,7 @@ function UIController.init()
 	Remotes.StateUpdated.OnClientEvent:Connect(function(newState: Types.ClientState)
 		state = newState
 		renderCurrent()
-		refreshPortals()
+		refreshGates()
 	end)
 	Remotes.Notify.OnClientEvent:Connect(function(message: string)
 		if toastLabel and typeof(message) == "string" then
@@ -1018,7 +1021,7 @@ end
 function UIController.start()
 	build()
 	Remotes.RequestSync:FireServer()
-	player:GetAttributeChangedSignal("VIP"):Connect(refreshPortals)
+	player:GetAttributeChangedSignal("VIP"):Connect(refreshGates)
 	-- Les bâtiments de la place ouvrent une fenêtre (Boutique, Bonus, Mes pets).
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local panelName = prompt:GetAttribute("OpenPanel")
@@ -1026,14 +1029,14 @@ function UIController.start()
 			openPanel(panelName)
 		end
 	end)
-	-- Les portails peuvent arriver un peu après (chargement du monde).
+	-- Les barrières peuvent arriver un peu après (chargement du monde).
 	task.spawn(function()
-		local folder = Workspace:WaitForChild("Portails", 30)
+		local folder = Workspace:WaitForChild("Barrieres", 30)
 		if folder then
 			folder.ChildAdded:Connect(function()
-				task.defer(refreshPortals)
+				task.defer(refreshGates)
 			end)
-			refreshPortals()
+			refreshGates()
 		end
 	end)
 end

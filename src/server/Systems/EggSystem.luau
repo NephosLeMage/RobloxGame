@@ -172,27 +172,14 @@ end
 function EggSystem.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Oeufs"
-	for _, world in GameData.Worlds do
-		local eggs = {}
-		for _, egg in GameData.Eggs do
-			if egg.world == world.id then
-				table.insert(eggs, egg)
-			end
-		end
-		for index, egg in eggs do
-			local angle, radius
-			if world.id == "principal" then
-				-- Sur les diagonales de la place centrale.
-				angle = math.rad(45 + 90 * (index - 1))
-				radius = 34
-			else
-				-- Sur la moitié arrière de la place (le portail de retour est devant).
-				angle = math.rad(150 + (index - 1) * 60 / math.max(#eggs - 1, 1))
-				radius = 18
-			end
-			local position = world.origin
-				+ Vector3.new(math.sin(angle) * radius, 1, math.cos(angle) * radius)
-			buildStand(egg, CFrame.lookAt(position, world.origin + Vector3.new(0, 1, 0)), folder)
+	-- Chaque œuf est posé à l'entrée de son monde, à côté de la route.
+	for _, egg in GameData.Eggs do
+		local world = GameData.getWorld(egg.world)
+		local previous = world and GameData.getPrevious(world)
+		if world and previous then
+			local toPrevious = (previous.origin - world.origin).Unit
+			local position = world.origin + toPrevious * (world.half - 30) + Vector3.new(20, 1, 0)
+			buildStand(egg, CFrame.lookAt(position, position - Vector3.new(20, 0, 0)), folder)
 		end
 	end
 	folder.Parent = Workspace

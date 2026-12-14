@@ -126,7 +126,16 @@ local WEATHER: { [string]: Weather } = {
 		lifetime = NumberRange.new(5, 7),
 		height = 30,
 	},
-	clairiere = {
+	glacier = {
+		color = Color3.fromRGB(255, 255, 255),
+		rate = 30,
+		speed = NumberRange.new(4, 7),
+		acceleration = Vector3.new(1, -2, 0),
+		size = 0.35,
+		lifetime = NumberRange.new(5, 7),
+		height = 30,
+	},
+	champignons = {
 		color = Color3.fromRGB(255, 170, 230),
 		rate = 15,
 		speed = NumberRange.new(0.5, 1.5),
@@ -135,7 +144,7 @@ local WEATHER: { [string]: Weather } = {
 		lifetime = NumberRange.new(6, 9),
 		height = 15,
 	},
-	grotte = {
+	cristaux = {
 		color = Color3.fromRGB(190, 140, 255),
 		rate = 15,
 		speed = NumberRange.new(0.5, 1.5),
@@ -162,8 +171,17 @@ local WEATHER: { [string]: Weather } = {
 		lifetime = NumberRange.new(4, 6),
 		height = -5,
 	},
-	nuages = {
+	vip = {
 		color = Color3.fromRGB(255, 225, 120),
+		rate = 25,
+		speed = NumberRange.new(0.5, 1.5),
+		acceleration = Vector3.new(0, -0.3, 0),
+		size = 0.35,
+		lifetime = NumberRange.new(5, 8),
+		height = 15,
+	},
+	etoiles = {
+		color = Color3.fromRGB(220, 210, 255),
 		rate = 25,
 		speed = NumberRange.new(0.5, 1.5),
 		acceleration = Vector3.new(0, -0.3, 0),

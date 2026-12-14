@@ -24,7 +24,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
-local PortalSystem = require(Systems:WaitForChild("PortalSystem"))
+local GateSystem = require(Systems:WaitForChild("GateSystem"))
 
 local BOOST_DURATION = 30 * 60
 local OFFLINE_MAX = 12 * 3600
@@ -66,7 +66,7 @@ local function grantProduct(
 	local key = product.key
 	if key == "eggSmall" or key == "eggBig" then
 		local bestEgg = GameData.getBestEgg(function(world)
-			return PortalSystem.canEnter(player, world)
+			return GateSystem.canEnter(player, world)
 		end)
 		local drops =
 			GameData.getBoostedDrops(bestEgg.drops, if key == "eggBig" then "big" else "small")

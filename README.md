@@ -83,7 +83,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 3. **Dans Roblox Studio** : ouvre une place (par exemple *Baseplate*), clique sur **Rojo** dans
    l'onglet Plugins, puis sur **Connect**. Le code apparaît dans l'Explorer.
 4. **Tester** : clique sur **Play**. Dans la fenêtre **Output** (menu *View > Output*), tu dois voir
-   `[WorldSystem] 4 mondes construits`, `[Serveur] démarré` puis `[Client] démarré`.
+   `[WorldSystem] 17 mondes construits`, `[Serveur] démarré` puis `[Client] démarré`.
    Le premier lancement peut prendre quelques secondes (le monde est construit par le code).
 
 > **Important** : les scripts sous `ServerScriptService/Server`, `StarterPlayerScripts/Client` et
@@ -109,11 +109,11 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 
 | Fichier | Rôle |
 | --- | --- |
-| `server/Systems/WorldSystem` | Construit les 4 mondes en Parts, style cartoon : sol, zones, arbres, champignons, cristaux, lave, nuages, falaises |
-| `server/Systems/PortalSystem` | Les portails entre les mondes, le déblocage et le pass VIP |
+| `server/Systems/WorldSystem` | Construit la ville, les 15 mondes de la route et la zone VIP en blocs : sol, route, décors, falaises |
+| `server/Systems/GateSystem` | Les barrières entre les mondes, le déblocage et le pass VIP |
 | `server/Systems/EggSystem` | Les œufs sur les places et le tirage des pets |
-| `server/Systems/BaseSystem` | Les 8 bases, l'établi qui craque le code des coffres, les récompenses |
-| `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête |
+| `server/Systems/BaseSystem` | Les 8 bases au milieu de la ville, l'établi qui craque le code des coffres, le vol de coffres, les récompenses |
+| `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête, voleurs rattrapés |
 | `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
 | `server/Systems/EconomySystem` | Les pièces par seconde des pets équipés |
 | `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
@@ -134,26 +134,43 @@ points de vie, objets achetés) est décidé et vérifié par le serveur.
 
 ## 4. Comment jouer
 
-1. Tu apparais sur **ta base** (ton nom est sur le panneau). Un marqueur vert « TA BASE » la montre de loin.
-2. Sur la **place centrale**, il y a des **œufs**. Avec tes 100 pièces de départ, ouvre l'Œuf de prairie (touche **E**) :
-   un pet sort au hasard (les chances sont écrites au-dessus de l'œuf). Les pets équipés rapportent des pièces chaque seconde.
-3. Pars explorer. Le monde principal a 4 zones, du centre vers l'extérieur :
-   **Prairie** (coffres en bois), **Forêt** (fer), **Désert** (or), **Montagnes enneigées** (cristal).
-   Plus c'est loin, meilleur est le coffre.
+1. Tu apparais sur **ta base**, dans la **Ville des bases** au milieu de la carte. Toutes les bases des joueurs sont là.
+   Un marqueur vert « TA BASE » la montre de loin.
+2. Une grande **route** part de la ville et traverse **15 mondes** à la suite. Chaque monde a son œuf (3 pets),
+   posé à son entrée. Avec tes 100 pièces de départ, ouvre l'Œuf Prairie (touche **E**) : un pet sort au hasard
+   (les chances sont écrites au-dessus de l'œuf). Les pets équipés rapportent des pièces chaque seconde.
+3. Entre deux mondes, il y a une **barrière**. Elle se débloque une fois pour toutes avec des pièces (touche **E** devant).
+   Une fois ouverte, tu passes à travers.
 4. Approche-toi d'un coffre et maintiens **E** pour le ramasser. Il se met sur ta tête.
-   Si tu meurs en route, tu le perds !
-5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque (de 10 s à 4 min).
+   **Pas de téléportation : il faut le ramener à pied !** Plus le monde est loin, meilleur est le coffre,
+   mais plus le retour est long. Achète les **Bottes de course** (Améliorations) pour courir plus vite.
+   Si tu meurs en route, tu perds le coffre !
+5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque (de 10 s à 2 min 30).
 6. Quand c'est prêt, appuie encore sur **E** : tu gagnes **beaucoup de pièces** ou, parfois, **un pet rare**.
-7. Dépense tes pièces en œufs et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
-8. Sur la place centrale, des **portails** mènent à d'autres mondes. On les débloque une fois avec des pièces (touche **E**
-   devant le portail), puis on marche dedans. Tu peux rapporter les coffres des autres mondes à ta base en repassant par le portail.
+7. **Vol !** Pendant que ton coffre craque, les autres peuvent le voler (touche **F** maintenue sur ton établi)
+   et l'emporter dans leur base. **Rattrape le voleur** (touche-le) pour reprendre ton coffre.
+   Si le voleur meurt ou quitte le jeu, le coffre revient sur ton établi. Toi aussi, tu peux voler les autres !
+   (Le coffre légendaire acheté en Robux ne peut pas être volé.)
+8. Dépense tes pièces en œufs et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
 
-| Monde | Débloquer | Coffres | Œufs |
+| Monde | Ouvrir la barrière | Prix de l'œuf | Pets (Commun, Rare, Épique/Légendaire) |
 | --- | --- | --- | --- |
-| Monde des coffres | gratuit | bois, fer, or, cristal | prairie, forêt, sables, givre |
-| Vallée des champignons | 2M pièces | champignon, améthyste | spores, améthyste |
-| Terres de lave | 150M pièces | magma, dragon | braise, dragon |
-| Jardin céleste VIP | Game Pass « Monde VIP » | céleste (vaut au moins 10 min de revenu) | céleste |
+| 1. Prairie | gratuit | 100 | Gloupi, Brindille, Pompon |
+| 2. Forêt | 1.8K | 600 | Feuillu, Noisette, Hiboulou |
+| 3. Plage | 11K | 3.6K | Crabou, Coquillou, Dauphy |
+| 4. Désert | 66K | 22K | Scarabée, Cactou, Mirage |
+| 5. Canyon rouge | 390K | 130K | Rocaille, Lézardo, Pharaon |
+| 6. Montagnes enneigées | 2.3M | 780K | Flocon, Pingou, Yétou |
+| 7. Glacier | 14M | 4.7M | Glaçon, Morsou, Aurore |
+| 8. Marais | 84M | 28M | Grenouz, Libellou, Crocodou |
+| 9. Vallée des champignons | 510M | 170M | Spora, Morille, Lumicelle |
+| 10. Grotte d'améthyste | 3B | 1B | Gemmy, Prisma, Cristallo |
+| 11. Pays des bonbons | 18B | 6B | Sucrette, Guimauvo, Chocoloup |
+| 12. Ruines oubliées | 110B | 36B | Totemi, Golemou, Sphinxou |
+| 13. Plaines de cendre | 660B | 220B | Braisou, Fumeron, Magmo |
+| 14. Cœur du volcan | 3.9T | 1.3T | Dracou, Pyros, Volcanou |
+| 15. Royaume des étoiles | 23T | 7.8T | Comètou, Nébula, Solaria |
+| Jardin céleste VIP (de l'autre côté de la ville) | Game Pass « Monde VIP » | 500K | Nuageon, Angelo, Astralis |
 
 ### Les achats Robux (Game Pass et Developer Products)
 

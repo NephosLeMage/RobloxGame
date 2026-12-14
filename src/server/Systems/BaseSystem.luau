@@ -5,6 +5,11 @@
 --   2. il attend (le temps dépend du coffre et de l'amélioration "Craquage rapide") ;
 --   3. il appuie sur E pour récupérer : beaucoup de pièces OU un pet rare.
 -- Le craquage continue même si le joueur se déconnecte (c'est sauvegardé).
+--
+-- Toutes les bases sont au milieu, dans la Ville des bases. Les autres joueurs peuvent VOLER
+-- le coffre posé sur ton établi (touche E maintenue) et l'emporter dans leur base.
+-- Rattrape le voleur (touche-le) pour reprendre ton coffre ! Le coffre légendaire acheté
+-- en Robux ne peut pas être volé.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +25,7 @@ local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local ChestSystem = require(Systems:WaitForChild("ChestSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
-local PortalSystem = require(Systems:WaitForChild("PortalSystem"))
+local GateSystem = require(Systems:WaitForChild("GateSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local BASE_COUNT = 8
@@ -36,6 +41,7 @@ type Base = {
 	sign: TextLabel,
 	status: TextLabel,
 	prompt: ProximityPrompt,
+	stealPrompt: ProximityPrompt,
 	display: Model?, -- coffre posé sur l'établi
 	displayedChest: string?,
 }
@@ -91,7 +97,8 @@ local function makeBillboard(
 end
 
 local function buildBase(index: number, folder: Folder): Base
-	local angle = (index - 1) / BASE_COUNT * math.pi * 2
+	-- Décalé d'un demi-cran pour laisser la route (axe Z) libre.
+	local angle = (index - 0.5) / BASE_COUNT * math.pi * 2
 	local position = Vector3.new(math.sin(angle) * BASE_RADIUS, 0, math.cos(angle) * BASE_RADIUS)
 	-- La base "regarde" vers le centre.
 	local center = CFrame.lookAt(position, Vector3.zero)
@@ -192,11 +199,24 @@ local function buildBase(index: number, folder: Folder): Base
 		model
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Etabli"
 	prompt.ActionText = "Déposer le coffre"
 	prompt.ObjectText = "Établi"
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = bench
+
+	-- Invite pour les autres joueurs : voler le coffre (le client la cache sur sa propre base).
+	local stealPrompt = Instance.new("ProximityPrompt")
+	stealPrompt.Name = "Voler"
+	stealPrompt.ActionText = "Voler le coffre"
+	stealPrompt.ObjectText = "Établi"
+	stealPrompt.HoldDuration = 2
+	stealPrompt.MaxActivationDistance = 12
+	stealPrompt.RequiresLineOfSight = false
+	stealPrompt.KeyboardKeyCode = Enum.KeyCode.F
+	stealPrompt.Enabled = false
+	stealPrompt.Parent = bench
 
 	local status = makeBillboard(bench, UDim2.fromOffset(220, 46), Vector3.new(0, 5, 0), 45)
 
@@ -223,6 +243,7 @@ local function buildBase(index: number, folder: Folder): Base
 		sign = sign,
 		status = status,
 		prompt = prompt,
+		stealPrompt = stealPrompt,
 		display = nil,
 		displayedChest = nil,
 	}
@@ -289,6 +310,7 @@ local function refreshBase(base: Base)
 	if not owner or not data then
 		base.status.Text = ""
 		base.prompt.Enabled = false
+		base.stealPrompt.Enabled = false
 		setDisplay(base, nil)
 		return
 	end
@@ -301,6 +323,7 @@ local function refreshBase(base: Base)
 		DataSystem.replicate(owner)
 	end
 	local cracking = data.cracking
+	base.stealPrompt.Enabled = cracking ~= nil and cracking.chest ~= "legendaire"
 	if cracking then
 		setDisplay(base, cracking.chest)
 		local remaining = cracking.finishAt - os.time()
@@ -328,7 +351,7 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 		local drops = chest.drops
 		if chest.dynamic then
 			local bestEgg = GameData.getBestEgg(function(world)
-				return PortalSystem.canEnter(player, world)
+				return GateSystem.canEnter(player, world)
 			end)
 			drops = GameData.getBoostedDrops(bestEgg.drops, "big")
 		end
@@ -388,6 +411,46 @@ local function onPromptTriggered(base: Base, player: Player)
 	refreshBase(base)
 end
 
+-- Un autre joueur vole le coffre posé sur l'établi.
+local function onStealTriggered(base: Base, thief: Player)
+	local owner = base.owner
+	if not owner or owner == thief then
+		return
+	end
+	local data = DataSystem.get(owner)
+	local cracking = data and data.cracking
+	if not data or not cracking or cracking.chest == "legendaire" then
+		return
+	end
+	if ChestSystem.isCarrying(thief) then
+		Remotes.Notify:FireClient(thief, "Tu portes déjà un coffre !")
+		return
+	end
+	if not BaseSystem.getBase(thief) then
+		return
+	end
+	data.cracking = nil
+	refreshBase(base)
+	ChestSystem.giveCarried(thief, cracking.chest, owner)
+	Remotes.Notify:FireClient(
+		owner,
+		`🚨 {thief.DisplayName} a volé ton coffre ! Rattrape-le (touche-le) pour le reprendre !`
+	)
+end
+
+-- Remet un coffre volé sur l'établi de son propriétaire (si l'établi est libre).
+local function returnToBase(owner: Player, chestId: string): boolean
+	local base = BaseSystem.getBase(owner)
+	local data = DataSystem.get(owner)
+	if not base or not data or data.cracking then
+		return false
+	end
+	data.cracking = { chest = chestId, finishAt = os.time() + crackTimeFor(owner, data, chestId) }
+	refreshBase(base)
+	Remotes.Notify:FireClient(owner, "Ton coffre volé est revenu sur ton établi !")
+	return true
+end
+
 local function assignBase(player: Player)
 	if BaseSystem.getBase(player) then
 		return
@@ -432,9 +495,13 @@ function BaseSystem.start()
 		base.prompt.Triggered:Connect(function(player)
 			onPromptTriggered(base, player)
 		end)
+		base.stealPrompt.Triggered:Connect(function(player)
+			onStealTriggered(base, player)
+		end)
 		table.insert(bases, base)
 	end
 	folder.Parent = Workspace
+	ChestSystem.returnToBase = returnToBase
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(releaseBase)

@@ -3,9 +3,9 @@
 -- (aucune image, aucun modèle importé). Style cartoon : couleurs vives, formes rondes,
 -- matériau lisse (SmoothPlastic).
 --
--- Chaque monde est fait de carrés emboîtés autour de son centre (voir GameData.Worlds).
--- Les mondes sont très loin les uns des autres ; on passe de l'un à l'autre par des portails
--- (voir PortalSystem).
+-- La Ville des bases est au centre. Une longue route part vers +Z et traverse les 15 mondes,
+-- chacun un carré de 300 studs (voir GameData.Worlds). Les barrières entre les mondes sont
+-- construites par GateSystem. La zone VIP est de l'autre côté de la ville (-Z).
 --
 -- Le monde est le même à chaque partie (graine aléatoire fixe).
 
@@ -44,15 +44,6 @@ local function part(props: { [string]: any }, parent: Instance?): Part
 	if parent then
 		p.Parent = parent
 	end
-	return p
-end
-
--- Boule aplatie (chapeau de champignon, nuage...) grâce à un maillage "Sphere" intégré à Roblox.
-local function squashedBall(position: Vector3, size: Vector3, color: Color3, parent: Instance): Part
-	local p = part({ Size = size, Position = position, Color = color }, parent)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
 	return p
 end
 
@@ -472,54 +463,128 @@ local function goldenTree(position: Vector3, parent: Instance)
 	)
 end
 
--- Quels décors dans quelle zone : { constructeur, nombre }.
+-- Quels décors dans quel monde : { constructeur, nombre }.
 local DECOR: { [string]: { { builder: Builder, count: number } } } = {
+	ville = { { builder = roundTree, count = 14 }, { builder = flower, count = 40 } },
 	prairie = {
-		{ builder = roundTree, count = 30 },
-		{ builder = flower, count = 150 },
-		{ builder = bush, count = 30 },
+		{ builder = roundTree, count = 14 },
+		{ builder = flower, count = 70 },
+		{ builder = bush, count = 14 },
 	},
 	foret = {
-		{ builder = roundTree, count = 120 },
-		{ builder = bush, count = 80 },
-		{ builder = rock, count = 25 },
+		{ builder = roundTree, count = 45 },
+		{ builder = bush, count = 30 },
+		{ builder = rock, count = 8 },
 	},
-	desert = { { builder = cactus, count = 70 }, { builder = rock, count = 40 } },
+	plage = {
+		{ builder = rock, count = 12 },
+		{ builder = bush, count = 8 },
+		{ builder = flower, count = 20 },
+	},
+	desert = { { builder = cactus, count = 30 }, { builder = rock, count = 15 } },
+	canyon = { { builder = rock, count = 35 }, { builder = cactus, count = 12 } },
 	neige = {
-		{ builder = pine, count = 100 },
-		{ builder = snowman, count = 12 },
-		{ builder = rock, count = 25 },
+		{ builder = pine, count = 40 },
+		{ builder = snowman, count = 6 },
+		{ builder = rock, count = 8 },
 	},
-	clairiere = { { builder = mushroom, count = 60 }, { builder = flower, count = 120 } },
-	grotte = { { builder = crystal, count = 80 }, { builder = mushroom, count = 25 } },
-	cendres = { { builder = volcanicRock, count = 60 }, { builder = lavaPool, count = 25 } },
-	volcan = { { builder = volcanicRock, count = 80 }, { builder = lavaPool, count = 40 } },
-	nuages = {
-		{ builder = cloud, count = 45 },
-		{ builder = goldenTree, count = 30 },
-		{ builder = flower, count = 80 },
+	glacier = {
+		{ builder = crystal, count = 20 },
+		{ builder = snowman, count = 4 },
+		{ builder = rock, count = 12 },
+	},
+	marais = {
+		{ builder = bush, count = 35 },
+		{ builder = mushroom, count = 12 },
+		{ builder = roundTree, count = 15 },
+	},
+	champignons = { { builder = mushroom, count = 30 }, { builder = flower, count = 50 } },
+	cristaux = { { builder = crystal, count = 35 }, { builder = rock, count = 10 } },
+	bonbons = {
+		{ builder = mushroom, count = 20 },
+		{ builder = flower, count = 60 },
+		{ builder = bush, count = 10 },
+	},
+	ruines = {
+		{ builder = rock, count = 25 },
+		{ builder = pine, count = 15 },
+		{ builder = bush, count = 15 },
+	},
+	cendres = { { builder = volcanicRock, count = 30 }, { builder = lavaPool, count = 10 } },
+	volcan = { { builder = volcanicRock, count = 30 }, { builder = lavaPool, count = 18 } },
+	etoiles = {
+		{ builder = crystal, count = 20 },
+		{ builder = cloud, count = 12 },
+		{ builder = goldenTree, count = 8 },
+	},
+	vip = {
+		{ builder = cloud, count = 18 },
+		{ builder = goldenTree, count = 14 },
+		{ builder = flower, count = 40 },
 	},
 }
 
--- Collines arrondies selon la zone (couleur du sol un peu plus foncée).
+-- Collines en blocs selon le monde (couleur du sol un peu plus foncée).
 local HILLS: { [string]: number } =
-	{ neige = 35, desert = 25, grotte = 15, volcan = 20, clairiere = 10 }
+	{ neige = 10, desert = 8, canyon = 10, glacier = 8, cristaux = 6, volcan = 6, champignons = 5 }
 
 -- Couleur du dessus des falaises.
 local BORDER_TOPS: { [string]: Color3 } = {
-	principal = Color3.fromRGB(110, 200, 80),
+	ville = Color3.fromRGB(110, 200, 80),
+	prairie = Color3.fromRGB(110, 200, 80),
+	foret = Color3.fromRGB(70, 160, 70),
+	plage = Color3.fromRGB(250, 230, 160),
+	desert = Color3.fromRGB(245, 210, 130),
+	canyon = Color3.fromRGB(230, 140, 90),
+	neige = Color3.fromRGB(250, 252, 255),
+	glacier = Color3.fromRGB(200, 240, 255),
+	marais = Color3.fromRGB(90, 130, 70),
 	champignons = Color3.fromRGB(255, 150, 210),
-	lave = Color3.fromRGB(255, 110, 40),
+	cristaux = Color3.fromRGB(190, 130, 255),
+	bonbons = Color3.fromRGB(255, 255, 255),
+	ruines = Color3.fromRGB(120, 160, 90),
+	cendres = Color3.fromRGB(70, 60, 60),
+	volcan = Color3.fromRGB(255, 110, 40),
+	etoiles = Color3.fromRGB(200, 180, 255),
 	vip = Color3.fromRGB(255, 220, 110),
 }
 
 -- Couleur des bords du monde (falaises en blocs).
 local BORDER_COLORS: { [string]: Color3 } = {
-	principal = Color3.fromRGB(140, 105, 75),
+	ville = Color3.fromRGB(140, 105, 75),
+	prairie = Color3.fromRGB(140, 105, 75),
+	foret = Color3.fromRGB(120, 90, 65),
+	plage = Color3.fromRGB(200, 170, 120),
+	desert = Color3.fromRGB(210, 160, 100),
+	canyon = Color3.fromRGB(180, 90, 60),
+	neige = Color3.fromRGB(150, 160, 180),
+	glacier = Color3.fromRGB(140, 190, 230),
+	marais = Color3.fromRGB(90, 80, 60),
 	champignons = Color3.fromRGB(170, 120, 200),
-	lave = Color3.fromRGB(50, 40, 45),
+	cristaux = Color3.fromRGB(100, 70, 150),
+	bonbons = Color3.fromRGB(255, 160, 200),
+	ruines = Color3.fromRGB(150, 150, 140),
+	cendres = Color3.fromRGB(50, 40, 45),
+	volcan = Color3.fromRGB(40, 30, 32),
+	etoiles = Color3.fromRGB(60, 50, 110),
 	vip = Color3.fromRGB(255, 255, 255),
 }
+
+-- Un point au hasard dans un monde, mais pas sur la route ni devant les barrières.
+local ROAD_CLEARANCE = 18
+function WorldSystem.randomOffRoad(world: GameData.WorldInfo, margin: number, rng: Random?): Vector3
+	local r = rng or random
+	local p = world.origin
+	for _ = 1, 30 do
+		p = WorldSystem.randomPoint(world, 0, world.half - margin, r)
+		local offset = p - world.origin
+		local nearCity = world.index == 0 and offset.Magnitude < 160 -- place et bases
+		if math.abs(offset.X) > ROAD_CLEARANCE and not nearCity then
+			return p
+		end
+	end
+	return p
+end
 
 ------------------------------------------------------------------------
 -- Construction d'un monde
@@ -558,16 +623,22 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 		if hills then
 			local h, s, v = zone.groundColor:ToHSV()
 			for _ = 1, hills do
-				local p = WorldSystem.randomPoint(
-					world,
-					math.max(zone.minDistance + 40, 60),
-					zone.maxDistance - 30
-				)
-				local size = random:NextNumber(30, 70)
-				squashedBall(
-					Vector3.new(p.X, 0, p.Z),
-					Vector3.new(size, size * random:NextNumber(0.4, 0.7), size),
-					Color3.fromHSV(h, s, math.clamp(v - 0.06, 0, 1)),
+				local p = WorldSystem.randomOffRoad(world, 30)
+				local size = random:NextNumber(20, 40)
+				local color = Color3.fromHSV(h, s, math.clamp(v - 0.06, 0, 1))
+				-- Colline en 2 marches de blocs.
+				local height = random:NextNumber(4, 8)
+				block(
+					CFrame.new(p.X, height / 2, p.Z),
+					Vector3.new(size, height, size),
+					color,
+					parent
+				).Name =
+					"Colline"
+				block(
+					CFrame.new(p.X, height * 1.5, p.Z),
+					Vector3.new(size * 0.6, height, size * 0.6),
+					color,
 					parent
 				).Name =
 					"Colline"
@@ -580,15 +651,16 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
 	local topColor = BORDER_TOPS[world.id] or Color3.fromRGB(110, 200, 80)
 	local edge = world.half + 20
-	local gates = GameData.getGates(world)
-	local GAP = 30 -- demi-largeur du passage dans les falaises
-	local function isGateSide(direction: Vector3): boolean
-		for _, gate in gates do
-			if gate.direction == direction then
-				return true
+	local neighbors = GameData.getNeighbors(world)
+
+	-- Demi-largeur du passage vers le voisin de ce côté (0 = pas de voisin, mur plein).
+	local function gapOn(direction: Vector3): number
+		for _, neighbor in neighbors do
+			if neighbor.direction == direction then
+				return math.min(world.half, neighbor.world.half)
 			end
 		end
-		return false
+		return 0
 	end
 
 	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
@@ -608,24 +680,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 		).Name =
 			"Falaise"
 	end
-	local step = 34
-	for along = -world.half - step, world.half + step, step do
-		for _, side in { -1, 1 } do
-			for _, onX in { true, false } do
-				local direction = if onX then Vector3.new(side, 0, 0) else Vector3.new(0, 0, side)
-				local width = random:NextNumber(34, 48)
-				-- On laisse un trou au milieu du côté qui a un passage.
-				if not (isGateSide(direction) and math.abs(along) - width / 2 < GAP + 4) then
-					local offset = if onX
-						then Vector3.new(side * edge, 0, along)
-						else Vector3.new(along, 0, side * edge)
-					cliff(world.origin + offset, width, random:NextNumber(30, 80))
-				end
-			end
-		end
-	end
 
-	-- Murs invisibles pour ne pas sortir (avec un trou devant chaque passage).
 	local wallHeight = 300
 	local function invisibleWall(center: Vector3, size: Vector3)
 		part({
@@ -635,80 +690,39 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 			Transparency = 1,
 		}, parent)
 	end
-	for _, direction in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
-		local side = Vector3.new(direction.Z, 0, direction.X) -- axe le long du bord
-		local thick = Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 4
-		local center = world.origin + direction * (world.half + 5)
-		local fullLength = world.half * 2 + 100
-		if isGateSide(direction) then
-			local pieceLength = (fullLength / 2) - GAP
-			for _, sign in { -1, 1 } do
-				invisibleWall(
-					center + side * sign * (GAP + pieceLength / 2),
-					thick + side * pieceLength + Vector3.new(0, wallHeight, 0)
-				)
-			end
-		else
-			invisibleWall(center, thick + side * fullLength + Vector3.new(0, wallHeight, 0))
-		end
-	end
 
-	-- Chaque passage : un couloir pavé entre deux falaises, une grande arche, et le
-	-- portail au bout (construit par PortalSystem).
-	for _, gate in gates do
-		local direction = gate.direction
-		local side = Vector3.new(direction.Z, 0, direction.X)
-		local mouth = world.origin + direction * world.half
-		-- Sol du couloir.
-		part({
-			Name = "SolPassage",
-			Size = Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 70
-				+ Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * (GAP * 2 + 6)
-				+ Vector3.new(0, GROUND_THICKNESS, 0),
-			Position = mouth + direction * 35 - Vector3.new(0, GROUND_THICKNESS / 2, 0),
-			Color = vary(color, 0.02),
-			Material = Enum.Material.Plastic,
-		}, parent)
-		-- Falaises des deux côtés du couloir, et une au fond.
-		for _, sign in { -1, 1 } do
-			for _, depth in { 0, 34, 62 } do
-				cliff(
-					mouth + direction * (depth + 6) + side * sign * (GAP + 20),
-					40,
-					random:NextNumber(45, 70)
-				)
+	local step = 34
+	for _, direction in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local side = Vector3.new(math.abs(direction.Z), 0, math.abs(direction.X)) -- le long du bord
+		local gap = gapOn(direction)
+		if gap < world.half then
+			-- Falaises (sauf devant le passage vers le monde voisin).
+			for along = -world.half - step, world.half + step, step do
+				local width = random:NextNumber(34, 48)
+				if math.abs(along) - width / 2 >= gap - 4 or gap == 0 then
+					cliff(
+						world.origin + direction * edge + side * along,
+						width,
+						random:NextNumber(30, 80)
+					)
+				end
 			end
-			invisibleWall(
-				mouth + direction * 35 + side * sign * (GAP + 2),
-				Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 70
-					+ Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * 4
-					+ Vector3.new(0, wallHeight, 0)
-			)
+			-- Murs invisibles pour ne pas sortir.
+			local thick = Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 4
+			local center = world.origin + direction * (world.half + 5)
+			local fullLength = world.half * 2 + 100
+			if gap == 0 then
+				invisibleWall(center, thick + side * fullLength + Vector3.new(0, wallHeight, 0))
+			else
+				local pieceLength = fullLength / 2 - gap
+				for _, sign in { -1, 1 } do
+					invisibleWall(
+						center + side * sign * (gap + pieceLength / 2),
+						thick + side * pieceLength + Vector3.new(0, wallHeight, 0)
+					)
+				end
+			end
 		end
-		cliff(mouth + direction * 110, GAP * 2 + 40, 90)
-		invisibleWall(
-			mouth + direction * 66,
-			Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 4
-				+ Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * (GAP * 2 + 10)
-				+ Vector3.new(0, wallHeight, 0)
-		)
-		-- Grande arche en blocs à l'entrée du passage.
-		for _, sign in { -1, 1 } do
-			block(
-				CFrame.new(mouth + side * sign * (GAP - 3) + Vector3.new(0, 14, 0)),
-				Vector3.new(6, 28, 6),
-				gate.target.portalColor,
-				parent
-			)
-		end
-		block(
-			CFrame.new(mouth + Vector3.new(0, 30, 0)),
-			Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * (GAP * 2 + 2)
-				+ Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 7
-				+ Vector3.new(0, 5, 0),
-			gate.target.portalColor,
-			parent
-		)
 	end
 
 	-- Nuages en blocs dans le ciel.
@@ -739,7 +753,10 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 end
 
 local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
-	local radius = if world.id == "principal" then 50 else 32
+	if world.index ~= 0 then
+		return
+	end
+	local radius = 50
 	-- Place octogonale en dalles (deux carrés tournés de 45°), avec un bord plus foncé.
 	for _, angle in { 0, 45 } do
 		local rotation = CFrame.Angles(0, math.rad(angle), 0)
@@ -794,7 +811,7 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 		Lifetime = NumberRange.new(0.7, 1),
 	})
 
-	if world.id == "principal" then
+	do
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = "SpawnCentre"
 		spawn.Anchored = true
@@ -809,35 +826,35 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 end
 
 local function buildDecor(world: GameData.WorldInfo, parent: Instance)
-	local safe = if world.id == "principal" then 190 else 45 -- espace libre autour de la place
-	for _, zone in world.zones do
-		local list = DECOR[zone.id]
-		if list then
-			for _, entry in list do
-				for _ = 1, entry.count do
-					local position = WorldSystem.randomPoint(
-						world,
-						math.max(zone.minDistance, safe),
-						zone.maxDistance - 20
-					)
-					entry.builder(position, parent)
-				end
+	local list = DECOR[world.id]
+	if list then
+		for _, entry in list do
+			for _ = 1, entry.count do
+				entry.builder(WorldSystem.randomOffRoad(world, 15), parent)
 			end
 		end
 	end
 end
 
--- Chemins de terre : de la place vers les 4 côtés du monde, et un anneau autour des bases.
+-- La route : une grande allée pavée qui traverse tous les mondes, plus un anneau autour
+-- de la place de la ville. Couleur selon le monde.
 local PATH_COLORS: { [string]: Color3 } = {
-	prairie = Color3.fromRGB(240, 225, 190),
+	ville = Color3.fromRGB(240, 225, 190),
 	foret = Color3.fromRGB(225, 200, 160),
+	plage = Color3.fromRGB(255, 245, 215),
 	desert = Color3.fromRGB(230, 195, 135),
+	canyon = Color3.fromRGB(240, 190, 150),
 	neige = Color3.fromRGB(200, 215, 235),
-	clairiere = Color3.fromRGB(220, 170, 200),
-	grotte = Color3.fromRGB(130, 100, 170),
+	glacier = Color3.fromRGB(230, 245, 255),
+	marais = Color3.fromRGB(160, 140, 100),
+	champignons = Color3.fromRGB(220, 170, 200),
+	cristaux = Color3.fromRGB(130, 100, 170),
+	bonbons = Color3.fromRGB(255, 240, 250),
+	ruines = Color3.fromRGB(200, 195, 175),
 	cendres = Color3.fromRGB(60, 50, 50),
 	volcan = Color3.fromRGB(45, 35, 35),
-	nuages = Color3.fromRGB(255, 225, 150),
+	etoiles = Color3.fromRGB(230, 220, 255),
+	vip = Color3.fromRGB(255, 225, 150),
 }
 
 local function pathSegment(
@@ -875,27 +892,36 @@ local function buildPaths(world: GameData.WorldInfo, parent: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Chemins"
 	folder.Parent = parent
-	local start = if world.id == "principal" then 50 else 32
 	local step = 50
-	for _, direction in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
-		local distance = start
-		while distance < world.half - 30 do
-			local nextDistance = math.min(distance + step, world.half - 30)
-			-- Léger zigzag pour un chemin plus naturel.
-			local wobbleA = math.sin(distance * 0.05) * 4
-			local wobbleB = math.sin(nextDistance * 0.05) * 4
-			local side = Vector3.new(direction.Z, 0, -direction.X)
+	-- Allée le long de Z, d'un bord à l'autre (dans la ville : de la place vers les 2 bords).
+	local runs = if world.index == 0
+		then {
+			{ from = 50, to = world.half, dir = Vector3.zAxis },
+			{ from = 50, to = world.half, dir = -Vector3.zAxis },
+		}
+		else { { from = -world.half, to = world.half, dir = Vector3.zAxis } }
+	for _, run in runs do
+		local distance = run.from
+		while distance < run.to do
+			local nextDistance = math.min(distance + step, run.to)
+			-- Léger zigzag pour un chemin plus naturel (droit aux bords pour bien se raccorder).
+			local wobbleA = if math.abs(distance) < world.half - 1
+				then math.sin(distance * 0.05) * 4
+				else 0
+			local wobbleB = if math.abs(nextDistance) < world.half - 1
+				then math.sin(nextDistance * 0.05) * 4
+				else 0
 			pathSegment(
 				world,
-				world.origin + direction * distance + side * wobbleA,
-				world.origin + direction * nextDistance + side * wobbleB,
+				world.origin + run.dir * distance + Vector3.xAxis * wobbleA,
+				world.origin + run.dir * nextDistance + Vector3.xAxis * wobbleB,
 				12,
 				folder
 			)
 			distance = nextDistance
 		end
 	end
-	if world.id == "principal" then
+	if world.index == 0 then
 		local segments = 40
 		local radius = 92
 		for i = 0, segments - 1 do

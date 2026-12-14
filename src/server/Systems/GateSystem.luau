@@ -1,0 +1,272 @@
+--!strict
+-- Les barrières entre les mondes de la route (et devant la zone VIP).
+-- Chaque monde (sauf le premier) est fermé par une barrière lumineuse : on la débloque
+-- une fois pour toutes avec des pièces (touche E devant). Il faut avoir ouvert la barrière
+-- d'avant pour pouvoir ouvrir la suivante.
+-- La zone VIP demande le Game Pass "Monde VIP" (voir shared/Monetization.luau).
+--
+-- Une barrière ouverte devient traversable chez le joueur (c'est le client qui l'ouvre,
+-- voir UIController). Le serveur vérifie quand même : un joueur dans un monde qu'il n'a pas
+-- débloqué est renvoyé devant la barrière.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameData = require(Shared:WaitForChild("GameData"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Format = require(Shared:WaitForChild("Format"))
+local Monetization = require(Shared:WaitForChild("Monetization"))
+
+local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+
+local VIP_PASS = Monetization.getPass("vipWorld")
+local VIP_PASS_ID = if VIP_PASS then VIP_PASS.id else 0
+local CHECK_INTERVAL = 1 -- secondes entre deux vérifications des positions
+
+local GateSystem = {}
+
+------------------------------------------------------------------------
+-- Accès aux mondes
+------------------------------------------------------------------------
+
+function GateSystem.canEnter(player: Player, world: GameData.WorldInfo): boolean
+	if world.vip then
+		return PassSystem.owns(player, "vipWorld")
+	end
+	if world.unlockPrice <= 0 then
+		return true
+	end
+	local data = DataSystem.get(player)
+	return data ~= nil and data.worlds[world.id] == true
+end
+
+-- Devant la barrière d'un monde, côté du monde précédent (là où on renvoie les tricheurs).
+local function gateFront(world: GameData.WorldInfo): CFrame
+	local previous = GameData.getPrevious(world)
+	local toPrevious = if previous then (previous.origin - world.origin).Unit else -Vector3.zAxis
+	local position = world.origin + toPrevious * (world.half + 12) + Vector3.new(0, 4, 0)
+	return CFrame.lookAt(position, world.origin + Vector3.new(0, 4, 0))
+end
+
+------------------------------------------------------------------------
+-- Construction d'une barrière
+------------------------------------------------------------------------
+
+local function part(props: { [string]: any }, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Material = Enum.Material.Plastic
+	p.TopSurface = Enum.SurfaceType.Studs
+	p.BottomSurface = Enum.SurfaceType.Inlet
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	p.Parent = parent
+	return p
+end
+
+local function tryUnlock(player: Player, world: GameData.WorldInfo)
+	if GateSystem.canEnter(player, world) then
+		Remotes.Notify:FireClient(player, "Déjà ouvert : tu peux passer !")
+		return
+	end
+	if world.vip then
+		if VIP_PASS_ID == 0 then
+			Remotes.Notify:FireClient(player, "Le pass VIP n'est pas encore en vente.")
+		else
+			MarketplaceService:PromptGamePassPurchase(player, VIP_PASS_ID)
+		end
+		return
+	end
+	local previous = GameData.getPrevious(world)
+	if previous and not GateSystem.canEnter(player, previous) then
+		Remotes.Notify:FireClient(player, `Ouvre d'abord {previous.name} !`)
+		return
+	end
+	local data = DataSystem.get(player)
+	if not data then
+		return
+	end
+	if data.coins < world.unlockPrice then
+		Remotes.Notify:FireClient(player, `Il te faut {Format.number(world.unlockPrice)} pièces.`)
+		return
+	end
+	data.coins -= world.unlockPrice
+	data.worlds[world.id] = true
+	DataSystem.replicate(player)
+	Remotes.Notify:FireClient(player, `{world.name} est ouvert ! Va chercher ses coffres.`)
+end
+
+local function buildGate(world: GameData.WorldInfo, parent: Instance)
+	local previous = GameData.getPrevious(world)
+	if not previous then
+		return
+	end
+	local toPrevious = (previous.origin - world.origin).Unit
+	local width = math.min(world.half, previous.half) * 2
+	local center = world.origin + toPrevious * world.half
+	local base = CFrame.lookAt(center, center - toPrevious) -- regarde vers l'intérieur du monde
+	local color = world.portalColor
+
+	local model = Instance.new("Model")
+	model.Name = `Barriere_{world.id}`
+	model:SetAttribute("World", world.id)
+
+	-- Le mur lumineux (bloquant tant que le monde n'est pas ouvert pour ce joueur).
+	local wall = part({
+		Name = "Mur",
+		Size = Vector3.new(width, 40, 2),
+		CFrame = base * CFrame.new(0, 20, 0),
+		Color = color,
+		Material = Enum.Material.ForceField,
+		Transparency = 0.1,
+		CastShadow = false,
+	}, model)
+
+	-- Arche en blocs au-dessus de la route.
+	local white = Color3.new(1, 1, 1)
+	for _, x in { -14, 14 } do
+		part({
+			Name = "Pilier",
+			Size = Vector3.new(5, 24, 5),
+			CFrame = base * CFrame.new(x, 12, 0),
+			Color = white,
+		}, model)
+		local orb = part({
+			Name = "Boule",
+			Size = Vector3.new(4, 4, 4),
+			CFrame = base * CFrame.new(x, 26.5, 0),
+			Color = color,
+			Material = Enum.Material.Neon,
+		}, model)
+		Build.float(orb, 0.5)
+	end
+	part({
+		Name = "Arche",
+		Size = Vector3.new(34, 4, 6),
+		CFrame = base * CFrame.new(0, 22, 0),
+		Color = color,
+	}, model)
+
+	-- Panneau : nom du monde et prix (le client affiche "Ouvert" si c'est débloqué).
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Panneau"
+	billboard.Size = UDim2.fromOffset(260, 80)
+	billboard.StudsOffset = Vector3.new(0, 12, 0)
+	billboard.MaxDistance = 140
+	billboard.Adornee = wall
+	billboard.Parent = wall
+	local title = Instance.new("TextLabel")
+	title.Name = "Titre"
+	title.Size = UDim2.fromScale(1, 0.55)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.TextColor3 = white
+	title.TextStrokeTransparency = 0.2
+	title.Text = if world.index > 0 then `Monde {world.index} : {world.name}` else world.name
+	title.Parent = billboard
+	local status = Instance.new("TextLabel")
+	status.Name = "Etat"
+	status.Position = UDim2.fromScale(0, 0.55)
+	status.Size = UDim2.fromScale(1, 0.45)
+	status.BackgroundTransparency = 1
+	status.Font = Enum.Font.FredokaOne
+	status.TextScaled = true
+	status.TextColor3 = color
+	status.TextStrokeTransparency = 0.2
+	status.Text = if world.vip then "⭐ VIP" else `🔒 {Format.number(world.unlockPrice)} pièces`
+	status.Parent = billboard
+
+	-- Touche E : débloquer (pièces) ou acheter le pass VIP. Une invite de chaque côté du mur
+	-- n'est pas utile : on ne peut pas être de l'autre côté sans l'avoir ouvert.
+	local anchor = part({
+		Name = "Invite",
+		Size = Vector3.new(2, 2, 2),
+		CFrame = base * CFrame.new(0, 3, -3),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+	}, model)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Debloquer"
+	prompt.ActionText = if world.vip
+		then "Obtenir le pass VIP"
+		else `Débloquer ({Format.number(world.unlockPrice)})`
+	prompt.ObjectText = world.name
+	prompt.HoldDuration = if world.vip then 0 else 0.6
+	prompt.MaxActivationDistance = 16
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	prompt.Triggered:Connect(function(player)
+		tryUnlock(player, world)
+	end)
+
+	model.PrimaryPart = wall
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	model.Parent = parent
+end
+
+------------------------------------------------------------------------
+-- Vérification des positions (anti-triche)
+------------------------------------------------------------------------
+
+local function checkPlayers()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if character and root and DataSystem.get(player) then
+			local world = GameData.getZoneAt(root.Position)
+			if world and not GateSystem.canEnter(player, world) then
+				-- On recule jusqu'au premier monde ouvert.
+				local target: GameData.WorldInfo = world
+				while not GateSystem.canEnter(player, target) do
+					local previous = GameData.getPrevious(target)
+					if not previous then
+						break
+					end
+					if GateSystem.canEnter(player, previous) then
+						break
+					end
+					target = previous
+				end
+				character:PivotTo(gateFront(target))
+				Remotes.Notify:FireClient(
+					player,
+					`{target.name} est fermé : débloque la barrière !`
+				)
+			end
+		end
+	end
+end
+
+function GateSystem.start()
+	local folder = Instance.new("Folder")
+	folder.Name = "Barrieres"
+	for _, world in GameData.Worlds do
+		if world.vip or world.unlockPrice > 0 then
+			buildGate(world, folder)
+		end
+	end
+	folder.Parent = Workspace
+
+	PassSystem.onGranted(function(player, key)
+		if key == "vipWorld" then
+			Remotes.Notify:FireClient(player, "Merci ! Le Jardin céleste VIP est ouvert ⭐")
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(CHECK_INTERVAL)
+			checkPlayers()
+		end
+	end)
+end
+
+return GateSystem

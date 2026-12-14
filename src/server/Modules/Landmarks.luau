@@ -651,164 +651,167 @@ local function goldenFountain(position: Vector3, parent: Instance)
 	})
 end
 
--- Place des autres mondes : 2 bâtiments à thème sur les côtés et des lampadaires.
-local HUB_STYLES: { [string]: { wall: Color3, roof: Color3, lamp: Color3 } } = {
-	champignons = { wall = rgb(255, 240, 225), roof = rgb(240, 70, 120), lamp = rgb(150, 255, 220) },
-	lave = { wall = rgb(90, 75, 75), roof = rgb(255, 110, 40), lamp = rgb(255, 150, 60) },
-	vip = { wall = rgb(255, 250, 235), roof = rgb(255, 200, 60), lamp = rgb(255, 235, 150) },
-}
+------------------------------------------------------------------------
+-- Placement dans chaque monde (positions relatives au centre du monde)
+------------------------------------------------------------------------
+-- Les mondes font 300 x 300 et la route passe au milieu (x = 0) : les monuments sont
+-- placés sur les côtés (x autour de -90 ou +90).
 
-local function hub(origin: Vector3, worldId: string, parent: Instance)
-	local style = HUB_STYLES[worldId]
-	if not style then
-		return
+local function city(origin: Vector3, folder: Instance)
+	for i = 0, 3 do
+		local angle = math.rad(45 + 90 * i)
+		lamp(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 48, folder)
 	end
 	for _, building in
 		{
-			{ angle = 90, title = "BOUTIQUE", panel = "shop" },
-			{ angle = 270, title = "MES PETS", panel = "pets" },
+			{
+				angle = 67.5,
+				title = "BOUTIQUE",
+				panel = "shop",
+				wall = rgb(255, 225, 150),
+				roof = rgb(80, 200, 110),
+			},
+			{
+				angle = 247.5,
+				title = "BONUS",
+				panel = "upgrades",
+				wall = rgb(190, 220, 255),
+				roof = rgb(255, 150, 50),
+			},
+			{
+				angle = 292.5,
+				title = "MES PETS",
+				panel = "pets",
+				wall = rgb(255, 210, 230),
+				roof = rgb(255, 110, 170),
+			},
 		}
 	do
 		local angle = math.rad(building.angle)
-		local position = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 52
+		local position = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 72
 		shopBuilding(
 			position,
 			origin,
 			building.title,
 			building.panel,
-			style.wall,
-			style.roof,
-			parent
+			building.wall,
+			building.roof,
+			folder
 		)
 	end
-	for i = 0, 3 do
-		local angle = math.rad(45 + 90 * i)
-		local position = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 36
-		part({
-			Size = Vector3.new(1, 8, 1),
-			Position = position + Vector3.new(0, 4, 0),
-			Color = rgb(70, 70, 90),
-		}, parent)
-		local bulb = part({
-			Size = Vector3.new(2, 2, 2),
-			Position = position + Vector3.new(0, 8.8, 0),
-			Color = style.lamp,
-			Material = Enum.Material.Neon,
-		}, parent)
-		Build.light(bulb, style.lamp, 22, 1.2)
-	end
+	balloon(origin + Vector3.new(160, 70, -140), Color3.fromRGB(255, 110, 110), folder)
+	balloon(origin + Vector3.new(-150, 85, 120), Color3.fromRGB(110, 180, 255), folder)
+	balloon(origin + Vector3.new(60, 95, 170), Color3.fromRGB(255, 210, 80), folder)
 end
 
-------------------------------------------------------------------------
--- Placement dans chaque monde (positions relatives au centre du monde)
-------------------------------------------------------------------------
+local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
+	ville = city,
+	prairie = function(o, f)
+		windmill(o + Vector3.new(95, 0, 40), f)
+		windmill(o + Vector3.new(-100, 0, -60), f)
+		balloon(o + Vector3.new(-60, 80, 80), Color3.fromRGB(255, 150, 80), f)
+	end,
+	foret = function(o, f)
+		ancientTree(o + Vector3.new(-90, 0, 30), f)
+		pond(o + Vector3.new(90, 0, -60), 26, f)
+	end,
+	plage = function(o, f)
+		oasis(o + Vector3.new(90, 0, 0), f)
+		pond(o + Vector3.new(-90, 0, 40), 40, f)
+	end,
+	desert = function(o, f)
+		pyramid(o + Vector3.new(-90, 0, -40), f)
+		oasis(o + Vector3.new(90, 0, 70), f)
+	end,
+	canyon = function(o, f)
+		cone(o + Vector3.new(90, 0, -60), 40, 50, rgb(200, 100, 65), 4, f)
+		cone(o + Vector3.new(-95, 0, 50), 55, 60, rgb(185, 90, 60), 5, f)
+		pyramid(o + Vector3.new(-90, 0, -90), f)
+	end,
+	neige = function(o, f)
+		igloo(o + Vector3.new(80, 0, 40), f)
+		igloo(o + Vector3.new(-80, 0, -50), f)
+	end,
+	glacier = function(o, f)
+		iceCastle(o + Vector3.new(-90, 0, 20), f)
+		igloo(o + Vector3.new(85, 0, -70), f)
+	end,
+	marais = function(o, f)
+		pond(o + Vector3.new(80, 0, 50), 40, f)
+		pond(o + Vector3.new(-80, 0, -60), 34, f)
+		ancientTree(o + Vector3.new(-90, 0, 70), f)
+	end,
+	champignons = function(o, f)
+		giantMushroom(o + Vector3.new(90, 0, -50), f)
+		giantMushroom(o + Vector3.new(-90, 0, 60), f)
+	end,
+	cristaux = function(o, f)
+		crystalArch(o + Vector3.new(-80, 0, -30), f)
+		crystalArch(o + Vector3.new(80, 0, 60), f)
+	end,
+	bonbons = function(o, f)
+		for i = 1, 8 do
+			local side = if i % 2 == 0 then 1 else -1
+			sporeOrb(
+				o
+					+ Vector3.new(
+						side * random:NextNumber(40, 120),
+						random:NextNumber(12, 35),
+						random:NextNumber(-130, 130)
+					),
+				f
+			)
+		end
+		balloon(o + Vector3.new(80, 70, 0), Color3.fromRGB(255, 120, 200), f)
+		balloon(o + Vector3.new(-80, 80, -60), Color3.fromRGB(130, 230, 255), f)
+	end,
+	ruines = function(o, f)
+		pyramid(o + Vector3.new(95, 0, 40), f)
+		for i = 0, 3 do
+			brazier(o + Vector3.new(if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
+		end
+	end,
+	cendres = function(o, f)
+		for _ = 1, 12 do
+			local side = if random:NextNumber() < 0.5 then 1 else -1
+			obsidianSpike(
+				o + Vector3.new(side * random:NextNumber(30, 130), 0, random:NextNumber(-130, 130)),
+				f
+			)
+		end
+	end,
+	volcan = function(o, f)
+		volcano(o + Vector3.new(110, 0, 0), f)
+		for i = 0, 3 do
+			brazier(o + Vector3.new(if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
+		end
+	end,
+	etoiles = function(o, f)
+		for i = 1, 4 do
+			local side = if i % 2 == 0 then 1 else -1
+			floatingIsland(o + Vector3.new(side * 90, 40 + i * 8, -110 + i * 50), f)
+		end
+		rainbow(o + Vector3.new(-90, 0, 0), f)
+	end,
+	vip = function(o, f)
+		rainbow(o + Vector3.new(-90, 0, 0), f)
+		goldenFountain(o + Vector3.new(80, 0, 50), f)
+		for i = 1, 3 do
+			floatingIsland(
+				o + Vector3.new(if i % 2 == 0 then 90 else -90, 45 + i * 6, -100 + i * 50),
+				f
+			)
+		end
+	end,
+}
 
 function Landmarks.build(worldId: string, origin: Vector3, parent: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Monuments"
 	folder.Parent = parent
-
-	if worldId == "principal" then
-		for i = 0, 3 do
-			local angle = math.rad(90 * i)
-			lamp(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 48, folder)
-		end
-		for _, building in
-			{
-				{
-					angle = 67.5,
-					title = "BOUTIQUE",
-					panel = "shop",
-					wall = rgb(255, 225, 150),
-					roof = rgb(80, 200, 110),
-				},
-				{
-					angle = 202.5,
-					title = "BONUS",
-					panel = "upgrades",
-					wall = rgb(190, 220, 255),
-					roof = rgb(255, 150, 50),
-				},
-				{
-					angle = 322.5,
-					title = "MES PETS",
-					panel = "pets",
-					wall = rgb(255, 210, 230),
-					roof = rgb(255, 110, 170),
-				},
-			}
-		do
-			local angle = math.rad(building.angle)
-			local position = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 72
-			shopBuilding(
-				position,
-				origin,
-				building.title,
-				building.panel,
-				building.wall,
-				building.roof,
-				folder
-			)
-		end
-		windmill(origin + Vector3.new(240, 0, 240), folder)
-		windmill(origin + Vector3.new(-240, 0, 220), folder)
-		balloon(origin + Vector3.new(160, 70, -200), Color3.fromRGB(255, 110, 110), folder)
-		balloon(origin + Vector3.new(-200, 85, -120), Color3.fromRGB(110, 180, 255), folder)
-		balloon(origin + Vector3.new(60, 95, 260), Color3.fromRGB(255, 210, 80), folder)
-		pond(origin + Vector3.new(-450, 0, 150), 40, folder)
-		pond(origin + Vector3.new(380, 0, 460), 28, folder)
-		ancientTree(origin + Vector3.new(450, 0, -450), folder)
-		pyramid(origin + Vector3.new(-750, 0, -750), folder)
-		pyramid(origin + Vector3.new(-820, 0, 640), folder)
-		oasis(origin + Vector3.new(760, 0, 60), folder)
-		iceCastle(origin + Vector3.new(1050, 0, 1050), folder)
-		igloo(origin + Vector3.new(-1000, 0, 300), folder)
-		igloo(origin + Vector3.new(300, 0, -1050), folder)
-	elseif worldId == "champignons" then
-		hub(origin, worldId, folder)
-		giantMushroom(origin + Vector3.new(200, 0, -200), folder)
-		giantMushroom(origin + Vector3.new(-180, 0, 220), folder)
-		crystalArch(origin + Vector3.new(-450, 0, 0), folder)
-		crystalArch(origin + Vector3.new(420, 0, 380), folder)
-		for _ = 1, 14 do
-			local angle = random:NextNumber(0, math.pi * 2)
-			local radius = random:NextNumber(60, 520)
-			sporeOrb(
-				origin
-					+ Vector3.new(
-						math.cos(angle) * radius,
-						random:NextNumber(12, 35),
-						math.sin(angle) * radius
-					),
-				folder
-			)
-		end
-	elseif worldId == "lave" then
-		hub(origin, worldId, folder)
-		volcano(origin + Vector3.new(0, 0, -440), folder)
-		for _ = 1, 30 do
-			local angle = random:NextNumber(0, math.pi * 2)
-			local radius = random:NextNumber(60, 540)
-			obsidianSpike(
-				origin + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius),
-				folder
-			)
-		end
-		for i = 0, 3 do
-			local angle = math.rad(45 + 90 * i)
-			brazier(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 30, folder)
-		end
-	elseif worldId == "vip" then
-		hub(origin, worldId, folder)
-		rainbow(origin + Vector3.new(0, 0, -200), folder)
-		goldenFountain(origin + Vector3.new(150, 0, 150), folder)
-		for i = 1, 6 do
-			local angle = i / 6 * math.pi * 2
-			floatingIsland(
-				origin + Vector3.new(math.cos(angle) * 230, 45 + i * 6, math.sin(angle) * 230),
-				folder
-			)
-		end
+	local builder = BUILDERS[worldId]
+	if builder then
+		builder(origin, folder)
 	end
 end
 

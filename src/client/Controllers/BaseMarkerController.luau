@@ -1,6 +1,7 @@
 --!strict
 -- Affiche "TA BASE" au-dessus de la base du joueur, visible de très loin
 -- (même à travers les arbres), pour retrouver son chemin avec un coffre.
+-- Cache aussi les invites qui ne servent pas : "Voler" sur sa base, "Déposer" chez les autres.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -11,11 +12,30 @@ local BaseMarkerController = {}
 
 local marker: BillboardGui? = nil
 
+-- Sur sa propre base : on dépose ses coffres. Sur celle des autres : on peut seulement voler.
+local function refreshPrompts(bases: Instance)
+	for _, base in bases:GetChildren() do
+		if base:IsA("Model") then
+			local mine = base:GetAttribute("OwnerUserId") == player.UserId
+			for _, prompt in base:GetDescendants() do
+				if prompt:IsA("ProximityPrompt") then
+					if prompt.Name == "Voler" and mine then
+						prompt.Enabled = false
+					elseif prompt.Name == "Etabli" then
+						prompt.Enabled = mine
+					end
+				end
+			end
+		end
+	end
+end
+
 local function refresh()
 	local bases = Workspace:FindFirstChild("Bases")
 	if not bases then
 		return
 	end
+	refreshPrompts(bases)
 	for _, base in bases:GetChildren() do
 		if base:IsA("Model") and base:GetAttribute("OwnerUserId") == player.UserId then
 			local floor = base.PrimaryPart
@@ -55,7 +75,7 @@ function BaseMarkerController.start()
 	-- La base est attribuée par le serveur juste après l'arrivée : on vérifie régulièrement.
 	while true do
 		refresh()
-		task.wait(2)
+		task.wait(0.3)
 	end
 end
 
