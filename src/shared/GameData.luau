@@ -218,7 +218,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(150, 210, 255),
 		chestName = "Frost Chest",
 		chestColor = rgb(170, 220, 255),
-		specials = { special("masquegivre", "Frost Mask", rgb(120, 210, 255), "Secret", "mask") },
+		specials = { special("masquegivre", "Frost Mask", rgb(40, 130, 255), "Secret", "mask") },
 		pets = {
 			p("flocon", "Flake", rgb(210, 240, 255)),
 			p("pingou", "Penguo", rgb(70, 90, 140)),

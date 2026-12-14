@@ -240,12 +240,165 @@ local function buildBase(index: number, folder: Folder): Base
 			)
 		end
 	end
+	local chimney = part({
+		Name = "Cheminee",
+		Size = Vector3.new(3, 6, 3),
+		CFrame = center * CFrame.new(8, 1 + wallHeight + 6, houseBack - 5),
+		Color = Color3.fromRGB(200, 110, 90),
+	})
+	chimney.Parent = model
 	wallPart(
 		"Cheminee",
-		Vector3.new(3, 6, 3),
-		CFrame.new(8, 1 + wallHeight + 6, houseBack - 5),
-		Color3.fromRGB(200, 110, 90)
+		Vector3.new(3.8, 0.8, 3.8),
+		CFrame.new(8, 1 + wallHeight + 9.2, houseBack - 5),
+		trim
 	)
+	-- Petite fumée qui sort de la cheminée.
+	Build.particles(chimney, Color3.fromRGB(235, 235, 245), {
+		LightEmission = 0,
+		Rate = 3,
+		Lifetime = NumberRange.new(2, 3),
+		Speed = NumberRange.new(2, 3),
+		SpreadAngle = Vector2.new(10, 10),
+		EmissionDirection = Enum.NormalId.Top,
+		Size = NumberSequence.new(1, 2.5),
+		Transparency = NumberSequence.new(0.3, 1),
+	})
+
+	-- Détails cartoon de la maison.
+	local function deco(name: string, props: { [string]: any }, offset: CFrame): Part
+		props.Name = name
+		props.CFrame = center * offset
+		local p = Build.gloss(part(props))
+		p.Parent = model
+		return p
+	end
+	local function knob(diameter: number, color: Color3, offset: Vector3, neon: boolean?): Part
+		local p = deco("Deco", {
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * diameter,
+			Color = color,
+			CanCollide = false,
+			CastShadow = diameter >= 3,
+			Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+		}, CFrame.new(offset))
+		if neon then
+			p.Material = Enum.Material.Neon
+		end
+		return p
+	end
+	-- Coins blancs arrondis.
+	for _, x in { -houseHalfWidth, houseHalfWidth } do
+		for _, z in { houseFront, houseBack } do
+			deco(
+				"Coin",
+				{ Size = Vector3.new(1.8, wallHeight, 1.8), Color = trim },
+				CFrame.new(x, 1 + wallHeight / 2, z)
+			)
+			knob(2.2, accent, Vector3.new(x, 1 + wallHeight + 0.4, z))
+		end
+	end
+	-- Rangée de boules blanches et colorées sous le bord du toit, et faîtage.
+	local count = 0
+	for z = houseFront - 1.5, houseBack + 1.5, 2.3 do
+		for _, side in { -1, 1 } do
+			knob(1.4, if count % 2 == 0 then trim else accent, Vector3.new(side * 16, 11.3, z))
+		end
+		count += 1
+	end
+	deco("Faitage", {
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(depth + 4.5, 1.8, 1.8),
+		Color = trim,
+		CanCollide = false,
+	}, CFrame.new(0, 1 + wallHeight + roofRise + 0.4, midZ) * CFrame.Angles(0, math.rad(90), 0))
+	-- Arc de petites ampoules au-dessus de la porte.
+	for k = 0, 8 do
+		local a = math.rad(k * 22.5)
+		knob(
+			0.8,
+			if k % 2 == 0 then Color3.fromRGB(255, 240, 150) else Color3.fromRGB(255, 255, 255),
+			Vector3.new(math.cos(a) * 5.6, 9.6 + math.sin(a) * 2.6, houseFront - 0.9),
+			true
+		)
+	end
+	-- Tapis d'entrée et deux pots de fleurs.
+	deco(
+		"Tapis",
+		{ Size = Vector3.new(8, 0.2, 3), Color = accent, CanCollide = false },
+		CFrame.new(0, 1.15, houseFront - 2.2)
+	)
+	for _, side in { -1, 1 } do
+		deco("Pot", {
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2, 2.4, 2.4),
+			Color = Color3.fromRGB(215, 120, 80),
+		}, CFrame.new(side * 7.5, 2, houseFront - 2) * CFrame.Angles(0, 0, math.rad(90)))
+		knob(3, Color3.fromRGB(90, 200, 90), Vector3.new(side * 7.5, 3.8, houseFront - 2))
+		knob(
+			0.8,
+			BASE_COLORS[(index + 2) % #BASE_COLORS + 1],
+			Vector3.new(side * 7.2, 5, houseFront - 3)
+		)
+		-- Jardinière sous chaque fenêtre de côté.
+		deco(
+			"Jardiniere",
+			{ Size = Vector3.new(1.4, 1.2, 6.5), Color = accent },
+			CFrame.new(side * (houseHalfWidth + 0.9), 4, midZ)
+		)
+		for k = -1, 1 do
+			knob(
+				1.2,
+				BASE_COLORS[(index + k + 4) % #BASE_COLORS + 1],
+				Vector3.new(side * (houseHalfWidth + 0.9), 4.9, midZ + k * 2)
+			)
+		end
+	end
+	-- Grosses boules aux coins du terrain.
+	for _, x in { -BASE_SIZE / 2 + 0.5, BASE_SIZE / 2 - 0.5 } do
+		for _, z in { -BASE_SIZE / 2 + 0.5, BASE_SIZE / 2 - 0.5 } do
+			knob(2.6, accent, Vector3.new(x, 1.6, z))
+		end
+	end
+	-- Chemin de pierres rondes jusqu'à la porte.
+	for z = -18, -5, 3.3 do
+		deco("Pierre", {
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.3, 3, 3),
+			Color = Color3.fromRGB(250, 240, 215),
+			CanCollide = false,
+		}, CFrame.new(0, 1.1, z) * CFrame.Angles(0, 0, math.rad(90)))
+	end
+	-- Lanternes à l'entrée du terrain.
+	for _, side in { -1, 1 } do
+		deco("Lanterne", {
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(5, 0.6, 0.6),
+			Color = Color3.fromRGB(60, 50, 70),
+		}, CFrame.new(side * 4, 3.5, -19) * CFrame.Angles(0, 0, math.rad(90)))
+		knob(1.6, Color3.fromRGB(255, 230, 150), Vector3.new(side * 4, 6.4, -19), true)
+	end
+	-- Boîte aux lettres.
+	deco(
+		"BoiteLettres",
+		{ Size = Vector3.new(0.4, 3, 0.4), Color = trim },
+		CFrame.new(10, 2.5, -18)
+	)
+	deco(
+		"BoiteLettres",
+		{ Size = Vector3.new(1.4, 1.4, 2.2), Color = accent },
+		CFrame.new(10, 4.6, -18)
+	)
+	deco(
+		"Drapeau",
+		{ Size = Vector3.new(0.2, 1.2, 0.5), Color = Color3.fromRGB(240, 60, 60) },
+		CFrame.new(10.8, 5.2, -17.5)
+	)
+	-- Buissons ronds dans le jardin.
+	for _, side in { -1, 1 } do
+		knob(3.4, Color3.fromRGB(80, 195, 95), Vector3.new(side * 12, 2.4, -6))
+		knob(2.4, Color3.fromRGB(110, 220, 110), Vector3.new(side * 13.5, 2, -4.5))
+	end
 	-- Lumière chaude à l'intérieur.
 	local lamp = part({
 		Name = "Lampe",
@@ -274,11 +427,19 @@ local function buildBase(index: number, folder: Folder): Base
 				Name = "Fleur",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.one * 1.4,
-				CFrame = center * CFrame.new(side * 16.5, 1.9, -16 + i * 3.5),
+				CFrame = center * CFrame.new(side * 16.5, 2.4, -16 + i * 3.5),
 				Color = BASE_COLORS[(index + i) % #BASE_COLORS + 1],
 				CanCollide = false,
 			})
 			flower.Parent = model
+			part({
+				Name = "Tige",
+				Size = Vector3.new(0.25, 1.2, 0.25),
+				CFrame = center * CFrame.new(side * 16.5, 1.6, -16 + i * 3.5),
+				Color = Color3.fromRGB(80, 170, 70),
+				CanCollide = false,
+			}).Parent =
+				model
 		end
 	end
 
@@ -329,6 +490,14 @@ local function buildBase(index: number, folder: Folder): Base
 		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model
+	part({
+		Name = "Cadre",
+		Size = Vector3.new(13, 5, 0.4),
+		CFrame = post.CFrame * CFrame.new(0, 0, 0.2),
+		Color = Color3.fromRGB(255, 205, 60),
+		Reflectance = 0.2,
+	}).Parent =
+		model
 	local sign = makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, 8, 0), 140)
 	sign.Text = "" -- base libre : pas de panneau
 

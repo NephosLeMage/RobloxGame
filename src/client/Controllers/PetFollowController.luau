@@ -13,8 +13,14 @@ local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 
 local PetFollowController = {}
 
-type PetPart = { part: BasePart, offset: CFrame }
-type PetVisual = { model: Model, root: BasePart, parts: { PetPart } }
+type PetPart = { part: BasePart, offset: CFrame, step: number? } -- step : patte qui bouge en marchant
+type PetVisual = {
+	model: Model,
+	root: BasePart,
+	parts: { PetPart },
+	yaw: number, -- direction où regarde le pet (lissée)
+	last: Vector3, -- position à l'image précédente (pour savoir s'il avance)
+}
 
 local visuals: { [Player]: { PetVisual } } = {}
 local folder: Folder
@@ -104,7 +110,8 @@ local function makePet(petId: string, outline: boolean): PetVisual
 		else
 			disc(s * 0.36, WHITE, x, s * 0.08, 0.02)
 			disc(s * 0.24, DARK, x, s * 0.05, 0.05)
-			disc(s * 0.08, WHITE, x - s * 0.04, s * 0.11, 0.08)
+			disc(s * 0.1, WHITE, x - s * 0.045, s * 0.12, 0.08)
+			disc(s * 0.05, WHITE, x + s * 0.05, -s * 0.01, 0.08)
 			-- Joues roses.
 			local cheek =
 				disc(s * 0.16, Color3.fromRGB(255, 130, 160), side * s * 0.33, -s * 0.12, 0.02)
@@ -516,6 +523,37 @@ local function makePet(petId: string, outline: boolean): PetVisual
 		end
 	end
 
+	-- Petit corps avec ventre clair, 4 pattes et une queue (sauf le fantôme qui flotte).
+	if style ~= "ghost" then
+		local bodyColor = info.color:Lerp(DARK, 0.12)
+		local metal = style == "tv" or style == "cyclops"
+		local footColor = if style == "chicken"
+			then Color3.fromRGB(255, 165, 30)
+			elseif metal then Color3.fromRGB(90, 95, 110)
+			else info.color:Lerp(DARK, 0.3)
+		add(
+			{ Size = Vector3.new(s * 0.78, s * 0.5, s * 0.7), Color = bodyColor },
+			CFrame.new(0, -s * 0.68, s * 0.05)
+		)
+		disc(s * 0.42, info.color:Lerp(WHITE, 0.45), 0, -s * 0.7, -s * 0.19)
+		for _, x in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				add({
+					Shape = Enum.PartType.Ball,
+					Size = Vector3.one * s * 0.3,
+					Color = footColor,
+				}, CFrame.new(x * s * 0.26, -s * 0.95, z * s * 0.2 + s * 0.05))
+				-- Les pattes en diagonale bougent ensemble, comme un vrai trot.
+				parts[#parts].step = if x == z then 0 else math.pi
+			end
+		end
+		add({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * s * 0.28,
+			Color = info.color:Lerp(WHITE, 0.3),
+		}, CFrame.new(0, -s * 0.55, s * 0.45))
+	end
+
 	-- Contour noir cartoon pour ses propres pets (les "Highlight" sont limités en nombre).
 	if outline then
 		local highlight = Instance.new("Highlight")
@@ -528,7 +566,7 @@ local function makePet(petId: string, outline: boolean): PetVisual
 
 	model.PrimaryPart = head
 	model.Parent = folder
-	return { model = model, root = head, parts = parts }
+	return { model = model, root = head, parts = parts, yaw = 0, last = Vector3.new(0, 1e6, 0) }
 end
 
 local function clearPets(player: Player)
@@ -563,32 +601,54 @@ local function watchPlayer(player: Player)
 	rebuildPets(player)
 end
 
-local function update()
+local function update(dt: number)
 	local t = os.clock()
+	local turn = 1 - math.exp(-dt * 10) -- vitesse à laquelle le pet se tourne
 	for player, list in visuals do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
+			local look = root.CFrame.LookVector
 			for index, visual in list do
 				-- Les pets se placent sur les côtés du joueur (gauche, droite, gauche...),
 				-- jamais entre la caméra et le personnage.
 				local side = if index % 2 == 1 then 1 else -1
 				local rank = math.ceil(index / 2)
-				local bob = math.sin(t * 3 + index) * 0.3
 				local target = root.CFrame
-					* CFrame.new(side * (2.5 + rank * 2), 0.5 + bob, 0.5 + rank * 0.8)
-				local current = visual.root.CFrame
+					* CFrame.new(side * (2.5 + rank * 2), 1, 0.5 + rank * 0.8)
+				local current = visual.last
 				-- Après un portail, le pet se téléporte aussi au lieu de traverser la carte.
-				local alpha = if (current.Position - target.Position).Magnitude > 100
-					then 1
-					else 0.15
-				local nextPosition = current.Position:Lerp(target.Position, alpha)
-				local look = root.CFrame.LookVector
-				local cframe =
-					-- Le visage regarde vers l'arrière (vers la caméra) pour qu'on le voie.
-					CFrame.lookAt(nextPosition, nextPosition - Vector3.new(look.X, 0, look.Z))
+				local alpha = if (current - target.Position).Magnitude > 100 then 1 else 0.15
+				local nextPosition = current:Lerp(target.Position, alpha)
+				local move = nextPosition - current
+				local flat = Vector3.new(move.X, 0, move.Z)
+				local speed = if dt > 0 then flat.Magnitude / dt else 0
+				local moving = speed > 2 and alpha < 1
+				visual.last = nextPosition
+
+				-- Il regarde là où il marche ; à l'arrêt, dans la même direction que le joueur.
+				local dir = if moving then flat.Unit else Vector3.new(look.X, 0, look.Z)
+				if dir.Magnitude > 0.01 then
+					-- Face avant du pet = -Z, donc angle de -dir.
+					local wanted = math.atan2(-dir.X, -dir.Z)
+					local diff = (wanted - visual.yaw + math.pi) % (2 * math.pi) - math.pi
+					visual.yaw += diff * turn
+				end
+				-- En marchant : petits bonds et pattes qui trottent. À l'arrêt : il flotte doucement.
+				local hop = if moving
+					then math.abs(math.sin(t * 12 + index)) * 0.5
+					else math.sin(t * 3 + index) * 0.15
+				local tilt = if moving then math.rad(-8) else 0
+				local cframe = CFrame.new(nextPosition + Vector3.new(0, hop, 0))
+					* CFrame.Angles(0, visual.yaw, 0)
+					* CFrame.Angles(tilt, 0, 0)
 				for _, entry in visual.parts do
-					entry.part.CFrame = cframe * entry.offset
+					local offset = entry.offset
+					if entry.step and moving then
+						offset = CFrame.new(0, math.max(0, math.sin(t * 14 + entry.step)) * 0.25, 0)
+							* offset
+					end
+					entry.part.CFrame = cframe * offset
 				end
 			end
 		end
