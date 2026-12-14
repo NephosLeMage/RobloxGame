@@ -604,9 +604,10 @@ local function makePanel(name: string, title: string): Frame
 		Name = name,
 		-- Le haut du panneau reste sous la fenêtre du chat (en haut à gauche),
 		-- et le bas au-dessus de la barre de la route.
+		-- Sur téléphone le chat est replié : on peut monter le panneau.
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 260),
-		Size = UDim2.new(0.55, 0, 1, -340),
+		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 150 else 285),
+		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -250 else -365),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
@@ -953,18 +954,16 @@ local function build()
 	-- Sur téléphone, le HUD est grossi : on raccourcit la barre pour qu'elle ne touche pas
 	-- la colonne de gauche (qui prend environ 340 unités de chaque côté).
 	local function fitRoadBar()
-		local cam = Workspace.CurrentCamera
-		if not cam or not UserInputService.TouchEnabled then
+		if not UserInputService.TouchEnabled then
 			return
 		end
-		local canvasWidth = cam.ViewportSize.X / uiScale.Scale
+		-- Taille réelle du HUD (sans les encoches des téléphones), pas celle de la caméra.
+		local canvasWidth = screen.AbsoluteSize.X / uiScale.Scale
 		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 680, 220, 600), 22)
 	end
 	fitRoadBar()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
-	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitRoadBar)
-	end
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoadBar)
 	local bubbles: { { frame: Frame, text: TextLabel, world: GameData.WorldInfo } } = {}
 	for _, world in GameData.Worlds do
 		if world.index > 0 then

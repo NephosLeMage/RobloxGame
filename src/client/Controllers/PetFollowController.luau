@@ -359,12 +359,12 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			local flames = Instance.new("ParticleEmitter")
 			flames.Color = ColorSequence.new(element:Lerp(WHITE, 0.3), element)
 			flames.Texture = "rbxasset://textures/particles/fire_main.dds"
-			flames.LightEmission = 1
-			flames.Rate = 18
+			flames.LightEmission = 0.3
+			flames.Rate = 30
 			flames.Lifetime = NumberRange.new(0.4, 0.8)
 			flames.Speed = NumberRange.new(1, 2)
 			flames.EmissionDirection = Enum.NormalId.Top
-			flames.Size = NumberSequence.new(0.9, 0.3)
+			flames.Size = NumberSequence.new(1.6, 0.4)
 			flames.Transparency = NumberSequence.new(0.2, 1)
 			flames.Parent = head
 		elseif kind == "heart" then
