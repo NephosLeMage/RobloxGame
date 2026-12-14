@@ -23,7 +23,7 @@ local function makePet(petId: string): PetVisual
 	local model = Instance.new("Model")
 	model.Name = info.name
 
-	local size = if GameData.Rarities[info.rarity].order >= 3 then 2.6 else 2
+	local size = if GameData.Rarities[info.rarity].order >= 3 then 1.9 else 1.5
 	local body = Instance.new("Part")
 	body.Shape = Enum.PartType.Ball
 	body.Size = Vector3.one * size
@@ -35,6 +35,7 @@ local function makePet(petId: string): PetVisual
 	body.CanCollide = false
 	body.CanQuery = false
 	body.CastShadow = false
+	body.CanTouch = false
 	body.Parent = model
 
 	for _, side in { -1, 1 } do
@@ -93,12 +94,14 @@ local function update()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
-			local count = #list
 			for index, visual in list do
-				-- Les pets se placent en arc de cercle derrière le joueur.
-				local spread = (index - (count + 1) / 2) * 3.2
-				local bob = math.sin(t * 3 + index) * 0.4
-				local target = root.CFrame * CFrame.new(spread, 1 + bob, 5 + math.abs(spread) * 0.3)
+				-- Les pets se placent sur les côtés du joueur (gauche, droite, gauche...),
+				-- jamais entre la caméra et le personnage.
+				local side = if index % 2 == 1 then 1 else -1
+				local rank = math.ceil(index / 2)
+				local bob = math.sin(t * 3 + index) * 0.3
+				local target = root.CFrame
+					* CFrame.new(side * (2.5 + rank * 2), 0.5 + bob, 0.5 + rank * 0.8)
 				local current = visual.root.CFrame
 				-- Après un portail, le pet se téléporte aussi au lieu de traverser la carte.
 				local alpha = if (current.Position - target.Position).Magnitude > 100

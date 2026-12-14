@@ -212,7 +212,13 @@ local function showReward(reward: Types.Reward)
 	local title, detail, color
 	if reward.pet then
 		local pet = GameData.Pets[reward.pet]
-		title = if reward.egg or reward.source then "L'œuf éclot !" else "Un objet rare !"
+		if reward.chest then
+			title = "Un objet rare !"
+		elseif reward.egg or string.find(string.lower(source), "œuf") then
+			title = "L'œuf éclot !"
+		else
+			title = "Cadeau !"
+		end
 		detail = `{pet.name} ({pet.rarity}) +{Format.number(pet.income)}/s`
 		color = GameData.Rarities[pet.rarity].color
 	else
@@ -661,9 +667,10 @@ local function build()
 
 	-- Boost x2 en cours (sous les pièces).
 	local boostLabel = label({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 126),
-		Size = UDim2.fromOffset(240, 28),
+		-- À droite des pièces, pour ne jamais être caché par une fenêtre.
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0.5, 172, 0, 32),
+		Size = UDim2.fromOffset(200, 30),
 		BackgroundTransparency = 0.2,
 		BackgroundColor3 = Color3.fromRGB(230, 170, 30),
 		Visible = false,

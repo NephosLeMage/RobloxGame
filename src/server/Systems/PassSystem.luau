@@ -57,8 +57,9 @@ local function checkPasses(player: Player)
 				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
 			end)
 			has = ok and result == true
-		elseif pass.key == "vipWorld" and RunService:IsStudio() then
-			-- Pas encore de vrai pass VIP : monde ouvert dans Studio pour tester.
+		elseif pass.key == "vipWorld" and Monetization.STUDIO_TEST and RunService:IsStudio() then
+			-- Pas encore de vrai pass VIP : monde ouvert DANS STUDIO SEULEMENT pour tester.
+			-- RunService:IsStudio() vaut toujours false sur les vrais serveurs Roblox.
 			has = true
 		end
 		if has then
