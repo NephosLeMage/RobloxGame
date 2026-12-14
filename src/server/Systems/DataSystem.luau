@@ -53,6 +53,7 @@ local function defaultData(): PlayerData
 		starterClaimed = false,
 		pendingChests = 0,
 		receipts = {},
+		grantedPasses = {},
 	}
 end
 
@@ -124,6 +125,13 @@ local function sanitize(raw: any): PlayerData
 		for _, receipt in raw.receipts do
 			if typeof(receipt) == "string" and #data.receipts < 50 then
 				table.insert(data.receipts, receipt)
+			end
+		end
+	end
+	if typeof(raw.grantedPasses) == "table" then
+		for _, key in raw.grantedPasses do
+			if typeof(key) == "string" and #data.grantedPasses < 20 then
+				table.insert(data.grantedPasses, key)
 			end
 		end
 	end

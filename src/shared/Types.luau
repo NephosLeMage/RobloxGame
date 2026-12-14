@@ -32,6 +32,7 @@ export type PlayerData = {
 	starterClaimed: boolean, -- starter pack déjà reçu
 	pendingChests: number, -- coffres légendaires achetés, en attente sur l'établi
 	receipts: { string }, -- derniers achats Robux traités (pour ne jamais donner 2 fois)
+	grantedPasses: { string }, -- Game Pass donnés par un admin (commande !pass)
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
