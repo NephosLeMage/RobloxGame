@@ -1,9 +1,62 @@
 --!strict
 -- Types partagés entre le serveur et le client.
--- Exemple : la forme des données d'un joueur, qu'on remplira plus tard.
 
+-- Un pet possédé par un joueur.
+-- uid : numéro unique dans l'inventaire du joueur (deux Gloupi ont des uid différents).
+-- id : quel pet c'est (clé dans GameData.Pets).
+export type OwnedPet = {
+	uid: number,
+	id: string,
+	equipped: boolean,
+	tier: number?, -- 0/nil = normal, 1 Golden, 2 Shiny, 3 God-like, 4 Best Friend (fusion de 10)
+}
+
+-- Le coffre en train d'être craqué à la base. finishAt est une heure os.time(),
+-- donc le craquage continue même quand le joueur est déconnecté.
+export type Cracking = {
+	chest: string,
+	finishAt: number,
+}
+
+-- Tout ce qu'on sauvegarde pour un joueur.
 export type PlayerData = {
+	version: number,
 	coins: number,
+	totalEarned: number,
+	nextUid: number,
+	pets: { OwnedPet },
+	upgrades: { [string]: number }, -- id de l'amélioration -> niveau
+	benches: { [string]: Cracking }, -- coffres en train d'être craqués, par établi ("1" à "8")
+	worlds: { [string]: boolean }, -- mondes débloqués (id -> true)
+	boostUntil: number, -- heure os.time() de fin du boost x2 (0 = pas de boost)
+	lastOnline: number, -- heure os.time() de la dernière sauvegarde (gains hors ligne)
+	starterClaimed: boolean, -- starter pack déjà reçu
+	pendingChests: number, -- coffres légendaires achetés, en attente sur l'établi
+	receipts: { string }, -- derniers achats Robux traités (pour ne jamais donner 2 fois)
+	grantedPasses: { string }, -- Game Pass donnés par un admin (commande !pass)
+	skins: { string }, -- skins de maison achetés
+	houseSkin: string, -- skin de maison porté
+}
+
+-- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
+export type ClientState = {
+	pets: { OwnedPet },
+	upgrades: { [string]: number },
+	maxEquipped: number,
+	worlds: { [string]: boolean },
+	pendingChests: number,
+	skins: { string },
+	houseSkin: string,
+}
+
+-- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.
+export type Reward = {
+	chest: string?,
+	egg: string?,
+	source: string?, -- nom à afficher (ex. "Petit œuf Robux")
+	coins: number?,
+	pet: string?,
+	pets: { string }?, -- plusieurs pets d'un coup (pass Triple Hatch)
 }
 
 return nil

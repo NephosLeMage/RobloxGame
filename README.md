@@ -1,6 +1,9 @@
-# RobloxGame
+# RobloxGame : Créatures & Coffres
 
-La base de notre jeu Roblox. Le code du jeu est écrit dans des fichiers (dossier `src/`),
+Un simulateur : explore de grands mondes colorés, ouvre des œufs, trouve des coffres, ramène-les à ta base pour craquer
+leur code, gagne des pièces ou des pets rares, et améliore-toi.
+
+Le code du jeu est écrit dans des fichiers (dossier `src/`),
 et l'outil **Rojo** les envoie en direct dans **Roblox Studio**. Claude écrit le code sur GitHub,
 tu récupères les changements, et tu testes dans Studio.
 
@@ -79,15 +82,9 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
    Laisse cette fenêtre ouverte tant que tu travailles.
 3. **Dans Roblox Studio** : ouvre une place (par exemple *Baseplate*), clique sur **Rojo** dans
    l'onglet Plugins, puis sur **Connect**. Le code apparaît dans l'Explorer.
-4. **Tester** : clique sur **Play**. Dans la fenêtre **Output** (menu *View > Output*), tu dois voir :
-   ```
-   [Serveur] démarré
-   [Serveur] TonPseudo a rejoint Mon jeu Roblox. Bienvenue !
-   [Client] Salut TonPseudo ! Bienvenue !
-   [Client] démarré
-   ```
-
-Si tu vois ces lignes, tout fonctionne.
+4. **Tester** : clique sur **Play**. Dans la fenêtre **Output** (menu *View > Output*), tu dois voir
+   `[WorldSystem] 17 mondes construits`, `[Serveur] démarré` puis `[Client] démarré`.
+   Le premier lancement peut prendre quelques secondes (le monde est construit par le code).
 
 > **Important** : les scripts sous `ServerScriptService/Server`, `StarterPlayerScripts/Client` et
 > `ReplicatedStorage/Shared` sont gérés par Rojo. Ne les modifie pas directement dans Studio, tes
@@ -107,14 +104,133 @@ Si tu vois ces lignes, tout fonctionne.
 - Chaque **système serveur** est un fichier dans `src/server/Systems/`.
 - Chaque **contrôleur client** est un fichier dans `src/client/Controllers/`.
 - Ils sont chargés automatiquement au démarrage : on appelle d'abord `init()` sur tous, puis `start()`.
-- `WelcomeSystem` et `HelloController` sont de petits exemples qui servent de modèles.
+- Tous les chiffres du jeu (mondes, prix, revenus, chances, temps de craquage) sont dans
+  `src/shared/GameData.luau`. Les achats Robux sont dans `src/shared/Monetization.luau`. C'est le fichier à modifier pour équilibrer le jeu.
+
+| Fichier | Rôle |
+| --- | --- |
+| `server/Systems/WorldSystem` | Construit la ville, les 20 mondes de la route et la zone VIP en blocs : sol, route, décors, falaises |
+| `server/Systems/GateSystem` | Les barrières entre les mondes, le déblocage et le pass VIP |
+| `server/Systems/EggSystem` | Les œufs sur les places et le tirage des pets |
+| `server/Systems/BaseSystem` | Les 10 bases (mini casinos) au milieu de la ville, l'établi qui craque le code des coffres, le vol de coffres, les récompenses |
+| `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête, voleurs rattrapés |
+| `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
+| `server/Systems/EconomySystem` | Les pièces par seconde des pets équipés |
+| `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
+| `server/Systems/UpgradeSystem` | Les améliorations |
+| `server/Systems/PassSystem` | Qui possède quel Game Pass |
+| `server/Systems/ShopSystem` | Achats Robux, starter pack, gains hors ligne |
+| `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
+| `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
+| `client/Controllers/UIController` | Toute l'interface |
+| `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
+| `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
+| `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
 
 Règle d'or : **le serveur ne fait jamais confiance au client**. Tout ce qui compte (pièces,
 points de vie, objets achetés) est décidé et vérifié par le serveur.
 
 ---
 
-## 4. Outils de qualité (facultatif)
+## 4. Comment jouer
+
+Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent en français.
+
+1. Tu apparais sur **ta base**, dans la **Ville des bases** (Base Town) au milieu de la carte. Toutes les bases des joueurs sont là.
+   Un marqueur vert « TA BASE » la montre de loin.
+2. Une grande **route** part de la ville et traverse **20 mondes** à la suite. Chaque monde a son œuf (3 pets),
+   posé à son entrée. Avec tes 100 pièces de départ, ouvre l'Œuf Prairie (touche **E**) : un pet sort au hasard
+   (les chances sont écrites au-dessus de l'œuf). Les pets équipés rapportent des pièces chaque seconde.
+3. Entre deux mondes, il y a une **barrière**. Elle se débloque une fois pour toutes avec des pièces (touche **E** devant).
+   Une fois ouverte, tu passes à travers.
+4. Approche-toi d'un coffre et maintiens **E** pour le ramasser. Il se met sur ta tête.
+   **Pas de téléportation : il faut le ramener à pied !** Plus le monde est loin, meilleur est le coffre,
+   mais plus le retour est long. Achète les **Bottes de course** (Améliorations) pour courir plus vite.
+   Si tu meurs en route, tu perds le coffre !
+5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque (de 10 s à 2 min 30).
+6. Quand c'est prêt, appuie encore sur **E** : tu gagnes **beaucoup de pièces** ou, parfois, **un pet rare**.
+7. **Vol !** Pendant que ton coffre craque, les autres peuvent le voler (touche **F** maintenue sur ton établi)
+   et l'emporter dans leur base. **Rattrape le voleur** (touche-le) pour reprendre ton coffre.
+   Si le voleur meurt ou quitte le jeu, le coffre revient sur ton établi. Toi aussi, tu peux voler les autres !
+   (Le coffre légendaire acheté en Robux ne peut pas être volé.)
+8. Dépense tes pièces en œufs et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
+
+| Monde | Ouvrir la barrière | Prix de l'œuf | Pets (Commun, Rare, Épique/Légendaire) |
+| --- | --- | --- | --- |
+| 1. Meadow | gratuit | 100 | Gloopy, Twiggy, Pompom |
+| 2. Forest | 1.8K | 600 | Leafy, Hazel, Hootsy |
+| 3. Beach | 11K | 3.6K | Crabby, Shelly, Dolphy |
+| 4. Desert | 66K | 22K | Scarab, Cactoo, Mirage |
+| 5. Red Canyon | 390K | 130K | Rocky, Lizardo, Pharaoh |
+| 6. Snowy Peaks | 2.3M | 780K | Flake, Penguo, Yetoo |
+| 7. Glacier | 14M | 4.7M | Icy, Walrusy, Aurora |
+| 8. Swamp | 84M | 28M | Froggo, Flitter, Crocco |
+| 9. Mushroom Valley | 510M | 170M | Spora, Morel, Glowcap |
+| 10. Amethyst Cave | 3B | 1B | Gemmy, Prisma, Cristallo |
+| 11. Sugar Fields | 18B | 6B | Sugarpop, Mallowby, Chocowolf |
+| 12. Lost Ruins | 110B | 36B | Totemi, Golemy, Sphinxy |
+| 13. Ash Plains | 660B | 220B | Embery, Puffsmoke, Magmo |
+| 14. Volcano Core | 3.9T | 1.3T | Draco, Pyros, Volcanix |
+| 15. Star Kingdom | 23T | 7.8T | Comety, Nebula, Solaria |
+| VIP Sky Garden (de l'autre côté de la ville) | Game Pass « Monde VIP » | 500K | Cloudy, Angelo, Astralis |
+
+### Les achats Robux (Game Pass et Developer Products)
+
+Tout est dans `src/shared/Monetization.luau` (liste, descriptions, prix conseillés) et codé dans
+`ShopSystem` et `PassSystem`. On les achète dans le menu **🛒 Boutique**.
+
+| Game Pass | Prix conseillé | Effet |
+| --- | --- | --- |
+| Starter pack | 149 | Pet exclusif Étoilou + 5 000 pièces + boost x2 30 min |
+| Pièces x2 | 399 | Revenu et coffres doublés |
+| Places de pets +3 | 349 | 3 pets équipés en plus |
+| Crack rapide | 249 | Craquage 2 fois plus rapide |
+| Porteur VIP | 199 | Pas ralenti en portant un coffre |
+| Gains hors ligne | 299 | 50 % du revenu pendant l'absence (12 h max) |
+| Monde VIP | 299 | Accès au Jardin céleste |
+
+| Developer Product | Prix conseillé | Effet |
+| --- | --- | --- |
+| Petit œuf Robux | 99 | Pet Rare ou mieux de ton meilleur œuf |
+| Gros œuf Robux | 299 | Pet Épique ou Légendaire de ton meilleur œuf |
+| Paquets de pièces | 49 / 199 / 499 | 15 min / 1 h / 4 h de ton revenu |
+| Coffre légendaire | 199 | Livré sur l'établi de ta base |
+| Boost x2 | 99 | Pièces doublées 30 min |
+
+**IDs** : tous les articles sont créés et leurs IDs sont dans `src/shared/Monetization.luau`.
+Dans Studio, acheter un article ouvre une fenêtre d'**achat de test** (aucun Robux dépensé).
+Les vrais achats ne marchent que dans le jeu publié. Pour changer un prix, va sur
+[create.roblox.com](https://create.roblox.com/) > ton jeu > *Monetization* (pas besoin de toucher au code).
+
+Les œufs Robux affichent leurs chances et sont cachés dans les pays qui interdisent les achats au hasard
+(règle de Roblox). Payer fait gagner du temps, mais rien n'est impossible à obtenir gratuitement.
+
+### Les icônes de l'interface
+
+Les icônes viennent de [game-icons.net](https://game-icons.net) (auteurs **Lorc** et **Delapouite**,
+licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) : gratuites, à condition de citer
+les auteurs (par exemple dans la description du jeu). Elles sont dans `assets/icons/`, coloriées pour le jeu.
+
+Pour les afficher dans le jeu :
+1. Dans Studio : *View > Asset Manager*, puis le bouton **Bulk Import**, et choisis les 14 PNG de `assets/icons/`.
+2. Clic droit sur chaque image > **Copy Asset ID**, et colle le numéro dans `src/shared/Icons.luau` à la place du `0`.
+
+Tant qu'une icône vaut `0`, l'interface affiche un emoji à la place.
+
+### Tester la sauvegarde dans Studio
+
+Par défaut, Studio n'a pas le droit d'utiliser les sauvegardes : le jeu marche mais tout repart de zéro.
+Pour tester la sauvegarde :
+1. Publie la place (*File > Publish to Roblox*).
+2. *Home > Game Settings > Security* : active **Enable Studio Access to API Services**.
+
+### Tester à plusieurs
+
+Onglet *Test* > *Clients and Servers* > choisis 2 joueurs > *Start*. Chacun a sa base.
+
+---
+
+## 5. Outils de qualité (facultatif)
 
 - `stylua src` : met le code en forme automatiquement.
 - `selene src` : repère les erreurs courantes.

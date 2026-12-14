@@ -1,0 +1,1089 @@
+--!strict
+-- Toutes les données d'équilibrage du jeu : mondes, zones, coffres, œufs, pets, améliorations.
+-- C'est LE fichier à modifier pour changer les chiffres du jeu.
+-- Visible par les joueurs : c'est normal, ils voient déjà ces infos (chances des œufs, prix...).
+
+export type RarityInfo = {
+	order: number,
+	color: Color3,
+}
+
+export type PetInfo = {
+	name: string,
+	rarity: string,
+	income: number, -- pièces par seconde quand le pet est équipé
+	color: Color3,
+	style: string?, -- forme spéciale (chien, télé, masque...) dessinée par PetFollowController
+}
+
+export type Drop = {
+	pet: string,
+	weight: number, -- plus le poids est grand, plus le pet tombe souvent
+}
+
+export type ChestInfo = {
+	id: string,
+	name: string,
+	color: Color3,
+	crackTime: number, -- secondes pour craquer le code à la base
+	coinsMin: number,
+	coinsMax: number,
+	-- Si présent : la récompense vaut au moins ce nombre de secondes de revenu du joueur.
+	-- Utile pour un coffre qui reste intéressant à tous les niveaux (monde VIP).
+	incomeSeconds: number?,
+	itemChance: number, -- chance (0 à 1) d'obtenir un pet au lieu des pièces
+	drops: { Drop },
+	-- true = le pet vient du meilleur œuf du joueur (coffre légendaire acheté en Robux).
+	dynamic: boolean?,
+	-- Taille du coffre (1 = normale) : plus il est rare, plus il est gros.
+	scale: number?,
+}
+
+export type EggInfo = {
+	id: string,
+	name: string,
+	world: string,
+	price: number,
+	color: Color3,
+	drops: { Drop },
+	position: Vector3?, -- endroit précis (sinon : à l'entrée du monde)
+	hidden: boolean?, -- œuf secret (jamais choisi comme "meilleur œuf")
+}
+
+export type ZoneInfo = {
+	id: string,
+	name: string,
+	minDistance: number, -- distance au centre du monde (en studs) où commence la zone
+	maxDistance: number,
+	chest: string, -- type de coffre qui apparaît dans cette zone
+	chestCount: number, -- nombre de coffres présents en même temps
+	groundColor: Color3,
+}
+
+export type WorldInfo = {
+	id: string,
+	name: string,
+	index: number, -- 0 = ville des bases, 1 à 20 = mondes de la route, -1 = zone VIP
+	origin: Vector3, -- centre du monde
+	half: number, -- le monde va de -half à +half autour du centre
+	unlockPrice: number, -- pièces pour ouvrir la barrière (0 = ouverte d'office)
+	vip: boolean, -- true = réservé au Game Pass VIP
+	portalColor: Color3,
+	zones: { ZoneInfo },
+}
+
+export type UpgradeInfo = {
+	id: string,
+	name: string,
+	description: string,
+	maxLevel: number,
+	basePrice: number,
+	priceGrowth: number, -- le prix est multiplié par ce nombre à chaque niveau
+}
+
+local GameData = {}
+
+-- Pièces au tout premier lancement (de quoi ouvrir un premier œuf).
+GameData.STARTING_COINS = 100
+-- Nombre de pets équipés au départ (l'amélioration "Pet Slot" en ajoute).
+GameData.BASE_EQUIPPED = 3
+-- Taille maximum de l'inventaire de pets.
+GameData.MAX_INVENTORY = 60
+-- Un pet vendu rapporte son revenu par seconde multiplié par ce nombre.
+GameData.SELL_MULTIPLIER = 20
+-- Vitesse de marche normale d'un personnage Roblox.
+GameData.BASE_WALK_SPEED = 16
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+GameData.Rarities = table.freeze({
+	["Levy"] = { order = 0, color = rgb(170, 120, 80) }, -- en dessous de Commun (pet troll)
+	["Common"] = { order = 1, color = rgb(200, 200, 200) },
+	["Rare"] = { order = 2, color = rgb(80, 160, 255) },
+	["Epic"] = { order = 3, color = rgb(180, 90, 255) },
+	["Legendary"] = { order = 4, color = rgb(255, 190, 40) },
+	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
+} :: { [string]: RarityInfo })
+
+------------------------------------------------------------------------
+-- Les 20 mondes de la route
+------------------------------------------------------------------------
+-- Toutes les bases sont au milieu (la Ville des bases). Une longue route part de la ville :
+-- les 20 mondes sont à la suite, chacun derrière une barrière à débloquer avec des pièces.
+-- Plus le monde est loin, plus ses coffres rapportent... mais plus le retour à pied est long !
+-- Chaque monde a 3 pets (dans son œuf) et son type de coffre.
+-- Les prix et les revenus sont calculés à partir du numéro du monde (voir plus bas).
+
+type PetTheme = { id: string, name: string, color: Color3 }
+type WorldTheme = {
+	id: string,
+	name: string,
+	ground: Color3,
+	accent: Color3, -- couleur de la barrière, de l'œuf...
+	chestName: string,
+	chestColor: Color3,
+	legendary: boolean?, -- le 3e pet est Légendaire au lieu d'Épique
+	secret: PetTheme?, -- un 4e pet Secret, très rare (mondes 5, 10, 15 et 20)
+	pets: { PetTheme },
+	specials: { SpecialPet }?, -- pets spéciaux en plus (Légendaire ou Secret), chacun avec sa forme
+}
+type SpecialPet = { pet: PetTheme, rarity: string, style: string }
+
+-- Raccourci pour un pet spécial : Légendaire (poids 1) ou Secret (poids 0.2).
+local function special(
+	id: string,
+	name: string,
+	color: Color3,
+	rarity: string,
+	style: string
+): SpecialPet
+	return { pet = { id = id, name = name, color = color }, rarity = rarity, style = style }
+end
+
+local function p(id: string, name: string, color: Color3): PetTheme
+	return { id = id, name = name, color = color }
+end
+
+local THEMES: { WorldTheme } = {
+	{
+		id = "prairie",
+		name = "Meadow",
+		ground = rgb(125, 215, 95),
+		accent = rgb(120, 220, 120),
+		chestName = "Wooden Chest",
+		chestColor = rgb(170, 115, 65),
+		pets = {
+			p("gloupi", "Gloopy", rgb(90, 200, 255)),
+			p("brindille", "Twiggy", rgb(140, 200, 90)),
+			p("pompon", "Pompom", rgb(255, 170, 200)),
+		},
+	},
+	{
+		id = "foret",
+		name = "Forest",
+		ground = rgb(80, 175, 80),
+		accent = rgb(60, 160, 70),
+		chestName = "Mossy Chest",
+		chestColor = rgb(90, 150, 70),
+		specials = { special("toutou", "Top Dog", rgb(200, 120, 50), "Legendary", "dog") },
+		pets = {
+			p("feuillu", "Leafy", rgb(70, 150, 70)),
+			p("noisette", "Hazel", rgb(190, 130, 70)),
+			p("hibou", "Hootsy", rgb(160, 120, 90)),
+		},
+	},
+	{
+		id = "plage",
+		name = "Beach",
+		ground = rgb(250, 230, 160),
+		accent = rgb(80, 200, 230),
+		chestName = "Coral Chest",
+		chestColor = rgb(255, 130, 110),
+		pets = {
+			p("crabou", "Crabby", rgb(240, 90, 70)),
+			p("coquillou", "Shelly", rgb(255, 200, 210)),
+			p("dauphy", "Dolphy", rgb(90, 170, 240)),
+		},
+	},
+	{
+		id = "desert",
+		name = "Desert",
+		ground = rgb(245, 215, 140),
+		accent = rgb(240, 180, 70),
+		chestName = "Golden Chest",
+		chestColor = rgb(255, 200, 50),
+		specials = { special("retrotele", "Retro TV", rgb(120, 110, 150), "Legendary", "tv") },
+		pets = {
+			p("scarabee", "Scarab", rgb(60, 180, 170)),
+			p("cactou", "Cactoo", rgb(110, 190, 80)),
+			p("mirage", "Mirage", rgb(255, 210, 140)),
+		},
+	},
+	{
+		id = "canyon",
+		name = "Red Canyon",
+		ground = rgb(215, 120, 80),
+		accent = rgb(230, 110, 60),
+		chestName = "Stone Chest",
+		chestColor = rgb(170, 110, 90),
+		legendary = true,
+		secret = p("roicanyon", "Canyon King", rgb(200, 60, 30)),
+		pets = {
+			p("rocaille", "Rocky", rgb(150, 120, 110)),
+			p("lezardo", "Lizardo", rgb(120, 200, 90)),
+			p("pharaon", "Pharaoh", rgb(250, 200, 60)),
+		},
+	},
+	{
+		id = "neige",
+		name = "Snowy Peaks",
+		ground = rgb(235, 245, 255),
+		accent = rgb(150, 210, 255),
+		chestName = "Frost Chest",
+		chestColor = rgb(170, 220, 255),
+		specials = { special("masquegivre", "Frost Mask", rgb(40, 130, 255), "Secret", "mask") },
+		pets = {
+			p("flocon", "Flake", rgb(210, 240, 255)),
+			p("pingou", "Penguo", rgb(70, 90, 140)),
+			p("yetou", "Yetoo", rgb(235, 245, 255)),
+		},
+	},
+	{
+		id = "glacier",
+		name = "Glacier",
+		ground = rgb(190, 230, 250),
+		accent = rgb(100, 200, 255),
+		chestName = "Crystal Chest",
+		chestColor = rgb(150, 225, 255),
+		specials = {
+			special("seigneurfantome", "Phantom Lord", rgb(180, 255, 230), "Secret", "ghost"),
+		},
+		pets = {
+			p("glacon", "Icy", rgb(170, 230, 255)),
+			p("morsou", "Walrusy", rgb(150, 110, 90)),
+			p("aurore", "Aurora", rgb(120, 255, 200)),
+		},
+	},
+	{
+		id = "marais",
+		name = "Swamp",
+		ground = rgb(100, 140, 80),
+		accent = rgb(110, 170, 60),
+		chestName = "Swamp Chest",
+		chestColor = rgb(90, 120, 60),
+		specials = {
+			special("panierlapin", "Basket Bun", rgb(215, 150, 70), "Legendary", "basket"),
+		},
+		pets = {
+			p("grenouz", "Froggo", rgb(100, 200, 80)),
+			p("libellou", "Flitter", rgb(110, 220, 220)),
+			p("crocodou", "Crocco", rgb(70, 130, 60)),
+		},
+	},
+	{
+		id = "champignons",
+		name = "Mushroom Valley",
+		ground = rgb(240, 160, 210),
+		accent = rgb(240, 110, 200),
+		chestName = "Mushroom Chest",
+		chestColor = rgb(235, 80, 110),
+		pets = {
+			p("spora", "Spora", rgb(240, 120, 160)),
+			p("morille", "Morel", rgb(190, 140, 90)),
+			p("lumicelle", "Glowcap", rgb(150, 255, 230)),
+		},
+	},
+	{
+		id = "cristaux",
+		name = "Amethyst Cave",
+		ground = rgb(150, 110, 220),
+		accent = rgb(190, 120, 255),
+		chestName = "Amethyst Chest",
+		chestColor = rgb(170, 100, 240),
+		legendary = true,
+		secret = p("fantome", "Crystal Phantom", rgb(120, 230, 255)),
+		pets = {
+			p("gemmy", "Gemmy", rgb(200, 120, 255)),
+			p("prisma", "Prisma", rgb(255, 140, 250)),
+			p("cristallo", "Cristallo", rgb(140, 250, 255)),
+		},
+	},
+	{
+		id = "bonbons",
+		name = "Sugar Fields",
+		ground = rgb(255, 190, 220),
+		accent = rgb(255, 120, 180),
+		chestName = "Sugar Chest",
+		chestColor = rgb(255, 150, 200),
+		specials = {
+			special("chococot", "Choco Cluck", rgb(75, 40, 22), "Secret", "chicken"),
+			special("coeurcristal", "Crystal Heart", rgb(255, 120, 200), "Legendary", "heart"),
+		},
+		pets = {
+			p("sucrette", "Sugarpop", rgb(255, 170, 220)),
+			p("guimauvo", "Mallowby", rgb(255, 240, 250)),
+			p("chocoloup", "Chocowolf", rgb(120, 70, 40)),
+		},
+	},
+	{
+		id = "ruines",
+		name = "Lost Ruins",
+		ground = rgb(170, 180, 130),
+		accent = rgb(200, 170, 100),
+		chestName = "Ancient Chest",
+		chestColor = rgb(150, 130, 90),
+		specials = { special("cyclobot", "Cyclobot", rgb(170, 180, 195), "Secret", "cyclops") },
+		pets = {
+			p("totemi", "Totemi", rgb(200, 140, 70)),
+			p("golemou", "Golemy", rgb(140, 140, 150)),
+			p("sphinxou", "Sphinxy", rgb(230, 190, 100)),
+		},
+	},
+	{
+		id = "cendres",
+		name = "Ash Plains",
+		ground = rgb(95, 80, 80),
+		accent = rgb(255, 140, 60),
+		chestName = "Magma Chest",
+		chestColor = rgb(255, 100, 40),
+		specials = { special("masqueenfer", "Inferno Mask", rgb(255, 90, 30), "Secret", "mask") },
+		pets = {
+			p("braisou", "Embery", rgb(255, 120, 50)),
+			p("fumeron", "Puffsmoke", rgb(110, 100, 100)),
+			p("magmo", "Magmo", rgb(200, 50, 30)),
+		},
+	},
+	{
+		id = "volcan",
+		name = "Volcano Core",
+		ground = rgb(60, 45, 45),
+		accent = rgb(255, 80, 40),
+		chestName = "Dragon Chest",
+		chestColor = rgb(110, 30, 40),
+		specials = { special("masquevide", "Void Mask", rgb(90, 30, 140), "Secret", "mask") },
+		pets = {
+			p("dracou", "Draco", rgb(120, 40, 40)),
+			p("pyros", "Pyros", rgb(255, 170, 30)),
+			p("volcanou", "Volcanix", rgb(255, 80, 40)),
+		},
+	},
+	{
+		id = "etoiles",
+		name = "Star Kingdom",
+		ground = rgb(70, 60, 130),
+		accent = rgb(170, 140, 255),
+		chestName = "Star Chest",
+		chestColor = rgb(120, 100, 255),
+		legendary = true,
+		secret = p("empereur", "Void Emperor", rgb(40, 20, 60)),
+		pets = {
+			p("cometou", "Comety", rgb(180, 200, 255)),
+			p("nebula", "Nebula", rgb(200, 120, 255)),
+			p("solaria", "Solaria", rgb(255, 230, 90)),
+		},
+	},
+	{
+		id = "jungle",
+		name = "Wild Jungle",
+		ground = rgb(60, 170, 70),
+		accent = rgb(255, 200, 40),
+		chestName = "Vine Chest",
+		chestColor = rgb(150, 100, 50),
+		pets = {
+			p("bananou", "Bananu", rgb(170, 110, 60)),
+			p("toucana", "Toucana", rgb(40, 40, 50)),
+			p("jagzy", "Jagzy", rgb(250, 180, 60)),
+		},
+	},
+	{
+		id = "recif",
+		name = "Coral Reef",
+		ground = rgb(80, 200, 210),
+		accent = rgb(255, 120, 160),
+		chestName = "Pearl Chest",
+		chestColor = rgb(250, 240, 255),
+		pets = {
+			p("bulle", "Bubbles", rgb(255, 160, 60)),
+			p("octo", "Octo", rgb(200, 90, 200)),
+			p("neptuno", "Neptuno", rgb(60, 180, 255)),
+		},
+	},
+	{
+		id = "arcenciel",
+		name = "Rainbow Land",
+		ground = rgb(255, 225, 245),
+		accent = rgb(180, 120, 255),
+		chestName = "Rainbow Chest",
+		chestColor = rgb(255, 120, 200),
+		pets = {
+			p("nuagette", "Puffle", rgb(255, 255, 255)),
+			p("prismo", "Prismo", rgb(150, 230, 255)),
+			p("licorna", "Unicorny", rgb(255, 210, 240)),
+		},
+	},
+	{
+		id = "neon",
+		name = "Neon City",
+		ground = rgb(45, 35, 80),
+		accent = rgb(0, 255, 220),
+		chestName = "Neon Chest",
+		chestColor = rgb(40, 40, 60),
+		legendary = true,
+		pets = {
+			p("glitchy", "Glitchy", rgb(0, 255, 200)),
+			p("bytebot", "Bytebot", rgb(120, 130, 160)),
+			p("laserfox", "Laserfox", rgb(255, 60, 200)),
+		},
+	},
+	{
+		id = "galaxie",
+		name = "Black Hole",
+		ground = rgb(25, 15, 45),
+		accent = rgb(150, 80, 255),
+		chestName = "Cosmic Chest",
+		chestColor = rgb(60, 30, 120),
+		legendary = true,
+		secret = p("titan", "Galaxy Titan", rgb(30, 20, 80)),
+		pets = {
+			p("orbit", "Orbit", rgb(130, 160, 255)),
+			p("quasar", "Quasar", rgb(255, 120, 255)),
+			p("singularis", "Singularis", rgb(20, 10, 30)),
+		},
+	},
+}
+GameData.WORLD_COUNT = #THEMES
+
+-- Arrondit à 2 chiffres significatifs (1234567 -> 1200000) pour des prix lisibles.
+local function nice(n: number): number
+	if n < 100 then
+		return math.max(1, math.floor(n + 0.5))
+	end
+	local magnitude = 10 ^ (math.floor(math.log10(n)) - 1)
+	return math.floor(n / magnitude + 0.5) * magnitude
+end
+
+-- Les chiffres de chaque monde (k = numéro du monde, de 1 à 20).
+GameData.WORLD_SIZE = 350 -- chaque monde est un carré de 350 studs
+GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
+local function eggPrice(k: number): number
+	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
+end
+local function unlockPrice(k: number): number
+	return if k == 1 then 0 else nice(eggPrice(k) * 8)
+end
+
+------------------------------------------------------------------------
+-- Pets
+------------------------------------------------------------------------
+
+local function pet(
+	name: string,
+	rarity: string,
+	income: number,
+	color: Color3,
+	style: string?
+): PetInfo
+	return { name = name, rarity = rarity, income = income, color = color, style = style }
+end
+
+local pets: { [string]: PetInfo } = {
+	-- Jardin céleste (zone VIP)
+	nuageon = pet("Cloudy", "Rare", 2000, rgb(250, 250, 255)),
+	angelo = pet("Angelo", "Epic", 6000, rgb(255, 240, 180)),
+	astralis = pet("Astralis", "Legendary", 20000, rgb(110, 90, 230)),
+	-- Starter pack
+	etoilou = pet("Starry", "Epic", 50, rgb(255, 225, 90)),
+	-- Pet troll de la salle secrète de la pyramide (désert)
+	levy = pet("Levy", "Levy", 1, rgb(250, 210, 185), "levy"),
+}
+for k, theme in THEMES do
+	-- Revenu : un pet Commun rembourse son œuf en environ 2 minutes.
+	local common = nice(eggPrice(k) / 120)
+	local third = theme.pets[3]
+	pets[theme.pets[1].id] = pet(theme.pets[1].name, "Common", common, theme.pets[1].color)
+	pets[theme.pets[2].id] = pet(theme.pets[2].name, "Rare", nice(common * 3), theme.pets[2].color)
+	pets[third.id] = if theme.legendary
+		then pet(third.name, "Legendary", nice(common * 15), third.color)
+		else pet(third.name, "Epic", nice(common * 8), third.color)
+	local secret = theme.secret
+	if secret then
+		pets[secret.id] = pet(secret.name, "Secret", nice(common * 50), secret.color)
+	end
+	for _, extra in theme.specials or {} do
+		local mult = if extra.rarity == "Secret" then 50 else 15
+		pets[extra.pet.id] =
+			pet(extra.pet.name, extra.rarity, nice(common * mult), extra.pet.color, extra.style)
+	end
+end
+GameData.Pets = table.freeze(pets)
+
+------------------------------------------------------------------------
+-- Œufs (un par monde, posé à l'entrée du monde)
+------------------------------------------------------------------------
+
+local eggs: { EggInfo } = {}
+for k, theme in THEMES do
+	local drops = {
+		{ pet = theme.pets[1].id, weight = 70 },
+		{ pet = theme.pets[2].id, weight = 26 },
+		{ pet = theme.pets[3].id, weight = if theme.legendary then 2 else 4 },
+	}
+	if theme.secret then
+		table.insert(drops, { pet = theme.secret.id, weight = 0.2 }) -- 1 chance sur 500
+	end
+	for _, extra in theme.specials or {} do
+		table.insert(
+			drops,
+			{ pet = extra.pet.id, weight = if extra.rarity == "Secret" then 0.2 else 1 }
+		)
+	end
+	-- Le pet Commun prend ce qui reste pour que le total fasse 100 : les chances affichées
+	-- sur l'œuf sont alors exactes (pas de 100.2 % à cause des arrondis).
+	local rest = 0
+	for i = 2, #drops do
+		rest += drops[i].weight
+	end
+	drops[1].weight = 100 - rest
+	table.insert(eggs, {
+		id = theme.id,
+		name = `{theme.name} Egg`,
+		world = theme.id,
+		price = eggPrice(k),
+		color = theme.accent,
+		drops = drops,
+	})
+end
+-- Œuf secret dans la salle cachée de la pyramide du désert (monde 4).
+table.insert(eggs, {
+	id = "levy",
+	name = "Mystery Egg",
+	world = "desert",
+	price = 40,
+	color = rgb(170, 120, 80),
+	drops = { { pet = "levy", weight = 100 } },
+	position = Vector3.new(
+		-90,
+		1,
+		GameData.CITY_HALF + GameData.WORLD_SIZE / 2 + GameData.WORLD_SIZE * 3 - 40
+	),
+	hidden = true,
+})
+table.insert(eggs, {
+	id = "celeste",
+	name = "Sky Egg",
+	world = "vip",
+	price = 2000000,
+	color = rgb(255, 245, 200),
+	drops = {
+		{ pet = "nuageon", weight = 55 },
+		{ pet = "angelo", weight = 40 },
+		{ pet = "astralis", weight = 5 },
+	},
+})
+GameData.Eggs = table.freeze(eggs)
+
+function GameData.getEgg(eggId: string): EggInfo?
+	for _, egg in GameData.Eggs do
+		if egg.id == eggId then
+			return egg
+		end
+	end
+	return nil
+end
+
+-- Chances de chaque pet d'un œuf, en pourcentage, dans l'ordre.
+function GameData.getOdds(drops: { Drop }): { { pet: string, percent: number } }
+	local total = 0
+	for _, drop in drops do
+		total += drop.weight
+	end
+	local odds = {}
+	for _, drop in drops do
+		table.insert(odds, { pet = drop.pet, percent = drop.weight / total * 100 })
+	end
+	return odds
+end
+
+-- Tirage pondéré (rng vient du serveur).
+function GameData.roll(drops: { Drop }, rng: Random): string
+	local total = 0
+	for _, drop in drops do
+		total += drop.weight
+	end
+	local roll = rng:NextNumber() * total
+	for _, drop in drops do
+		roll -= drop.weight
+		if roll <= 0 then
+			return drop.pet
+		end
+	end
+	return drops[#drops].pet
+end
+
+------------------------------------------------------------------------
+-- Coffres (un type par monde, à ramener à la base)
+------------------------------------------------------------------------
+
+local chests: { [string]: ChestInfo } = {
+	celeste = {
+		id = "celeste",
+		name = "Sky Chest",
+		color = rgb(255, 235, 150),
+		crackTime = 60,
+		coinsMin = 50000,
+		coinsMax = 100000,
+		incomeSeconds = 600, -- au moins 10 minutes de revenu
+		itemChance = 0.15,
+		drops = { { pet = "angelo", weight = 85 }, { pet = "astralis", weight = 15 } },
+		scale = 1.85,
+	},
+	legendaire = {
+		id = "legendaire",
+		name = "Legendary Chest",
+		color = rgb(255, 170, 40),
+		crackTime = 30,
+		coinsMin = 100000,
+		coinsMax = 300000,
+		incomeSeconds = 1800, -- au moins 30 minutes de revenu
+		itemChance = 0.35,
+		drops = {},
+		dynamic = true,
+		scale = 2,
+	},
+}
+for k, theme in THEMES do
+	local price = eggPrice(k)
+	chests[theme.id] = {
+		id = theme.id,
+		name = theme.chestName,
+		color = theme.chestColor,
+		crackTime = math.min(15 + 12 * (k - 1), 180),
+		coinsMin = nice(price * 1),
+		coinsMax = nice(price * 2.5),
+		itemChance = 0.15,
+		-- Le pet Rare ou le meilleur pet du monde.
+		drops = { { pet = theme.pets[2].id, weight = 85 }, { pet = theme.pets[3].id, weight = 15 } },
+		scale = 1 + 0.04 * (k - 1), -- de 1 (monde 1) à 1,76 (monde 20)
+	}
+end
+GameData.Chests = table.freeze(chests)
+
+------------------------------------------------------------------------
+-- Mondes
+------------------------------------------------------------------------
+-- La Ville des bases est au centre (0, 0, 0). La route part vers +Z : le monde 1 commence
+-- au bord de la ville, le monde 2 juste après, etc. La zone VIP est de l'autre côté (-Z).
+
+local worlds: { WorldInfo } = {
+	{
+		id = "ville",
+		name = "Base Town",
+		index = 0,
+		origin = Vector3.zero,
+		half = GameData.CITY_HALF,
+		unlockPrice = 0,
+		vip = false,
+		portalColor = rgb(120, 200, 255),
+		zones = {
+			{
+				id = "ville",
+				name = "Base Town",
+				minDistance = 0,
+				maxDistance = GameData.CITY_HALF,
+				chest = "",
+				chestCount = 0,
+				groundColor = rgb(245, 185, 75), -- sable doré
+			},
+		},
+	},
+}
+local half = GameData.WORLD_SIZE / 2
+for k, theme in THEMES do
+	table.insert(worlds, {
+		id = theme.id,
+		name = theme.name,
+		index = k,
+		origin = Vector3.new(0, 0, GameData.CITY_HALF + half + GameData.WORLD_SIZE * (k - 1)),
+		half = half,
+		unlockPrice = unlockPrice(k),
+		vip = false,
+		portalColor = theme.accent,
+		zones = {
+			{
+				id = theme.id,
+				name = theme.name,
+				minDistance = 0,
+				maxDistance = half,
+				chest = theme.id,
+				chestCount = 16,
+				groundColor = theme.ground,
+			},
+		},
+	})
+end
+table.insert(worlds, {
+	id = "vip",
+	name = "VIP Sky Garden",
+	index = -1,
+	origin = Vector3.new(0, 0, -(GameData.CITY_HALF + half)),
+	half = half,
+	unlockPrice = 0,
+	vip = true,
+	portalColor = rgb(255, 215, 70),
+	zones = {
+		{
+			id = "vip",
+			name = "VIP Sky Garden",
+			minDistance = 0,
+			maxDistance = half,
+			chest = "celeste",
+			chestCount = 18,
+			groundColor = rgb(255, 245, 215),
+		},
+	},
+})
+GameData.Worlds = table.freeze(worlds)
+
+function GameData.getWorld(worldId: string): WorldInfo?
+	for _, world in GameData.Worlds do
+		if world.id == worldId then
+			return world
+		end
+	end
+	return nil
+end
+
+-- Distance "carrée" au centre d'un monde (chaque monde est un carré).
+function GameData.distanceFromCenter(world: WorldInfo, position: Vector3): number
+	local offset = position - world.origin
+	return math.max(math.abs(offset.X), math.abs(offset.Z))
+end
+
+-- Le monde et la zone où se trouve une position (ou nil).
+function GameData.getZoneAt(position: Vector3): (WorldInfo?, ZoneInfo?)
+	for _, world in GameData.Worlds do
+		if GameData.distanceFromCenter(world, position) < world.half then
+			return world, world.zones[1]
+		end
+	end
+	return nil, nil
+end
+
+-- Le monde d'où l'on vient pour entrer dans ce monde (la ville pour le monde 1 et le VIP).
+function GameData.getPrevious(world: WorldInfo): WorldInfo?
+	if world.index == 0 then
+		return nil
+	end
+	if world.index <= 1 then
+		return GameData.Worlds[1]
+	end
+	return GameData.Worlds[world.index] -- Worlds[1] est la ville, donc Worlds[k] = monde k-1
+end
+
+-- Où se trouve le présentoir d'un œuf (au sol) et vers où il regarde. Les œufs normaux sont
+-- à l'entrée de leur monde, à côté de la route ; l'œuf Mystery a une place fixe.
+function GameData.getEggStand(egg: EggInfo): CFrame?
+	local fixed = egg.position
+	if fixed then
+		return CFrame.lookAt(fixed, fixed - Vector3.zAxis)
+	end
+	local world = GameData.getWorld(egg.world)
+	local previous = world and GameData.getPrevious(world)
+	if world and previous then
+		local toPrevious = (previous.origin - world.origin).Unit
+		local position = world.origin + toPrevious * (world.half - 30) + Vector3.new(20, 1, 0)
+		return CFrame.lookAt(position, position - Vector3.new(20, 0, 0))
+	end
+	return nil
+end
+
+-- Les voisins d'un monde, avec le côté où ils se trouvent (+Z ou -Z).
+export type Neighbor = { world: WorldInfo, direction: Vector3 }
+
+function GameData.getNeighbors(world: WorldInfo): { Neighbor }
+	local result: { Neighbor } = {}
+	for _, other in GameData.Worlds do
+		local delta = other.origin - world.origin
+		if
+			other ~= world
+			and delta.X == 0
+			and math.abs(math.abs(delta.Z) - (world.half + other.half)) < 0.5
+		then
+			table.insert(
+				result,
+				{ world = other, direction = Vector3.new(0, 0, math.sign(delta.Z)) }
+			)
+		end
+	end
+	return result
+end
+
+-- Le meilleur œuf auquel le joueur a accès (canEnter dit si un monde est accessible).
+-- Sert aux œufs Robux et au coffre légendaire : ils restent utiles à tous les niveaux.
+function GameData.getBestEgg(canEnter: (WorldInfo) -> boolean): EggInfo
+	local best = GameData.Eggs[1]
+	for _, egg in GameData.Eggs do
+		local world = GameData.getWorld(egg.world)
+		if world and canEnter(world) and not egg.hidden and egg.price > best.price then
+			best = egg
+		end
+	end
+	return best
+end
+
+-- Chances améliorées : "small" enlève les Communs, "big" ne garde que Épique et Légendaire
+-- (Légendaire 3 fois plus souvent).
+function GameData.getBoostedDrops(drops: { Drop }, mode: string): { Drop }
+	local result: { Drop } = {}
+	for _, drop in drops do
+		local rarity = GameData.Rarities[GameData.Pets[drop.pet].rarity].order
+		if mode == "small" and rarity >= 2 then
+			table.insert(result, drop)
+		elseif mode == "big" and rarity >= 3 then
+			table.insert(
+				result,
+				{ pet = drop.pet, weight = if rarity == 4 then drop.weight * 3 else drop.weight }
+			)
+		end
+	end
+	if #result == 0 then
+		-- Œuf sans pet assez rare : on garde les plus rares qu'il a.
+		local maxOrder = 0
+		for _, drop in drops do
+			maxOrder = math.max(maxOrder, GameData.Rarities[GameData.Pets[drop.pet].rarity].order)
+		end
+		for _, drop in drops do
+			if GameData.Rarities[GameData.Pets[drop.pet].rarity].order == maxOrder then
+				table.insert(result, drop)
+			end
+		end
+	end
+	return result
+end
+
+------------------------------------------------------------------------
+-- Améliorations
+------------------------------------------------------------------------
+
+GameData.Upgrades = table.freeze({
+	{
+		id = "crack",
+		name = "Fast Cracking",
+		description = "-10% time to crack a chest",
+		maxLevel = 5,
+		basePrice = 1500,
+		priceGrowth = 4,
+	},
+	{
+		id = "speed",
+		name = "Running Boots",
+		description = "+3 walk speed (get home faster)",
+		maxLevel = 10,
+		basePrice = 900,
+		priceGrowth = 4,
+	},
+	{
+		id = "slots",
+		name = "Pet Slot",
+		description = "+1 equipped pet at once",
+		maxLevel = 3,
+		basePrice = 15000,
+		priceGrowth = 20,
+	},
+	{
+		id = "treasure",
+		name = "Shiny Treasure",
+		description = "+25% coins from chests",
+		maxLevel = 5,
+		basePrice = 3000,
+		priceGrowth = 5,
+	},
+	{
+		id = "benches",
+		name = "Workbench",
+		description = "+1 workbench in your house (crack more chests at once)",
+		maxLevel = 3,
+		basePrice = 25000,
+		priceGrowth = 30,
+	},
+	{
+		id = "security",
+		name = "Base Lock",
+		description = "+10s lock time (press the red button at your door)",
+		maxLevel = 5,
+		basePrice = 8000,
+		priceGrowth = 6,
+	},
+	{
+		id = "expand",
+		name = "Bigger Base",
+		description = "Bigger plot with 2 more workbenches in the garden",
+		maxLevel = 2,
+		basePrice = 1000000,
+		priceGrowth = 200,
+	},
+} :: { UpgradeInfo })
+
+------------------------------------------------------------------------
+-- Skins de maison (boutique) : avec des pièces, ou avec des Robux (product = clé du produit)
+------------------------------------------------------------------------
+
+export type HouseSkin = {
+	id: string,
+	name: string,
+	price: number, -- en pièces (0 = gratuit ou Robux)
+	product: string?, -- clé du Developer Product si le skin s'achète en Robux
+	wall: Color3?, -- nil = couleurs d'origine de la base
+	roof: Color3?,
+	wallMaterial: Enum.Material?,
+	roofMaterial: Enum.Material?,
+	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
+	sign: string?, -- texte de la grande enseigne (sinon "★ CASINO ★")
+	trim: Color3?, -- couleur des coins de la maison et du cadre de la porte (sinon blanc)
+	signBoard: Color3?, -- couleur du panneau de l'enseigne
+	signText: Color3?, -- couleur des lettres de l'enseigne
+	signStroke: Color3?, -- couleur du contour des lettres
+}
+
+GameData.HouseSkins = table.freeze({
+	{ id = "cottage", name = "Classic Casino", price = 0 },
+	{
+		id = "candy",
+		name = "Candy Casino",
+		price = 100000,
+		wall = rgb(255, 205, 230),
+		roof = rgb(255, 90, 160),
+		wallMaterial = Enum.Material.SmoothPlastic,
+		roofMaterial = Enum.Material.SmoothPlastic,
+	},
+	{
+		id = "cabin",
+		name = "Western Saloon",
+		price = 5000000,
+		wall = rgb(160, 105, 60),
+		roof = rgb(70, 140, 70),
+		wallMaterial = Enum.Material.WoodPlanks,
+		roofMaterial = Enum.Material.RoofShingles,
+		sign = "★ SALOON ★",
+	},
+	{
+		id = "ice",
+		name = "Ice Casino",
+		price = 500000000,
+		wall = rgb(190, 230, 255),
+		roof = rgb(255, 255, 255),
+		wallMaterial = Enum.Material.Glacier,
+		roofMaterial = Enum.Material.Snow,
+	},
+	{
+		id = "gold",
+		name = "Golden Palace",
+		price = 0,
+		product = "skinGold",
+		wall = rgb(255, 250, 240),
+		roof = rgb(255, 200, 50),
+		wallMaterial = Enum.Material.Marble,
+		roofMaterial = Enum.Material.Foil,
+	},
+	{
+		id = "neon",
+		name = "Neon Vegas",
+		price = 0,
+		product = "skinNeon",
+		wall = rgb(40, 30, 70),
+		roof = rgb(0, 255, 220),
+		wallMaterial = Enum.Material.Concrete,
+		roofMaterial = Enum.Material.Neon,
+	},
+	{
+		-- Casino du diable (skin premium à 500 Robux). Clin d'œil à ANTONBLAST (Summitsphere)
+		-- par les COULEURS et l'ambiance : murs violets, touches magenta et rouges, fenêtres vert
+		-- fluo, ampoules jaunes, porte rouge, zigzag lumineux. Le dessin reste le nôtre (pas de
+		-- porte ronde à pois, pas de bande en zigzag au-dessus de la porte, pas de murs tordus
+		-- comme les leurs, pas de leur enseigne) et nos idées à nous : cornes de diable sur le
+		-- toit, « 7 » de machine à sous sur le fronton. Plaque de crédit sur le côté.
+		-- Décor ajouté par BaseSystem. L'id reste "inferno" : c'est lui qui est sauvegardé.
+		id = "inferno",
+		name = "Devil Jackpot",
+		price = 0,
+		product = "skinInferno",
+		wall = rgb(115, 40, 150),
+		roof = rgb(215, 35, 60),
+		trim = rgb(235, 60, 165),
+		wallMaterial = Enum.Material.SmoothPlastic,
+		roofMaterial = Enum.Material.SmoothPlastic,
+		sign = "DEVIL JACKPOT",
+		signBoard = rgb(70, 15, 90),
+		signText = rgb(255, 50, 60),
+		signStroke = rgb(255, 215, 50),
+	},
+	{
+		-- Maison admin sur le thème des échecs (clin d'œil à un streamer d'échecs, sans son visage,
+		-- son nom ni son logo) : murs blancs, toit noir, sol en échiquier, pièces géantes sur le
+		-- toit et pendule d'échecs (décor ajouté par BaseSystem).
+		id = "levy",
+		name = "Levy's Casino",
+		price = 0,
+		adminOnly = true,
+		wall = rgb(245, 245, 240),
+		roof = rgb(35, 35, 40),
+		wallMaterial = Enum.Material.SmoothPlastic,
+		roofMaterial = Enum.Material.SmoothPlastic,
+		sign = "CHECKMATE!",
+	},
+} :: { HouseSkin })
+
+function GameData.getHouseSkin(skinId: string): HouseSkin?
+	for _, skin in GameData.HouseSkins do
+		if skin.id == skinId then
+			return skin
+		end
+	end
+	return nil
+end
+
+function GameData.getUpgrade(upgradeId: string): UpgradeInfo?
+	for _, upgrade in GameData.Upgrades do
+		if upgrade.id == upgradeId then
+			return upgrade
+		end
+	end
+	return nil
+end
+
+-- Prix pour passer au niveau suivant (level = niveau actuel).
+function GameData.getUpgradePrice(upgrade: UpgradeInfo, level: number): number
+	return math.floor(upgrade.basePrice * upgrade.priceGrowth ^ level)
+end
+
+-- Effets des améliorations, à partir du niveau.
+function GameData.getCrackTime(chestInfo: ChestInfo, crackLevel: number): number
+	return math.ceil(chestInfo.crackTime * (1 - 0.1 * crackLevel))
+end
+
+function GameData.getWalkSpeed(speedLevel: number): number
+	return GameData.BASE_WALK_SPEED + 3 * speedLevel
+end
+
+-- slotsPass : le joueur a le Game Pass "Places de pets +3".
+function GameData.getMaxEquipped(slotsLevel: number, slotsPass: boolean?): number
+	return GameData.BASE_EQUIPPED + slotsLevel + (if slotsPass then 3 else 0)
+end
+
+function GameData.getCoinMultiplier(treasureLevel: number): number
+	return 1 + 0.25 * treasureLevel
+end
+
+-- Fusion (à la machine de fusion de la ville) : 10 pets identiques (même pet, même niveau)
+-- donnent 1 pet du niveau au-dessus : Golden, puis Shiny, puis God-like, puis Best Friend.
+-- Chaque niveau rapporte un peu plus que les 10 pets qu'il a fallu.
+GameData.FUSE_COUNT = 10
+GameData.PetTiers = table.freeze({
+	[0] = { name = "", multiplier = 1, color = rgb(255, 255, 255) },
+	[1] = { name = "Golden", multiplier = 12, color = rgb(255, 200, 50) },
+	[2] = { name = "Shiny", multiplier = 150, color = rgb(150, 240, 255) },
+	[3] = { name = "God-like", multiplier = 2000, color = rgb(255, 240, 190) },
+	[4] = { name = "Best Friend", multiplier = 25000, color = rgb(255, 120, 190) },
+})
+GameData.MAX_TIER = 4
+
+-- Machine de fusion : sur la place de la ville, sur le même cercle que la boutique.
+GameData.FUSION_MACHINE =
+	Vector3.new(math.sin(math.rad(112.5)) * 95, 0, math.cos(math.rad(112.5)) * 95)
+GameData.FUSION_RANGE = 35 -- distance max pour fusionner (vérifiée par le serveur)
+
+-- Revenu d'un pet en tenant compte de son niveau (normal, Golden, Shiny).
+function GameData.getPetIncome(petId: string, tier: number?): number
+	local info = GameData.Pets[petId]
+	local tierInfo = GameData.PetTiers[tier or 0] or GameData.PetTiers[0]
+	return if info then info.income * tierInfo.multiplier else 0
+end
+
+-- Prix de revente d'un pet.
+function GameData.getSellPrice(petId: string, tier: number?): number
+	return GameData.getPetIncome(petId, tier) * GameData.SELL_MULTIPLIER
+end
+
+return GameData

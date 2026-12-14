@@ -1,0 +1,398 @@
+--!strict
+-- Petits outils pour construire des décors en Parts (style cartoon, aucune image).
+-- Utilisé par Landmarks et par les systèmes qui ajoutent des effets.
+
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+local Build = {}
+
+function Build.part(props: { [string]: any }, parent: Instance?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	if parent then
+		p.Parent = parent
+	end
+	return p
+end
+
+function Build.ball(
+	position: Vector3,
+	diameter: number,
+	color: Color3,
+	parent: Instance,
+	collide: boolean?
+): Part
+	return Build.part({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * diameter,
+		Position = position,
+		Color = color,
+		CanCollide = collide ~= false,
+	}, parent)
+end
+
+-- Cylindre vertical (dans Roblox, les cylindres sont couchés : on les tourne).
+function Build.cylinder(
+	position: Vector3,
+	height: number,
+	diameter: number,
+	color: Color3,
+	parent: Instance
+): Part
+	return Build.part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, diameter, diameter),
+		CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+	}, parent)
+end
+
+-- Boule déformée (ovale) grâce au maillage "Sphere" intégré à Roblox.
+function Build.oval(position: Vector3, size: Vector3, color: Color3, parent: Instance): Part
+	local p = Build.part({ Size = size, Position = position, Color = color }, parent)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- Style "bonbon" : plastique lisse et un peu brillant, sans picots (pour les objets du décor).
+function Build.gloss(p: Part, shine: number?): Part
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Reflectance = shine or 0.12
+	return p
+end
+
+-- Boule ou ovale brillant (bonbon).
+function Build.candy(
+	position: Vector3,
+	size: Vector3,
+	color: Color3,
+	parent: Instance,
+	collide: boolean?
+): Part
+	local p = if size.X == size.Y and size.Y == size.Z
+		then Build.ball(position, size.X, color, parent, collide)
+		else Build.oval(position, size, color, parent)
+	if collide == false then
+		p.CanCollide = false
+	end
+	return Build.gloss(p)
+end
+
+-- Cylindre vertical brillant (tronc, tige, colonne).
+function Build.candyStick(
+	position: Vector3,
+	height: number,
+	diameter: number,
+	color: Color3,
+	parent: Instance
+): Part
+	return Build.gloss(Build.cylinder(position, height, diameter, color, parent))
+end
+
+-- Particules avec la texture par défaut de Roblox (petites étincelles, pas d'image à envoyer).
+function Build.particles(
+	parent: Instance,
+	color: Color3,
+	props: { [string]: any }?
+): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 0.8
+	emitter.Rate = 4
+	emitter.Lifetime = NumberRange.new(1, 2)
+	emitter.Speed = NumberRange.new(1, 3)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.4),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new(0.2)
+	if props then
+		for key, value in props do
+			(emitter :: any)[key] = value
+		end
+	end
+	emitter.Parent = parent
+	return emitter
+end
+
+function Build.light(parent: Instance, color: Color3, range: number, brightness: number?)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness or 1.5
+	light.Parent = parent
+end
+
+-- Étiquettes lues par le client pour animer : "Spin" (tourne) et "Float" (flotte).
+-- speed / amplitude se règlent avec des attributs.
+-- Le client anime ces objets à partir de leur position d'origine. Avec le StreamingEnabled,
+-- le client peut recevoir un modèle avant ses pièces : on lui donne donc la position
+-- d'origine dans l'attribut "BaseCFrame" (posé juste après la construction), et les modèles
+-- arrivent en entier d'un coup (Atomic).
+local function rememberBase(instance: Instance)
+	if instance:IsA("Model") then
+		instance.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	end
+	task.defer(function()
+		if instance:IsA("Model") then
+			instance:SetAttribute("BaseCFrame", instance:GetPivot())
+		elseif instance:IsA("BasePart") then
+			instance:SetAttribute("BaseCFrame", instance.CFrame)
+		end
+	end)
+end
+
+------------------------------------------------------------------------
+-- Cônes lisses (toits de tours, sapins)
+------------------------------------------------------------------------
+
+-- Un WedgePart est un coin : haut d'un côté, sa pente descend vers l'autre. On mesure une
+-- seule fois de quel côté il est haut (deux rayons sur un coin d'essai), pour poser les
+-- coins des cônes dans le bon sens sans dépendre d'une convention.
+local wedgeOutward: number? = nil -- -1 : la pente descend vers -Z (le haut est en +Z)
+
+local function measureWedge(): number
+	local probe = Instance.new("WedgePart")
+	probe.Anchored = true
+	probe.Size = Vector3.new(4, 4, 4)
+	probe.CFrame = CFrame.new(0, 3000, 0) -- loin de tout
+	probe.Parent = Workspace
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { probe }
+	local function top(z: number): number
+		local hit = Workspace:Raycast(Vector3.new(0, 3010, z), Vector3.new(0, -20, 0), params)
+		return if hit then hit.Position.Y else -math.huge
+	end
+	local back, front = top(1.5), top(-1.5)
+	probe:Destroy()
+	return if front > back then 1 else -1
+end
+
+-- Cône fait de coins disposés en rond, la pente vers l'extérieur.
+-- base = centre du bas du cône. Renvoie les pièces (pour changer leur couleur, etc.).
+function Build.cone(
+	base: Vector3,
+	height: number,
+	radius: number,
+	color: Color3,
+	parent: Instance,
+	segments: number?,
+	turn: number?
+): { BasePart }
+	local outward = wedgeOutward or measureWedge()
+	wedgeOutward = outward
+	local count = segments or 12
+	local width = 2 * radius * math.tan(math.pi / count) + 0.1
+	local pieces: { BasePart } = {}
+	for i = 0, count - 1 do
+		local wedge = Instance.new("WedgePart")
+		wedge.Anchored = true
+		wedge.Material = Enum.Material.SmoothPlastic
+		wedge.TopSurface = Enum.SurfaceType.Smooth
+		wedge.BottomSurface = Enum.SurfaceType.Smooth
+		wedge.Size = Vector3.new(width, height, radius)
+		-- Le côté haut du coin est sur l'axe du cône, le côté bas à l'extérieur.
+		wedge.CFrame = CFrame.new(base)
+			* CFrame.Angles(0, (turn or 0) + i / count * math.pi * 2, 0)
+			* CFrame.new(0, height / 2, outward * radius / 2)
+		wedge.Color = color
+		wedge.Parent = parent
+		table.insert(pieces, wedge)
+	end
+	return pieces
+end
+
+------------------------------------------------------------------------
+-- Panneaux et arches
+------------------------------------------------------------------------
+
+-- Écrit un texte (gros, blanc à contour) sur une ou plusieurs faces d'une pièce.
+function Build.label(
+	target: BasePart,
+	text: string,
+	faces: { Enum.NormalId },
+	textColor: Color3?,
+	strokeColor: Color3?
+)
+	for _, face in faces do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.LightInfluence = 0
+		gui.Parent = target
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = text
+		label.TextColor3 = textColor or Color3.new(1, 1, 1)
+		label.Parent = gui
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0.06, 0)
+		padding.PaddingRight = UDim.new(0.06, 0)
+		padding.PaddingTop = UDim.new(0.12, 0)
+		padding.PaddingBottom = UDim.new(0.12, 0)
+		padding.Parent = label
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = strokeColor or Color3.fromRGB(50, 30, 80)
+		stroke.Thickness = 3
+		stroke.Parent = label
+	end
+end
+
+-- Grande arche de fête : deux piliers, un arc rayé bordé d'ampoules et un panneau en haut.
+-- cframe = milieu du sol sous l'arche ; l'arche s'étend le long de son axe X.
+function Build.arch(
+	cframe: CFrame,
+	radius: number,
+	colorA: Color3,
+	colorB: Color3,
+	parent: Instance,
+	title: string?
+): Model
+	local m = Instance.new("Model")
+	m.Name = "Arche"
+	local gold = Color3.fromRGB(255, 205, 70)
+	local white = Color3.new(1, 1, 1)
+	local thick = math.max(3.5, radius * 0.2)
+	local pillarHeight = radius * 0.8
+	for _, side in { -1, 1 } do
+		local x = side * radius
+		Build.gloss(Build.part({
+			Name = "Socle",
+			Size = Vector3.new(thick * 1.6, 2, thick * 1.6),
+			CFrame = cframe * CFrame.new(x, 1, 0),
+			Color = white,
+		}, m))
+		Build.gloss(Build.part({
+			Name = "Pilier",
+			Size = Vector3.new(thick, pillarHeight - 2, thick),
+			CFrame = cframe * CFrame.new(x, 2 + (pillarHeight - 2) / 2, 0),
+			Color = colorA,
+		}, m))
+		-- Bandes blanches sur le pilier.
+		for y = 5, pillarHeight - 3, 4 do
+			Build.part({
+				Name = "Bande",
+				Size = Vector3.new(thick + 0.3, 0.8, thick + 0.3),
+				CFrame = cframe * CFrame.new(x, y, 0),
+				Color = colorB,
+				CanCollide = false,
+			}, m)
+		end
+		Build.gloss(
+			Build.part({
+				Name = "Chapiteau",
+				Size = Vector3.new(thick * 1.45, 1.2, thick * 1.45),
+				CFrame = cframe * CFrame.new(x, pillarHeight - 0.4, 0),
+				Color = gold,
+			}, m),
+			0.2
+		)
+	end
+	-- L'arc : des morceaux posés le long d'un demi-cercle, couleurs alternées.
+	local count = 15
+	local segment = math.pi * (radius + thick / 2) / count + 0.25
+	for i = 0, count - 1 do
+		local angle = math.pi * (i + 0.5) / count
+		Build.gloss(Build.part({
+			Name = "Arc",
+			Size = Vector3.new(thick, segment, thick),
+			CFrame = cframe
+				* CFrame.new(math.cos(angle) * radius, pillarHeight + math.sin(angle) * radius, 0)
+				* CFrame.Angles(0, 0, angle),
+			Color = if i % 2 == 0 then colorA else colorB,
+		}, m))
+	end
+	-- Ampoules sur les deux faces de l'arc.
+	for i = 0, count do
+		local angle = math.pi * i / count
+		for _, z in { -1, 1 } do
+			local bulb = Build.ball(
+				(cframe * CFrame.new(
+					math.cos(angle) * radius,
+					pillarHeight + math.sin(angle) * radius,
+					z * (thick / 2 + 0.25)
+				)).Position,
+				0.9,
+				Color3.fromRGB(255, 245, 190),
+				m,
+				false
+			)
+			bulb.Material = Enum.Material.Neon
+			bulb.CastShadow = false
+		end
+	end
+	-- Panneau au sommet, lisible des deux côtés : deux plaques dos à dos (une par face),
+	-- qui dépassent bien du cadre (et du mur lumineux des barrières).
+	if title then
+		local top = pillarHeight + radius + thick / 2
+		local depth = math.max(thick * 0.5, 2.6)
+		local signCenter = cframe * CFrame.new(0, top + radius * 0.1, 0)
+		local width, height = radius * 1.25, radius * 0.34
+		local frame = Build.gloss(
+			Build.part({
+				Name = "CadrePanneau",
+				Size = Vector3.new(width + 1, height + 1, depth),
+				CFrame = signCenter,
+				Color = gold,
+				CanCollide = false,
+			}, m),
+			0.2
+		)
+		frame.CastShadow = false
+		for _, side in { -1, 1 } do
+			local board = Build.part({
+				Name = "Panneau",
+				Size = Vector3.new(width, height, 0.3),
+				-- La face avant (-Z) de chaque plaque regarde vers l'extérieur.
+				CFrame = signCenter
+					* CFrame.Angles(0, if side < 0 then 0 else math.pi, 0)
+					* CFrame.new(0, 0, -(depth / 2 + 0.15)),
+				Color = colorA,
+				CanCollide = false,
+			}, m)
+			Build.label(board, title, { Enum.NormalId.Front })
+		end
+		local star = Build.ball(
+			(cframe * CFrame.new(0, top + radius * 0.3 + 2.2, 0)).Position,
+			2.4,
+			Color3.fromRGB(255, 240, 150),
+			m,
+			false
+		)
+		star.Material = Enum.Material.Neon
+		Build.light(star, colorA, 24, 1.2)
+	end
+	m.Parent = parent
+	return m
+end
+
+function Build.spin(instance: Instance, speed: number?)
+	instance:SetAttribute("SpinSpeed", speed or 1)
+	rememberBase(instance)
+	CollectionService:AddTag(instance, "Spin")
+end
+
+function Build.float(instance: Instance, amplitude: number?)
+	instance:SetAttribute("FloatAmplitude", amplitude or 1)
+	rememberBase(instance)
+	CollectionService:AddTag(instance, "Float")
+end
+
+return Build

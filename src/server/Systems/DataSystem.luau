@@ -1,0 +1,506 @@
+--!strict
+-- Chargement et sauvegarde des données des joueurs (pièces, pets, améliorations).
+-- Les autres systèmes passent par DataSystem.get(player) pour lire/modifier les données,
+-- puis appellent DataSystem.replicate(player) pour mettre à jour l'écran du joueur.
+--
+-- Sauvegarde : au départ du joueur, toutes les 60 secondes, et à la fermeture du serveur.
+-- Dans Studio, il faut activer "Enable Studio Access to API Services" (Game Settings > Security),
+-- sinon le jeu marche quand même mais rien n'est sauvegardé.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameData = require(Shared:WaitForChild("GameData"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+
+type PlayerData = Types.PlayerData
+
+local STORE_NAME = "PlayerData_v1"
+local DATA_VERSION = 1
+local AUTOSAVE_INTERVAL = 60
+-- Dans Studio on n'insiste pas (sinon on attend 15 s si l'accès API est coupé).
+local MAX_ATTEMPTS = if RunService:IsStudio() then 1 else 4
+
+local DataSystem = {}
+
+local profiles: { [Player]: PlayerData } = {}
+local canSave: { [Player]: boolean } = {}
+local loadedCallbacks: { (Player, PlayerData) -> () } = {}
+local store: DataStore? = nil
+
+local function key(player: Player): string
+	return "player_" .. player.UserId
+end
+
+local function defaultData(): PlayerData
+	return {
+		version = DATA_VERSION,
+		coins = GameData.STARTING_COINS,
+		totalEarned = 0,
+		nextUid = 1,
+		pets = {},
+		upgrades = {},
+		benches = {},
+		worlds = {},
+		boostUntil = 0,
+		lastOnline = 0,
+		starterClaimed = false,
+		pendingChests = 0,
+		receipts = {},
+		grantedPasses = {},
+		skins = { "cottage" },
+		houseSkin = "cottage",
+	}
+end
+
+local function isValidNumber(value: any): boolean
+	return typeof(value) == "number" and value == value and value >= 0 and value < math.huge
+end
+
+-- Vérifie et nettoie ce qui vient du DataStore (au cas où le format change un jour).
+local function sanitize(raw: any): PlayerData
+	local data = defaultData()
+	if typeof(raw) ~= "table" then
+		return data
+	end
+	if isValidNumber(raw.coins) then
+		data.coins = raw.coins
+	end
+	if isValidNumber(raw.totalEarned) then
+		data.totalEarned = raw.totalEarned
+	end
+	if isValidNumber(raw.nextUid) then
+		data.nextUid = math.floor(raw.nextUid)
+	end
+	if typeof(raw.upgrades) == "table" then
+		for _, upgrade in GameData.Upgrades do
+			local level = raw.upgrades[upgrade.id]
+			if isValidNumber(level) then
+				data.upgrades[upgrade.id] = math.clamp(math.floor(level), 0, upgrade.maxLevel)
+			end
+		end
+	end
+	if typeof(raw.pets) == "table" then
+		local maxEquipped = GameData.getMaxEquipped(data.upgrades.slots or 0, true)
+		local equippedCount = 0
+		for _, entry in raw.pets do
+			if
+				typeof(entry) == "table"
+				and typeof(entry.id) == "string"
+				and GameData.Pets[entry.id] ~= nil
+				and isValidNumber(entry.uid)
+				and #data.pets < GameData.MAX_INVENTORY
+			then
+				local equipped = entry.equipped == true and equippedCount < maxEquipped
+				if equipped then
+					equippedCount += 1
+				end
+				local tier = if typeof(entry.tier) == "number"
+					then math.clamp(math.floor(entry.tier), 0, GameData.MAX_TIER)
+					else 0
+				table.insert(data.pets, {
+					uid = entry.uid,
+					id = entry.id,
+					equipped = equipped,
+					tier = if tier > 0 then tier else nil,
+				})
+				data.nextUid = math.max(data.nextUid, entry.uid + 1)
+			end
+		end
+	end
+	if typeof(raw.worlds) == "table" then
+		for _, world in GameData.Worlds do
+			if raw.worlds[world.id] == true then
+				data.worlds[world.id] = true
+			end
+		end
+	end
+	if isValidNumber(raw.boostUntil) then
+		data.boostUntil = raw.boostUntil
+	end
+	if isValidNumber(raw.lastOnline) then
+		data.lastOnline = raw.lastOnline
+	end
+	data.starterClaimed = raw.starterClaimed == true
+	if isValidNumber(raw.pendingChests) then
+		data.pendingChests = math.min(math.floor(raw.pendingChests), 100)
+	end
+	if typeof(raw.receipts) == "table" then
+		for _, receipt in raw.receipts do
+			if typeof(receipt) == "string" and #data.receipts < 50 then
+				table.insert(data.receipts, receipt)
+			end
+		end
+	end
+	if typeof(raw.skins) == "table" then
+		for _, skinId in raw.skins do
+			if
+				typeof(skinId) == "string"
+				and GameData.getHouseSkin(skinId)
+				and not table.find(data.skins, skinId)
+			then
+				table.insert(data.skins, skinId)
+			end
+		end
+	end
+	if typeof(raw.houseSkin) == "string" and table.find(data.skins, raw.houseSkin) then
+		data.houseSkin = raw.houseSkin
+	end
+	if typeof(raw.grantedPasses) == "table" then
+		for _, key in raw.grantedPasses do
+			if typeof(key) == "string" and #data.grantedPasses < 20 then
+				table.insert(data.grantedPasses, key)
+			end
+		end
+	end
+	local function validCracking(cracking: any): boolean
+		return typeof(cracking) == "table"
+			and typeof(cracking.chest) == "string"
+			and GameData.Chests[cracking.chest] ~= nil
+			and isValidNumber(cracking.finishAt)
+	end
+	if typeof(raw.benches) == "table" then
+		for slot = 1, 8 do
+			local cracking = raw.benches[tostring(slot)]
+			if validCracking(cracking) then
+				data.benches[tostring(slot)] =
+					{ chest = cracking.chest, finishAt = cracking.finishAt }
+			end
+		end
+	end
+	-- Ancien format (un seul établi) : le coffre va sur l'établi 1.
+	local old = raw.cracking
+	if validCracking(old) and not data.benches["1"] then
+		data.benches["1"] = { chest = old.chest, finishAt = old.finishAt }
+	end
+	return data
+end
+
+-- Essaie plusieurs fois, en attendant de plus en plus longtemps entre deux essais.
+local function withRetries(label: string, fn: () -> any): (boolean, any)
+	for attempt = 1, MAX_ATTEMPTS do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		warn(`[DataSystem] {label} échec (essai {attempt}/{MAX_ATTEMPTS}) : {result}`)
+		if attempt < MAX_ATTEMPTS then
+			task.wait(2 ^ attempt)
+		end
+	end
+	return false, nil
+end
+
+local function save(player: Player): boolean
+	local data = profiles[player]
+	if not data or not canSave[player] or not store then
+		return false
+	end
+	local dataStore = store :: DataStore
+	data.lastOnline = os.time()
+	return withRetries(`sauvegarde de {player.Name}`, function()
+		return dataStore:UpdateAsync(key(player), function()
+			return data
+		end)
+	end)
+end
+
+local function createLeaderstats(player: Player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = leaderstats
+	leaderstats.Parent = player
+end
+
+local function onPlayerAdded(player: Player)
+	local data: PlayerData
+	local ok, raw = false, nil
+	if store then
+		local dataStore = store :: DataStore
+		ok, raw = withRetries(`chargement de {player.Name}`, function()
+			return dataStore:GetAsync(key(player))
+		end)
+	end
+
+	if ok then
+		data = sanitize(raw)
+		canSave[player] = true
+	elseif RunService:IsStudio() then
+		warn(
+			"[DataSystem] Pas de sauvegarde dans Studio. Active 'Enable Studio Access to API Services' "
+				.. "dans Game Settings > Security pour tester la sauvegarde."
+		)
+		data = defaultData()
+		canSave[player] = false
+	else
+		-- En vrai jeu : on préfère expulser plutôt que d'écraser la vraie sauvegarde par du vide.
+		player:Kick("Could not load your save. Please try again in a moment!")
+		return
+	end
+
+	if player.Parent ~= Players then
+		-- Le joueur est parti pendant le chargement.
+		canSave[player] = nil
+		return
+	end
+
+	profiles[player] = data
+	createLeaderstats(player)
+	DataSystem.replicate(player)
+	for _, callback in loadedCallbacks do
+		task.spawn(callback, player, data)
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	save(player)
+	profiles[player] = nil
+	canSave[player] = nil
+end
+
+-- Données d'un joueur, ou nil si elles ne sont pas encore chargées.
+function DataSystem.get(player: Player): PlayerData?
+	return profiles[player]
+end
+
+-- Tous les joueurs chargés (pour la boucle de revenu).
+function DataSystem.all(): { [Player]: PlayerData }
+	return profiles
+end
+
+-- Appelle callback quand les données d'un joueur sont prêtes.
+function DataSystem.onLoaded(callback: (Player, PlayerData) -> ())
+	table.insert(loadedCallbacks, callback)
+end
+
+-- Revenu par seconde = somme des pets équipés.
+function DataSystem.getIncome(data: PlayerData): number
+	local income = 0
+	for _, owned in data.pets do
+		if owned.equipped then
+			income += GameData.getPetIncome(owned.id, owned.tier)
+		end
+	end
+	return income
+end
+
+function DataSystem.getUpgradeLevel(data: PlayerData, upgradeId: string): number
+	return data.upgrades[upgradeId] or 0
+end
+
+function DataSystem.getMaxEquipped(player: Player, data: PlayerData): number
+	return GameData.getMaxEquipped(
+		DataSystem.getUpgradeLevel(data, "slots"),
+		PassSystem.owns(player, "slots")
+	)
+end
+
+-- Multiplicateur de pièces : pass "Pièces x2" et boost x2 se cumulent (jusqu'à x4).
+function DataSystem.getCoinMultiplier(player: Player, data: PlayerData): number
+	local multiplier = 1
+	if PassSystem.owns(player, "coins2x") then
+		multiplier *= 2
+	end
+	if data.boostUntil > os.time() then
+		multiplier *= 2
+	end
+	return multiplier
+end
+
+-- Revenu par seconde réel (avec les multiplicateurs).
+function DataSystem.getEffectiveIncome(player: Player, data: PlayerData): number
+	return DataSystem.getIncome(data) * DataSystem.getCoinMultiplier(player, data)
+end
+
+-- Sauvegarde tout de suite (après un achat Robux). Renvoie true si c'est réussi.
+function DataSystem.saveNow(player: Player): boolean
+	return save(player)
+end
+
+-- Vitesse de marche : amélioration "Running Boots", ralenti en portant un coffre
+-- (sauf avec le pass "Porteur VIP").
+function DataSystem.applyWalkSpeed(player: Player)
+	local data = profiles[player]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not data or not humanoid then
+		return
+	end
+	local speed = GameData.getWalkSpeed(DataSystem.getUpgradeLevel(data, "speed"))
+	if player:GetAttribute("Carrying") ~= nil and not PassSystem.owns(player, "carrier") then
+		speed *= 0.75
+	end
+	humanoid.WalkSpeed = speed
+end
+
+function DataSystem.countEquipped(data: PlayerData): number
+	local count = 0
+	for _, owned in data.pets do
+		if owned.equipped then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Ajoute un pet à l'inventaire (équipé tout de suite s'il reste une place).
+-- Renvoie false si l'inventaire est plein.
+function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boolean
+	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
+		return false
+	end
+	-- Le nouveau pet est équipé s'il reste une place, ou s'il rapporte plus que le moins bon
+	-- pet équipé (qui est alors rangé). Un pet plus faible ne remplace jamais un meilleur.
+	local equip = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(player, data)
+	if not equip then
+		local weakest: Types.OwnedPet? = nil
+		for _, owned in data.pets do
+			if
+				owned.equipped
+				and (
+					not weakest
+					or GameData.getPetIncome(owned.id, owned.tier)
+						< GameData.getPetIncome(weakest.id, weakest.tier)
+				)
+			then
+				weakest = owned
+			end
+		end
+		if
+			weakest
+			and GameData.Pets[petId].income > GameData.getPetIncome(weakest.id, weakest.tier)
+		then
+			weakest.equipped = false
+			equip = true
+		end
+	end
+	table.insert(data.pets, { uid = data.nextUid, id = petId, equipped = equip })
+	data.nextUid += 1
+	-- Annonce pour tout le serveur quand quelqu'un obtient un pet Légendaire ou Secret
+	-- (un peu après, pour ne pas gâcher l'animation de l'œuf).
+	local info = GameData.Pets[petId]
+	local rarity = GameData.Rarities[info.rarity]
+	if rarity.order >= GameData.Rarities.Legendary.order then
+		task.delay(2, function()
+			local emoji = if info.rarity == "Secret" then "🌌" else "🌟"
+			Remotes.Announce:FireAllClients(
+				`{emoji} {player.DisplayName} just got a {string.upper(info.rarity)} {info.name}!`,
+				rarity.color
+			)
+		end)
+	end
+	return true
+end
+
+-- Met à jour seulement l'affichage des pièces (appelé chaque seconde).
+function DataSystem.replicateCoins(player: Player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	player:SetAttribute("Coins", data.coins)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local coinsValue = leaderstats and leaderstats:FindFirstChild("Coins")
+	if coinsValue and coinsValue:IsA("IntValue") then
+		coinsValue.Value = math.floor(data.coins)
+	end
+end
+
+-- Met à jour tout l'affichage du joueur : pièces, revenu et inventaire.
+function DataSystem.replicate(player: Player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
+	player:SetAttribute("BoostUntil", data.boostUntil)
+	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
+	local equippedIds = {}
+	for _, owned in data.pets do
+		if owned.equipped then
+			-- "id:niveau" pour les pets fusionnés (le client les dessine avec la couleur du niveau).
+			table.insert(equippedIds, if owned.tier then `{owned.id}:{owned.tier}` else owned.id)
+		end
+	end
+	player:SetAttribute("EquippedPets", table.concat(equippedIds, ","))
+	DataSystem.replicateCoins(player)
+	local state: Types.ClientState = {
+		pets = data.pets,
+		upgrades = data.upgrades,
+		maxEquipped = DataSystem.getMaxEquipped(player, data),
+		worlds = data.worlds,
+		pendingChests = data.pendingChests,
+		skins = data.skins,
+		houseSkin = data.houseSkin,
+	}
+	Remotes.StateUpdated:FireClient(player, state)
+end
+
+function DataSystem.init()
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn(`[DataSystem] DataStore indisponible : {result}`)
+	end
+end
+
+function DataSystem.start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	-- Le client demande son inventaire quand il est prêt.
+	local lastSync: { [Player]: number } = {}
+	Remotes.RequestSync.OnServerEvent:Connect(function(player: Player)
+		local now = os.clock()
+		if lastSync[player] and now - lastSync[player] < 1 then
+			return
+		end
+		lastSync[player] = now
+		DataSystem.replicate(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastSync[player] = nil
+	end)
+
+	-- Sauvegarde automatique.
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_INTERVAL)
+			for player in profiles do
+				task.spawn(save, player)
+			end
+		end
+	end)
+
+	-- Quand le serveur s'éteint, on sauvegarde tout le monde avant de fermer.
+	game:BindToClose(function()
+		local pending = 0
+		for player in profiles do
+			pending += 1
+			task.spawn(function()
+				save(player)
+				pending -= 1
+			end)
+		end
+		local deadline = os.clock() + 25
+		while pending > 0 and os.clock() < deadline do
+			task.wait()
+		end
+	end)
+end
+
+return DataSystem
