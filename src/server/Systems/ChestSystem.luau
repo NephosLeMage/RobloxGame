@@ -412,25 +412,19 @@ function ChestSystem.buildChestModel(chestId: string): Model
 		local glow = rgb(0, 255, 220)
 		for _, x in { -2, 2 } do
 			for _, z in { -1.5, 1.5 } do
-				add(
-					{
-						Size = Vector3.new(0.15, 2.7, 0.15),
-						Color = glow,
-						Material = Enum.Material.Neon,
-					},
-					CFrame.new(x, 0, z)
-				)
+				add({
+					Size = Vector3.new(0.15, 2.7, 0.15),
+					Color = glow,
+					Material = Enum.Material.Neon,
+				}, CFrame.new(x, 0, z))
 			end
 		end
 		for _, z in { -1.5, 1.5 } do
-			add(
-				{
-					Size = Vector3.new(4.1, 0.15, 0.15),
-					Color = rgb(255, 60, 200),
-					Material = Enum.Material.Neon,
-				},
-				CFrame.new(0, 1.3, z)
-			)
+			add({
+				Size = Vector3.new(4.1, 0.15, 0.15),
+				Color = rgb(255, 60, 200),
+				Material = Enum.Material.Neon,
+			}, CFrame.new(0, 1.3, z))
 		end
 		lockColor = glow
 	elseif chestId == "galaxie" then

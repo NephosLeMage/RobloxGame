@@ -190,7 +190,11 @@ local function makePet(petId: string, outline: boolean): PetVisual
 
 	-- Forme spéciale (chien, télé, masque...) : certaines ont leur propre visage.
 	local style = info.style
-	local ownFace = style == "tv" or style == "cyclops" or style == "mask" or style == "ghost"
+	local ownFace = style == "tv"
+		or style == "cyclops"
+		or style == "mask"
+		or style == "ghost"
+		or style == "levy"
 	local look = PET_LOOKS[petId]
 	local hasLook = function(name: string): boolean
 		return look ~= nil and table.find(look, name) ~= nil
@@ -551,6 +555,72 @@ local function makePet(petId: string, outline: boolean): PetVisual
 					CFrame.new(s * 0.42, s * (0.15 - i * 0.25), front - 0.02)
 				)
 			end
+		elseif kind == "levy" then
+			-- Pet troll : cheveux noirs, lunettes, gros yeux ronds, moustache et barbichette.
+			local hair = Color3.fromRGB(30, 25, 25)
+			add(
+				{ Size = Vector3.new(s * 1.04, s * 0.2, s * 1.04), Color = hair },
+				CFrame.new(0, s * 0.45, 0)
+			)
+			add(
+				{ Size = Vector3.new(s * 1.04, s * 0.35, s * 0.25), Color = hair },
+				CFrame.new(0, s * 0.35, s * 0.4)
+			)
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.06, s * 0.3, s * 1.04), Color = hair },
+					CFrame.new(side * s * 0.5, s * 0.3, 0)
+				)
+				-- Gros yeux ronds écarquillés.
+				disc(s * 0.3, WHITE, side * s * 0.2, s * 0.1, 0.02)
+				disc(s * 0.1, DARK, side * s * 0.2, s * 0.1, 0.05)
+				-- Monture de lunettes (carré gris autour de chaque œil).
+				local frame = Color3.fromRGB(150, 150, 160)
+				for _, dy in { -0.17, 0.17 } do
+					add(
+						{ Size = Vector3.new(s * 0.38, s * 0.03, 0.04), Color = frame },
+						CFrame.new(side * s * 0.2, s * (0.1 + dy), front - 0.07)
+					)
+				end
+				for _, dx in { -0.19, 0.19 } do
+					add(
+						{ Size = Vector3.new(s * 0.03, s * 0.37, 0.04), Color = frame },
+						CFrame.new(side * s * 0.2 + dx * s, s * 0.1, front - 0.07)
+					)
+				end
+				-- Petites oreilles.
+				add(
+					{
+						Size = Vector3.new(s * 0.08, s * 0.2, s * 0.15),
+						Color = info.color:Lerp(DARK, 0.1),
+					},
+					CFrame.new(side * s * 0.53, s * 0.05, 0)
+				)
+			end
+			add(
+				{
+					Size = Vector3.new(s * 0.12, s * 0.03, 0.04),
+					Color = Color3.fromRGB(150, 150, 160),
+				},
+				CFrame.new(0, s * 0.12, front - 0.07)
+			)
+			-- Moustache et barbichette.
+			add(
+				{ Size = Vector3.new(s * 0.36, s * 0.07, 0.05), Color = hair },
+				CFrame.new(0, -s * 0.18, front - 0.03)
+			)
+			add(
+				{ Size = Vector3.new(s * 0.26, s * 0.2, 0.06), Color = hair },
+				CFrame.new(0, -s * 0.38, front - 0.03)
+			)
+			-- Capuche du sweat rouge derrière la tête.
+			add(
+				{
+					Size = Vector3.new(s * 0.9, s * 0.5, s * 0.2),
+					Color = Color3.fromRGB(190, 20, 30),
+				},
+				CFrame.new(0, -s * 0.35, s * 0.55)
+			)
 		elseif kind == "cyclops" then
 			-- Robot à un œil : gros œil rouge cerclé, boulons et antenne.
 			disc(s * 0.66, Color3.fromRGB(90, 95, 110), 0, s * 0.06, 0.02)
@@ -1110,35 +1180,23 @@ local function makePet(petId: string, outline: boolean): PetVisual
 				ball(s * 0.5, WHITE, CFrame.new(offset[1] * s, offset[2] * s, s * 0.1))
 			end
 		elseif name == "banana" then
-			add(
-				{
-					Size = Vector3.new(s * 0.15, s * 0.5, s * 0.15),
-					Color = Color3.fromRGB(255, 225, 60),
-				},
-				CFrame.new(s * 0.2, top + s * 0.15, 0) * CFrame.Angles(0, 0, math.rad(-30))
-			)
-			add(
-				{
-					Size = Vector3.new(s * 0.15, s * 0.5, s * 0.15),
-					Color = Color3.fromRGB(255, 225, 60),
-				},
-				CFrame.new(s * 0.32, top + s * 0.4, 0) * CFrame.Angles(0, 0, math.rad(15))
-			)
+			add({
+				Size = Vector3.new(s * 0.15, s * 0.5, s * 0.15),
+				Color = Color3.fromRGB(255, 225, 60),
+			}, CFrame.new(s * 0.2, top + s * 0.15, 0) * CFrame.Angles(0, 0, math.rad(-30)))
+			add({
+				Size = Vector3.new(s * 0.15, s * 0.5, s * 0.15),
+				Color = Color3.fromRGB(255, 225, 60),
+			}, CFrame.new(s * 0.32, top + s * 0.4, 0) * CFrame.Angles(0, 0, math.rad(15)))
 		elseif name == "bigBeak" then
-			add(
-				{
-					Size = Vector3.new(s * 0.5, s * 0.3, s * 0.45),
-					Color = Color3.fromRGB(255, 150, 30),
-				},
-				CFrame.new(0, -s * 0.1, front - s * 0.2)
-			)
-			add(
-				{
-					Size = Vector3.new(s * 0.5, s * 0.1, s * 0.45),
-					Color = Color3.fromRGB(255, 220, 60),
-				},
-				CFrame.new(0, s * 0.05, front - s * 0.2)
-			)
+			add({
+				Size = Vector3.new(s * 0.5, s * 0.3, s * 0.45),
+				Color = Color3.fromRGB(255, 150, 30),
+			}, CFrame.new(0, -s * 0.1, front - s * 0.2))
+			add({
+				Size = Vector3.new(s * 0.5, s * 0.1, s * 0.45),
+				Color = Color3.fromRGB(255, 220, 60),
+			}, CFrame.new(0, s * 0.05, front - s * 0.2))
 		elseif name == "bubbles" then
 			for k = 1, 3 do
 				local b = ball(
@@ -1163,13 +1221,10 @@ local function makePet(petId: string, outline: boolean): PetVisual
 				CFrame.new(s * 0.65, s * 0.1, 0)
 			)
 			for k = -1, 1 do
-				add(
-					{
-						Size = Vector3.new(0.08, s * 0.25, 0.08),
-						Color = Color3.fromRGB(255, 205, 60),
-					},
-					CFrame.new(s * 0.65 + k * s * 0.1, s * 0.55, 0)
-				)
+				add({
+					Size = Vector3.new(0.08, s * 0.25, 0.08),
+					Color = Color3.fromRGB(255, 205, 60),
+				}, CFrame.new(s * 0.65 + k * s * 0.1, s * 0.55, 0))
 			end
 		elseif name == "unicornHorn" then
 			for k = 0, 2 do
@@ -1193,25 +1248,19 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			end
 		elseif name == "glitch" then
 			for k, c in { Color3.fromRGB(255, 60, 200), Color3.fromRGB(0, 255, 220) } do
-				add(
-					{
-						Size = Vector3.new(s * 0.3, s * 0.08, 0.04),
-						Color = c,
-						Material = Enum.Material.Neon,
-					},
-					CFrame.new((k - 1.5) * s * 0.5, s * (0.35 - k * 0.5), front - 0.03)
-				)
+				add({
+					Size = Vector3.new(s * 0.3, s * 0.08, 0.04),
+					Color = c,
+					Material = Enum.Material.Neon,
+				}, CFrame.new((k - 1.5) * s * 0.5, s * (0.35 - k * 0.5), front - 0.03))
 			end
 		elseif name == "visor" then
-			add(
-				{
-					Size = Vector3.new(s * 0.85, s * 0.22, 0.08),
-					Color = Color3.fromRGB(0, 255, 220),
-					Material = Enum.Material.Neon,
-					Transparency = 0.2,
-				},
-				CFrame.new(0, s * 0.08, front - 0.1)
-			)
+			add({
+				Size = Vector3.new(s * 0.85, s * 0.22, 0.08),
+				Color = Color3.fromRGB(0, 255, 220),
+				Material = Enum.Material.Neon,
+				Transparency = 0.2,
+			}, CFrame.new(0, s * 0.08, front - 0.1))
 		elseif name == "orbitRing" then
 			add(
 				{
@@ -1280,7 +1329,9 @@ local function makePet(petId: string, outline: boolean): PetVisual
 
 	-- Petit corps avec ventre clair, 4 pattes et une queue (sauf le fantôme qui flotte).
 	if style ~= "ghost" then
-		local bodyColor = info.color:Lerp(DARK, 0.12)
+		local bodyColor = if style == "levy"
+			then Color3.fromRGB(190, 20, 30) -- sweat rouge
+			else info.color:Lerp(DARK, 0.12)
 		local metal = style == "tv" or style == "cyclops"
 		local footColor = if style == "chicken"
 			then Color3.fromRGB(255, 165, 30)

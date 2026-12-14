@@ -204,7 +204,11 @@ function EggSystem.start()
 	for _, egg in GameData.Eggs do
 		local world = GameData.getWorld(egg.world)
 		local previous = world and GameData.getPrevious(world)
-		if world and previous then
+		local fixed = egg.position
+		if fixed then
+			-- Œuf secret (ex. salle cachée de la pyramide), tourné vers l'entrée (-Z).
+			buildStand(egg, CFrame.lookAt(fixed, fixed - Vector3.zAxis), folder)
+		elseif world and previous then
 			local toPrevious = (previous.origin - world.origin).Unit
 			local position = world.origin + toPrevious * (world.half - 30) + Vector3.new(20, 1, 0)
 			buildStand(egg, CFrame.lookAt(position, position - Vector3.new(20, 0, 0)), folder)

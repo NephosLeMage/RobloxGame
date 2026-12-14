@@ -205,16 +205,60 @@ local function ancientTree(position: Vector3, parent: Instance)
 	})
 end
 
-local function pyramid(position: Vector3, parent: Instance)
+-- hollow = vrai : la pyramide a une salle secrète à l'intérieur (porte côté -Z).
+local function pyramid(position: Vector3, parent: Instance, hollow: boolean?)
 	local m = model("Pyramide", parent)
 	local layers = 10
+	local roomLayers = if hollow then 4 else 0 -- 4 étages de 5 = salle de 20 de haut
 	for i = 0, layers - 1 do
 		local size = 80 - i * 7.5
-		part({
-			Size = Vector3.new(size, 5, size),
-			Position = position + Vector3.new(0, 2.5 + i * 5, 0),
-			Color = if i % 2 == 0 then rgb(240, 205, 120) else rgb(225, 190, 105),
-		}, m)
+		local color = if i % 2 == 0 then rgb(240, 205, 120) else rgb(225, 190, 105)
+		local y = 2.5 + i * 5
+		if i < roomLayers then
+			-- Murs épais autour de la salle, avec une porte dans le mur -Z.
+			local thick = 6
+			for _, side in { -1, 1 } do
+				part({
+					Size = Vector3.new(thick, 5, size),
+					Position = position + Vector3.new(side * (size - thick) / 2, y, 0),
+					Color = color,
+					Material = Enum.Material.Sandstone,
+				}, m)
+			end
+			part({
+				Size = Vector3.new(size - thick * 2, 5, thick),
+				Position = position + Vector3.new(0, y, (size - thick) / 2),
+				Color = color,
+				Material = Enum.Material.Sandstone,
+			}, m)
+			local door = 10
+			if i < 2 then
+				for _, side in { -1, 1 } do
+					local w = (size - thick * 2 - door) / 2
+					part({
+						Size = Vector3.new(w, 5, thick),
+						Position = position
+							+ Vector3.new(side * (door / 2 + w / 2), y, -(size - thick) / 2),
+						Color = color,
+						Material = Enum.Material.Sandstone,
+					}, m)
+				end
+			else
+				part({
+					Size = Vector3.new(size - thick * 2, 5, thick),
+					Position = position + Vector3.new(0, y, -(size - thick) / 2),
+					Color = color,
+					Material = Enum.Material.Sandstone,
+				}, m)
+			end
+		else
+			part({
+				Size = Vector3.new(size, 5, size),
+				Position = position + Vector3.new(0, y, 0),
+				Color = color,
+				Material = Enum.Material.Sandstone,
+			}, m)
+		end
 	end
 	local top = part({
 		Size = Vector3.new(5, 5, 5),
@@ -223,11 +267,45 @@ local function pyramid(position: Vector3, parent: Instance)
 		Material = Enum.Material.Neon,
 	}, m)
 	Build.particles(top, rgb(255, 220, 100), { Rate = 8 })
+	if not hollow then
+		part({
+			Size = Vector3.new(8, 10, 2),
+			Position = position + Vector3.new(0, 5, -40.5),
+			Color = rgb(60, 45, 30),
+		}, m)
+		return
+	end
+	-- La salle secrète : sol en dalles, torches et frise de hiéroglyphes lumineux.
 	part({
-		Size = Vector3.new(8, 10, 2),
-		Position = position + Vector3.new(0, 5, -40.5),
-		Color = rgb(60, 45, 30),
+		Size = Vector3.new(60, 0.4, 60),
+		Position = position + Vector3.new(0, 0.2, 0),
+		Color = rgb(200, 160, 90),
+		Material = Enum.Material.Slate,
 	}, m)
+	for _, x in { -22, 22 } do
+		for _, z in { -20, 22 } do
+			part(
+				{
+					Size = Vector3.new(1, 6, 1),
+					Position = position + Vector3.new(x, 3, z),
+					Color = rgb(90, 60, 40),
+				},
+				m
+			)
+			local flame = ball(position + Vector3.new(x, 6.6, z), 1.6, rgb(255, 170, 50), m, false)
+			flame.Material = Enum.Material.Neon
+			Build.light(flame, rgb(255, 180, 90), 22, 1.6)
+			Build.particles(flame, rgb(255, 150, 50), { Rate = 10, Speed = NumberRange.new(1, 2) })
+		end
+	end
+	for _, side in { -1, 1 } do
+		part({
+			Size = Vector3.new(0.3, 1.2, 40),
+			Position = position + Vector3.new(side * 26.3, 12, 0),
+			Color = rgb(60, 220, 255),
+			Material = Enum.Material.Neon,
+		}, m)
+	end
 end
 
 local function palm(position: Vector3, parent: Instance)
@@ -1022,7 +1100,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		pond(o + Vector3.new(-90, 0, 40), 40, f)
 	end,
 	desert = function(o, f)
-		pyramid(o + Vector3.new(-90, 0, -40), f)
+		pyramid(o + Vector3.new(-90, 0, -40), f, true) -- avec la salle secrète (œuf Mystery)
 		oasis(o + Vector3.new(90, 0, 70), f)
 	end,
 	canyon = function(o, f)

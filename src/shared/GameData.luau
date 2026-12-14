@@ -44,6 +44,8 @@ export type EggInfo = {
 	price: number,
 	color: Color3,
 	drops: { Drop },
+	position: Vector3?, -- endroit précis (sinon : à l'entrée du monde)
+	hidden: boolean?, -- œuf secret (jamais choisi comme "meilleur œuf")
 }
 
 export type ZoneInfo = {
@@ -95,6 +97,7 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 GameData.Rarities = table.freeze({
+	["Levy"] = { order = 0, color = rgb(170, 120, 80) }, -- en dessous de Commun (pet troll)
 	["Common"] = { order = 1, color = rgb(200, 200, 200) },
 	["Rare"] = { order = 2, color = rgb(80, 160, 255) },
 	["Epic"] = { order = 3, color = rgb(180, 90, 255) },
@@ -470,6 +473,8 @@ local pets: { [string]: PetInfo } = {
 	astralis = pet("Astralis", "Legendary", 20000, rgb(110, 90, 230)),
 	-- Starter pack
 	etoilou = pet("Starry", "Epic", 50, rgb(255, 225, 90)),
+	-- Pet troll de la salle secrète de la pyramide (désert)
+	levy = pet("Levy", "Levy", 1, rgb(250, 210, 185), "levy"),
 }
 for k, theme in THEMES do
 	-- Revenu : un pet Commun rembourse son œuf en environ 2 minutes.
@@ -528,6 +533,21 @@ for k, theme in THEMES do
 		drops = drops,
 	})
 end
+-- Œuf secret dans la salle cachée de la pyramide du désert (monde 4).
+table.insert(eggs, {
+	id = "levy",
+	name = "Mystery Egg",
+	world = "desert",
+	price = 40,
+	color = rgb(170, 120, 80),
+	drops = { { pet = "levy", weight = 100 } },
+	position = Vector3.new(
+		-90,
+		1,
+		GameData.CITY_HALF + GameData.WORLD_SIZE / 2 + GameData.WORLD_SIZE * 3 - 40
+	),
+	hidden = true,
+})
 table.insert(eggs, {
 	id = "celeste",
 	name = "Sky Egg",
@@ -764,7 +784,7 @@ function GameData.getBestEgg(canEnter: (WorldInfo) -> boolean): EggInfo
 	local best = GameData.Eggs[1]
 	for _, egg in GameData.Eggs do
 		local world = GameData.getWorld(egg.world)
-		if world and canEnter(world) and egg.price > best.price then
+		if world and canEnter(world) and not egg.hidden and egg.price > best.price then
 			best = egg
 		end
 	end

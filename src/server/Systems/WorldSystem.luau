@@ -698,6 +698,49 @@ local GROUND_STYLES: { [string]: GroundStyle } = {
 	vip = { cell = 20, pattern = "damier", second = Color3.fromRGB(255, 225, 150) },
 }
 
+-- Matières Roblox intégrées (texture d'herbe, de sable, de neige...) : pas d'image à envoyer.
+local M = Enum.Material
+local GROUND_MATERIALS: { [string]: Enum.Material } = {
+	ville = M.Sand,
+	prairie = M.Grass,
+	foret = M.LeafyGrass,
+	plage = M.Sand,
+	desert = M.Sand,
+	canyon = M.Sandstone,
+	neige = M.Snow,
+	glacier = M.Glacier,
+	marais = M.Mud,
+	champignons = M.Grass,
+	cristaux = M.Slate,
+	bonbons = M.SmoothPlastic,
+	ruines = M.Cobblestone,
+	cendres = M.Basalt,
+	volcan = M.CrackedLava,
+	etoiles = M.Pebble,
+	jungle = M.LeafyGrass,
+	recif = M.Sand,
+	arcenciel = M.SmoothPlastic,
+	neon = M.DiamondPlate,
+	galaxie = M.Slate,
+	vip = M.Marble,
+}
+-- Matière des falaises au bord des mondes.
+local CLIFF_MATERIALS: { [string]: Enum.Material } = {
+	neige = M.Glacier,
+	glacier = M.Glacier,
+	bonbons = M.SmoothPlastic,
+	arcenciel = M.SmoothPlastic,
+	neon = M.Metal,
+	cendres = M.Basalt,
+	volcan = M.Basalt,
+	desert = M.Sandstone,
+	canyon = M.Sandstone,
+	vip = M.Marble,
+}
+-- Mondes "bonbon" où la route reste lisse.
+local SMOOTH_PATHS: { [string]: boolean } =
+	{ bonbons = true, arcenciel = true, neon = true, vip = true }
+
 local function shadeColor(color: Color3, amount: number): Color3
 	local h, s, v = color:ToHSV()
 	return Color3.fromHSV(h, s, math.clamp(v + amount, 0, 1))
@@ -735,6 +778,7 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 				Size = Vector3.new(cell, GROUND_THICKNESS, cell),
 				Position = world.origin + Vector3.new(x, -GROUND_THICKNESS / 2, z),
 				Color = color,
+				Material = GROUND_MATERIALS[groundZone.id] or M.Grass,
 			}, parent)
 		end
 	end
@@ -792,21 +836,25 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 	end
 
 	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
+	local cliffMaterial = CLIFF_MATERIALS[world.id] or M.Rock
+	local topMaterial = GROUND_MATERIALS[world.id] or M.Grass
 	local function cliff(base: Vector3, width: number, height: number)
-		block(
+		local rockPart = block(
 			CFrame.new(base + Vector3.new(0, height / 2, 0)),
 			Vector3.new(width, height, width),
 			vary(color, 0.05),
 			parent
-		).Name =
-			"Falaise"
-		block(
+		)
+		rockPart.Name = "Falaise"
+		rockPart.Material = cliffMaterial
+		local topPart = block(
 			CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
 			Vector3.new(width + 1, 3, width + 1),
 			vary(topColor, 0.05),
 			parent
-		).Name =
-			"Falaise"
+		)
+		topPart.Name = "Falaise"
+		topPart.Material = topMaterial
 	end
 
 	local wallHeight = 300
@@ -1191,6 +1239,7 @@ local function pathSegment(
 		Size = Vector3.new(width, 0.3, length + 0.5),
 		CFrame = CFrame.lookAt(mid + Vector3.new(0, 0.2, 0), b + Vector3.new(0, 0.2, 0)),
 		Color = color,
+		Material = if SMOOTH_PATHS[zone.id] then M.SmoothPlastic else M.Cobblestone,
 		CanCollide = false,
 		CastShadow = false,
 	}, parent)
