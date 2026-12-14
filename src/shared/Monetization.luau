@@ -97,6 +97,14 @@ Monetization.GamePasses = table.freeze({
 		icon = "egg",
 	},
 	{
+		key = "tenHatch",
+		id = 0, -- à créer sur le Creator Dashboard (prix proposé, en attente de Nephos)
+		name = "Ten Hatch",
+		description = "Open 10 eggs at once",
+		price = 799,
+		icon = "egg",
+	},
+	{
 		key = "autoHatch",
 		id = 2121631726,
 		name = "Auto Hatch",

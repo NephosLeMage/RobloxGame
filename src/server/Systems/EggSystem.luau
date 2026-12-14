@@ -3,6 +3,7 @@
 -- et si on a assez de pièces, un pet sort au hasard (chances affichées au-dessus de l'œuf).
 -- Le tirage est fait par le serveur.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -12,6 +13,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
+local Monetization = require(Shared:WaitForChild("Monetization"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
@@ -42,7 +44,18 @@ end
 
 -- Ouvre 1 œuf (ou 3 avec le pass Triple Hatch, si on a assez de pièces et de place).
 -- Renvoie false si ce n'est pas possible (pas assez de pièces, inventaire plein...).
-local function hatch(player: Player, egg: GameData.EggInfo): boolean
+-- Combien d'œufs le joueur peut ouvrir d'un coup (selon ses pass).
+local function maxHatch(player: Player): number
+	if PassSystem.owns(player, "tenHatch") then
+		return 10
+	elseif PassSystem.owns(player, "tripleHatch") then
+		return 3
+	end
+	return 1
+end
+
+-- Ouvre `wanted` œufs (1, 3 ou 10). Renvoie false si on ne peut pas (pas assez de pièces...).
+local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boolean
 	local now = os.clock()
 	if lastHatch[player] and now - lastHatch[player] < COOLDOWN then
 		return true
@@ -67,7 +80,6 @@ local function hatch(player: Player, egg: GameData.EggInfo): boolean
 		return false
 	end
 	lastHatch[player] = now
-	local wanted = if PassSystem.owns(player, "tripleHatch") then 3 else 1
 	local count = math.min(wanted, room, math.floor(data.coins / egg.price))
 	local pets = {}
 	for _ = 1, count do
@@ -94,7 +106,7 @@ local function autoHatchLoop()
 			if not egg or not position or not PassSystem.owns(player, "autoHatch") then
 				autoHatch[player] = nil
 			elseif root and (root.Position - position).Magnitude <= AUTO_RANGE then
-				if not hatch(player, egg) then
+				if not hatch(player, egg, maxHatch(player)) then
 					autoHatch[player] = nil
 					player:SetAttribute("AutoHatch", nil)
 				end
@@ -191,8 +203,45 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	prompt:SetAttribute("EggId", egg.id)
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
-		hatch(player, egg)
+		hatch(player, egg, 1)
 	end)
+	-- Boutons x3 et x10 (pass Triple Hatch et Ten Hatch). Sans le pass, on propose de l'acheter.
+	if not egg.hidden then
+		for _, option in
+			{
+				{ count = 3, pass = "tripleHatch", key = Enum.KeyCode.T },
+				{ count = 10, pass = "tenHatch", key = Enum.KeyCode.Y },
+			}
+		do
+			local multi = Instance.new("ProximityPrompt")
+			multi.Name = `Hatch{option.count}`
+			multi.ActionText = `Hatch x{option.count}`
+			multi.ObjectText = egg.name
+			multi.KeyboardKeyCode = option.key
+			multi.MaxActivationDistance = 10
+			multi.RequiresLineOfSight = false
+			multi:SetAttribute("EggId", egg.id)
+			multi.Parent = pedestal
+			multi.Triggered:Connect(function(player)
+				if
+					PassSystem.owns(player, option.pass)
+					or (option.count == 3 and PassSystem.owns(player, "tenHatch"))
+				then
+					hatch(player, egg, option.count)
+					return
+				end
+				local pass = Monetization.getPass(option.pass)
+				if pass and pass.id ~= 0 then
+					MarketplaceService:PromptGamePassPurchase(player, pass.id)
+				else
+					Remotes.Notify:FireClient(
+						player,
+						`🥚 Get the {if pass then pass.name else "hatch"} pass to open {option.count} eggs at once!`
+					)
+				end
+			end)
+		end
+	end
 	standPositions[egg.id] = pedestal.Position
 
 	-- Panneau avec le prix et les chances.

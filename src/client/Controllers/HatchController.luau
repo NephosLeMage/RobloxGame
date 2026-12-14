@@ -56,10 +56,16 @@ end
 
 -- Une case d'animation (un œuf) dans le cadre central.
 local function playOne(parent: Frame, index: number, total: number, eggColor: Color3, petId: string)
-	local size = if total > 1 then 0.32 else 0.6
+	-- Jusqu'à 3 œufs : une rangée. Au-delà (pass Ten Hatch) : une grille de 5 colonnes.
+	local columns = if total > 3 then 5 else total
+	local rows = math.ceil(total / columns)
+	local column = (index - 1) % columns + 1
+	local row = math.floor((index - 1) / columns) + 1
+	local size = if total > 3 then 0.13 elseif total > 1 then 0.32 else 0.6
 	local viewport = Instance.new("ViewportFrame")
 	viewport.AnchorPoint = Vector2.new(0.5, 0.5)
-	viewport.Position = UDim2.fromScale((index - 0.5) / total, 0.45)
+	viewport.Position =
+		UDim2.fromScale((column - 0.5) / columns, if rows == 1 then 0.45 else (row - 0.5) / rows)
 	viewport.Size = UDim2.fromScale(size, size * 1.6)
 	viewport.SizeConstraint = Enum.SizeConstraint.RelativeXX
 	viewport.BackgroundTransparency = 1
