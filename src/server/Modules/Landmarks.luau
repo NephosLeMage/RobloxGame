@@ -261,6 +261,115 @@ local function igloo(position: Vector3, parent: Instance)
 	oval(position + Vector3.new(0, 0, -10), Vector3.new(8, 10, 8), rgb(235, 245, 255), m)
 end
 
+-- Petit bâtiment de la place (boutique, atelier...). Toucher E devant la porte ouvre
+-- la fenêtre correspondante (le client lit l'attribut "OpenPanel" de l'invite).
+local function shopBuilding(
+	position: Vector3,
+	lookAt: Vector3,
+	title: string,
+	panel: string,
+	wallColor: Color3,
+	roofColor: Color3,
+	parent: Instance
+)
+	local m = model(`Batiment_{panel}`, parent)
+	local base = CFrame.lookAt(position, Vector3.new(lookAt.X, position.Y, lookAt.Z))
+	local white = rgb(255, 255, 255)
+	part(
+		{
+			Size = Vector3.new(22, 1, 18),
+			CFrame = base * CFrame.new(0, 0.5, 0),
+			Color = rgb(200, 180, 150),
+		},
+		m
+	)
+	part(
+		{ Size = Vector3.new(20, 12, 16), CFrame = base * CFrame.new(0, 7, 0), Color = wallColor },
+		m
+	)
+	-- Toit en escalier rayé.
+	for i = 0, 3 do
+		part({
+			Size = Vector3.new(23 - i * 4, 2, 19 - i * 3),
+			CFrame = base * CFrame.new(0, 14 + i * 2, 0),
+			Color = if i % 2 == 0 then roofColor else white,
+		}, m)
+	end
+	-- Porte, fenêtres, auvent.
+	part(
+		{
+			Size = Vector3.new(5, 7, 0.6),
+			CFrame = base * CFrame.new(0, 4.5, -8.1),
+			Color = rgb(140, 95, 60),
+		},
+		m
+	)
+	for _, x in { -6.5, 6.5 } do
+		local window = part(
+			{
+				Size = Vector3.new(4, 4, 0.6),
+				CFrame = base * CFrame.new(x, 7.5, -8.1),
+				Color = rgb(170, 225, 255),
+			},
+			m
+		)
+		window.Material = Enum.Material.Glass
+		part(
+			{
+				Size = Vector3.new(5, 0.8, 1.2),
+				CFrame = base * CFrame.new(x, 5.2, -8.5),
+				Color = white,
+			},
+			m
+		)
+	end
+	for i = 0, 5 do
+		part({
+			Size = Vector3.new(3.4, 0.6, 4),
+			CFrame = base
+				* CFrame.new(-8.5 + i * 3.4, 12, -10)
+				* CFrame.Angles(math.rad(-15), 0, 0),
+			Color = if i % 2 == 0 then roofColor else white,
+		}, m)
+	end
+	-- Enseigne.
+	local sign = part(
+		{ Size = Vector3.new(14, 3, 0.6), CFrame = base * CFrame.new(0, 14.5, -9.9), Color = white },
+		m
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.PixelsPerStud = 40
+	gui.Parent = sign
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = roofColor
+	text.TextStrokeTransparency = 0
+	text.TextStrokeColor3 = rgb(45, 30, 70)
+	text.Text = title
+	text.Parent = gui
+	-- Invite devant la porte.
+	local door = part(
+		{
+			Size = Vector3.new(5, 7, 1),
+			CFrame = base * CFrame.new(0, 4.5, -9),
+			Transparency = 1,
+			CanCollide = false,
+		},
+		m
+	)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Entrer"
+	prompt.ObjectText = title
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OpenPanel", panel)
+	prompt.Parent = door
+end
+
 ------------------------------------------------------------------------
 -- Vallée des champignons
 ------------------------------------------------------------------------
@@ -483,6 +592,43 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance)
 		for i = 0, 3 do
 			local angle = math.rad(90 * i)
 			lamp(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 48, folder)
+		end
+		for _, building in
+			{
+				{
+					angle = 67.5,
+					title = "BOUTIQUE",
+					panel = "shop",
+					wall = rgb(255, 225, 150),
+					roof = rgb(80, 200, 110),
+				},
+				{
+					angle = 202.5,
+					title = "BONUS",
+					panel = "upgrades",
+					wall = rgb(190, 220, 255),
+					roof = rgb(255, 150, 50),
+				},
+				{
+					angle = 322.5,
+					title = "MES PETS",
+					panel = "pets",
+					wall = rgb(255, 210, 230),
+					roof = rgb(255, 110, 170),
+				},
+			}
+		do
+			local angle = math.rad(building.angle)
+			local position = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 72
+			shopBuilding(
+				position,
+				origin,
+				building.title,
+				building.panel,
+				building.wall,
+				building.roof,
+				folder
+			)
 		end
 		windmill(origin + Vector3.new(240, 0, 240), folder)
 		windmill(origin + Vector3.new(-240, 0, 220), folder)

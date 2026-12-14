@@ -35,9 +35,9 @@ type Builder = (Vector3, Instance) -> ()
 local function part(props: { [string]: any }, parent: Instance?): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.Plastic
+	p.TopSurface = Enum.SurfaceType.Studs
+	p.BottomSurface = Enum.SurfaceType.Inlet
 	for key, value in props do
 		(p :: any)[key] = value
 	end
@@ -134,8 +134,6 @@ end
 -- Décors (tous en Parts)
 ------------------------------------------------------------------------
 
-local LEAF_COLORS =
-	{ Color3.fromRGB(90, 200, 90), Color3.fromRGB(120, 215, 80), Color3.fromRGB(70, 180, 110) }
 local FLOWER_COLORS = {
 	Color3.fromRGB(255, 120, 150),
 	Color3.fromRGB(255, 220, 80),
@@ -144,31 +142,96 @@ local FLOWER_COLORS = {
 	Color3.fromRGB(255, 150, 70),
 }
 
-local function roundTree(position: Vector3, parent: Instance)
-	local height = random:NextNumber(10, 16)
-	cylinder(
-		position + Vector3.new(0, height / 2, 0),
-		height,
-		2.6,
-		Color3.fromRGB(140, 95, 60),
-		parent
-	)
-	local color = pick(LEAF_COLORS)
-	local size = random:NextNumber(10, 14)
-	ball(position + Vector3.new(0, height + 2, 0), size, color, parent)
-	ball(position + Vector3.new(size * 0.35, height - 1, 0), size * 0.7, vary(color, 0.08), parent)
-	ball(
-		position + Vector3.new(-size * 0.3, height, size * 0.25),
-		size * 0.65,
-		vary(color, 0.08),
+-- Bloc simple (style "briques à picots").
+local function block(
+	cframe: CFrame,
+	size: Vector3,
+	color: Color3,
+	parent: Instance,
+	collide: boolean?
+): Part
+	return part(
+		{ Size = size, CFrame = cframe, Color = color, CanCollide = collide ~= false },
 		parent
 	)
 end
 
+-- Feuillage en cubes : un gros bloc central, des blocs autour et quelques blocs qui pendent.
+local function voxelCanopy(center: Vector3, size: number, color: Color3, parent: Instance)
+	block(CFrame.new(center), Vector3.new(size, size * 0.6, size), color, parent)
+	local h, s, v = color:ToHSV()
+	local light = Color3.fromHSV(h, s * 0.85, math.min(v * 1.12, 1))
+	local dark = Color3.fromHSV(h, s, v * 0.85)
+	for _ = 1, random:NextInteger(5, 7) do
+		local cube = size * random:NextNumber(0.35, 0.55)
+		local offset = Vector3.new(
+			random:NextNumber(-0.5, 0.5) * size,
+			random:NextNumber(-0.15, 0.45) * size,
+			random:NextNumber(-0.5, 0.5) * size
+		)
+		block(
+			CFrame.new(center + offset),
+			Vector3.one * cube,
+			if random:NextNumber() < 0.5 then light else color,
+			parent
+		)
+	end
+	for _ = 1, random:NextInteger(2, 4) do
+		local offset = Vector3.new(
+			random:NextNumber(-0.45, 0.45) * size,
+			-size * 0.45,
+			random:NextNumber(-0.45, 0.45) * size
+		)
+		block(
+			CFrame.new(center + offset),
+			Vector3.new(size * 0.22, size * 0.4, size * 0.22),
+			dark,
+			parent,
+			false
+		)
+	end
+end
+
+local TREE_COLORS = {
+	Color3.fromRGB(100, 200, 70),
+	Color3.fromRGB(80, 185, 80),
+	Color3.fromRGB(130, 215, 70),
+	Color3.fromRGB(255, 175, 210), -- cerisier rose
+	Color3.fromRGB(150, 110, 230), -- arbre violet
+}
+
+local function roundTree(position: Vector3, parent: Instance)
+	local height = random:NextInteger(8, 14)
+	block(
+		CFrame.new(position + Vector3.new(0, height / 2, 0)),
+		Vector3.new(3, height, 3),
+		Color3.fromRGB(125, 85, 55),
+		parent
+	)
+	-- Surtout du vert, parfois un arbre rose ou violet.
+	local roll = random:NextNumber()
+	local color = if roll < 0.8
+		then TREE_COLORS[random:NextInteger(1, 3)]
+		elseif roll < 0.9 then TREE_COLORS[4]
+		else TREE_COLORS[5]
+	voxelCanopy(position + Vector3.new(0, height + 2, 0), random:NextNumber(10, 14), color, parent)
+end
+
 local function bush(position: Vector3, parent: Instance)
-	local color = pick(LEAF_COLORS)
-	ball(position + Vector3.new(0, 1.5, 0), 5, color, parent)
-	ball(position + Vector3.new(2, 1, 1), 3.5, vary(color, 0.1), parent)
+	local color = TREE_COLORS[random:NextInteger(1, 3)]
+	block(CFrame.new(position + Vector3.new(0, 1.5, 0)), Vector3.new(4, 3, 4), color, parent)
+	block(
+		CFrame.new(position + Vector3.new(2, 1, 1)),
+		Vector3.new(3, 2, 3),
+		vary(color, 0.08),
+		parent
+	)
+	block(
+		CFrame.new(position + Vector3.new(-1.5, 1, -1.5)),
+		Vector3.new(2.5, 2, 2.5),
+		vary(color, 0.08),
+		parent
+	)
 end
 
 local function flower(position: Vector3, parent: Instance)
@@ -183,20 +246,33 @@ end
 
 local function cactus(position: Vector3, parent: Instance)
 	local color = Color3.fromRGB(90, 185, 95)
-	local height = random:NextNumber(7, 11)
-	cylinder(position + Vector3.new(0, height / 2, 0), height, 3, color, parent)
-	ball(position + Vector3.new(0, height, 0), 3, color, parent)
+	local height = random:NextInteger(7, 11)
+	block(
+		CFrame.new(position + Vector3.new(0, height / 2, 0)),
+		Vector3.new(3, height, 3),
+		color,
+		parent
+	)
 	for _, side in { -1, 1 } do
 		if random:NextNumber() < 0.7 then
-			local y = random:NextNumber(height * 0.4, height * 0.65)
-			ball(position + Vector3.new(side * 2.2, y, 0), 2.2, color, parent)
-			cylinder(position + Vector3.new(side * 2.6, y + 1.5, 0), 3, 2, color, parent)
-			ball(position + Vector3.new(side * 2.6, y + 3, 0), 2, color, parent)
+			local y = random:NextNumber(height * 0.35, height * 0.6)
+			block(
+				CFrame.new(position + Vector3.new(side * 2.5, y, 0)),
+				Vector3.new(2, 2, 2),
+				color,
+				parent
+			)
+			block(
+				CFrame.new(position + Vector3.new(side * 3.5, y + 2, 0)),
+				Vector3.new(2, 4, 2),
+				color,
+				parent
+			)
 		end
 	end
-	ball(
-		position + Vector3.new(0, height + 1.6, 0),
-		1.2,
+	block(
+		CFrame.new(position + Vector3.new(0, height + 0.6, 0)),
+		Vector3.new(1.4, 1.2, 1.4),
 		Color3.fromRGB(255, 120, 170),
 		parent,
 		false
@@ -204,21 +280,26 @@ local function cactus(position: Vector3, parent: Instance)
 end
 
 local function pine(position: Vector3, parent: Instance)
-	cylinder(position + Vector3.new(0, 3, 0), 6, 2, Color3.fromRGB(120, 80, 55), parent)
-	for level = 0, 2 do
-		local size = 11 - level * 3
-		part({
-			Size = Vector3.new(size, 3.5, size),
-			CFrame = CFrame.new(position + Vector3.new(0, 6 + level * 3.5, 0))
-				* CFrame.Angles(0, math.rad(30 * level), 0),
-			Color = Color3.fromRGB(60, 140, 100),
-		}, parent)
-		part({
-			Size = Vector3.new(size + 0.2, 0.8, size + 0.2),
-			CFrame = CFrame.new(position + Vector3.new(0, 7.6 + level * 3.5, 0))
-				* CFrame.Angles(0, math.rad(30 * level), 0),
-			Color = Color3.fromRGB(250, 252, 255),
-		}, parent)
+	block(
+		CFrame.new(position + Vector3.new(0, 3, 0)),
+		Vector3.new(2, 6, 2),
+		Color3.fromRGB(120, 80, 55),
+		parent
+	)
+	for level = 0, 3 do
+		local size = 12 - level * 3
+		block(
+			CFrame.new(position + Vector3.new(0, 6.5 + level * 3, 0)),
+			Vector3.new(size, 3, size),
+			Color3.fromRGB(60, 140, 100),
+			parent
+		)
+		block(
+			CFrame.new(position + Vector3.new(0, 8.2 + level * 3, 0)),
+			Vector3.new(size - 1, 0.6, size - 1),
+			Color3.fromRGB(250, 252, 255),
+			parent
+		)
 	end
 end
 
@@ -236,9 +317,19 @@ end
 
 local function rock(position: Vector3, parent: Instance)
 	local color = Color3.fromRGB(150, 150, 160)
-	local size = random:NextNumber(4, 8)
-	ball(position + Vector3.new(0, size * 0.2, 0), size, vary(color, 0.06), parent)
-	ball(position + Vector3.new(size * 0.4, 0, size * 0.2), size * 0.6, vary(color, 0.06), parent)
+	local size = random:NextInteger(3, 6)
+	block(
+		CFrame.new(position + Vector3.new(0, size / 2, 0)),
+		Vector3.new(size * 1.3, size, size),
+		vary(color, 0.06),
+		parent
+	)
+	block(
+		CFrame.new(position + Vector3.new(size * 0.6, size * 0.3, size * 0.3)),
+		Vector3.one * size * 0.6,
+		vary(color, 0.06),
+		parent
+	)
 end
 
 local function mushroom(position: Vector3, parent: Instance)
@@ -342,16 +433,19 @@ end
 
 local function cloud(position: Vector3, parent: Instance)
 	local white = Color3.fromRGB(255, 255, 255)
-	local y = random:NextNumber(2, 6)
+	local y = random:NextNumber(2, 5)
 	for i = 0, 3 do
-		ball(
-			position
-				+ Vector3.new(
-					i * 3.5 - 5,
-					y + random:NextNumber(0, 2),
-					random:NextNumber(-1.5, 1.5)
-				),
-			random:NextNumber(5, 8),
+		local size = random:NextInteger(4, 7)
+		block(
+			CFrame.new(
+				position
+					+ Vector3.new(
+						i * 4 - 6,
+						y + random:NextNumber(0, 2),
+						random:NextNumber(-1.5, 1.5)
+					)
+			),
+			Vector3.new(size + 2, size, size),
 			white,
 			parent
 		)
@@ -359,18 +453,19 @@ local function cloud(position: Vector3, parent: Instance)
 end
 
 local function goldenTree(position: Vector3, parent: Instance)
-	local height = random:NextNumber(10, 14)
-	cylinder(
-		position + Vector3.new(0, height / 2, 0),
-		height,
-		2.4,
+	local height = random:NextInteger(9, 13)
+	block(
+		CFrame.new(position + Vector3.new(0, height / 2, 0)),
+		Vector3.new(2.6, height, 2.6),
 		Color3.fromRGB(255, 250, 240),
 		parent
 	)
-	local gold = Color3.fromRGB(255, 210, 80)
-	ball(position + Vector3.new(0, height + 2, 0), 11, gold, parent)
-	ball(position + Vector3.new(3.5, height, 1), 7, vary(gold, 0.08), parent)
-	ball(position + Vector3.new(-3, height + 0.5, -1.5), 7, vary(gold, 0.08), parent)
+	voxelCanopy(
+		position + Vector3.new(0, height + 2, 0),
+		random:NextNumber(10, 13),
+		Color3.fromRGB(255, 210, 80),
+		parent
+	)
 end
 
 -- Quels décors dans quelle zone : { constructeur, nombre }.
@@ -381,7 +476,7 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 		{ builder = bush, count = 30 },
 	},
 	foret = {
-		{ builder = roundTree, count = 170 },
+		{ builder = roundTree, count = 120 },
 		{ builder = bush, count = 80 },
 		{ builder = rock, count = 25 },
 	},
@@ -406,9 +501,17 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 local HILLS: { [string]: number } =
 	{ neige = 35, desert = 25, grotte = 15, volcan = 20, clairiere = 10 }
 
--- Couleur des bords du monde (falaises arrondies).
+-- Couleur du dessus des falaises.
+local BORDER_TOPS: { [string]: Color3 } = {
+	principal = Color3.fromRGB(110, 200, 80),
+	champignons = Color3.fromRGB(255, 150, 210),
+	lave = Color3.fromRGB(255, 110, 40),
+	vip = Color3.fromRGB(255, 220, 110),
+}
+
+-- Couleur des bords du monde (falaises en blocs).
 local BORDER_COLORS: { [string]: Color3 } = {
-	principal = Color3.fromRGB(150, 150, 165),
+	principal = Color3.fromRGB(140, 105, 75),
 	champignons = Color3.fromRGB(170, 120, 200),
 	lave = Color3.fromRGB(50, 40, 45),
 	vip = Color3.fromRGB(255, 255, 255),
@@ -471,20 +574,30 @@ end
 
 local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
-	local edge = world.half + 15
-	-- Falaises arrondies tout autour.
-	local step = 40
-	for along = -world.half, world.half, step do
+	local topColor = BORDER_TOPS[world.id] or Color3.fromRGB(110, 200, 80)
+	local edge = world.half + 20
+	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
+	local step = 34
+	for along = -world.half - step, world.half + step, step do
 		for _, side in { -1, 1 } do
 			for _, onX in { true, false } do
 				local offset = if onX
 					then Vector3.new(side * edge, 0, along)
 					else Vector3.new(along, 0, side * edge)
-				local size = random:NextNumber(60, 95)
-				ball(
-					world.origin + offset + Vector3.new(0, size * 0.2, 0),
-					size,
+				local width = random:NextNumber(34, 48)
+				local height = random:NextNumber(30, 80)
+				local base = world.origin + offset
+				block(
+					CFrame.new(base + Vector3.new(0, height / 2, 0)),
+					Vector3.new(width, height, width),
 					vary(color, 0.05),
+					parent
+				).Name =
+					"Falaise"
+				block(
+					CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
+					Vector3.new(width + 1, 3, width + 1),
+					vary(topColor, 0.05),
 					parent
 				).Name =
 					"Falaise"
@@ -506,34 +619,97 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 			Transparency = 1,
 		}, parent)
 	end
+	-- Nuages en blocs dans le ciel.
+	for _ = 1, math.floor(world.half / 40) do
+		local p = world.origin
+			+ Vector3.new(
+				random:NextNumber(-world.half, world.half),
+				random:NextNumber(110, 170),
+				random:NextNumber(-world.half, world.half)
+			)
+		local m = Instance.new("Model")
+		m.Name = "NuageCiel"
+		for i = 0, random:NextInteger(3, 5) do
+			local size = random:NextNumber(10, 18)
+			block(
+				CFrame.new(
+					p + Vector3.new(i * 9, random:NextNumber(-2, 3), random:NextNumber(-4, 4))
+				),
+				Vector3.new(size * 1.4, size * 0.7, size),
+				Color3.new(1, 1, 1),
+				m,
+				false
+			)
+		end
+		m.Parent = parent
+		Build.float(m, 4)
+	end
 end
 
 local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	local radius = if world.id == "principal" then 50 else 32
-	part({
-		Name = "Place",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1, radius * 2, radius * 2),
-		CFrame = CFrame.new(world.origin + Vector3.new(0, 0.5, 0))
-			* CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(235, 225, 210),
-	}, parent)
-	part({
-		Name = "BordPlace",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.8, radius * 2 + 4, radius * 2 + 4),
-		CFrame = CFrame.new(world.origin + Vector3.new(0, 0.4, 0))
-			* CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(200, 185, 165),
-	}, parent)
+	-- Place octogonale en dalles (deux carrés tournés de 45°), avec un bord plus foncé.
+	for _, angle in { 0, 45 } do
+		local rotation = CFrame.Angles(0, math.rad(angle), 0)
+		block(
+			CFrame.new(world.origin + Vector3.new(0, 0.3, 0)) * rotation,
+			Vector3.new(radius * 1.7 + 4, 0.6, radius * 1.7 + 4),
+			Color3.fromRGB(200, 175, 140),
+			parent
+		).Name =
+			"BordPlace"
+		block(
+			CFrame.new(world.origin + Vector3.new(0, 0.5, 0)) * rotation,
+			Vector3.new(radius * 1.7, 0.6, radius * 1.7),
+			Color3.fromRGB(240, 225, 195),
+			parent
+		).Name =
+			"Place"
+	end
+
+	-- Fontaine au centre.
+	local stone = Color3.fromRGB(170, 175, 190)
+	local o = world.origin
+	for _, angle in { 0, 45 } do
+		block(
+			CFrame.new(o + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, math.rad(angle), 0),
+			Vector3.new(16, 2, 16),
+			stone,
+			parent
+		)
+	end
+	for _, angle in { 0, 45 } do
+		local water = block(
+			CFrame.new(o + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, math.rad(angle), 0),
+			Vector3.new(13, 1.2, 13),
+			Color3.fromRGB(90, 190, 255),
+			parent,
+			false
+		)
+		water.Material = Enum.Material.Glass
+		water.Transparency = 0.15
+	end
+	block(CFrame.new(o + Vector3.new(0, 4.5, 0)), Vector3.new(3, 5, 3), stone, parent)
+	block(CFrame.new(o + Vector3.new(0, 7.3, 0)), Vector3.new(7, 1, 7), stone, parent)
+	local spout =
+		block(CFrame.new(o + Vector3.new(0, 8.6, 0)), Vector3.new(1.6, 1.6, 1.6), stone, parent)
+	Build.particles(spout, Color3.fromRGB(150, 220, 255), {
+		Rate = 35,
+		Speed = NumberRange.new(9, 12),
+		SpreadAngle = Vector2.new(25, 25),
+		EmissionDirection = Enum.NormalId.Top,
+		Acceleration = Vector3.new(0, -30, 0),
+		Lifetime = NumberRange.new(0.7, 1),
+	})
 
 	if world.id == "principal" then
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = "SpawnCentre"
 		spawn.Anchored = true
-		spawn.Size = Vector3.new(10, 1, 10)
-		spawn.Position = world.origin + Vector3.new(0, 1.5, 0)
-		spawn.Material = Enum.Material.SmoothPlastic
+		spawn.Size = Vector3.new(8, 1, 8)
+		spawn.Position = world.origin + Vector3.new(14, 1.2, 14)
+		spawn.Material = Enum.Material.Plastic
+		spawn.TopSurface = Enum.SurfaceType.Studs
 		spawn.Color = Color3.fromRGB(120, 200, 255)
 		spawn.Duration = 0 -- pas de bouclier
 		spawn.Parent = parent
@@ -561,8 +737,8 @@ end
 
 -- Chemins de terre : de la place vers les 4 côtés du monde, et un anneau autour des bases.
 local PATH_COLORS: { [string]: Color3 } = {
-	prairie = Color3.fromRGB(205, 165, 110),
-	foret = Color3.fromRGB(180, 140, 95),
+	prairie = Color3.fromRGB(240, 225, 190),
+	foret = Color3.fromRGB(225, 200, 160),
 	desert = Color3.fromRGB(230, 195, 135),
 	neige = Color3.fromRGB(200, 215, 235),
 	clairiere = Color3.fromRGB(220, 170, 200),
@@ -582,11 +758,22 @@ local function pathSegment(
 	local mid = (a + b) / 2
 	local zone = zoneAtDistance(world, GameData.distanceFromCenter(world, mid))
 	local length = (b - a).Magnitude
+	local color = PATH_COLORS[zone.id] or Color3.fromRGB(235, 215, 170)
+	local h, sat, v = color:ToHSV()
+	-- Bordure plus foncée, puis le dallage clair par-dessus.
+	part({
+		Name = "BordChemin",
+		Size = Vector3.new(width + 3, 0.3, length + 3),
+		CFrame = CFrame.lookAt(mid + Vector3.new(0, 0.1, 0), b + Vector3.new(0, 0.1, 0)),
+		Color = Color3.fromHSV(h, sat, v * 0.8),
+		CanCollide = false,
+		CastShadow = false,
+	}, parent)
 	part({
 		Name = "Chemin",
-		Size = Vector3.new(width, 0.2, length + 0.5),
-		CFrame = CFrame.lookAt(mid + Vector3.new(0, 0.1, 0), b + Vector3.new(0, 0.1, 0)),
-		Color = PATH_COLORS[zone.id] or Color3.fromRGB(205, 165, 110),
+		Size = Vector3.new(width, 0.3, length + 0.5),
+		CFrame = CFrame.lookAt(mid + Vector3.new(0, 0.2, 0), b + Vector3.new(0, 0.2, 0)),
+		Color = color,
 		CanCollide = false,
 		CastShadow = false,
 	}, parent)

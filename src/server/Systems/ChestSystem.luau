@@ -38,7 +38,7 @@ function ChestSystem.buildChestModel(chestId: string): Model
 	body.Name = "Corps"
 	body.Size = Vector3.new(4, 2.6, 3)
 	body.Color = info.color
-	body.Material = Enum.Material.SmoothPlastic
+	body.Material = Enum.Material.Plastic
 	body.Anchored = true
 	body.Parent = model
 
@@ -49,6 +49,7 @@ function ChestSystem.buildChestModel(chestId: string): Model
 	lid.Material = body.Material
 	lid.CFrame = body.CFrame * CFrame.new(0, 1.8, 0)
 	lid.Anchored = true
+	lid.TopSurface = Enum.SurfaceType.Studs
 	lid.Parent = model
 
 	local lock = Instance.new("Part")
@@ -63,7 +64,7 @@ function ChestSystem.buildChestModel(chestId: string): Model
 		band.Name = "Bande"
 		band.Size = Vector3.new(0.5, 2.7, 3.1)
 		band.Color = info.color:Lerp(Color3.new(1, 1, 1), 0.45)
-		band.Material = Enum.Material.SmoothPlastic
+		band.Material = Enum.Material.Plastic
 		band.CFrame = body.CFrame * CFrame.new(x, 0, 0)
 		band.Anchored = true
 		band.Parent = model

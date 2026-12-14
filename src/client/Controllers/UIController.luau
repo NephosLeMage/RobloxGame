@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
@@ -1018,6 +1019,13 @@ function UIController.start()
 	build()
 	Remotes.RequestSync:FireServer()
 	player:GetAttributeChangedSignal("VIP"):Connect(refreshPortals)
+	-- Les bâtiments de la place ouvrent une fenêtre (Boutique, Bonus, Mes pets).
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		local panelName = prompt:GetAttribute("OpenPanel")
+		if typeof(panelName) == "string" and panels[panelName] and currentPanel ~= panelName then
+			openPanel(panelName)
+		end
+	end)
 	-- Les portails peuvent arriver un peu après (chargement du monde).
 	task.spawn(function()
 		local folder = Workspace:WaitForChild("Portails", 30)
