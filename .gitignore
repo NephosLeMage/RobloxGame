@@ -1,0 +1,15 @@
+# Fichiers de place Roblox (on ne les versionne pas, le code vit dans src/)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Généré par les outils
+sourcemap.json
+roblox.yml
+Packages/
+ServerPackages/
+
+# Système
+.DS_Store
+Thumbs.db

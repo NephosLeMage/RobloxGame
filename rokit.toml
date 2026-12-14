@@ -1,0 +1,6 @@
+# Outils du projet, installés avec Rokit (voir README.md).
+# Lance `rokit install` dans ce dossier pour les installer.
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"
+selene = "Kampfkarren/selene@0.33.0"
+stylua = "JohnnyMorganz/StyLua@2.7.0"
