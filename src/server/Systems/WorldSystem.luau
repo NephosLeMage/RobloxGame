@@ -1266,6 +1266,17 @@ function WorldSystem.init()
 		worldFolder.Parent = root
 	end
 
+	-- Les tout petits objets (fleurs, fruits, mousse, détails au sol) ne font pas d'ombre :
+	-- ça ne se voit pas et ça allège le jeu sur les petits appareils.
+	for _, descendant in root:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local size = descendant.Size
+			if math.max(size.X, size.Y, size.Z) < 3 then
+				descendant.CastShadow = false
+			end
+		end
+	end
+
 	print(`[WorldSystem] {#GameData.Worlds} mondes construits`)
 end
 
