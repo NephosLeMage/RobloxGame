@@ -18,7 +18,6 @@ local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForCh
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local SEED = 2026
-local TILE = 100 -- taille des dalles du sol
 local GROUND_THICKNESS = 4
 
 local WorldSystem = {}
@@ -166,7 +165,40 @@ local function roundTree(position: Vector3, parent: Instance)
 		then TREE_COLORS[random:NextInteger(1, 3)]
 		elseif roll < 0.9 then TREE_COLORS[4]
 		else TREE_COLORS[5]
-	puffCanopy(position + Vector3.new(0, height + 3, 0), random:NextNumber(10, 13), color, parent)
+	local size = random:NextNumber(10, 13)
+	puffCanopy(position + Vector3.new(0, height + 3, 0), size, color, parent)
+	-- Fruits brillants sur les arbres verts (pommes, oranges).
+	if roll < 0.8 and random:NextNumber() < 0.6 then
+		local fruit = pick({ Color3.fromRGB(255, 70, 80), Color3.fromRGB(255, 160, 40) })
+		for _ = 1, 4 do
+			local angle = random:NextNumber(0, math.pi * 2)
+			candy(
+				position
+					+ Vector3.new(
+						math.cos(angle) * size * 0.5,
+						height + 3 + random:NextNumber(-2, 2),
+						math.sin(angle) * size * 0.5
+					),
+				Vector3.one * 1.1,
+				fruit,
+				parent,
+				false
+			)
+		end
+	end
+	-- Ombre ronde au pied de l'arbre.
+	local shadow = part({
+		Name = "Ombre",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.1, size * 0.9, size * 0.9),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.07, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.new(0, 0, 0),
+		Transparency = 0.85,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, parent)
+	shadow.Material = Enum.Material.SmoothPlastic
 end
 
 local function bush(position: Vector3, parent: Instance)
@@ -292,7 +324,16 @@ local function rock(position: Vector3, parent: Instance)
 		Vector3.new(size * 0.7, size * 0.55, size * 0.7),
 		vary(color, 0.06),
 		parent
-	)
+	) -- Un peu de mousse sur le dessus.
+	if random:NextNumber() < 0.5 then
+		candy(
+			position + Vector3.new(0, size * 0.8, 0),
+			Vector3.new(size * 0.9, size * 0.2, size * 0.7),
+			Color3.fromRGB(110, 190, 90),
+			parent,
+			false
+		)
+	end
 end
 
 local function mushroom(position: Vector3, parent: Instance)
@@ -583,21 +624,72 @@ local function zoneAtDistance(world: GameData.WorldInfo, distance: number): Game
 	return world.zones[#world.zones]
 end
 
+-- Motif du sol de chaque monde. Le sol est fait de dalles carrées ; la couleur de chaque
+-- dalle dépend du motif. Les détails (touffes, pois, fissures...) sont posés par-dessus.
+type GroundStyle = {
+	cell: number, -- taille d'une dalle
+	pattern: string, -- "damier", "mosaique", "bandes", "losanges"
+	second: Color3?, -- 2e couleur du damier
+	contrast: number?, -- force des variations de couleur
+}
+
+local GROUND_STYLES: { [string]: GroundStyle } = {
+	ville = { cell = 50, pattern = "bandes", contrast = 0.03 },
+	prairie = { cell = 20, pattern = "damier", second = Color3.fromRGB(95, 190, 75) },
+	foret = { cell = 25, pattern = "mosaique", contrast = 0.06 },
+	plage = { cell = 15, pattern = "bandes", contrast = 0.04 },
+	desert = { cell = 15, pattern = "bandes", contrast = 0.05 },
+	canyon = { cell = 25, pattern = "mosaique", contrast = 0.07 },
+	neige = { cell = 25, pattern = "mosaique", contrast = 0.03 },
+	glacier = { cell = 25, pattern = "losanges", second = Color3.fromRGB(160, 215, 245) },
+	marais = { cell = 25, pattern = "mosaique", contrast = 0.07 },
+	champignons = { cell = 25, pattern = "mosaique", contrast = 0.05 },
+	cristaux = { cell = 25, pattern = "losanges", second = Color3.fromRGB(125, 90, 200) },
+	bonbons = { cell = 20, pattern = "damier", second = Color3.fromRGB(255, 250, 252) },
+	ruines = { cell = 20, pattern = "mosaique", contrast = 0.06 },
+	cendres = { cell = 25, pattern = "mosaique", contrast = 0.05 },
+	volcan = { cell = 25, pattern = "mosaique", contrast = 0.05 },
+	etoiles = { cell = 25, pattern = "losanges", second = Color3.fromRGB(55, 45, 110) },
+	vip = { cell = 20, pattern = "damier", second = Color3.fromRGB(255, 225, 150) },
+}
+
+local function shadeColor(color: Color3, amount: number): Color3
+	local h, s, v = color:ToHSV()
+	return Color3.fromHSV(h, s, math.clamp(v + amount, 0, 1))
+end
+
 local function buildGround(world: GameData.WorldInfo, parent: Instance)
-	local count = math.ceil(world.half * 2 / TILE)
+	local groundZone = world.zones[1]
+	local style: GroundStyle = GROUND_STYLES[groundZone.id]
+		or { cell = 50, pattern = "bandes", contrast = 0.03 } :: GroundStyle
+	local cell = style.cell
+	local count = math.ceil(world.half * 2 / cell)
+	local base = groundZone.groundColor
+	local second = style.second or base
+	local contrast = style.contrast or 0.04
 	for ix = 0, count - 1 do
 		for iz = 0, count - 1 do
-			local x = -world.half + (ix + 0.5) * TILE
-			local z = -world.half + (iz + 0.5) * TILE
-			local zone = zoneAtDistance(world, math.max(math.abs(x), math.abs(z)))
-			-- Bandes claires / foncées, comme une pelouse tondue.
-			local h, s, v = zone.groundColor:ToHSV()
-			local shade = if ix % 2 == 0 then 0.035 else -0.02
+			local x = -world.half + (ix + 0.5) * cell
+			local z = -world.half + (iz + 0.5) * cell
+			local color
+			if style.pattern == "damier" then
+				color = if (ix + iz) % 2 == 0 then base else second
+			elseif style.pattern == "losanges" then
+				-- Damier en diagonale : on dirait des losanges vus de loin.
+				color = if math.floor((ix + iz) / 2) % 2 == 0
+						and math.floor((ix - iz + 100) / 2) % 2 == 0
+					then second
+					else base
+			elseif style.pattern == "bandes" then
+				color = shadeColor(base, if ix % 2 == 0 then contrast else -contrast * 0.6)
+			else
+				color = shadeColor(base, random:NextNumber(-contrast, contrast))
+			end
 			part({
 				Name = "Sol",
-				Size = Vector3.new(TILE, GROUND_THICKNESS, TILE),
+				Size = Vector3.new(cell, GROUND_THICKNESS, cell),
 				Position = world.origin + Vector3.new(x, -GROUND_THICKNESS / 2, z),
-				Color = Color3.fromHSV(h, s, math.clamp(v + shade, 0, 1)),
+				Color = color,
 			}, parent)
 		end
 	end
@@ -816,6 +908,181 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	end
 end
 
+-- Petits détails posés sur le sol (sans collision) pour qu'il ait l'air plus riche.
+local function flat(
+	position: Vector3,
+	size: Vector3,
+	color: Color3,
+	parent: Instance,
+	neon: boolean?
+): Part
+	local p = part({
+		Name = "Detail",
+		Size = size,
+		CFrame = CFrame.new(position + Vector3.new(0, size.Y / 2 + 0.02, 0))
+			* CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
+		Color = color,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, parent)
+	if neon then
+		p.Material = Enum.Material.Neon
+	end
+	return p
+end
+
+local function disc(
+	position: Vector3,
+	diameter: number,
+	color: Color3,
+	parent: Instance,
+	neon: boolean?
+): Part
+	local p = part({
+		Name = "Detail",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.12, diameter, diameter),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, parent)
+	if neon then
+		p.Material = Enum.Material.Neon
+	end
+	return p
+end
+
+local function tuft(position: Vector3, color: Color3, parent: Instance)
+	for i = 0, 2 do
+		local blade = part({
+			Name = "Detail",
+			Size = Vector3.new(0.3, random:NextNumber(1, 1.8), 0.3),
+			CFrame = CFrame.new(position + Vector3.new((i - 1) * 0.35, 0.6, 0))
+				* CFrame.Angles(0, 0, math.rad((i - 1) * 20)),
+			Color = color,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, parent)
+		Build.gloss(blade, 0.05)
+	end
+end
+
+local function buildGroundDetails(world: GameData.WorldInfo, parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "DetailsSol"
+	folder.Parent = parent
+	local id = world.id
+	local ground = world.zones[1].groundColor
+	local function spot(): Vector3
+		return WorldSystem.randomOffRoad(world, 8)
+	end
+	if id == "prairie" or id == "foret" or id == "marais" or id == "ruines" then
+		for _ = 1, 140 do
+			tuft(spot(), shadeColor(ground, -0.12), folder)
+		end
+	end
+	if id == "plage" or id == "desert" then
+		-- Ondulations du sable.
+		for _ = 1, 60 do
+			flat(
+				spot(),
+				Vector3.new(random:NextNumber(6, 14), 0.1, 0.6),
+				shadeColor(ground, 0.06),
+				folder
+			)
+		end
+	end
+	if id == "plage" then
+		for _ = 1, 25 do
+			disc(
+				spot(),
+				random:NextNumber(1, 1.8),
+				pick({
+					Color3.fromRGB(255, 190, 200),
+					Color3.fromRGB(255, 255, 255),
+					Color3.fromRGB(255, 160, 120),
+				}),
+				folder
+			)
+		end
+	end
+	if id == "canyon" or id == "ruines" then
+		-- Fissures.
+		for _ = 1, 40 do
+			flat(
+				spot(),
+				Vector3.new(random:NextNumber(4, 10), 0.1, 0.4),
+				shadeColor(ground, -0.2),
+				folder
+			)
+		end
+	end
+	if id == "neige" or id == "glacier" then
+		for _ = 1, 60 do
+			disc(spot(), random:NextNumber(0.4, 0.8), Color3.fromRGB(220, 245, 255), folder, true)
+		end
+	end
+	if id == "marais" then
+		for _ = 1, 15 do
+			local puddle =
+				disc(spot(), random:NextNumber(6, 12), Color3.fromRGB(80, 140, 120), folder)
+			puddle.Material = Enum.Material.Glass
+			puddle.Transparency = 0.2
+		end
+	end
+	if id == "champignons" or id == "bonbons" then
+		-- Gros pois de couleur, comme du papier de bonbon.
+		for _ = 1, 50 do
+			disc(
+				spot(),
+				random:NextNumber(3, 6),
+				pick({
+					Color3.fromRGB(255, 255, 255),
+					shadeColor(ground, 0.12),
+					Color3.fromRGB(255, 220, 120),
+				}),
+				folder
+			)
+		end
+	end
+	if id == "cristaux" or id == "etoiles" then
+		for _ = 1, 70 do
+			disc(
+				spot(),
+				random:NextNumber(0.4, 1),
+				pick({
+					Color3.fromRGB(255, 255, 255),
+					Color3.fromRGB(255, 230, 120),
+					Color3.fromRGB(190, 160, 255),
+				}),
+				folder,
+				true
+			)
+		end
+	end
+	if id == "cendres" or id == "volcan" then
+		-- Fissures de lave qui brillent.
+		for _ = 1, if id == "volcan" then 60 else 30 do
+			flat(
+				spot(),
+				Vector3.new(random:NextNumber(4, 12), 0.1, 0.5),
+				Color3.fromRGB(255, 110, 30),
+				folder,
+				true
+			)
+		end
+	end
+	if id == "vip" or id == "ville" then
+		for _ = 1, 30 do
+			disc(spot(), random:NextNumber(0.5, 1), Color3.fromRGB(255, 235, 150), folder, true)
+		end
+	end
+end
+
 local function buildDecor(world: GameData.WorldInfo, parent: Instance)
 	local list = DECOR[world.id]
 	if list then
@@ -992,6 +1259,7 @@ function WorldSystem.init()
 		buildGround(world, ground)
 		buildPlaza(world, ground)
 		buildBorder(world, worldFolder)
+		buildGroundDetails(world, worldFolder)
 		buildDecor(world, worldFolder)
 		buildPaths(world, worldFolder)
 		Landmarks.build(world.id, world.origin, worldFolder)
