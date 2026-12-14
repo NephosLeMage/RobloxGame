@@ -375,6 +375,19 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 	end
 	table.insert(data.pets, { uid = data.nextUid, id = petId, equipped = equip })
 	data.nextUid += 1
+	-- Annonce pour tout le serveur quand quelqu'un obtient un pet Légendaire ou Secret
+	-- (un peu après, pour ne pas gâcher l'animation de l'œuf).
+	local info = GameData.Pets[petId]
+	local rarity = GameData.Rarities[info.rarity]
+	if rarity.order >= GameData.Rarities.Legendary.order then
+		task.delay(2, function()
+			local emoji = if info.rarity == "Secret" then "🌌" else "🌟"
+			Remotes.Announce:FireAllClients(
+				`{emoji} {player.DisplayName} just got a {string.upper(info.rarity)} {info.name}!`,
+				rarity.color
+			)
+		end)
+	end
 	return true
 end
 

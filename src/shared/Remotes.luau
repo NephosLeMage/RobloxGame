@@ -50,4 +50,5 @@ return {
 	Notify = event("Notify"), -- (message)
 	RewardGiven = event("RewardGiven"), -- (Reward)
 	Knockback = event("Knockback"), -- (vitesse Vector3) le joueur a été frappé
+	Announce = event("Announce"), -- (message, couleur) annonce pour tout le serveur
 }
