@@ -90,7 +90,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "tripleHatch",
-		id = 0, -- à remplir après création sur le Creator Dashboard
+		id = 2120431973,
 		name = "Triple Hatch",
 		description = "Open 3 eggs at once",
 		price = 399,
@@ -98,7 +98,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "autoHatch",
-		id = 0, -- à remplir après création sur le Creator Dashboard
+		id = 2121631726,
 		name = "Auto Hatch",
 		description = "Eggs keep hatching by themselves while you stand next to them",
 		price = 299,
@@ -173,7 +173,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "skinGold",
-		id = 0, -- à remplir après création sur le Creator Dashboard
+		id = 3745975167,
 		name = "Golden Villa skin",
 		description = "A shiny marble and gold house skin (forever)",
 		price = 149,
@@ -182,7 +182,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "skinNeon",
-		id = 0, -- à remplir après création sur le Creator Dashboard
+		id = 3745975267,
 		name = "Neon Hideout skin",
 		description = "A dark house with glowing neon roof (forever)",
 		price = 249,

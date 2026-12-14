@@ -194,6 +194,13 @@ local function onRequestPurchase(player: Player, kind: any, key: any)
 		if not product or not data then
 			return
 		end
+		-- Skin de maison déjà acheté : on ne le fait pas payer une 2e fois.
+		for _, skin in GameData.HouseSkins do
+			if skin.product == product.key and table.find(data.skins, skin.id) then
+				Remotes.Notify:FireClient(player, "You already own this skin!")
+				return
+			end
+		end
 		if product.randomItem and restricted[player] ~= false then
 			Remotes.Notify:FireClient(player, "This purchase is not available in your country.")
 			return
