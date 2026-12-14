@@ -32,49 +32,372 @@ local carrying: { [Player]: Carried } = {}
 local chestFolder: Folder
 
 -- Fabrique le modèle 3D d'un coffre (utilisé aussi par BaseSystem sur l'établi).
+-- Chaque monde a son propre coffre : forme du couvercle et décorations différentes.
+local WHITE = Color3.new(1, 1, 1)
+local DARK = Color3.fromRGB(35, 25, 45)
+local GOLD = Color3.fromRGB(255, 205, 60)
+local rgb = Color3.fromRGB
+
+-- Couvercle bombé (cylindre couché) ou plat, selon le coffre.
+local ROUND_LIDS: { [string]: boolean } = {
+	prairie = true,
+	plage = true,
+	marais = true,
+	bonbons = true,
+	etoiles = true,
+	celeste = true,
+	legendaire = true,
+}
+
 function ChestSystem.buildChestModel(chestId: string): Model
 	local info = GameData.Chests[chestId]
 	local model = Instance.new("Model")
 	model.Name = info.name
+	local color = info.color
 
 	local body = Instance.new("Part")
 	body.Name = "Corps"
 	body.Size = Vector3.new(4, 2.6, 3)
-	body.Color = info.color
+	body.Color = color
 	body.Material = Enum.Material.SmoothPlastic
+	body.TopSurface = Enum.SurfaceType.Smooth
+	body.BottomSurface = Enum.SurfaceType.Smooth
+	body.Reflectance = 0.08
 	body.Anchored = true
 	body.Parent = model
 
-	local lid = Instance.new("Part")
-	lid.Name = "Couvercle"
-	lid.Size = Vector3.new(4.2, 1, 3.2)
-	lid.Color = info.color:Lerp(Color3.new(0, 0, 0), 0.25)
-	lid.Material = body.Material
-	lid.CFrame = body.CFrame * CFrame.new(0, 1.8, 0)
-	lid.Anchored = true
-	lid.TopSurface = Enum.SurfaceType.Smooth
-	lid.Parent = model
-
-	local lock = Instance.new("Part")
-	lock.Name = "Cadenas"
-	lock.Size = Vector3.new(0.9, 1.1, 0.4)
-	lock.Color = Color3.fromRGB(255, 215, 80)
-	lock.Material = Enum.Material.Neon
-
-	-- Bandes claires pour un look cartoon.
-	for _, x in { -1.4, 1.4 } do
-		local band = Instance.new("Part")
-		band.Name = "Bande"
-		band.Size = Vector3.new(0.5, 2.7, 3.1)
-		band.Color = info.color:Lerp(Color3.new(1, 1, 1), 0.45)
-		band.Material = Enum.Material.SmoothPlastic
-		band.CFrame = body.CFrame * CFrame.new(x, 0, 0)
-		band.Anchored = true
-		band.Parent = model
+	-- Ajoute une pièce placée par rapport au corps du coffre.
+	local function add(props: { [string]: any }, offset: CFrame): BasePart
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CastShadow = false
+		p.Material = Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Reflectance = 0.08
+		for key, value in props do
+			(p :: any)[key] = value
+		end
+		p.CFrame = body.CFrame * offset
+		p.Parent = model
+		return p
 	end
-	lock.CFrame = body.CFrame * CFrame.new(0, 0.9, -1.6)
-	lock.Anchored = true
-	lock.Parent = model
+	local function ball(diameter: number, c: Color3, offset: Vector3, neon: boolean?): BasePart
+		return add({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * diameter,
+			Color = c,
+			Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+		}, CFrame.new(offset))
+	end
+	-- Boule écrasée (ovale) grâce au maillage "Sphere".
+	local function oval(size: Vector3, c: Color3, offset: CFrame): BasePart
+		local p = add({ Size = size, Color = c }, offset)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		return p
+	end
+
+	local lidColor = color:Lerp(DARK, 0.2)
+	local lidTop = 2.3 -- hauteur du dessus du couvercle
+	if ROUND_LIDS[chestId] then
+		add({
+			Name = "Couvercle",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(4.2, 3.1, 3.1),
+			Color = lidColor,
+		}, CFrame.new(0, 1.3, 0))
+		lidTop = 2.85
+	else
+		add(
+			{ Name = "Couvercle", Size = Vector3.new(4.3, 1, 3.3), Color = lidColor },
+			CFrame.new(0, 1.8, 0)
+		)
+	end
+	-- Bandes claires et cadenas, pour tous les coffres.
+	local bandColor = color:Lerp(WHITE, 0.45)
+	for _, x in { -1.4, 1.4 } do
+		add(
+			{ Name = "Bande", Size = Vector3.new(0.5, 2.7, 3.1), Color = bandColor },
+			CFrame.new(x, 0, 0)
+		)
+	end
+	local lockColor = GOLD
+	local lockNeon = true
+
+	if chestId == "prairie" then
+		-- Bois : planches et coins en fer.
+		for _, y in { -0.6, 0.4 } do
+			add(
+				{ Size = Vector3.new(4.02, 0.12, 3.02), Color = color:Lerp(DARK, 0.35) },
+				CFrame.new(0, y, 0)
+			)
+		end
+		for _, x in { -2, 2 } do
+			for _, z in { -1.5, 1.5 } do
+				add(
+					{ Size = Vector3.new(0.4, 2.7, 0.4), Color = rgb(120, 120, 135) },
+					CFrame.new(x, 0, z)
+				)
+			end
+		end
+	elseif chestId == "foret" then
+		-- Mousse, feuilles et petit champignon sur le couvercle.
+		for k, x in { -1.2, 0.2, 1.3 } do
+			oval(
+				Vector3.new(1.6, 0.7, 1.4),
+				rgb(90, 190, 80),
+				CFrame.new(x, lidTop - 0.1, (k % 2) * 0.6 - 0.3)
+			)
+		end
+		for _, x in { -1.6, 1.6 } do
+			add(
+				{ Size = Vector3.new(0.9, 0.1, 0.5), Color = rgb(60, 160, 60) },
+				CFrame.new(x, -0.6, -1.55) * CFrame.Angles(0, 0, math.rad(30))
+			)
+		end
+		add(
+			{ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 0.3, 0.3), Color = WHITE },
+			CFrame.new(0.9, lidTop + 0.3, 0.6) * CFrame.Angles(0, 0, math.rad(90))
+		)
+		oval(Vector3.new(0.9, 0.5, 0.9), rgb(240, 70, 60), CFrame.new(0.9, lidTop + 0.6, 0.6))
+	elseif chestId == "plage" then
+		-- Coquillages, étoile de mer et corail.
+		ball(0.7, rgb(255, 200, 210), Vector3.new(-1.3, lidTop - 0.1, 0.2))
+		ball(0.55, rgb(255, 240, 200), Vector3.new(-0.6, lidTop - 0.05, -0.5))
+		for k = 0, 4 do
+			local a = math.rad(k * 72)
+			add(
+				{ Size = Vector3.new(0.25, 0.12, 0.6), Color = rgb(255, 140, 60) },
+				CFrame.new(0.8, lidTop - 0.1, 0) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, 0.3)
+			)
+		end
+		for k = -1, 1 do
+			add(
+				{ Size = Vector3.new(0.25, 1.2, 0.25), Color = rgb(255, 110, 130) },
+				CFrame.new(1.5 + k * 0.2, lidTop + 0.4, -0.8)
+					* CFrame.Angles(0, 0, math.rad(k * 25))
+			)
+		end
+	elseif chestId == "desert" then
+		-- Or brillant, scarabée bleu et petites pyramides aux coins.
+		body.Reflectance = 0.3
+		lockColor = rgb(60, 200, 255)
+		for _, x in { -1.8, 1.8 } do
+			for _, z in { -1.3, 1.3 } do
+				add(
+					{ Size = Vector3.new(0.6, 0.6, 0.6), Color = GOLD, Reflectance = 0.3 },
+					CFrame.new(x, lidTop + 0.1, z) * CFrame.Angles(math.rad(45), math.rad(45), 0)
+				)
+			end
+		end
+		ball(0.7, rgb(60, 200, 255), Vector3.new(0, lidTop, 0), true)
+	elseif chestId == "canyon" then
+		-- Pierre : gros cailloux et fissures.
+		lockNeon = false
+		lockColor = rgb(200, 120, 60)
+		for k, offset in
+			{
+				Vector3.new(-2, -1, -1.2),
+				Vector3.new(2.1, -0.9, 0.9),
+				Vector3.new(1.3, lidTop - 0.2, -0.7),
+			}
+		do
+			add(
+				{ Size = Vector3.one * (0.9 + k * 0.15), Color = color:Lerp(DARK, 0.2) },
+				CFrame.new(offset) * CFrame.Angles(math.rad(20 * k), math.rad(35 * k), 0)
+			)
+		end
+		add(
+			{ Size = Vector3.new(0.1, 1.4, 0.05), Color = DARK },
+			CFrame.new(-0.8, -0.3, -1.52) * CFrame.Angles(0, 0, math.rad(20))
+		)
+	elseif chestId == "neige" then
+		-- Neige sur le dessus et glaçons qui pendent.
+		oval(Vector3.new(4.6, 1, 3.6), WHITE, CFrame.new(0, lidTop + 0.05, 0))
+		for k = -3, 3 do
+			add({
+				Size = Vector3.new(0.25, 0.5 + (k % 2) * 0.4, 0.25),
+				Color = rgb(190, 235, 255),
+				Transparency = 0.2,
+			}, CFrame.new(k * 0.55, 1.1, -1.7))
+		end
+	elseif chestId == "glacier" then
+		-- Coffre en glace transparente avec des éclats de cristal.
+		body.Material = Enum.Material.Glass
+		body.Transparency = 0.35
+		for k, x in { -1.1, 0, 1.1 } do
+			add(
+				{
+					Size = Vector3.new(0.5, 1.2 + k * 0.3, 0.5),
+					Color = rgb(170, 240, 255),
+					Material = Enum.Material.Neon,
+					Transparency = 0.3,
+				},
+				CFrame.new(x, lidTop + 0.4, 0.3 * k - 0.6)
+					* CFrame.Angles(0, math.rad(45), math.rad(15 - k * 10))
+			)
+		end
+	elseif chestId == "marais" then
+		-- Nénuphar, fleur rose et lianes.
+		add({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.15, 2, 2),
+			Color = rgb(80, 170, 70),
+		}, CFrame.new(-0.6, lidTop, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		ball(0.6, rgb(255, 150, 200), Vector3.new(-0.6, lidTop + 0.25, 0))
+		for _, x in { -1.8, 0.4, 1.7 } do
+			add(
+				{ Size = Vector3.new(0.2, 1.6, 0.15), Color = rgb(70, 150, 60) },
+				CFrame.new(x, 0.3, -1.6)
+			)
+		end
+	elseif chestId == "champignons" then
+		-- Le couvercle est un gros chapeau de champignon à pois.
+		oval(Vector3.new(5, 1.8, 4), rgb(240, 70, 80), CFrame.new(0, lidTop + 0.2, 0))
+		for k = 0, 5 do
+			local a = math.rad(k * 60)
+			ball(0.55, WHITE, Vector3.new(math.cos(a) * 1.5, lidTop + 0.6, math.sin(a) * 1.1))
+		end
+		ball(0.6, WHITE, Vector3.new(0, lidTop + 1.05, 0))
+	elseif chestId == "cristaux" then
+		-- Cristaux violets qui sortent dans tous les sens.
+		lockColor = rgb(255, 120, 250)
+		for k, data in { { -1.4, 25 }, { -0.4, -10 }, { 0.7, 15 }, { 1.5, -30 } } do
+			add(
+				{
+					Size = Vector3.new(0.6, 1.4 + (k % 2) * 0.6, 0.6),
+					Color = rgb(190, 110, 255),
+					Material = Enum.Material.Neon,
+					Transparency = 0.15,
+				},
+				CFrame.new(data[1], lidTop + 0.5, (k % 2) * 0.6 - 0.3)
+					* CFrame.Angles(0, math.rad(45), math.rad(data[2]))
+			)
+		end
+	elseif chestId == "bonbons" then
+		-- Paquet cadeau : ruban en croix et gros nœud.
+		local ribbon = rgb(255, 255, 255)
+		add({ Size = Vector3.new(0.6, 2.7, 3.12), Color = ribbon }, CFrame.new(0, 0, 0))
+		add({ Size = Vector3.new(4.12, 2.7, 0.6), Color = ribbon }, CFrame.new(0, 0, 0))
+		for _, side in { -1, 1 } do
+			oval(
+				Vector3.new(1.4, 0.9, 0.7),
+				rgb(255, 90, 160),
+				CFrame.new(side * 0.6, lidTop + 0.35, 0) * CFrame.Angles(0, 0, math.rad(side * -25))
+			)
+		end
+		ball(0.6, rgb(255, 90, 160), Vector3.new(0, lidTop + 0.3, 0))
+		lockColor = rgb(255, 90, 160)
+	elseif chestId == "ruines" then
+		-- Pierre ancienne avec des runes qui brillent.
+		lockColor = rgb(90, 255, 200)
+		for _, y in { -0.7, 0.2 } do
+			add({
+				Size = Vector3.new(0.5, 0.5, 0.05),
+				Color = rgb(90, 255, 200),
+				Material = Enum.Material.Neon,
+			}, CFrame.new(-0.7, y, -1.52) * CFrame.Angles(0, 0, math.rad(45)))
+			add({
+				Size = Vector3.new(0.5, 0.5, 0.05),
+				Color = rgb(90, 255, 200),
+				Material = Enum.Material.Neon,
+			}, CFrame.new(0.7, y, -1.52) * CFrame.Angles(0, 0, math.rad(45)))
+		end
+		add(
+			{ Size = Vector3.new(0.2, 2.4, 0.15), Color = rgb(80, 150, 70) },
+			CFrame.new(1.8, 0.4, -1.58) * CFrame.Angles(0, 0, math.rad(10))
+		)
+	elseif chestId == "cendres" then
+		-- Obsidienne avec des fissures de lave.
+		lockColor = rgb(255, 120, 30)
+		for k = -1, 1 do
+			add({
+				Size = Vector3.new(0.12, 1.6, 0.05),
+				Color = rgb(255, 120, 30),
+				Material = Enum.Material.Neon,
+			}, CFrame.new(k * 0.9, -0.2, -1.53) * CFrame.Angles(0, 0, math.rad(k * 25 + 10)))
+		end
+		add({
+			Size = Vector3.new(3, 0.12, 0.05),
+			Color = rgb(255, 120, 30),
+			Material = Enum.Material.Neon,
+		}, CFrame.new(0, lidTop - 0.3, -1.68) * CFrame.Angles(0, 0, math.rad(6)))
+	elseif chestId == "volcan" then
+		-- Coffre de dragon : écailles, cornes et œil de dragon.
+		lockColor = rgb(255, 230, 60)
+		for _, side in { -1, 1 } do
+			add(
+				{ Size = Vector3.new(0.5, 1.4, 0.5), Color = rgb(255, 235, 200) },
+				CFrame.new(side * 1.5, lidTop + 0.5, 0.5)
+					* CFrame.Angles(0, 0, math.rad(side * -25))
+			)
+		end
+		for k = -1, 1 do
+			add(
+				{ Size = Vector3.new(0.6, 0.6, 0.6), Color = color:Lerp(DARK, 0.35) },
+				CFrame.new(k * 0.9, lidTop, -0.4) * CFrame.Angles(math.rad(45), 0, 0)
+			)
+		end
+	elseif chestId == "etoiles" then
+		-- Bleu nuit étoilé avec une grande étoile sur le dessus.
+		for k = 0, 5 do
+			ball(
+				0.25,
+				rgb(255, 240, 150),
+				Vector3.new(-1.6 + k * 0.65, -0.5 + (k % 2) * 0.7, -1.52),
+				true
+			)
+		end
+		for k = 0, 1 do
+			add(
+				{ Size = Vector3.new(1, 1, 0.3), Color = GOLD, Material = Enum.Material.Neon },
+				CFrame.new(0, lidTop + 0.6, 0) * CFrame.Angles(0, 0, math.rad(k * 45))
+			)
+		end
+	elseif chestId == "celeste" then
+		-- Coffre du ciel : petites ailes et auréole.
+		for _, side in { -1, 1 } do
+			for k = 0, 2 do
+				oval(
+					Vector3.new(1.4 - k * 0.3, 0.5, 0.6),
+					WHITE,
+					CFrame.new(side * (2.5 + k * 0.3), 0.6 - k * 0.45, 0.3)
+						* CFrame.Angles(0, 0, math.rad(side * 20))
+				)
+			end
+		end
+		add({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.2, 2.2, 2.2),
+			Color = GOLD,
+			Material = Enum.Material.Neon,
+			Transparency = 0.2,
+		}, CFrame.new(0, lidTop + 0.8, 0) * CFrame.Angles(0, 0, math.rad(90)))
+	elseif chestId == "legendaire" then
+		-- Or et couronne de gemmes.
+		body.Reflectance = 0.3
+		add(
+			{ Size = Vector3.new(2.2, 0.4, 1.6), Color = GOLD, Reflectance = 0.3 },
+			CFrame.new(0, lidTop + 0.1, 0)
+		)
+		for k = -1, 1 do
+			add(
+				{ Size = Vector3.new(0.5, 0.8, 0.5), Color = GOLD, Reflectance = 0.3 },
+				CFrame.new(k * 0.75, lidTop + 0.6, 0) * CFrame.Angles(0, math.rad(45), 0)
+			)
+		end
+		ball(0.45, rgb(255, 60, 90), Vector3.new(0, lidTop + 0.2, -0.85), true)
+	end
+
+	add({
+		Name = "Cadenas",
+		Size = Vector3.new(0.9, 1.1, 0.4),
+		Color = lockColor,
+		Material = if lockNeon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+	}, CFrame.new(0, 0.9, -1.6))
 
 	model.PrimaryPart = body
 	return model
