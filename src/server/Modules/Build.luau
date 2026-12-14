@@ -136,13 +136,32 @@ end
 
 -- Étiquettes lues par le client pour animer : "Spin" (tourne) et "Float" (flotte).
 -- speed / amplitude se règlent avec des attributs.
+-- Le client anime ces objets à partir de leur position d'origine. Avec le StreamingEnabled,
+-- le client peut recevoir un modèle avant ses pièces : on lui donne donc la position
+-- d'origine dans l'attribut "BaseCFrame" (posé juste après la construction), et les modèles
+-- arrivent en entier d'un coup (Atomic).
+local function rememberBase(instance: Instance)
+	if instance:IsA("Model") then
+		instance.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	end
+	task.defer(function()
+		if instance:IsA("Model") then
+			instance:SetAttribute("BaseCFrame", instance:GetPivot())
+		elseif instance:IsA("BasePart") then
+			instance:SetAttribute("BaseCFrame", instance.CFrame)
+		end
+	end)
+end
+
 function Build.spin(instance: Instance, speed: number?)
 	instance:SetAttribute("SpinSpeed", speed or 1)
+	rememberBase(instance)
 	CollectionService:AddTag(instance, "Spin")
 end
 
 function Build.float(instance: Instance, amplitude: number?)
 	instance:SetAttribute("FloatAmplitude", amplitude or 1)
+	rememberBase(instance)
 	CollectionService:AddTag(instance, "Float")
 end
 

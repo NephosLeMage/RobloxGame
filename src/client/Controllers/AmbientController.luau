@@ -30,22 +30,24 @@ local currentWeather = ""
 -- Décors animés
 ------------------------------------------------------------------------
 
-local function getPivot(instance: Instance): CFrame?
-	if instance:IsA("Model") then
-		return instance:GetPivot()
-	elseif instance:IsA("BasePart") then
-		return instance.CFrame
-	end
-	return nil
-end
-
+-- La position d'origine vient du serveur (attribut "BaseCFrame") : avec le StreamingEnabled,
+-- le modèle peut arriver avant ses pièces, et sa position serait fausse (au centre du monde).
 local function track(instance: Instance)
 	if animated[instance] then
 		return
 	end
-	local pivot = getPivot(instance)
-	if pivot then
-		animated[instance] = { base = pivot, phase = math.random() * 10 }
+	local base = instance:GetAttribute("BaseCFrame")
+	if typeof(base) == "CFrame" then
+		animated[instance] = { base = base, phase = math.random() * 10 }
+	else
+		-- Pas encore reçu : on attend l'attribut.
+		local connection: RBXScriptConnection? = nil
+		connection = instance:GetAttributeChangedSignal("BaseCFrame"):Connect(function()
+			if connection then
+				connection:Disconnect()
+			end
+			track(instance)
+		end)
 	end
 end
 
