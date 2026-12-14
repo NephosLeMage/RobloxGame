@@ -1004,10 +1004,25 @@ function GameData.getCoinMultiplier(treasureLevel: number): number
 	return 1 + 0.25 * treasureLevel
 end
 
--- Prix de revente d'un pet.
-function GameData.getSellPrice(petId: string): number
+-- Fusion : 10 pets identiques = 1 pet Golden ; 10 Golden = 1 Shiny.
+GameData.FUSE_COUNT = 10
+GameData.PetTiers = table.freeze({
+	[0] = { name = "", multiplier = 1 },
+	[1] = { name = "Golden", multiplier = 12 },
+	[2] = { name = "Shiny", multiplier = 150 },
+})
+GameData.MAX_TIER = 2
+
+-- Revenu d'un pet en tenant compte de son niveau (normal, Golden, Shiny).
+function GameData.getPetIncome(petId: string, tier: number?): number
 	local info = GameData.Pets[petId]
-	return if info then info.income * GameData.SELL_MULTIPLIER else 0
+	local tierInfo = GameData.PetTiers[tier or 0] or GameData.PetTiers[0]
+	return if info then info.income * tierInfo.multiplier else 0
+end
+
+-- Prix de revente d'un pet.
+function GameData.getSellPrice(petId: string, tier: number?): number
+	return GameData.getPetIncome(petId, tier) * GameData.SELL_MULTIPLIER
 end
 
 return GameData

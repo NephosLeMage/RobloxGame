@@ -8,6 +8,7 @@ export type OwnedPet = {
 	uid: number,
 	id: string,
 	equipped: boolean,
+	tier: number?, -- 0/nil = normal, 1 = Golden, 2 = Shiny (fusion de 10 pets)
 }
 
 -- Le coffre en train d'être craqué à la base. finishAt est une heure os.time(),

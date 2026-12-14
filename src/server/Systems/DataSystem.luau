@@ -101,7 +101,18 @@ local function sanitize(raw: any): PlayerData
 				if equipped then
 					equippedCount += 1
 				end
-				table.insert(data.pets, { uid = entry.uid, id = entry.id, equipped = equipped })
+				local tier = if typeof(entry.tier) == "number"
+					then math.clamp(math.floor(entry.tier), 0, GameData.MAX_TIER)
+					else 0
+				table.insert(
+					data.pets,
+					{
+						uid = entry.uid,
+						id = entry.id,
+						equipped = equipped,
+						tier = if tier > 0 then tier else nil,
+					}
+				)
 				data.nextUid = math.max(data.nextUid, entry.uid + 1)
 			end
 		end
@@ -278,10 +289,7 @@ function DataSystem.getIncome(data: PlayerData): number
 	local income = 0
 	for _, owned in data.pets do
 		if owned.equipped then
-			local info = GameData.Pets[owned.id]
-			if info then
-				income += info.income
-			end
+			income += GameData.getPetIncome(owned.id, owned.tier)
 		end
 	end
 	return income
@@ -362,13 +370,17 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 				owned.equipped
 				and (
 					not weakest
-					or GameData.Pets[owned.id].income < GameData.Pets[weakest.id].income
+					or GameData.getPetIncome(owned.id, owned.tier)
+						< GameData.getPetIncome(weakest.id, weakest.tier)
 				)
 			then
 				weakest = owned
 			end
 		end
-		if weakest and GameData.Pets[petId].income > GameData.Pets[weakest.id].income then
+		if
+			weakest
+			and GameData.Pets[petId].income > GameData.getPetIncome(weakest.id, weakest.tier)
+		then
 			weakest.equipped = false
 			equip = true
 		end
@@ -417,7 +429,8 @@ function DataSystem.replicate(player: Player)
 	local equippedIds = {}
 	for _, owned in data.pets do
 		if owned.equipped then
-			table.insert(equippedIds, owned.id)
+			-- "id:niveau" pour les Golden et Shiny (le client les dessine dorés ou brillants).
+			table.insert(equippedIds, if owned.tier then `{owned.id}:{owned.tier}` else owned.id)
 		end
 	end
 	player:SetAttribute("EquippedPets", table.concat(equippedIds, ","))

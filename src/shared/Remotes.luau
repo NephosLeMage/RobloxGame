@@ -40,6 +40,7 @@ return {
 	-- Client -> serveur
 	SetEquipped = event("SetEquipped"), -- (uid, équiper ?)
 	SellPet = event("SellPet"), -- (uid)
+	FusePet = event("FusePet"), -- (petId, niveau) fusionner 10 pets identiques
 	BuyUpgrade = event("BuyUpgrade"), -- (upgradeId)
 	RequestSync = event("RequestSync"), -- () "renvoie-moi mon état"
 	RequestPurchase = event("RequestPurchase"), -- ("pass" | "product", clé) acheter en Robux

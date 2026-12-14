@@ -149,7 +149,7 @@ local PET_LOOKS: { [string]: { string } } = {
 
 -- Les pets sont des têtes carrées cartoon (aucune image) : gros yeux brillants, joues roses,
 -- oreilles, et des décorations selon la rareté (cornes, couronne, aura...).
-local function makePet(petId: string, outline: boolean): PetVisual
+local function makePet(petId: string, outline: boolean, tier: number?): PetVisual
 	local info = GameData.Pets[petId]
 	local order = GameData.Rarities[info.rarity].order
 	local s = SIZES[order] or 1.6
@@ -1457,6 +1457,39 @@ local function makePet(petId: string, outline: boolean): PetVisual
 		end
 	end
 
+	-- Pets fusionnés : Golden (tout doré qui brille) ou Shiny (reflets bleutés et étincelles
+	-- arc-en-ciel). Les yeux (noir et blanc) et les parties néon gardent leur couleur.
+	if tier and tier > 0 then
+		local tint = if tier == 1
+			then Color3.fromRGB(255, 200, 50)
+			else Color3.fromRGB(170, 240, 255)
+		for _, entry in parts do
+			local p = entry.part
+			if p.Material ~= Enum.Material.Neon and p.Color ~= DARK and p.Color ~= WHITE then
+				p.Color = p.Color:Lerp(tint, if tier == 1 then 0.6 else 0.45)
+				p.Reflectance = if tier == 1 then 0.35 else 0.5
+			end
+		end
+		local shine = Instance.new("ParticleEmitter")
+		shine.Color = if tier == 1
+			then ColorSequence.new(Color3.fromRGB(255, 230, 120))
+			else ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 200)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 230, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 255, 140)),
+			})
+		shine.LightEmission = 1
+		shine.Rate = if tier == 1 then 8 else 16
+		shine.Lifetime = NumberRange.new(0.5, 1)
+		shine.Speed = NumberRange.new(1, 2)
+		shine.SpreadAngle = Vector2.new(180, 180)
+		shine.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		shine.Parent = head
+	end
+
 	-- Contour noir cartoon pour ses propres pets (les "Highlight" sont limités en nombre).
 	if outline then
 		local highlight = Instance.new("Highlight")
@@ -1497,9 +1530,13 @@ local function rebuildPets(player: Player)
 		return
 	end
 	local list = {}
-	for _, petId in string.split(value, ",") do
+	for _, entry in string.split(value, ",") do
+		-- "id" ou "id:niveau" (pets Golden et Shiny).
+		local pieces = string.split(entry, ":")
+		local petId = pieces[1]
+		local tier = tonumber(pieces[2])
 		if GameData.Pets[petId] then
-			table.insert(list, makePet(petId, player == Players.LocalPlayer))
+			table.insert(list, makePet(petId, player == Players.LocalPlayer, tier))
 		end
 	end
 	visuals[player] = list

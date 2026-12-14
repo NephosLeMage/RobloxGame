@@ -351,8 +351,15 @@ local function renderPets()
 		if a.equipped ~= b.equipped then
 			return a.equipped
 		end
-		return GameData.Pets[a.id].income > GameData.Pets[b.id].income
+		return GameData.getPetIncome(a.id, a.tier) > GameData.getPetIncome(b.id, b.tier)
 	end)
+	-- Combien de pets identiques (même pet, même niveau) : à 10, on peut les fusionner.
+	local groupCount: { [string]: number } = {}
+	for _, owned in state.pets do
+		local key = `{owned.id}:{owned.tier or 0}`
+		groupCount[key] = (groupCount[key] or 0) + 1
+	end
+	local fuseShown: { [string]: boolean } = {}
 
 	if #sorted == 0 then
 		label({
@@ -365,15 +372,42 @@ local function renderPets()
 		local pet = GameData.Pets[owned.id]
 		local card = row(list, index)
 		petIcon(owned.id, card)
+		local tier = owned.tier or 0
+		local tierName = GameData.PetTiers[tier].name
+		local groupKey = `{owned.id}:{tier}`
+		-- Bouton "Fuse" sur la première carte d'un groupe de 10 pets identiques.
+		local canFuse = tier < GameData.MAX_TIER
+			and (groupCount[groupKey] or 0) >= GameData.FUSE_COUNT
+			and not fuseShown[groupKey]
 		label({
-			Text = pet.name,
+			Text = if tier > 0 then `{tierName} {pet.name}` else pet.name,
+			TextColor3 = if tier == 1
+				then Color3.fromRGB(255, 210, 60)
+				elseif tier == 2 then Color3.fromRGB(150, 240, 255)
+				else Color3.new(1, 1, 1),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0.4, 0, 0.45, 0),
+			Size = UDim2.new(if canFuse then 0.26 else 0.4, 0, 0.45, 0),
 			Position = UDim2.new(0, 70, 0.08, 0),
 			Parent = card,
 		})
+		if canFuse then
+			fuseShown[groupKey] = true
+			local nextName = GameData.PetTiers[tier + 1].name
+			local fuseButton = button({
+				Text = `Fuse 10 → {nextName}`,
+				BackgroundColor3 = if tier == 0
+					then Color3.fromRGB(230, 170, 30)
+					else Color3.fromRGB(70, 190, 230),
+				Size = UDim2.fromScale(0.2, 0.42),
+				Position = UDim2.fromScale(0.35, 0.06),
+				Parent = card,
+			})
+			fuseButton.Activated:Connect(function()
+				Remotes.FusePet:FireServer(owned.id, tier)
+			end)
+		end
 		label({
-			Text = `{pet.rarity}  ·  +{Format.number(pet.income)}/s`,
+			Text = `{pet.rarity}  ·  +{Format.number(GameData.getPetIncome(owned.id, owned.tier))}/s`,
 			TextColor3 = GameData.Rarities[pet.rarity].color,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.4, 0, 0.35, 0),
@@ -391,7 +425,7 @@ local function renderPets()
 			Remotes.SetEquipped:FireServer(owned.uid, not owned.equipped)
 		end)
 		local sellButton = button({
-			Text = `Sell {Format.number(GameData.getSellPrice(owned.id))}`,
+			Text = `Sell {Format.number(GameData.getSellPrice(owned.id, owned.tier))}`,
 			BackgroundColor3 = RED,
 			Size = UDim2.fromScale(0.2, 0.6),
 			Position = UDim2.fromScale(0.78, 0.2),
