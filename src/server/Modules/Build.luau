@@ -338,28 +338,37 @@ function Build.arch(
 			bulb.CastShadow = false
 		end
 	end
-	-- Panneau au sommet, lisible des deux côtés.
+	-- Panneau au sommet, lisible des deux côtés : deux plaques dos à dos (une par face),
+	-- qui dépassent bien du cadre (et du mur lumineux des barrières).
 	if title then
 		local top = pillarHeight + radius + thick / 2
+		local depth = math.max(thick * 0.5, 2.6)
+		local signCenter = cframe * CFrame.new(0, top + radius * 0.1, 0)
+		local width, height = radius * 1.25, radius * 0.34
 		local frame = Build.gloss(
 			Build.part({
 				Name = "CadrePanneau",
-				Size = Vector3.new(radius * 1.25 + 1, radius * 0.34 + 1, thick * 0.5),
-				CFrame = cframe * CFrame.new(0, top + radius * 0.1, 0),
+				Size = Vector3.new(width + 1, height + 1, depth),
+				CFrame = signCenter,
 				Color = gold,
 				CanCollide = false,
 			}, m),
 			0.2
 		)
 		frame.CastShadow = false
-		local board = Build.part({
-			Name = "Panneau",
-			Size = Vector3.new(radius * 1.25, radius * 0.34, thick * 0.5 + 0.3),
-			CFrame = cframe * CFrame.new(0, top + radius * 0.1, 0),
-			Color = colorA,
-			CanCollide = false,
-		}, m)
-		Build.label(board, title, { Enum.NormalId.Front, Enum.NormalId.Back })
+		for _, side in { -1, 1 } do
+			local board = Build.part({
+				Name = "Panneau",
+				Size = Vector3.new(width, height, 0.3),
+				-- La face avant (-Z) de chaque plaque regarde vers l'extérieur.
+				CFrame = signCenter
+					* CFrame.Angles(0, if side < 0 then 0 else math.pi, 0)
+					* CFrame.new(0, 0, -(depth / 2 + 0.15)),
+				Color = colorA,
+				CanCollide = false,
+			}, m)
+			Build.label(board, title, { Enum.NormalId.Front })
+		end
 		local star = Build.ball(
 			(cframe * CFrame.new(0, top + radius * 0.3 + 2.2, 0)).Position,
 			2.4,

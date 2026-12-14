@@ -65,6 +65,11 @@ type Base = {
 	barrier: BasePart, -- mur laser de la porte
 	lockPrompt: ProximityPrompt,
 	lockLabel: TextLabel,
+	dome: BasePart, -- bulle lumineuse visible quand la base est verrouillée
+	lockBanner: TextLabel, -- gros panneau "LOCKED" au-dessus de la maison
+	marquee: TextLabel, -- texte de la grande enseigne (change avec le skin)
+	protection: Model?, -- liseré de la zone protégée autour du terrain
+	protectionHalf: number,
 	appliedSkin: string, -- skin de maison affiché en ce moment
 }
 
@@ -687,6 +692,100 @@ local function buildBase(index: number, folder: Folder): Base
 	light.Brightness = 1.5
 	light.Parent = lamp
 
+	-- Intérieur du casino : tapis rouge bordé d'or dans l'allée, lustre doré et table de
+	-- roulette (la roue tourne) au bout de l'allée.
+	deco("TapisInterieur", {
+		Size = Vector3.new(4, 0.12, 14.6),
+		Color = Color3.fromRGB(190, 25, 45),
+		CanCollide = false,
+	}, CFrame.new(0, 1.11, 6.9))
+	for _, side in { -1, 1 } do
+		deco("BordTapis", {
+			Size = Vector3.new(0.4, 0.14, 14.6),
+			Color = gold,
+			CanCollide = false,
+		}, CFrame.new(side * 2.2, 1.12, 6.9))
+	end
+	deco("Lustre", {
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 5, 5),
+		Color = gold,
+		CanCollide = false,
+	}, CFrame.new(0, wallHeight - 0.4, midZ) * CFrame.Angles(0, 0, math.rad(90)))
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2
+		knob(
+			0.7,
+			Color3.fromRGB(235, 250, 255),
+			Vector3.new(math.cos(a) * 2.3, wallHeight - 1.1, midZ + math.sin(a) * 2.3),
+			true
+		)
+	end
+	deco("PiedRoulette", {
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2.4, 1.2, 1.2),
+		Color = Color3.fromRGB(120, 70, 40),
+	}, CFrame.new(0, 2.25, 16.4) * CFrame.Angles(0, 0, math.rad(90)))
+	deco("TableRoulette", {
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.5, 3.6, 3.6),
+		Color = Color3.fromRGB(30, 130, 70),
+	}, CFrame.new(0, 3.7, 16.4) * CFrame.Angles(0, 0, math.rad(90)))
+	local wheel = Instance.new("Model")
+	wheel.Name = "Roulette"
+	local hub = Build.gloss(
+		part({
+			Name = "Centre",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 0.7,
+			CFrame = center * CFrame.new(0, 4.25, 16.4),
+			Color = gold,
+			CanCollide = false,
+		}),
+		0.3
+	)
+	hub.Parent = wheel
+	part({
+		Name = "Roue",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.25, 2.8, 2.8),
+		CFrame = center * CFrame.new(0, 4.05, 16.4) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = gold,
+		CanCollide = false,
+	}).Parent =
+		wheel
+	for k = 0, 7 do
+		part({
+			Name = "Case",
+			Size = Vector3.new(0.5, 0.06, 1),
+			CFrame = center
+				* CFrame.new(0, 4.2, 16.4)
+				* CFrame.Angles(0, k / 8 * math.pi * 2, 0)
+				* CFrame.new(0, 0, -0.85),
+			Color = if k % 2 == 0 then Color3.fromRGB(210, 30, 45) else Color3.fromRGB(30, 30, 36),
+			CanCollide = false,
+		}).Parent =
+			wheel
+	end
+	wheel.PrimaryPart = hub
+	wheel.Parent = model
+	Build.spin(wheel, 1.6)
+	-- Bande néon à la couleur de la base en haut des murs (côtés et fond).
+	for _, side in { -1, 1 } do
+		deco("BandeNeon", {
+			Size = Vector3.new(0.3, 0.5, depth),
+			Color = accent,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}, CFrame.new(side * (houseHalfWidth + 0.75), wallHeight - 0.4, midZ))
+	end
+	deco("BandeNeon", {
+		Size = Vector3.new(houseHalfWidth * 2, 0.5, 0.3),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	}, CFrame.new(0, wallHeight - 0.4, houseBack + 0.75))
+
 	-- Jardin devant la maison : petite clôture blanche sur les côtés et des fleurs.
 	for _, side in { -1, 1 } do
 		for z = -19, -3, 4 do
@@ -759,6 +858,28 @@ local function buildBase(index: number, folder: Folder): Base
 	if lockBillboard and lockBillboard:IsA("BillboardGui") then
 		lockBillboard.AlwaysOnTop = true
 	end
+	-- Bouclier bien visible quand la base est verrouillée : une bulle lumineuse autour de la
+	-- maison et un gros panneau au-dessus (cachés le reste du temps).
+	local dome = part({
+		Name = "Bouclier",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 52,
+		CFrame = center * CFrame.new(0, 1, midZ),
+		Color = accent:Lerp(Color3.new(1, 1, 1), 0.3),
+		Material = Enum.Material.ForceField,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+	dome.Parent = model
+	local lockBanner = makeBillboard(dome, UDim2.fromOffset(260, 56), Vector3.new(0, 27, 0), 250)
+	lockBanner.TextColor3 = Color3.fromRGB(255, 120, 120)
+	local bannerGui = lockBanner.Parent
+	if bannerGui and bannerGui:IsA("BillboardGui") then
+		bannerGui.Enabled = false
+	end
 
 	-- Panneau avec le nom du propriétaire.
 	local post = part({
@@ -822,6 +943,11 @@ local function buildBase(index: number, folder: Folder): Base
 		barrier = barrier,
 		lockPrompt = lockPrompt,
 		lockLabel = lockLabel,
+		dome = dome,
+		lockBanner = lockBanner,
+		marquee = marqueeText,
+		protection = nil,
+		protectionHalf = 0,
 		appliedSkin = "cottage",
 	}
 end
@@ -1023,6 +1149,354 @@ local function buildExtension(base: Base, level: number)
 	model.Parent = base.model
 end
 
+-- Décor propre à certains skins : casino des échecs (Levy) et casino de feu (Inferno).
+local CHESS_BLACK = Color3.fromRGB(30, 30, 36)
+local CHESS_WHITE = Color3.fromRGB(245, 245, 240)
+
+-- Cylindre debout (pour les pièces d'échecs) : bas à la hauteur y.
+local function standing(
+	origin: CFrame,
+	y: number,
+	height: number,
+	diameter: number,
+	color: Color3
+): Part
+	return Build.gloss(
+		part({
+			Name = "Piece",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(height, diameter, diameter),
+			CFrame = origin * CFrame.new(0, y + height / 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = color,
+		}),
+		0.25
+	)
+end
+
+-- Roi d'échecs géant (avec sa croix).
+local function chessKing(origin: CFrame, color: Color3, parent: Instance)
+	standing(origin, 0, 1, 4.4, color).Parent = parent
+	standing(origin, 1, 0.6, 3.6, color).Parent = parent
+	standing(origin, 1.6, 5, 2.6, color).Parent = parent
+	standing(origin, 6.6, 0.6, 3.6, color).Parent = parent
+	standing(origin, 7.2, 1.8, 3, color).Parent = parent
+	for _, size in { Vector3.new(0.8, 2.6, 0.8), Vector3.new(2.2, 0.8, 0.8) } do
+		Build.gloss(
+			part({
+				Name = "Croix",
+				Size = size,
+				CFrame = origin * CFrame.new(0, if size.Y > 1 then 10.3 else 10.5, 0),
+				Color = color,
+			}),
+			0.25
+		).Parent =
+			parent
+	end
+end
+
+-- Tour d'échecs géante (avec ses créneaux).
+local function chessRook(origin: CFrame, color: Color3, parent: Instance)
+	standing(origin, 0, 1, 4.4, color).Parent = parent
+	standing(origin, 1, 5.2, 3, color).Parent = parent
+	standing(origin, 6.2, 1.2, 3.8, color).Parent = parent
+	for k = 0, 3 do
+		Build.gloss(
+			part({
+				Name = "Creneau",
+				Size = Vector3.new(1, 1.2, 1),
+				CFrame = origin
+					* CFrame.Angles(0, math.rad(45 + k * 90), 0)
+					* CFrame.new(0, 8, -1.4),
+				Color = color,
+			}),
+			0.25
+		).Parent =
+			parent
+	end
+end
+
+local function buildChessDeco(base: Base, deco: Model)
+	local center = base.center
+	-- Sol du terrain en échiquier (8 x 8).
+	local size = BASE_SIZE - 3
+	local cell = size / 8
+	for ix = 0, 7 do
+		for iz = 0, 7 do
+			part({
+				Name = "Case",
+				Size = Vector3.new(cell, 0.05, cell),
+				CFrame = center * CFrame.new(
+					-size / 2 + (ix + 0.5) * cell,
+					1.075,
+					-size / 2 + (iz + 0.5) * cell
+				),
+				Color = if (ix + iz) % 2 == 0 then CHESS_BLACK else CHESS_WHITE,
+				CanCollide = false,
+			}).Parent =
+				deco
+		end
+	end
+	-- Damier sur le fronton, de chaque côté de l'enseigne.
+	for _, side in { -1, 1 } do
+		for col = 0, 3 do
+			for row = 0, 3 do
+				if (col + row) % 2 == 0 then
+					part({
+						Name = "Damier",
+						Size = Vector3.new(2, 2, 0.2),
+						CFrame = center * CFrame.new(side * (8.5 + col * 2), 13 + row * 2, -1.7),
+						Color = CHESS_BLACK,
+						CanCollide = false,
+					}).Parent =
+						deco
+				end
+			end
+		end
+	end
+	-- Pièces géantes sur le toit : un roi noir et une tour blanche.
+	local roofTop = 13.4
+	chessKing(center * CFrame.new(11, roofTop, 16.5), CHESS_BLACK, deco)
+	chessRook(center * CFrame.new(-11, roofTop, 16.5), CHESS_WHITE, deco)
+	-- Pendule d'échecs sur un petit socle dans le jardin.
+	local clock = center * CFrame.new(11, 1.05, -9.5)
+	Build.gloss(part({
+		Name = "Socle",
+		Size = Vector3.new(1.8, 2.4, 1.8),
+		CFrame = clock * CFrame.new(0, 1.2, 0),
+		Color = CHESS_WHITE,
+	})).Parent =
+		deco
+	Build.gloss(
+		part({
+			Name = "Pendule",
+			Size = Vector3.new(3.2, 1.7, 1.4),
+			CFrame = clock * CFrame.new(0, 4.3, 0),
+			Color = CHESS_BLACK,
+		}),
+		0.3
+	).Parent =
+		deco
+	for _, x in { -0.75, 0.75 } do
+		part({
+			Name = "Cadran",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.2, 1.2, 1.2),
+			CFrame = clock * CFrame.new(x, 4.3, -0.72) * CFrame.Angles(0, math.rad(90), 0),
+			Color = Color3.new(1, 1, 1),
+			CanCollide = false,
+		}).Parent =
+			deco
+		part({
+			Name = "Aiguille",
+			Size = Vector3.new(0.1, 0.5, 0.05),
+			CFrame = clock * CFrame.new(x, 4.45, -0.84) * CFrame.Angles(0, 0, math.rad(x * 40)),
+			Color = CHESS_BLACK,
+			CanCollide = false,
+		}).Parent =
+			deco
+		standing(clock * CFrame.new(x, 0, 0), 5.15, 0.4, 0.5, Color3.fromRGB(230, 60, 60)).Parent =
+			deco
+	end
+end
+
+-- Petite flamme : trois boules néon de plus en plus petites et claires.
+local function flame(position: Vector3, scale: number, parent: Instance): Part
+	local bottom = Build.oval(
+		position + Vector3.new(0, 1.2 * scale, 0),
+		Vector3.new(2.4, 3.4, 2.4) * scale,
+		Color3.fromRGB(255, 100, 25),
+		parent
+	)
+	bottom.Material = Enum.Material.Neon
+	bottom.CanCollide = false
+	local middle = Build.oval(
+		position + Vector3.new(0, 2.6 * scale, 0),
+		Vector3.new(1.6, 2.6, 1.6) * scale,
+		Color3.fromRGB(255, 190, 50),
+		parent
+	)
+	middle.Material = Enum.Material.Neon
+	middle.CanCollide = false
+	local top = Build.oval(
+		position + Vector3.new(0, 3.7 * scale, 0),
+		Vector3.new(0.8, 1.6, 0.8) * scale,
+		Color3.fromRGB(255, 245, 170),
+		parent
+	)
+	top.Material = Enum.Material.Neon
+	top.CanCollide = false
+	return bottom
+end
+
+local function buildInfernoDeco(base: Base, deco: Model)
+	local center = base.center
+	local orange = Color3.fromRGB(255, 110, 30)
+	local roofTop = 13.4
+	-- Grandes flammes aux quatre coins du toit (avec du vrai feu Roblox) et petites flammes
+	-- sur le haut du fronton.
+	for _, x in { -14, 14 } do
+		for _, z in { 0.5, 17.5 } do
+			local fire = Instance.new("Fire")
+			fire.Size = 7
+			fire.Heat = 10
+			fire.Color = orange
+			fire.SecondaryColor = Color3.fromRGB(255, 210, 80)
+			fire.Parent = flame((center * CFrame.new(x, roofTop, z)).Position, 1.2, deco)
+		end
+	end
+	for x = -12, 12, 4 do
+		flame((center * CFrame.new(x, 21, -1)).Position, 0.6, deco)
+	end
+	-- Liseré néon orange en haut et en bas des murs.
+	for _, y in { 1.5, 11.6 } do
+		for _, side in { -1, 1 } do
+			part({
+				Name = "Lisere",
+				Size = Vector3.new(0.3, 0.4, 20.4),
+				CFrame = center * CFrame.new(side * 15.75, y, 9),
+				Color = orange,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			}).Parent =
+				deco
+		end
+		part({
+			Name = "Lisere",
+			Size = Vector3.new(30.4, 0.4, 0.3),
+			CFrame = center * CFrame.new(0, y, 19.75),
+			Color = orange,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}).Parent =
+			deco
+	end
+	-- Fissures de lave en zigzag sur la façade.
+	for _, side in { -1, 1 } do
+		local x = side * 10.5
+		for k, segment in { { 2.0, 25 }, { 3.7, -25 }, { 9.6, 25 }, { 11.1, -30 } } do
+			part({
+				Name = "Fissure",
+				Size = Vector3.new(0.3, 2.2, 0.15),
+				CFrame = center
+					* CFrame.new(x + (if k % 2 == 0 then 0.5 else -0.5) * side, segment[1], -1.66)
+					* CFrame.Angles(0, 0, math.rad(segment[2] * side)),
+				Color = orange,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			}).Parent =
+				deco
+		end
+	end
+	-- Fenêtres rondes vert lumineux.
+	for _, child in base.model:GetChildren() do
+		if child:IsA("BasePart") and child.Name == "Hublot" then
+			part({
+				Name = "VitreVerte",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(child.Size.X + 0.1, child.Size.Y - 0.4, child.Size.Z - 0.4),
+				CFrame = child.CFrame,
+				Color = Color3.fromRGB(110, 255, 120),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			}).Parent =
+				deco
+		end
+	end
+	-- Torches de feu à l'entrée du terrain (sur les lanternes) et lueur orange sur le toit.
+	for _, side in { -1, 1 } do
+		local torch = part({
+			Name = "Torche",
+			Size = Vector3.one * 0.5,
+			CFrame = center * CFrame.new(side * 4, 7, -19),
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+		})
+		torch.Parent = deco
+		local fire = Instance.new("Fire")
+		fire.Size = 3
+		fire.Heat = 6
+		fire.Color = orange
+		fire.SecondaryColor = Color3.fromRGB(255, 210, 80)
+		fire.Parent = torch
+	end
+	local glow = part({
+		Name = "Lueur",
+		Size = Vector3.one * 0.5,
+		CFrame = center * CFrame.new(0, roofTop + 4, 9),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+	})
+	glow.Parent = deco
+	Build.light(glow, orange, 32, 2)
+	Build.particles(glow, Color3.fromRGB(255, 150, 50), {
+		Rate = 8,
+		EmissionDirection = Enum.NormalId.Top,
+		Speed = NumberRange.new(3, 6),
+		SpreadAngle = Vector2.new(60, 60),
+		Lifetime = NumberRange.new(1.5, 2.5),
+	})
+end
+
+-- Zone protégée bien visible : un liseré lumineux autour du terrain (là, le propriétaire
+-- ne peut pas être frappé). Affichée seulement quand la base a un propriétaire, et
+-- reconstruite quand le terrain grandit.
+local function updateProtection(base: Base, owned: boolean)
+	local half = BASE_SIZE / 2 + 6 * base.extensionLevel
+	local current = base.protection
+	if current and (not owned or base.protectionHalf ~= half) then
+		current:Destroy()
+		base.protection = nil
+	end
+	if not owned or base.protection then
+		return
+	end
+	local accent = base.model:GetAttribute("Accent")
+	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(120, 220, 255)
+	local glow = color:Lerp(Color3.new(1, 1, 1), 0.35)
+	local model = Instance.new("Model")
+	model.Name = "Protection"
+	for _, side in { -1, 1 } do
+		for _, alongX in { true, false } do
+			local size = if alongX
+				then Vector3.new(half * 2, 2.4, 0.3)
+				else Vector3.new(0.3, 2.4, half * 2)
+			local offset = if alongX
+				then Vector3.new(0, 0, side * (half - 0.3))
+				else Vector3.new(side * (half - 0.3), 0, 0)
+			part({
+				Name = "MurProtection",
+				Size = size,
+				CFrame = base.center * CFrame.new(offset + Vector3.new(0, 2.3, 0)),
+				Color = glow,
+				Material = Enum.Material.ForceField,
+				Transparency = 0.3,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			}).Parent =
+				model
+			part({
+				Name = "LisereProtection",
+				Size = Vector3.new(size.X, 0.25, size.Z) + Vector3.new(0.2, 0, 0.2),
+				CFrame = base.center * CFrame.new(offset + Vector3.new(0, 1.2, 0)),
+				Color = glow,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			}).Parent =
+				model
+		end
+	end
+	model.Parent = base.model
+	base.protection = model
+	base.protectionHalf = half
+end
+
 -- Repeint la maison selon le skin choisi (murs et toit). Les couleurs d'origine sont
 -- gardées dans des attributs pour pouvoir revenir au skin de départ.
 local SKIN_WALLS = { Mur = true, Facade = true, Linteau = true, Pignon = true }
@@ -1053,41 +1527,19 @@ local function applySkin(base: Base, skinId: string)
 			end
 		end
 	end
-	-- Décor propre au skin (lunettes et moustache de la maison Levy).
+	-- Texte de la grande enseigne et décor propre au skin (échecs, feu).
+	base.marquee.Text = skin.sign or "★ CASINO ★"
 	local oldDeco = base.model:FindFirstChild("DecoSkin")
 	if oldDeco then
 		oldDeco:Destroy()
 	end
-	if skin.id == "levy" then
+	if skin.id == "levy" or skin.id == "inferno" then
 		local deco = Instance.new("Model")
 		deco.Name = "DecoSkin"
-		local black = Color3.fromRGB(25, 20, 25)
-		for _, child in base.model:GetChildren() do
-			if child:IsA("BasePart") and child.Name == "Hublot" then
-				-- Monture de lunettes noire autour de chaque hublot.
-				part({
-					Name = "Lunettes",
-					Shape = Enum.PartType.Cylinder,
-					Size = Vector3.new(1.2, 4.8, 4.8),
-					CFrame = child.CFrame,
-					Color = black,
-					CanCollide = false,
-				}).Parent =
-					deco
-			end
-		end
-		-- Moustache au-dessus de la porte, et petite barbiche dessous.
-		for _, side in { -1, 1 } do
-			part({
-				Name = "Moustache",
-				Size = Vector3.new(3.2, 0.9, 0.4),
-				CFrame = base.center
-					* CFrame.new(side * 1.5, 10.8, -1.85)
-					* CFrame.Angles(0, 0, math.rad(side * 12)),
-				Color = Color3.fromRGB(70, 40, 25),
-				CanCollide = false,
-			}).Parent =
-				deco
+		if skin.id == "levy" then
+			buildChessDeco(base, deco)
+		else
+			buildInfernoDeco(base, deco)
 		end
 		deco.Parent = base.model
 	end
@@ -1115,6 +1567,13 @@ local function pushIntruders(base: Base)
 	end
 end
 
+local function setBannerVisible(base: Base, visible: boolean)
+	local gui = base.lockBanner.Parent
+	if gui and gui:IsA("BillboardGui") then
+		gui.Enabled = visible
+	end
+end
+
 -- Met à jour les établis, le verrou et l'agrandissement d'une base.
 local function refreshBase(base: Base)
 	local owner = base.owner
@@ -1136,11 +1595,15 @@ local function refreshBase(base: Base)
 		base.lockReadyAt = 0
 		base.barrier.Transparency = 1
 		base.barrier.CanCollide = false
+		base.dome.Transparency = 1
+		setBannerVisible(base, false)
 		base.lockPrompt.Enabled = false
 		base.lockLabel.Text = ""
+		updateProtection(base, false)
 		return
 	end
 	buildExtension(base, DataSystem.getUpgradeLevel(data, "expand"))
+	updateProtection(base, true)
 	applySkin(base, data.houseSkin)
 	local count = benchCount(data)
 	local houseOpen = 1 + DataSystem.getUpgradeLevel(data, "benches")
@@ -1212,10 +1675,15 @@ local function refreshBase(base: Base)
 		base.lockPrompt.ActionText = "Locked"
 		base.barrier.Transparency = 0.2
 		base.barrier.CanCollide = true
+		base.dome.Transparency = 0.35
+		base.lockBanner.Text = `🔒 LOCKED {math.ceil(base.lockUntil - now)}s`
+		setBannerVisible(base, true)
 		pushIntruders(base)
 	else
 		base.barrier.Transparency = 1
 		base.barrier.CanCollide = false
+		base.dome.Transparency = 1
+		setBannerVisible(base, false)
 		if now < base.lockReadyAt then
 			base.lockLabel.Text = `Recharging {math.ceil(base.lockReadyAt - now)}s`
 			base.lockLabel.TextColor3 = Color3.fromRGB(200, 200, 210)

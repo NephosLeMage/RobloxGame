@@ -915,6 +915,7 @@ export type HouseSkin = {
 	wallMaterial: Enum.Material?,
 	roofMaterial: Enum.Material?,
 	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
+	sign: string?, -- texte de la grande enseigne (sinon "★ CASINO ★")
 }
 
 GameData.HouseSkins = table.freeze({
@@ -936,6 +937,7 @@ GameData.HouseSkins = table.freeze({
 		roof = rgb(70, 140, 70),
 		wallMaterial = Enum.Material.WoodPlanks,
 		roofMaterial = Enum.Material.RoofShingles,
+		sign = "★ SALOON ★",
 	},
 	{
 		id = "ice",
@@ -967,28 +969,31 @@ GameData.HouseSkins = table.freeze({
 		roofMaterial = Enum.Material.Neon,
 	},
 	{
-		-- Casino de feu (skin premium à 500 Robux, design original) : murs noirs, toit rouge feu,
-		-- flammes et néons orange (décor ajouté par BaseSystem).
+		-- Casino de feu (skin premium à 500 Robux, design original) : murs violets, toit rouge,
+		-- flammes, fissures de lave, néons orange et fenêtres vertes (décor ajouté par BaseSystem).
 		id = "inferno",
 		name = "Inferno Casino",
 		price = 0,
 		product = "skinInferno",
-		wall = rgb(45, 30, 38),
-		roof = rgb(255, 80, 30),
+		wall = rgb(115, 40, 150),
+		roof = rgb(230, 45, 60),
 		wallMaterial = Enum.Material.SmoothPlastic,
 		roofMaterial = Enum.Material.SmoothPlastic,
+		sign = "🔥 INFERNO 🔥",
 	},
 	{
-		-- Maison admin aux couleurs de Levy : murs couleur peau, toit en sweat rouge,
-		-- hublots cerclés de lunettes et grosse moustache au-dessus de la porte.
+		-- Maison admin sur le thème des échecs (clin d'œil à un streamer d'échecs, sans son visage,
+		-- son nom ni son logo) : murs blancs, toit noir, sol en échiquier, pièces géantes sur le
+		-- toit et pendule d'échecs (décor ajouté par BaseSystem).
 		id = "levy",
 		name = "Levy's Casino",
 		price = 0,
 		adminOnly = true,
-		wall = rgb(250, 210, 185),
-		roof = rgb(210, 40, 50),
+		wall = rgb(245, 245, 240),
+		roof = rgb(35, 35, 40),
 		wallMaterial = Enum.Material.SmoothPlastic,
-		roofMaterial = Enum.Material.Fabric,
+		roofMaterial = Enum.Material.SmoothPlastic,
+		sign = "CHECKMATE!",
 	},
 } :: { HouseSkin })
 

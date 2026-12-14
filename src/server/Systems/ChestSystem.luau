@@ -603,10 +603,40 @@ local function makePickup(
 	return model
 end
 
+-- Coffres posés dans chaque monde, pour les étaler (pas de paquet de coffres au même endroit).
+local CHEST_SPACING = 45
+local placedChests: { [string]: { [Model]: Vector3 } } = {}
+
+-- Une place pour un coffre : pas sur la route, ni dans un arbre, un monument ou l'eau,
+-- et à au moins CHEST_SPACING des autres coffres du monde (sinon la place la plus éloignée).
+local function pickChestSpot(world: GameData.WorldInfo, placed: { [Model]: Vector3 }): Vector3
+	local best: Vector3? = nil
+	local bestGap = -1
+	for _ = 1, 12 do
+		local candidate = WorldSystem.randomOffRoad(world, 20, random, 5)
+		local gap = math.huge
+		for _, other in placed do
+			gap = math.min(gap, (other - candidate).Magnitude)
+		end
+		if gap >= CHEST_SPACING then
+			return candidate
+		end
+		if gap > bestGap then
+			best, bestGap = candidate, gap
+		end
+	end
+	return best or WorldSystem.randomOffRoad(world, 20, random, 5)
+end
+
 local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
-	-- Pas sur la route, ni dans un arbre, un monument ou l'eau.
-	local position = WorldSystem.randomOffRoad(world, 20, random, 5)
-	makePickup(
+	local placed = placedChests[world.id]
+	if not placed then
+		placed = {}
+		placedChests[world.id] = placed
+	end
+	local position = pickChestSpot(world, placed)
+	local model: Model? = nil
+	model = makePickup(
 		zone.chest,
 		CFrame.new(position + Vector3.new(0, 1.3, 0))
 			* CFrame.Angles(0, random:NextNumber(0, 6.28), 0),
@@ -614,9 +644,15 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 			return GateSystem.canEnter(player, world)
 		end,
 		function()
+			if model then
+				(placed :: any)[model] = nil -- ce coffre n'est plus là
+			end
 			task.delay(RESPAWN_DELAY, spawnChest, world, zone)
 		end
 	)
+	if model then
+		placed[model] = position
+	end
 end
 
 local function clearCarried(player: Player)
