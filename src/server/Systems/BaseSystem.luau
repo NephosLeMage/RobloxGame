@@ -133,7 +133,7 @@ local function buildBase(index: number, folder: Folder): Base
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = bench
 
-	local status = makeBillboard(bench, UDim2.fromOffset(260, 60), Vector3.new(0, 7, 0), 100)
+	local status = makeBillboard(bench, UDim2.fromOffset(220, 46), Vector3.new(0, 5, 0), 45)
 
 	-- Panneau avec le nom du propriétaire.
 	local post = part({

@@ -158,7 +158,7 @@ local function buildPortal(
 	billboard.Name = "Panneau"
 	billboard.Size = UDim2.fromOffset(240, 70)
 	billboard.StudsOffset = Vector3.new(0, 10, 0)
-	billboard.MaxDistance = 120
+	billboard.MaxDistance = 75
 	billboard.Parent = disc
 	local title = Instance.new("TextLabel")
 	title.Name = "Titre"
