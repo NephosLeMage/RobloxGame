@@ -602,9 +602,11 @@ end
 local function makePanel(name: string, title: string): Frame
 	local panel = create("Frame", {
 		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.54),
-		Size = UDim2.fromScale(0.55, 0.62),
+		-- Le haut du panneau reste sous la fenêtre du chat (en haut à gauche),
+		-- et le bas au-dessus de la barre de la route.
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 260),
+		Size = UDim2.new(0.55, 0, 1, -340),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
@@ -948,6 +950,21 @@ local function build()
 			}),
 		}),
 	})
+	-- Sur téléphone, le HUD est grossi : on raccourcit la barre pour qu'elle ne touche pas
+	-- la colonne de gauche (qui prend environ 340 unités de chaque côté).
+	local function fitRoadBar()
+		local cam = Workspace.CurrentCamera
+		if not cam or not UserInputService.TouchEnabled then
+			return
+		end
+		local canvasWidth = cam.ViewportSize.X / uiScale.Scale
+		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 680, 220, 600), 22)
+	end
+	fitRoadBar()
+	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitRoadBar)
+	end
 	local bubbles: { { frame: Frame, text: TextLabel, world: GameData.WorldInfo } } = {}
 	for _, world in GameData.Worlds do
 		if world.index > 0 then

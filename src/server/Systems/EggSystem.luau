@@ -185,9 +185,11 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	line(`💰 {Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
-		local percent = if odd.percent < 1
-			then string.format("%.1f", odd.percent)
-			else tostring(math.floor(odd.percent + 0.5))
+		-- Les poids font 100 au total : on affiche le chiffre exact (avec une décimale si besoin).
+		local rounded = math.floor(odd.percent * 10 + 0.5) / 10
+		local percent = if rounded % 1 == 0
+			then tostring(math.floor(rounded))
+			else string.format("%.1f", rounded)
 		line(`{info.name} : {percent} %`, GameData.Rarities[info.rarity].color, 22)
 	end
 

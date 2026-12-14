@@ -162,7 +162,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(60, 160, 70),
 		chestName = "Mossy Chest",
 		chestColor = rgb(90, 150, 70),
-		specials = { special("toutou", "Top Dog", rgb(230, 170, 90), "Legendary", "dog") },
+		specials = { special("toutou", "Top Dog", rgb(200, 120, 50), "Legendary", "dog") },
 		pets = {
 			p("feuillu", "Leafy", rgb(70, 150, 70)),
 			p("noisette", "Hazel", rgb(190, 130, 70)),
@@ -249,7 +249,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Swamp Chest",
 		chestColor = rgb(90, 120, 60),
 		specials = {
-			special("panierlapin", "Basket Bun", rgb(255, 220, 160), "Legendary", "basket"),
+			special("panierlapin", "Basket Bun", rgb(215, 150, 70), "Legendary", "basket"),
 		},
 		pets = {
 			p("grenouz", "Froggo", rgb(100, 200, 80)),
@@ -293,7 +293,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Sugar Chest",
 		chestColor = rgb(255, 150, 200),
 		specials = {
-			special("chococot", "Choco Cluck", rgb(120, 70, 40), "Secret", "chicken"),
+			special("chococot", "Choco Cluck", rgb(75, 40, 22), "Secret", "chicken"),
 			special("coeurcristal", "Crystal Heart", rgb(255, 120, 200), "Legendary", "heart"),
 		},
 		pets = {
@@ -435,7 +435,7 @@ for k, theme in THEMES do
 		{ pet = theme.pets[3].id, weight = if theme.legendary then 2 else 4 },
 	}
 	if theme.secret then
-		table.insert(drops, { pet = theme.secret.id, weight = 0.2 }) -- 1 chance sur 490
+		table.insert(drops, { pet = theme.secret.id, weight = 0.2 }) -- 1 chance sur 500
 	end
 	for _, extra in theme.specials or {} do
 		table.insert(
@@ -443,6 +443,13 @@ for k, theme in THEMES do
 			{ pet = extra.pet.id, weight = if extra.rarity == "Secret" then 0.2 else 1 }
 		)
 	end
+	-- Le pet Commun prend ce qui reste pour que le total fasse 100 : les chances affichées
+	-- sur l'œuf sont alors exactes (pas de 100.2 % à cause des arrondis).
+	local rest = 0
+	for i = 2, #drops do
+		rest += drops[i].weight
+	end
+	drops[1].weight = 100 - rest
 	table.insert(eggs, {
 		id = theme.id,
 		name = `{theme.name} Egg`,

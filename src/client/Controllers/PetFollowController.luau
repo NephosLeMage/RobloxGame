@@ -296,8 +296,9 @@ local function makePet(petId: string, outline: boolean): PetVisual
 		elseif kind == "ghost" then
 			-- Seigneur fantôme : corps transparent, yeux lumineux, bas ondulé.
 			for _, item in parts do
-				item.part.Transparency = 0.35
-				item.part.Material = Enum.Material.Neon
+				-- Pas de Neon ici : avec le Bloom, le corps devenait tout blanc.
+				item.part.Transparency = 0.5
+				item.part.Material = Enum.Material.Glass
 			end
 			local glow = Color3.fromRGB(40, 255, 200)
 			for _, side in { -1, 1 } do
@@ -313,7 +314,8 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			)
 			for i = -1, 2 do
 				local b = ball(s * 0.36, info.color, CFrame.new((i - 0.5) * s * 0.3, -s * 0.55, 0))
-				b.Transparency = 0.35
+				b.Transparency = 0.5
+				b.Material = Enum.Material.Glass
 			end
 			ball(s * 0.18, glow, CFrame.new(0, s * 0.7, 0), true)
 		elseif kind == "mask" then
@@ -356,12 +358,13 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			end
 			local flames = Instance.new("ParticleEmitter")
 			flames.Color = ColorSequence.new(element:Lerp(WHITE, 0.3), element)
+			flames.Texture = "rbxasset://textures/particles/fire_main.dds"
 			flames.LightEmission = 1
 			flames.Rate = 18
 			flames.Lifetime = NumberRange.new(0.4, 0.8)
 			flames.Speed = NumberRange.new(1, 2)
 			flames.EmissionDirection = Enum.NormalId.Top
-			flames.Size = NumberSequence.new(0.5, 0)
+			flames.Size = NumberSequence.new(0.9, 0.3)
 			flames.Transparency = NumberSequence.new(0.2, 1)
 			flames.Parent = head
 		elseif kind == "heart" then
