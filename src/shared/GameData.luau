@@ -98,6 +98,7 @@ GameData.Rarities = table.freeze({
 	["Rare"] = { order = 2, color = rgb(80, 160, 255) },
 	["Epic"] = { order = 3, color = rgb(180, 90, 255) },
 	["Legendary"] = { order = 4, color = rgb(255, 190, 40) },
+	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
@@ -118,6 +119,7 @@ type WorldTheme = {
 	chestName: string,
 	chestColor: Color3,
 	legendary: boolean?, -- le 3e pet est Légendaire au lieu d'Épique
+	secret: PetTheme?, -- un 4e pet Secret, très rare (mondes 5, 10 et 15)
 	pets: { PetTheme },
 }
 
@@ -186,6 +188,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Stone Chest",
 		chestColor = rgb(170, 110, 90),
 		legendary = true,
+		secret = p("roicanyon", "Canyon King", rgb(200, 60, 30)),
 		pets = {
 			p("rocaille", "Rocky", rgb(150, 120, 110)),
 			p("lezardo", "Lizardo", rgb(120, 200, 90)),
@@ -252,6 +255,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Amethyst Chest",
 		chestColor = rgb(170, 100, 240),
 		legendary = true,
+		secret = p("fantome", "Crystal Phantom", rgb(120, 230, 255)),
 		pets = {
 			p("gemmy", "Gemmy", rgb(200, 120, 255)),
 			p("prisma", "Prisma", rgb(255, 140, 250)),
@@ -318,6 +322,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Star Chest",
 		chestColor = rgb(120, 100, 255),
 		legendary = true,
+		secret = p("empereur", "Void Emperor", rgb(40, 20, 60)),
 		pets = {
 			p("cometou", "Comety", rgb(180, 200, 255)),
 			p("nebula", "Nebula", rgb(200, 120, 255)),
@@ -370,6 +375,10 @@ for k, theme in THEMES do
 	pets[third.id] = if theme.legendary
 		then pet(third.name, "Legendary", nice(common * 15), third.color)
 		else pet(third.name, "Epic", nice(common * 8), third.color)
+	local secret = theme.secret
+	if secret then
+		pets[secret.id] = pet(secret.name, "Secret", nice(common * 50), secret.color)
+	end
 end
 GameData.Pets = table.freeze(pets)
 
@@ -379,17 +388,21 @@ GameData.Pets = table.freeze(pets)
 
 local eggs: { EggInfo } = {}
 for k, theme in THEMES do
+	local drops = {
+		{ pet = theme.pets[1].id, weight = 70 },
+		{ pet = theme.pets[2].id, weight = 26 },
+		{ pet = theme.pets[3].id, weight = if theme.legendary then 2 else 4 },
+	}
+	if theme.secret then
+		table.insert(drops, { pet = theme.secret.id, weight = 0.2 }) -- 1 chance sur 490
+	end
 	table.insert(eggs, {
 		id = theme.id,
 		name = `{theme.name} Egg`,
 		world = theme.id,
 		price = eggPrice(k),
 		color = theme.accent,
-		drops = {
-			{ pet = theme.pets[1].id, weight = 70 },
-			{ pet = theme.pets[2].id, weight = 26 },
-			{ pet = theme.pets[3].id, weight = if theme.legendary then 2 else 4 },
-		},
+		drops = drops,
 	})
 end
 table.insert(eggs, {

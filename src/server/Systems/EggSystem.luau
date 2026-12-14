@@ -83,32 +83,73 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 		Material = Enum.Material.Neon,
 	}, model)
 
-	-- L'œuf : une boule étirée en hauteur, avec des taches. Il flotte et tourne (animé par le client).
+	-- L'œuf cartoon : coquille brillante, bande en zigzag, gros pois posés sur la coquille,
+	-- reflet blanc et étincelles. Il flotte et tourne (animé par le client).
 	local eggVisual = Instance.new("Model")
 	eggVisual.Name = "OeufVisuel"
 	eggVisual.Parent = model
-	local shell = part({
-		Name = "Oeuf",
-		Size = Vector3.new(5, 6.5, 5),
-		CFrame = cframe * CFrame.new(0, 5.3, 0),
-		Color = egg.color,
-	}, eggVisual)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = shell
-	for i = 1, 5 do
-		local angle = i / 5 * math.pi * 2
-		local spot = part({
-			Name = "Tache",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * 1.2,
-			CFrame = cframe
-				* CFrame.new(math.cos(angle) * 2.3, 5 + (i % 2) * 1.6, math.sin(angle) * 2.3),
-			Color = egg.color:Lerp(Color3.new(1, 1, 1), 0.6),
+	local center = cframe * CFrame.new(0, 5.6, 0)
+	local a, b = 2.6, 3.4 -- demi-largeur et demi-hauteur de l'œuf
+	local shell = Build.gloss(
+		Build.oval(center.Position, Vector3.new(a * 2, b * 2, a * 2), egg.color, eggVisual),
+		0.18
+	)
+	shell.Name = "Oeuf"
+	local light = egg.color:Lerp(Color3.new(1, 1, 1), 0.55)
+	local dark = egg.color:Lerp(Color3.new(0, 0, 0), 0.25)
+	-- Bande en zigzag autour du milieu : des petits losanges.
+	for i = 0, 13 do
+		local angle = i / 14 * math.pi * 2
+		local y = if i % 2 == 0 then 0.35 else -0.35
+		local r = a * math.sqrt(1 - (y / b) ^ 2) + 0.02
+		local position = center.Position + Vector3.new(math.cos(angle) * r, y, math.sin(angle) * r)
+		local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local zig = part({
+			Name = "Zigzag",
+			Size = Vector3.new(1.3, 1.3, 0.25),
+			CFrame = CFrame.lookAt(position, position + outward)
+				* CFrame.Angles(0, 0, math.rad(45)),
+			Color = light,
 			CanCollide = false,
 		}, eggVisual)
-		spot.CastShadow = false
+		Build.gloss(zig, 0.1)
 	end
+	-- Gros pois sur le haut et le bas de la coquille (posés sur la surface de l'ovale).
+	for i = 1, 8 do
+		local theta = i / 8 * math.pi * 2 + (if i % 2 == 0 then 0.4 else 0)
+		local phi = if i % 2 == 0 then math.rad(40) else math.rad(130)
+		local normal = Vector3.new(
+			math.cos(theta) * math.sin(phi),
+			math.cos(phi),
+			math.sin(theta) * math.sin(phi)
+		)
+		local position = center.Position + Vector3.new(normal.X * a, normal.Y * b, normal.Z * a)
+		local dot = part({
+			Name = "Pois",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.2, 1.3, 1.3),
+			CFrame = CFrame.lookAt(position, position + normal) * CFrame.Angles(0, math.rad(90), 0),
+			Color = if i % 3 == 0 then dark else Color3.new(1, 1, 1),
+			CanCollide = false,
+		}, eggVisual)
+		dot.CastShadow = false
+	end
+	-- Reflet blanc en haut à gauche (donne l'effet "brillant" cartoon).
+	local shine = Build.oval(
+		(center * CFrame.new(-1.2, 1.6, -1.6)).Position,
+		Vector3.new(0.7, 1.3, 0.4),
+		Color3.new(1, 1, 1),
+		eggVisual
+	)
+	shine.CanCollide = false
+	shine.Transparency = 0.15
+	shine.Material = Enum.Material.Neon
+	-- Contour noir cartoon autour de l'œuf.
+	local outline = Instance.new("Highlight")
+	outline.FillTransparency = 1
+	outline.OutlineColor = Color3.fromRGB(35, 25, 45)
+	outline.DepthMode = Enum.HighlightDepthMode.Occluded
+	outline.Parent = eggVisual
 	eggVisual.PrimaryPart = shell
 	Build.float(eggVisual, 0.6)
 	Build.spin(eggVisual, 0.5)
@@ -126,7 +167,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 
 	-- Panneau avec le prix et les chances.
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(200, 170)
+	billboard.Size = UDim2.fromOffset(200, 60 + 24 * #egg.drops)
 	billboard.StudsOffset = Vector3.new(0, 7, 0)
 	billboard.MaxDistance = 70
 	billboard.Parent = shell
