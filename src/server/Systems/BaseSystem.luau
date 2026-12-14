@@ -329,8 +329,8 @@ local function buildBase(index: number, folder: Folder): Base
 		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model
-	local sign = makeBillboard(post, UDim2.fromOffset(300, 50), Vector3.new(0, 4, 0), 250)
-	sign.Text = "Free base"
+	local sign = makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, 8, 0), 140)
+	sign.Text = "" -- base libre : pas de panneau
 
 	model.PrimaryPart = floor
 	-- Toujours chargée chez les joueurs, même de loin (pour le marqueur "TA BASE").
@@ -570,7 +570,7 @@ local function releaseBase(player: Player)
 	local base = BaseSystem.getBase(player)
 	if base then
 		base.owner = nil
-		base.sign.Text = "Free base"
+		base.sign.Text = "" -- base libre : pas de panneau
 		base.model:SetAttribute("OwnerUserId", nil)
 		refreshBase(base)
 	end
