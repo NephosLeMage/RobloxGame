@@ -35,9 +35,9 @@ type Builder = (Vector3, Instance) -> ()
 local function part(props: { [string]: any }, parent: Instance?): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
-	p.Material = Enum.Material.Plastic
-	p.TopSurface = Enum.SurfaceType.Studs
-	p.BottomSurface = Enum.SurfaceType.Inlet
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
 	for key, value in props do
 		(p :: any)[key] = value
 	end
@@ -808,8 +808,8 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 		spawn.Anchored = true
 		spawn.Size = Vector3.new(8, 1, 8)
 		spawn.Position = world.origin + Vector3.new(14, 1.2, 14)
-		spawn.Material = Enum.Material.Plastic
-		spawn.TopSurface = Enum.SurfaceType.Studs
+		spawn.Material = Enum.Material.SmoothPlastic
+		spawn.TopSurface = Enum.SurfaceType.Smooth
 		spawn.Color = Color3.fromRGB(120, 200, 255)
 		spawn.Duration = 0 -- pas de bouclier
 		spawn.Parent = parent
@@ -940,16 +940,16 @@ local function setupLighting()
 	Lighting.EnvironmentSpecularScale = 0.1
 
 	local correction = Instance.new("ColorCorrectionEffect")
-	correction.Saturation = 0.3
+	correction.Saturation = 0.45
 	correction.Contrast = 0.08
 	correction.Brightness = 0.03
 	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.35
-	bloom.Size = 18
-	bloom.Threshold = 1.6
+	bloom.Intensity = 0.7
+	bloom.Size = 24
+	bloom.Threshold = 1.1
 	bloom.Parent = Lighting
 
 	local atmosphere = Instance.new("Atmosphere")

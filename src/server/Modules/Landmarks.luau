@@ -3,7 +3,10 @@
 -- Tout est construit en Parts (aucune image), avec des particules et des animations
 -- (étiquettes "Spin" et "Float" animées par le client, voir AmbientController).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Build = require(script.Parent:WaitForChild("Build"))
+local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 
 local part, ball, cylinder, oval = Build.part, Build.ball, Build.cylinder, Build.oval
 
@@ -357,39 +360,115 @@ local function shopBuilding(
 			Color = if i % 2 == 0 then roofColor else white,
 		}, m)
 	end
-	-- Enseigne.
-	local sign = part(
-		{ Size = Vector3.new(14, 3, 0.6), CFrame = base * CFrame.new(0, 14.5, -9.9), Color = white },
-		m
+	-- Grande enseigne en arc, bordée d'ampoules, comme une devanture de fête foraine.
+	local gold = rgb(255, 200, 60)
+	local signCenter = base * CFrame.new(0, 15, -8.9)
+	Build.gloss(
+		part({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(1, 16, 16),
+			CFrame = signCenter * CFrame.Angles(0, math.rad(90), 0),
+			Color = gold,
+		}, m),
+		0.2
 	)
+	Build.gloss(
+		part({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(1.2, 13, 13),
+			CFrame = signCenter * CFrame.new(0, 0, -0.1) * CFrame.Angles(0, math.rad(90), 0),
+			Color = roofColor,
+		}, m),
+		0.15
+	)
+	for i = 0, 12 do
+		local angle = math.rad(-10 + i * 200 / 12)
+		Build.ball(
+			(signCenter * CFrame.new(math.cos(angle) * 7.4, math.sin(angle) * 7.4, -0.7)).Position,
+			0.9,
+			rgb(255, 245, 200),
+			m,
+			false
+		).Material =
+			Enum.Material.Neon
+	end
+	-- Plaque avec le nom, devant l'arc.
+	local sign = part({
+		Size = Vector3.new(12, 3.6, 0.4),
+		CFrame = signCenter * CFrame.new(0, 0.5, -0.9),
+		Transparency = 1,
+		CanCollide = false,
+	}, m)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
 	gui.Parent = sign
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.FredokaOne
 	text.TextScaled = true
-	text.TextColor3 = roofColor
+	text.TextColor3 = rgb(255, 245, 200)
 	text.TextStrokeTransparency = 0
-	text.TextStrokeColor3 = rgb(45, 30, 70)
+	text.TextStrokeColor3 = rgb(120, 40, 20)
 	text.Text = title
 	text.Parent = gui
-	-- Invite devant la porte.
-	local door = part({
-		Size = Vector3.new(5, 7, 1),
-		CFrame = base * CFrame.new(0, 4.5, -9),
-		Transparency = 1,
+	-- Colonnes dorées et étoiles lumineuses de chaque côté de la porte.
+	for _, x in { -3.6, 3.6 } do
+		Build.gloss(
+			Build.cylinder((base * CFrame.new(x, 4.5, -8.6)).Position, 9, 1.4, gold, m),
+			0.2
+		)
+		for _, tilt in { 0, 45 } do
+			part({
+				Size = Vector3.new(1.6, 1.6, 0.4),
+				CFrame = base
+					* CFrame.new(x * 1.9, 10.5, -8.7)
+					* CFrame.Angles(0, 0, math.rad(tilt)),
+				Color = rgb(255, 230, 90),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			}, m)
+		end
+	end
+	-- Rond lumineux devant la porte, avec son nom au-dessus : on s'y place et on appuie sur E.
+	local pad = part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 10, 10),
+		CFrame = base * CFrame.new(0, 0.3, -15) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = roofColor:Lerp(rgb(255, 255, 255), 0.35),
+		Material = Enum.Material.Neon,
 		CanCollide = false,
+		Transparency = 0.15,
 	}, m)
+	Build.particles(pad, roofColor:Lerp(rgb(255, 255, 255), 0.5), {
+		Rate = 6,
+		EmissionDirection = Enum.NormalId.Right,
+		Speed = NumberRange.new(1, 2),
+		Lifetime = NumberRange.new(1, 1.5),
+	})
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(180, 40)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+	billboard.MaxDistance = 80
+	billboard.Parent = pad
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = rgb(255, 255, 255)
+	label.TextStrokeTransparency = 0
+	label.Text = title
+	label.Parent = billboard
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Entrer"
 	prompt.ObjectText = title
-	prompt.MaxActivationDistance = 12
+	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("OpenPanel", panel)
-	prompt.Parent = door
+	prompt.Parent = pad
 end
 
 ------------------------------------------------------------------------
@@ -614,6 +693,128 @@ end
 -- Les mondes font 300 x 300 et la route passe au milieu (x = 0) : les monuments sont
 -- placés sur les côtés (x autour de -90 ou +90).
 
+------------------------------------------------------------------------
+-- Jouets géants (décor de fond, couleurs vives)
+------------------------------------------------------------------------
+
+-- Dé géant, posé un peu de travers, avec des points ronds sur ses faces.
+local function giantDie(
+	position: Vector3,
+	size: number,
+	color: Color3,
+	dotColor: Color3,
+	parent: Instance
+)
+	local m = model("DeGeant", parent)
+	local cf = CFrame.new(position + Vector3.new(0, size / 2, 0))
+		* CFrame.Angles(0, random:NextNumber(0, math.pi), 0)
+		* CFrame.Angles(math.rad(random:NextNumber(-8, 8)), 0, 0)
+	Build.gloss(part({ Size = Vector3.one * size, CFrame = cf, Color = color }, m), 0.15)
+	local dot = size * 0.18
+	local d = size * 0.27
+	local faces: { { normal: Vector3, dots: { Vector2 } } } = {
+		{
+			normal = Vector3.yAxis,
+			dots = {
+				Vector2.new(-1, -1),
+				Vector2.new(1, 1),
+				Vector2.zero,
+				Vector2.new(1, -1),
+				Vector2.new(-1, 1),
+			},
+		},
+		{ normal = -Vector3.zAxis, dots = { Vector2.new(-1, -1), Vector2.new(1, 1) } },
+		{ normal = Vector3.xAxis, dots = { Vector2.new(-1, -1), Vector2.zero, Vector2.new(1, 1) } },
+		{
+			normal = -Vector3.xAxis,
+			dots = {
+				Vector2.new(-1, -1),
+				Vector2.new(1, 1),
+				Vector2.new(1, -1),
+				Vector2.new(-1, 1),
+			},
+		},
+		{ normal = Vector3.zAxis, dots = { Vector2.zero } },
+	}
+	for _, face in faces do
+		local n = face.normal
+		local u = if math.abs(n.Y) > 0.5 then Vector3.xAxis else Vector3.yAxis
+		local v = n:Cross(u)
+		for _, spot in face.dots do
+			local offset = n * (size / 2) + u * spot.X * d + v * spot.Y * d
+			Build.gloss(part({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.4, dot, dot),
+				CFrame = cf * CFrame.lookAt(offset, offset + n) * CFrame.Angles(0, math.rad(90), 0),
+				Color = dotColor,
+				CanCollide = false,
+			}, m))
+		end
+	end
+end
+
+-- Arche géante en anneau (moitié haute d'un cercle de boules), assez haute pour passer dessous.
+local function giantArch(
+	position: Vector3,
+	lookAt: Vector3,
+	radius: number,
+	colorA: Color3,
+	colorB: Color3,
+	parent: Instance
+)
+	local m = model("ArcheGeante", parent)
+	local base = CFrame.lookAt(position, Vector3.new(lookAt.X, position.Y, lookAt.Z))
+	local thickness = radius * 0.35
+	local count = 14
+	for i = 0, count do
+		local angle = math.pi * i / count
+		Build.candy(
+			(
+				base
+				* CFrame.new(math.cos(angle) * radius, radius * 0.5 + math.sin(angle) * radius, 0)
+			).Position,
+			Vector3.one * thickness,
+			if i % 2 == 0 then colorA else colorB,
+			m
+		)
+	end
+	-- Pieds jusqu'au sol.
+	for _, x in { -radius, radius } do
+		Build.candyStick(
+			(base * CFrame.new(x, radius * 0.25, 0)).Position,
+			radius * 0.5,
+			thickness * 0.9,
+			colorA,
+			m
+		)
+	end
+end
+
+-- Sucette géante plantée dans le sol.
+local function giantLollipop(position: Vector3, color: Color3, parent: Instance)
+	local m = model("SucetteGeante", parent)
+	Build.candyStick(position + Vector3.new(0, 14, 0), 28, 2, rgb(255, 255, 255), m)
+	local head = position + Vector3.new(0, 34, 0)
+	Build.gloss(
+		part({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(3, 18, 18),
+			CFrame = CFrame.new(head) * CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
+			Color = color,
+		}, m),
+		0.2
+	)
+	Build.gloss(
+		part({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(3.2, 11, 11),
+			CFrame = CFrame.new(head) * CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
+			Color = rgb(255, 255, 255),
+		}, m),
+		0.2
+	)
+end
+
 local function city(origin: Vector3, folder: Instance)
 	for i = 0, 3 do
 		local angle = math.rad(45 + 90 * i)
@@ -656,6 +857,31 @@ local function city(origin: Vector3, folder: Instance)
 			folder
 		)
 	end
+	-- Jouets géants autour de la ville, derrière les bases.
+	giantDie(origin + Vector3.new(170, 0, 150), 26, rgb(255, 255, 255), rgb(40, 40, 50), folder)
+	giantDie(origin + Vector3.new(-175, 0, 165), 22, rgb(240, 60, 70), rgb(255, 255, 255), folder)
+	giantDie(origin + Vector3.new(-165, 0, -160), 24, rgb(40, 40, 55), rgb(255, 255, 255), folder)
+	giantDie(origin + Vector3.new(175, 0, -60), 18, rgb(255, 255, 255), rgb(240, 60, 70), folder)
+	giantLollipop(origin + Vector3.new(-180, 0, 40), rgb(255, 110, 180), folder)
+	giantLollipop(origin + Vector3.new(180, 0, 60), rgb(110, 200, 255), folder)
+	giantLollipop(origin + Vector3.new(150, 0, -175), rgb(255, 200, 60), folder)
+	-- Arches géantes aux deux sorties de la ville (route des mondes et zone VIP).
+	giantArch(
+		origin + Vector3.new(0, 0, 175),
+		origin,
+		22,
+		rgb(255, 205, 50),
+		rgb(90, 170, 255),
+		folder
+	)
+	giantArch(
+		origin + Vector3.new(0, 0, -175),
+		origin,
+		22,
+		rgb(255, 205, 50),
+		rgb(255, 110, 180),
+		folder
+	)
 	balloon(origin + Vector3.new(160, 70, -140), Color3.fromRGB(255, 110, 110), folder)
 	balloon(origin + Vector3.new(-150, 85, 120), Color3.fromRGB(110, 180, 255), folder)
 	balloon(origin + Vector3.new(60, 95, 170), Color3.fromRGB(255, 210, 80), folder)
@@ -769,6 +995,18 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance)
 	local builder = BUILDERS[worldId]
 	if builder then
 		builder(origin, folder)
+	end
+	-- Dans chaque monde : une arche géante au-dessus de la route, aux couleurs du monde.
+	local world = GameData.getWorld(worldId)
+	if world and world.index ~= 0 then
+		giantArch(origin, origin + Vector3.zAxis, 22, world.portalColor, rgb(255, 255, 255), folder)
+		giantDie(
+			origin + Vector3.new(-120, 0, -110),
+			16,
+			world.portalColor,
+			rgb(255, 255, 255),
+			folder
+		)
 	end
 end
 
