@@ -43,6 +43,8 @@ return {
 	BuyUpgrade = event("BuyUpgrade"), -- (upgradeId)
 	RequestSync = event("RequestSync"), -- () "renvoie-moi mon état"
 	RequestPurchase = event("RequestPurchase"), -- ("pass" | "product", clé) acheter en Robux
+	SkinAction = event("SkinAction"), -- ("buy" | "equip", skinId) skins de maison
+	SetAutoHatch = event("SetAutoHatch"), -- (eggId ou nil) éclosion automatique
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	Notify = event("Notify"), -- (message)

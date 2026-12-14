@@ -33,6 +33,8 @@ export type PlayerData = {
 	pendingChests: number, -- coffres légendaires achetés, en attente sur l'établi
 	receipts: { string }, -- derniers achats Robux traités (pour ne jamais donner 2 fois)
 	grantedPasses: { string }, -- Game Pass donnés par un admin (commande !pass)
+	skins: { string }, -- skins de maison achetés
+	houseSkin: string, -- skin de maison porté
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -42,6 +44,8 @@ export type ClientState = {
 	maxEquipped: number,
 	worlds: { [string]: boolean },
 	pendingChests: number,
+	skins: { string },
+	houseSkin: string,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.
@@ -51,6 +55,7 @@ export type Reward = {
 	source: string?, -- nom à afficher (ex. "Petit œuf Robux")
 	coins: number?,
 	pet: string?,
+	pets: { string }?, -- plusieurs pets d'un coup (pass Triple Hatch)
 }
 
 return nil

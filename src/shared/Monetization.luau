@@ -88,6 +88,22 @@ Monetization.GamePasses = table.freeze({
 		price = 499,
 		icon = "vip",
 	},
+	{
+		key = "tripleHatch",
+		id = 0, -- à remplir après création sur le Creator Dashboard
+		name = "Triple Hatch",
+		description = "Open 3 eggs at once",
+		price = 399,
+		icon = "egg",
+	},
+	{
+		key = "autoHatch",
+		id = 0, -- à remplir après création sur le Creator Dashboard
+		name = "Auto Hatch",
+		description = "Eggs keep hatching by themselves while you stand next to them",
+		price = 299,
+		icon = "egg",
+	},
 } :: { PassInfo })
 
 -- Developer Products : achetables plusieurs fois. Dans l'ordre d'affichage.
@@ -153,6 +169,24 @@ Monetization.Products = table.freeze({
 		description = "Double coins for 30 minutes",
 		price = 99,
 		icon = "boost",
+		randomItem = false,
+	},
+	{
+		key = "skinGold",
+		id = 0, -- à remplir après création sur le Creator Dashboard
+		name = "Golden Villa skin",
+		description = "A shiny marble and gold house skin (forever)",
+		price = 149,
+		icon = "base",
+		randomItem = false,
+	},
+	{
+		key = "skinNeon",
+		id = 0, -- à remplir après création sur le Creator Dashboard
+		name = "Neon Hideout skin",
+		description = "A dark house with glowing neon roof (forever)",
+		price = 249,
+		icon = "base",
 		randomItem = false,
 	},
 } :: { ProductInfo })

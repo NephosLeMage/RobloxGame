@@ -54,6 +54,8 @@ local function defaultData(): PlayerData
 		pendingChests = 0,
 		receipts = {},
 		grantedPasses = {},
+		skins = { "cottage" },
+		houseSkin = "cottage",
 	}
 end
 
@@ -127,6 +129,20 @@ local function sanitize(raw: any): PlayerData
 				table.insert(data.receipts, receipt)
 			end
 		end
+	end
+	if typeof(raw.skins) == "table" then
+		for _, skinId in raw.skins do
+			if
+				typeof(skinId) == "string"
+				and GameData.getHouseSkin(skinId)
+				and not table.find(data.skins, skinId)
+			then
+				table.insert(data.skins, skinId)
+			end
+		end
+	end
+	if typeof(raw.houseSkin) == "string" and table.find(data.skins, raw.houseSkin) then
+		data.houseSkin = raw.houseSkin
 	end
 	if typeof(raw.grantedPasses) == "table" then
 		for _, key in raw.grantedPasses do
@@ -382,6 +398,8 @@ function DataSystem.replicate(player: Player)
 		maxEquipped = DataSystem.getMaxEquipped(player, data),
 		worlds = data.worlds,
 		pendingChests = data.pendingChests,
+		skins = data.skins,
+		houseSkin = data.houseSkin,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

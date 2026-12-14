@@ -44,6 +44,8 @@ local state: Types.ClientState = {
 	maxEquipped = GameData.BASE_EQUIPPED,
 	worlds = {},
 	pendingChests = 0,
+	skins = { "cottage" },
+	houseSkin = "cottage",
 }
 local screen: ScreenGui
 local panels: { [string]: Frame } = {}
@@ -523,6 +525,46 @@ local function renderShop()
 		return order
 	end
 
+	sectionTitle(list, nextOrder(), "House Skins")
+	for _, skin in GameData.HouseSkins do
+		local owned = table.find(state.skins, skin.id) ~= nil
+		local wearing = state.houseSkin == skin.id
+		local product = skin.product and Monetization.getProduct(skin.product)
+		local priceText = if product
+			then `R$ {product.price}`
+			elseif skin.price > 0 then `💰 {Format.number(skin.price)}`
+			else "Free"
+		local card = shopRow(
+			list,
+			nextOrder(),
+			"base",
+			"🏠",
+			skin.name,
+			if product then "Robux skin for your house" else "Coin skin for your house"
+		)
+		local buy = button({
+			Text = if wearing then "✓ Wearing" elseif owned then "Wear" else priceText,
+			BackgroundColor3 = if wearing
+				then GREY
+				elseif owned then Color3.fromRGB(70, 150, 255)
+				else Color3.fromRGB(40, 180, 90),
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = card,
+		})
+		buy.Activated:Connect(function()
+			if wearing then
+				return
+			elseif owned then
+				Remotes.SkinAction:FireServer("equip", skin.id)
+			elseif product then
+				Remotes.RequestPurchase:FireServer("product", product.key)
+			else
+				Remotes.SkinAction:FireServer("buy", skin.id)
+			end
+		end)
+	end
+
 	sectionTitle(list, nextOrder(), "Game Pass (forever)")
 	for _, pass in Monetization.GamePasses do
 		local card = shopRow(list, nextOrder(), pass.icon, "⭐", pass.name, pass.description)
@@ -544,6 +586,9 @@ local function renderShop()
 	sectionTitle(list, nextOrder(), "Purchases")
 	local randomAllowed = player:GetAttribute("RandomItemsRestricted") == false
 	for _, product in Monetization.Products do
+		if string.sub(product.key, 1, 4) == "skin" then
+			continue -- les skins sont dans la section "House Skins"
+		end
 		if product.randomItem and not randomAllowed then
 			continue -- interdit dans le pays du joueur : on n'affiche pas
 		end

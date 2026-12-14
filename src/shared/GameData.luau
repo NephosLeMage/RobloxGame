@@ -884,6 +884,81 @@ GameData.Upgrades = table.freeze({
 	},
 } :: { UpgradeInfo })
 
+------------------------------------------------------------------------
+-- Skins de maison (boutique) : avec des pièces, ou avec des Robux (product = clé du produit)
+------------------------------------------------------------------------
+
+export type HouseSkin = {
+	id: string,
+	name: string,
+	price: number, -- en pièces (0 = gratuit ou Robux)
+	product: string?, -- clé du Developer Product si le skin s'achète en Robux
+	wall: Color3?, -- nil = couleurs d'origine de la base
+	roof: Color3?,
+	wallMaterial: Enum.Material?,
+	roofMaterial: Enum.Material?,
+}
+
+GameData.HouseSkins = table.freeze({
+	{ id = "cottage", name = "Cozy Cottage", price = 0 },
+	{
+		id = "candy",
+		name = "Candy House",
+		price = 100000,
+		wall = rgb(255, 205, 230),
+		roof = rgb(255, 90, 160),
+		wallMaterial = Enum.Material.SmoothPlastic,
+		roofMaterial = Enum.Material.SmoothPlastic,
+	},
+	{
+		id = "cabin",
+		name = "Log Cabin",
+		price = 5000000,
+		wall = rgb(160, 105, 60),
+		roof = rgb(70, 140, 70),
+		wallMaterial = Enum.Material.WoodPlanks,
+		roofMaterial = Enum.Material.RoofShingles,
+	},
+	{
+		id = "ice",
+		name = "Ice Palace",
+		price = 500000000,
+		wall = rgb(190, 230, 255),
+		roof = rgb(255, 255, 255),
+		wallMaterial = Enum.Material.Glacier,
+		roofMaterial = Enum.Material.Snow,
+	},
+	{
+		id = "gold",
+		name = "Golden Villa",
+		price = 0,
+		product = "skinGold",
+		wall = rgb(255, 250, 240),
+		roof = rgb(255, 200, 50),
+		wallMaterial = Enum.Material.Marble,
+		roofMaterial = Enum.Material.Foil,
+	},
+	{
+		id = "neon",
+		name = "Neon Hideout",
+		price = 0,
+		product = "skinNeon",
+		wall = rgb(40, 30, 70),
+		roof = rgb(0, 255, 220),
+		wallMaterial = Enum.Material.Concrete,
+		roofMaterial = Enum.Material.Neon,
+	},
+} :: { HouseSkin })
+
+function GameData.getHouseSkin(skinId: string): HouseSkin?
+	for _, skin in GameData.HouseSkins do
+		if skin.id == skinId then
+			return skin
+		end
+	end
+	return nil
+end
+
 function GameData.getUpgrade(upgradeId: string): UpgradeInfo?
 	for _, upgrade in GameData.Upgrades do
 		if upgrade.id == upgradeId then

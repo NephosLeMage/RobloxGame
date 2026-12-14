@@ -64,6 +64,7 @@ type Base = {
 	barrier: BasePart, -- mur laser de la porte
 	lockPrompt: ProximityPrompt,
 	lockLabel: TextLabel,
+	appliedSkin: string, -- skin de maison affiché en ce moment
 }
 
 local bases: { Base } = {}
@@ -680,6 +681,7 @@ local function buildBase(index: number, folder: Folder): Base
 		barrier = barrier,
 		lockPrompt = lockPrompt,
 		lockLabel = lockLabel,
+		appliedSkin = "cottage",
 	}
 end
 
@@ -866,6 +868,37 @@ local function buildExtension(base: Base, level: number)
 	model.Parent = base.model
 end
 
+-- Repeint la maison selon le skin choisi (murs et toit). Les couleurs d'origine sont
+-- gardées dans des attributs pour pouvoir revenir au skin de départ.
+local SKIN_WALLS = { Mur = true, Facade = true, Linteau = true, Pignon = true }
+local function applySkin(base: Base, skinId: string)
+	if base.appliedSkin == skinId then
+		return
+	end
+	base.appliedSkin = skinId
+	local skin = GameData.getHouseSkin(skinId) or GameData.HouseSkins[1]
+	for _, child in base.model:GetChildren() do
+		if child:IsA("BasePart") and (SKIN_WALLS[child.Name] or child.Name == "Toit") then
+			if child:GetAttribute("OrigColor") == nil then
+				child:SetAttribute("OrigColor", child.Color)
+				child:SetAttribute("OrigMaterial", child.Material.Name)
+			end
+			local isRoof = child.Name == "Toit"
+			local color = if isRoof then skin.roof else skin.wall
+			local material = if isRoof then skin.roofMaterial else skin.wallMaterial
+			local origColor = child:GetAttribute("OrigColor")
+			local origMaterial = child:GetAttribute("OrigMaterial")
+			child.Color = color
+				or (if typeof(origColor) == "Color3" then origColor else child.Color)
+			if material then
+				child.Material = material
+			elseif typeof(origMaterial) == "string" then
+				child.Material = (Enum.Material :: any)[origMaterial]
+			end
+		end
+	end
+end
+
 -- Pousse hors de la maison les autres joueurs quand la base est verrouillée.
 local function pushIntruders(base: Base)
 	for _, other in Players:GetPlayers() do
@@ -895,6 +928,7 @@ local function refreshBase(base: Base)
 	local now = os.clock()
 	if not owner or not data then
 		buildExtension(base, 0)
+		applySkin(base, "cottage")
 		for _, bench in base.benches do
 			bench.status.Text = ""
 			local barBack = bench.bar.Parent :: Frame
@@ -913,6 +947,7 @@ local function refreshBase(base: Base)
 		return
 	end
 	buildExtension(base, DataSystem.getUpgradeLevel(data, "expand"))
+	applySkin(base, data.houseSkin)
 	local count = benchCount(data)
 	local houseOpen = 1 + DataSystem.getUpgradeLevel(data, "benches")
 

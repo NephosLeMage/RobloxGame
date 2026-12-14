@@ -87,6 +87,17 @@ local function grantProduct(
 	elseif key == "boost" then
 		addBoost(data)
 		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes ⚡")
+	else
+		-- Skin de maison acheté en Robux : gardé pour toujours et mis tout de suite.
+		for _, skin in GameData.HouseSkins do
+			if skin.product == key then
+				if not table.find(data.skins, skin.id) then
+					table.insert(data.skins, skin.id)
+				end
+				data.houseSkin = skin.id
+				Remotes.Notify:FireClient(player, `🏠 New house skin: {skin.name}!`)
+			end
+		end
 	end
 end
 
