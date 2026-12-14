@@ -112,7 +112,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/WorldSystem` | Construit la ville, les 15 mondes de la route et la zone VIP en blocs : sol, route, décors, falaises |
 | `server/Systems/GateSystem` | Les barrières entre les mondes, le déblocage et le pass VIP |
 | `server/Systems/EggSystem` | Les œufs sur les places et le tirage des pets |
-| `server/Systems/BaseSystem` | Les 8 bases au milieu de la ville, l'établi qui craque le code des coffres, le vol de coffres, les récompenses |
+| `server/Systems/BaseSystem` | Les 10 bases (mini casinos) au milieu de la ville, l'établi qui craque le code des coffres, le vol de coffres, les récompenses |
 | `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête, voleurs rattrapés |
 | `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
 | `server/Systems/EconomySystem` | Les pièces par seconde des pets équipés |

@@ -901,10 +901,10 @@ export type HouseSkin = {
 }
 
 GameData.HouseSkins = table.freeze({
-	{ id = "cottage", name = "Cozy Cottage", price = 0 },
+	{ id = "cottage", name = "Classic Casino", price = 0 },
 	{
 		id = "candy",
-		name = "Candy House",
+		name = "Candy Casino",
 		price = 100000,
 		wall = rgb(255, 205, 230),
 		roof = rgb(255, 90, 160),
@@ -913,7 +913,7 @@ GameData.HouseSkins = table.freeze({
 	},
 	{
 		id = "cabin",
-		name = "Log Cabin",
+		name = "Western Saloon",
 		price = 5000000,
 		wall = rgb(160, 105, 60),
 		roof = rgb(70, 140, 70),
@@ -922,7 +922,7 @@ GameData.HouseSkins = table.freeze({
 	},
 	{
 		id = "ice",
-		name = "Ice Palace",
+		name = "Ice Casino",
 		price = 500000000,
 		wall = rgb(190, 230, 255),
 		roof = rgb(255, 255, 255),
@@ -931,7 +931,7 @@ GameData.HouseSkins = table.freeze({
 	},
 	{
 		id = "gold",
-		name = "Golden Villa",
+		name = "Golden Palace",
 		price = 0,
 		product = "skinGold",
 		wall = rgb(255, 250, 240),
@@ -941,7 +941,7 @@ GameData.HouseSkins = table.freeze({
 	},
 	{
 		id = "neon",
-		name = "Neon Hideout",
+		name = "Neon Vegas",
 		price = 0,
 		product = "skinNeon",
 		wall = rgb(40, 30, 70),
@@ -953,7 +953,7 @@ GameData.HouseSkins = table.freeze({
 		-- Maison admin aux couleurs de Levy : murs couleur peau, toit en sweat rouge,
 		-- hublots cerclés de lunettes et grosse moustache au-dessus de la porte.
 		id = "levy",
-		name = "Levy's Lair",
+		name = "Levy's Casino",
 		price = 0,
 		adminOnly = true,
 		wall = rgb(250, 210, 185),

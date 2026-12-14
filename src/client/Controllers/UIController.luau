@@ -525,7 +525,7 @@ local function renderShop()
 		return order
 	end
 
-	sectionTitle(list, nextOrder(), "House Skins")
+	sectionTitle(list, nextOrder(), "Casino Skins")
 	local isAdmin = player:GetAttribute("IsAdmin") == true
 	for _, skin in GameData.HouseSkins do
 		if skin.adminOnly and not isAdmin then
@@ -546,9 +546,9 @@ local function renderShop()
 			"🏠",
 			skin.name,
 			if skin.adminOnly
-				then "Admin-only house skin"
-				elseif product then "Robux skin for your house"
-				else "Coin skin for your house"
+				then "Admin-only casino skin"
+				elseif product then "Robux skin for your casino"
+				else "Coin skin for your casino"
 		)
 		local buy = button({
 			Text = if wearing then "✓ Wearing" elseif owned then "Wear" else priceText,
@@ -595,7 +595,7 @@ local function renderShop()
 	local randomAllowed = player:GetAttribute("RandomItemsRestricted") == false
 	for _, product in Monetization.Products do
 		if string.sub(product.key, 1, 4) == "skin" then
-			continue -- les skins sont dans la section "House Skins"
+			continue -- les skins sont dans la section "Casino Skins"
 		end
 		if product.randomItem and not randomAllowed then
 			continue -- interdit dans le pays du joueur : on n'affiche pas

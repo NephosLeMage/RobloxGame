@@ -28,7 +28,7 @@ local PassSystem = require(Systems:WaitForChild("PassSystem"))
 local GateSystem = require(Systems:WaitForChild("GateSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
-local BASE_COUNT = 8
+local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
 local BASE_RADIUS = 165 -- distance des bases au centre
 local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
 local LOCK_COOLDOWN = 60 -- secondes avant de pouvoir reverrouiller
@@ -238,9 +238,9 @@ local function buildBase(index: number, folder: Folder): Base
 	}).Parent =
 		model
 
-	-- Petite maison au fond du terrain : l'établi est à l'intérieur, la porte regarde la place.
+	-- Mini casino au fond du terrain : l'établi est à l'intérieur, la porte regarde la place.
 	-- (Repère local : -Z = vers le centre de la ville, +Z = le fond du terrain.)
-	local wallColor = Color3.fromHSV(h, sat * 0.3, 1)
+	local wallColor = Color3.fromHSV(h, sat * 0.45, 1)
 	local trim = Color3.fromRGB(255, 255, 255)
 	local roofColor = accent
 	local houseFront, houseBack = -1, 19 -- de z = -1 à z = 19
@@ -250,10 +250,11 @@ local function buildBase(index: number, folder: Folder): Base
 	local midZ = (houseFront + houseBack) / 2
 	-- Matières Roblox intégrées pour donner de la texture (crépi, tuiles, briques...).
 	local WALL_MATERIALS: { [string]: Enum.Material } = {
-		Mur = Enum.Material.Plaster,
-		Facade = Enum.Material.Plaster,
-		Linteau = Enum.Material.Plaster,
-		Pignon = Enum.Material.Plaster,
+		Mur = Enum.Material.Marble,
+		Facade = Enum.Material.Marble,
+		Linteau = Enum.Material.Marble,
+		Pignon = Enum.Material.Marble,
+		Corniche = Enum.Material.Foil,
 		Cheminee = Enum.Material.Brick,
 		Cloture = Enum.Material.Wood,
 		Volet = Enum.Material.Wood,
@@ -282,28 +283,20 @@ local function buildBase(index: number, folder: Folder): Base
 			CFrame.new(side * houseHalfWidth, 1 + wallHeight / 2, midZ),
 			wallColor
 		)
-		-- Fenêtre sur le côté.
-		local window = part({
-			Name = "Fenetre",
-			Size = Vector3.new(1.4, 4, 5),
-			CFrame = center * CFrame.new(side * houseHalfWidth, 6.5, midZ),
-			Color = Color3.fromRGB(170, 225, 255),
-			Material = Enum.Material.Glass,
-			Transparency = 0.3,
-		})
-		window.Parent = model
-		wallPart(
-			"Volet",
-			Vector3.new(1.6, 4.4, 0.6),
-			CFrame.new(side * houseHalfWidth, 6.5, midZ - 3),
-			accent
-		)
-		wallPart(
-			"Volet",
-			Vector3.new(1.6, 4.4, 0.6),
-			CFrame.new(side * houseHalfWidth, 6.5, midZ + 3),
-			accent
-		)
+		-- Sur le côté : un gros losange néon (comme le carreau des cartes) au lieu d'une fenêtre.
+		for k = -1, 1, 2 do
+			part({
+				Name = "Losange",
+				Size = Vector3.new(0.6, 3.4, 3.4),
+				CFrame = center
+					* CFrame.new(side * (houseHalfWidth + 0.5), 6.5, midZ + k * 4.5)
+					* CFrame.Angles(math.rad(45), 0, 0),
+				Color = if k < 0 then Color3.fromRGB(255, 60, 80) else Color3.fromRGB(255, 215, 60),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			}).Parent =
+				model
+		end
 	end
 	-- Façade avec une grande porte ouverte au milieu (12 de large).
 	local doorHalf = 6
@@ -342,65 +335,145 @@ local function buildBase(index: number, folder: Folder): Base
 		wallColor
 	)
 	wallPart("Cadre", Vector3.new(doorHalf * 2 + 1, 1, 1.6), CFrame.new(0, 9.5, houseFront), trim)
-	-- Toit à deux pentes, avec un rebord blanc et une cheminée.
-	local roofRise = 7
-	local slope = math.atan2(roofRise, houseHalfWidth)
-	local roofLength = math.sqrt(roofRise ^ 2 + houseHalfWidth ^ 2) + 2
+	-- Toit plat de casino, et grand fronton devant (là où sont le nom et l'enseigne).
+	local roofRise = 8 -- hauteur du fronton au-dessus des murs
+	local gold = Color3.fromRGB(255, 200, 60)
+	part({
+		Name = "Toit",
+		Material = Enum.Material.SmoothPlastic,
+		Size = Vector3.new(houseHalfWidth * 2 + 2.4, 1.4, depth + 2.4),
+		CFrame = center * CFrame.new(0, 1 + wallHeight + 0.7, midZ),
+		Color = roofColor,
+	}).Parent =
+		model
+	wallPart(
+		"Pignon",
+		Vector3.new(houseHalfWidth * 2 + 2.4, roofRise, 1.2),
+		CFrame.new(0, 1 + wallHeight + roofRise / 2, houseFront),
+		wallColor
+	)
+	-- Corniche dorée en haut du fronton et au bord du toit.
+	wallPart(
+		"Corniche",
+		Vector3.new(houseHalfWidth * 2 + 3.4, 1, 2),
+		CFrame.new(0, 1 + wallHeight + roofRise + 0.5, houseFront),
+		gold
+	)
 	for _, side in { -1, 1 } do
-		local roof = part({
-			Name = "Toit",
-			Material = Enum.Material.ClayRoofTiles,
-			Size = Vector3.new(roofLength, 1.4, depth + 4),
-			CFrame = center
-				* CFrame.new(side * houseHalfWidth / 2, 1 + wallHeight + roofRise / 2, midZ)
-				* CFrame.Angles(0, 0, -side * slope),
-			Color = roofColor,
-		})
-		roof.Parent = model
+		wallPart(
+			"Corniche",
+			Vector3.new(1, 1, depth + 2.4),
+			CFrame.new(side * (houseHalfWidth + 1.2), 1 + wallHeight + 1.6, midZ),
+			gold
+		)
 	end
-	-- Pignons (triangles faits de marches) devant et derrière.
-	for _, z in { houseFront, houseBack } do
-		for i = 0, 5 do
-			local w = (houseHalfWidth * 2) * (1 - i / 6)
-			wallPart(
-				"Pignon",
-				Vector3.new(w, roofRise / 6, 1.2),
-				CFrame.new(0, 1 + wallHeight + (i + 0.5) * roofRise / 6, z),
-				wallColor
-			)
+	wallPart(
+		"Corniche",
+		Vector3.new(houseHalfWidth * 2 + 3.4, 1, 1),
+		CFrame.new(0, 1 + wallHeight + 1.6, houseBack + 1.2),
+		gold
+	)
+	-- Colonnes dorées de chaque côté de la porte.
+	for _, side in { -1, 1 } do
+		local column = part({
+			Name = "Colonne",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(wallHeight, 1.6, 1.6),
+			CFrame = center
+				* CFrame.new(side * 7.6, 1 + wallHeight / 2, houseFront - 1.2)
+				* CFrame.Angles(0, 0, math.rad(90)),
+			Color = gold,
+			Material = Enum.Material.Foil,
+		})
+		column.Parent = model
+	end
+	-- Enseigne "CASINO" en haut du fronton (le nom du joueur est juste dessous).
+	local marquee = part({
+		Name = "Enseigne",
+		Size = Vector3.new(14, 2.6, 0.5),
+		CFrame = center * CFrame.new(0, 18.6, houseFront - 0.9),
+		Color = Color3.fromRGB(150, 20, 40),
+		CanCollide = false,
+	})
+	marquee.Parent = model
+	local marqueeGui = Instance.new("SurfaceGui")
+	marqueeGui.Face = Enum.NormalId.Front
+	marqueeGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	marqueeGui.PixelsPerStud = 40
+	marqueeGui.LightInfluence = 0
+	marqueeGui.Parent = marquee
+	local marqueeText = Instance.new("TextLabel")
+	marqueeText.Size = UDim2.fromScale(1, 1)
+	marqueeText.BackgroundTransparency = 1
+	marqueeText.Font = Enum.Font.FredokaOne
+	marqueeText.TextScaled = true
+	marqueeText.TextColor3 = Color3.fromRGB(255, 225, 90)
+	marqueeText.Text = "★ CASINO ★"
+	marqueeText.Parent = marqueeGui
+	local marqueeStroke = Instance.new("UIStroke")
+	marqueeStroke.Color = Color3.fromRGB(90, 10, 20)
+	marqueeStroke.Thickness = 3
+	marqueeStroke.Parent = marqueeText
+
+	-- Gros jouets de casino sur le toit : deux dés et une pile de jetons.
+	local roofTop = 1 + wallHeight + 1.4
+	local function die(offset: Vector3, turn: number)
+		local cube = Build.gloss(part({
+			Name = "De",
+			Size = Vector3.one * 4,
+			CFrame = center * CFrame.new(offset + Vector3.new(0, 2, 0)) * CFrame.Angles(0, turn, 0),
+			Color = Color3.fromRGB(255, 255, 255),
+		}))
+		cube.Parent = model
+		-- Points noirs sur la face avant et le dessus.
+		for _, pip in
+			{ Vector3.new(-1, 1, -2.05), Vector3.new(1, -1, -2.05), Vector3.new(0, 0, -2.05) }
+		do
+			part({
+				Name = "Point",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.9, 0.9, 0.3),
+				CFrame = cube.CFrame * CFrame.new(pip),
+				Color = Color3.fromRGB(30, 25, 35),
+				CanCollide = false,
+			}).Parent =
+				model
+		end
+		for _, pip in { Vector3.new(-1, 2.05, -1), Vector3.new(1, 2.05, 1) } do
+			part({
+				Name = "Point",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.9, 0.3, 0.9),
+				CFrame = cube.CFrame * CFrame.new(pip),
+				Color = Color3.fromRGB(220, 40, 60),
+				CanCollide = false,
+			}).Parent =
+				model
 		end
 	end
-	local chimney = part({
-		Name = "Cheminee",
-		Material = Enum.Material.Brick,
-		Size = Vector3.new(3, 6, 3),
-		CFrame = center * CFrame.new(8, 1 + wallHeight + 6, houseBack - 5),
-		Color = Color3.fromRGB(200, 110, 90),
-	})
-	chimney.Parent = model
-	wallPart(
-		"Cheminee",
-		Vector3.new(3.8, 0.8, 3.8),
-		CFrame.new(8, 1 + wallHeight + 9.2, houseBack - 5),
-		trim
-	)
-	-- Petite fumée qui sort de la cheminée.
-	local smokeOut = Instance.new("Attachment")
-	smokeOut.Position = Vector3.new(0, 3.6, 0)
-	smokeOut.Parent = chimney
-	Build.particles(smokeOut, Color3.fromRGB(240, 240, 250), {
-		Texture = "rbxasset://textures/particles/smoke_main.dds",
-		LightEmission = 0,
-		LightInfluence = 0.3,
-		Rate = 6,
-		Lifetime = NumberRange.new(2.5, 3.5),
-		Speed = NumberRange.new(2.5, 3.5),
-		SpreadAngle = Vector2.new(12, 12),
-		EmissionDirection = Enum.NormalId.Top,
-		Size = NumberSequence.new(1.8, 4),
-		Transparency = NumberSequence.new(0.15, 1),
-		RotSpeed = NumberRange.new(-30, 30),
-	})
+	die(Vector3.new(-8, roofTop, midZ + 2), math.rad(20))
+	die(Vector3.new(-3.5, roofTop, midZ + 4), math.rad(-15))
+	for k = 0, 3 do
+		local chip = part({
+			Name = "Jeton",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.9, 5, 5),
+			CFrame = center
+				* CFrame.new(8, roofTop + 0.45 + k * 0.95, midZ + 3 + k * 0.15)
+				* CFrame.Angles(0, 0, math.rad(90)),
+			Color = BASE_COLORS[(index + k) % #BASE_COLORS + 1],
+		})
+		chip.Parent = model
+		part({
+			Name = "Jeton",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.95, 3, 3),
+			CFrame = chip.CFrame,
+			Color = Color3.fromRGB(255, 255, 255),
+			CanCollide = false,
+		}).Parent =
+			model
+	end
 
 	-- Détails cartoon de la maison.
 	local function deco(name: string, props: { [string]: any }, offset: CFrame): Part
@@ -435,20 +508,27 @@ local function buildBase(index: number, folder: Folder): Base
 			knob(2.2, accent, Vector3.new(x, 1 + wallHeight + 0.4, z))
 		end
 	end
-	-- Rangée de boules blanches et colorées sous le bord du toit, et faîtage.
-	local count = 0
-	for z = houseFront - 1.5, houseBack + 1.5, 2.3 do
-		for _, side in { -1, 1 } do
-			knob(1.4, if count % 2 == 0 then trim else accent, Vector3.new(side * 16, 11.3, z))
-		end
-		count += 1
+	-- Ampoules de casino tout autour du fronton (jaune / blanc, comme une enseigne de Vegas).
+	local bulb = 0
+	for x = -houseHalfWidth - 0.8, houseHalfWidth + 0.8, 2 do
+		knob(
+			0.8,
+			if bulb % 2 == 0 then Color3.fromRGB(255, 230, 120) else Color3.fromRGB(255, 255, 255),
+			Vector3.new(x, 1 + wallHeight + roofRise + 0.4, houseFront - 2.3),
+			true
+		)
+		bulb += 1
 	end
-	deco("Faitage", {
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(depth + 4.5, 1.8, 1.8),
-		Color = trim,
-		CanCollide = false,
-	}, CFrame.new(0, 1 + wallHeight + roofRise + 0.4, midZ) * CFrame.Angles(0, math.rad(90), 0))
+	for y = 1 + wallHeight + 0.6, 1 + wallHeight + roofRise - 1, 1.8 do
+		for _, side in { -1, 1 } do
+			knob(
+				0.8,
+				Color3.fromRGB(255, 230, 120),
+				Vector3.new(side * (houseHalfWidth + 0.6), y, houseFront - 2.3),
+				true
+			)
+		end
+	end
 	-- Arc de petites ampoules au-dessus de la porte.
 	for k = 0, 8 do
 		local a = math.rad(k * 22.5)
@@ -460,11 +540,31 @@ local function buildBase(index: number, folder: Folder): Base
 		)
 	end
 	-- Tapis d'entrée et deux pots de fleurs.
-	deco(
-		"Tapis",
-		{ Size = Vector3.new(8, 0.2, 3), Color = accent, CanCollide = false },
-		CFrame.new(0, 1.15, houseFront - 2.2)
-	)
+	-- Tapis rouge jusqu'à l'entrée du terrain, avec des cordons de velours.
+	deco("Tapis", {
+		Size = Vector3.new(7, 0.2, 18),
+		Color = Color3.fromRGB(200, 25, 45),
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+	}, CFrame.new(0, 1.15, houseFront - 9))
+	for _, side in { -1, 1 } do
+		for z = -15, -3, 6 do
+			deco("Poteau", {
+				Size = Vector3.new(0.5, 3, 0.5),
+				Color = Color3.fromRGB(255, 200, 60),
+				Material = Enum.Material.Foil,
+				CanCollide = false,
+			}, CFrame.new(side * 4.4, 2.5, z))
+			knob(0.9, Color3.fromRGB(255, 200, 60), Vector3.new(side * 4.4, 4.1, z))
+		end
+		deco("Cordon", {
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(12, 0.35, 0.35),
+			Color = Color3.fromRGB(170, 20, 40),
+			Material = Enum.Material.Fabric,
+			CanCollide = false,
+		}, CFrame.new(side * 4.4, 3.5, -9) * CFrame.Angles(0, math.rad(90), 0))
+	end
 	for _, side in { -1, 1 } do
 		deco("Pot", {
 			Shape = Enum.PartType.Cylinder,
@@ -497,15 +597,6 @@ local function buildBase(index: number, folder: Folder): Base
 			knob(2.6, accent, Vector3.new(x, 1.6, z))
 		end
 	end
-	-- Chemin de pierres rondes jusqu'à la porte.
-	for z = -18, -5, 3.3 do
-		deco("Pierre", {
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.3, 3, 3),
-			Color = Color3.fromRGB(250, 240, 215),
-			CanCollide = false,
-		}, CFrame.new(0, 1.1, z) * CFrame.Angles(0, 0, math.rad(90)))
-	end
 	-- Lanternes à l'entrée du terrain.
 	for _, side in { -1, 1 } do
 		deco("Lanterne", {
@@ -515,22 +606,64 @@ local function buildBase(index: number, folder: Folder): Base
 		}, CFrame.new(side * 4, 3.5, -19) * CFrame.Angles(0, 0, math.rad(90)))
 		knob(1.6, Color3.fromRGB(255, 230, 150), Vector3.new(side * 4, 6.4, -19), true)
 	end
-	-- Boîte aux lettres.
-	deco(
-		"BoiteLettres",
-		{ Size = Vector3.new(0.4, 3, 0.4), Color = trim },
-		CFrame.new(10, 2.5, -18)
-	)
-	deco(
-		"BoiteLettres",
-		{ Size = Vector3.new(1.4, 1.4, 2.2), Color = accent },
-		CFrame.new(10, 4.6, -18)
-	)
-	deco(
-		"Drapeau",
-		{ Size = Vector3.new(0.2, 1.2, 0.5), Color = Color3.fromRGB(240, 60, 60) },
-		CFrame.new(10.8, 5.2, -17.5)
-	)
+	-- Machines à sous : deux devant (décor) et deux à l'intérieur, le long des murs.
+	local function slotMachine(offset: Vector3, turn: number)
+		local base = center * CFrame.new(offset) * CFrame.Angles(0, turn, 0)
+		local body = Build.gloss(part({
+			Name = "MachineASous",
+			Size = Vector3.new(2.6, 4.4, 2),
+			CFrame = base * CFrame.new(0, 2.2, 0),
+			Color = Color3.fromRGB(200, 30, 50),
+		}))
+		body.Parent = model
+		part({
+			Name = "Ecran",
+			Size = Vector3.new(2, 1.2, 0.2),
+			CFrame = base * CFrame.new(0, 3.2, -1.05),
+			Color = Color3.fromRGB(255, 250, 230),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}).Parent =
+			model
+		for k = -1, 1 do
+			part({
+				Name = "Rouleau",
+				Size = Vector3.new(0.5, 0.8, 0.1),
+				CFrame = base * CFrame.new(k * 0.62, 3.2, -1.17),
+				Color = if k == 0
+					then Color3.fromRGB(255, 60, 80)
+					else Color3.fromRGB(255, 190, 40),
+				CanCollide = false,
+			}).Parent =
+				model
+		end
+		part({
+			Name = "Chapeau",
+			Size = Vector3.new(2.8, 0.6, 2.2),
+			CFrame = base * CFrame.new(0, 4.7, 0),
+			Color = Color3.fromRGB(255, 200, 60),
+			Material = Enum.Material.Foil,
+		}).Parent =
+			model
+		-- Le levier sur le côté.
+		part({
+			Name = "Levier",
+			Size = Vector3.new(0.3, 2, 0.3),
+			CFrame = base * CFrame.new(1.5, 3.6, 0),
+			Color = Color3.fromRGB(220, 220, 230),
+			CanCollide = false,
+		}).Parent =
+			model
+		knob(
+			0.8,
+			Color3.fromRGB(255, 50, 70),
+			(center:Inverse() * base * CFrame.new(1.5, 4.7, 0)).Position
+		)
+	end
+	slotMachine(Vector3.new(11, 1, -16), 0)
+	slotMachine(Vector3.new(-11, 1, -16), 0)
+	slotMachine(Vector3.new(-13, 1, 2.5), math.rad(-90))
+	slotMachine(Vector3.new(13, 1, 2.5), math.rad(90))
 	-- Buissons ronds dans le jardin.
 	for _, side in { -1, 1 } do
 		knob(3.4, Color3.fromRGB(80, 195, 95), Vector3.new(side * 12, 2.4, -6))
@@ -625,7 +758,7 @@ local function buildBase(index: number, folder: Folder): Base
 	local post = part({
 		Name = "Panneau",
 		Size = Vector3.new(12, 4, 0.6),
-		CFrame = center * CFrame.new(0, 15.6, -1.9), -- au-dessus de l'arc d'ampoules
+		CFrame = center * CFrame.new(0, 14.8, -1.9), -- au-dessus de l'arc d'ampoules
 		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model

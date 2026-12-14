@@ -174,7 +174,7 @@ Monetization.Products = table.freeze({
 	{
 		key = "skinGold",
 		id = 3745975167,
-		name = "Golden Villa skin",
+		name = "Golden Palace skin",
 		description = "A shiny marble and gold house skin (forever)",
 		price = 149,
 		icon = "base",
@@ -183,7 +183,7 @@ Monetization.Products = table.freeze({
 	{
 		key = "skinNeon",
 		id = 3745975267,
-		name = "Neon Hideout skin",
+		name = "Neon Vegas skin",
 		description = "A dark house with glowing neon roof (forever)",
 		price = 249,
 		icon = "base",
