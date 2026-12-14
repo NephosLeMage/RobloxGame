@@ -284,14 +284,11 @@ local function pyramid(position: Vector3, parent: Instance, hollow: boolean?)
 	}, m)
 	for _, x in { -22, 22 } do
 		for _, z in { -20, 22 } do
-			part(
-				{
-					Size = Vector3.new(1, 6, 1),
-					Position = position + Vector3.new(x, 3, z),
-					Color = rgb(90, 60, 40),
-				},
-				m
-			)
+			part({
+				Size = Vector3.new(1, 6, 1),
+				Position = position + Vector3.new(x, 3, z),
+				Color = rgb(90, 60, 40),
+			}, m)
 			local flame = ball(position + Vector3.new(x, 6.6, z), 1.6, rgb(255, 170, 50), m, false)
 			flame.Material = Enum.Material.Neon
 			Build.light(flame, rgb(255, 180, 90), 22, 1.6)

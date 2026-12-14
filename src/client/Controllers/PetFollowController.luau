@@ -589,21 +589,15 @@ local function makePet(petId: string, outline: boolean): PetVisual
 					)
 				end
 				-- Petites oreilles.
-				add(
-					{
-						Size = Vector3.new(s * 0.08, s * 0.2, s * 0.15),
-						Color = info.color:Lerp(DARK, 0.1),
-					},
-					CFrame.new(side * s * 0.53, s * 0.05, 0)
-				)
+				add({
+					Size = Vector3.new(s * 0.08, s * 0.2, s * 0.15),
+					Color = info.color:Lerp(DARK, 0.1),
+				}, CFrame.new(side * s * 0.53, s * 0.05, 0))
 			end
-			add(
-				{
-					Size = Vector3.new(s * 0.12, s * 0.03, 0.04),
-					Color = Color3.fromRGB(150, 150, 160),
-				},
-				CFrame.new(0, s * 0.12, front - 0.07)
-			)
+			add({
+				Size = Vector3.new(s * 0.12, s * 0.03, 0.04),
+				Color = Color3.fromRGB(150, 150, 160),
+			}, CFrame.new(0, s * 0.12, front - 0.07))
 			-- Moustache et barbichette.
 			add(
 				{ Size = Vector3.new(s * 0.36, s * 0.07, 0.05), Color = hair },
@@ -614,13 +608,10 @@ local function makePet(petId: string, outline: boolean): PetVisual
 				CFrame.new(0, -s * 0.38, front - 0.03)
 			)
 			-- Capuche du sweat rouge derrière la tête.
-			add(
-				{
-					Size = Vector3.new(s * 0.9, s * 0.5, s * 0.2),
-					Color = Color3.fromRGB(190, 20, 30),
-				},
-				CFrame.new(0, -s * 0.35, s * 0.55)
-			)
+			add({
+				Size = Vector3.new(s * 0.9, s * 0.5, s * 0.2),
+				Color = Color3.fromRGB(190, 20, 30),
+			}, CFrame.new(0, -s * 0.35, s * 0.55))
 		elseif kind == "cyclops" then
 			-- Robot à un œil : gros œil rouge cerclé, boulons et antenne.
 			disc(s * 0.66, Color3.fromRGB(90, 95, 110), 0, s * 0.06, 0.02)
@@ -657,8 +648,37 @@ local function makePet(petId: string, outline: boolean): PetVisual
 	-- Les signes distinctifs de chaque pet (voir PET_LOOKS).
 	local light = info.color:Lerp(WHITE, 0.45)
 	local dark = info.color:Lerp(DARK, 0.35)
+	-- Matière de la peau du pet (fourrure, pierre, métal...) : textures intégrées à Roblox.
+	local skin: Enum.Material? = nil
+	local SKINS: { [string]: Enum.Material } = {
+		fluff = Enum.Material.Fabric,
+		tuft = Enum.Material.Fabric,
+		pompomTail = Enum.Material.Fabric,
+		bigTail = Enum.Material.Fabric,
+		mane = Enum.Material.Fabric,
+		wolfEars = Enum.Material.Fabric,
+		catEars = Enum.Material.Fabric,
+		roundEars = Enum.Material.Fabric,
+		cloudPuffs = Enum.Material.Fabric,
+		rockChunks = Enum.Material.Slate,
+		runes = Enum.Material.Slate,
+		totemStripes = Enum.Material.Wood,
+		tallCap = Enum.Material.Wood,
+		visor = Enum.Material.Metal,
+		glitch = Enum.Material.Metal,
+		lavaCracks = Enum.Material.Basalt,
+		volcanoTop = Enum.Material.Basalt,
+		shell = Enum.Material.Marble,
+		foreheadGem = Enum.Material.Marble,
+		nemes = Enum.Material.Sandstone,
+		spikeRow = Enum.Material.Pebble,
+		snoutTeeth = Enum.Material.Pebble,
+		cactusDots = Enum.Material.Grass,
+		leafCrown = Enum.Material.LeafyGrass,
+	}
 	local function feature(name: string)
 		local top = s / 2
+		skin = skin or SKINS[name]
 		if name == "slime" then
 			head.Transparency = 0.15
 			head.Reflectance = 0.25
@@ -1327,6 +1347,7 @@ local function makePet(petId: string, outline: boolean): PetVisual
 		end
 	end
 
+	local bodyIndex: number? = nil
 	-- Petit corps avec ventre clair, 4 pattes et une queue (sauf le fantôme qui flotte).
 	if style ~= "ghost" then
 		local bodyColor = if style == "levy"
@@ -1337,6 +1358,7 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			then Color3.fromRGB(255, 165, 30)
 			elseif metal then Color3.fromRGB(90, 95, 110)
 			else info.color:Lerp(DARK, 0.3)
+		bodyIndex = #parts + 1
 		add(
 			{ Size = Vector3.new(s * 0.78, s * 0.5, s * 0.7), Color = bodyColor },
 			CFrame.new(0, -s * 0.68, s * 0.05)
@@ -1358,6 +1380,21 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			Size = Vector3.one * s * 0.28,
 			Color = info.color:Lerp(WHITE, 0.3),
 		}, CFrame.new(0, -s * 0.55, s * 0.45))
+	end
+
+	-- Texture de la peau (tête + corps) selon le pet.
+	local skinMaterial = skin
+	if not skinMaterial and (style == "tv" or style == "cyclops") then
+		skinMaterial = Enum.Material.Metal
+	elseif not skinMaterial and style == "basket" then
+		skinMaterial = Enum.Material.Wood
+	end
+	if skinMaterial then
+		head.Material = skinMaterial
+		local bodyEntry = parts[bodyIndex or 0]
+		if bodyEntry then
+			bodyEntry.part.Material = skinMaterial
+		end
 	end
 
 	-- Contour noir cartoon pour ses propres pets (les "Highlight" sont limités en nombre).

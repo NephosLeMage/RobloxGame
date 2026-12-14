@@ -120,6 +120,7 @@ end
 local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent: Instance): Bench
 	local bench = part({
 		Name = "Etabli",
+		Material = Enum.Material.WoodPlanks,
 		Size = Vector3.new(8, 2.6, 5),
 		CFrame = cframe,
 		Color = Color3.fromRGB(90, 110, 160),
@@ -227,6 +228,7 @@ local function buildBase(index: number, folder: Folder): Base
 	floor.Parent = model
 	part({
 		Name = "Dessus",
+		Material = Enum.Material.WoodPlanks,
 		Size = Vector3.new(BASE_SIZE - 3, 1, BASE_SIZE - 3),
 		CFrame = center * CFrame.new(0, 0.55, 0),
 		Color = Color3.fromHSV(h, sat * 0.35, 1),
@@ -243,8 +245,25 @@ local function buildBase(index: number, folder: Folder): Base
 	local wallHeight = 11
 	local depth = houseBack - houseFront
 	local midZ = (houseFront + houseBack) / 2
+	-- Matières Roblox intégrées pour donner de la texture (crépi, tuiles, briques...).
+	local WALL_MATERIALS: { [string]: Enum.Material } = {
+		Mur = Enum.Material.Plaster,
+		Facade = Enum.Material.Plaster,
+		Linteau = Enum.Material.Plaster,
+		Pignon = Enum.Material.Plaster,
+		Cheminee = Enum.Material.Brick,
+		Cloture = Enum.Material.Wood,
+		Volet = Enum.Material.Wood,
+	}
 	local function wallPart(name: string, size: Vector3, offset: CFrame, color: Color3)
-		part({ Name = name, Size = size, CFrame = center * offset, Color = color }).Parent = model
+		part({
+			Name = name,
+			Size = size,
+			CFrame = center * offset,
+			Color = color,
+			Material = WALL_MATERIALS[name] or Enum.Material.SmoothPlastic,
+		}).Parent =
+			model
 	end
 	-- Murs du fond et des côtés.
 	wallPart(
@@ -327,6 +346,7 @@ local function buildBase(index: number, folder: Folder): Base
 	for _, side in { -1, 1 } do
 		local roof = part({
 			Name = "Toit",
+			Material = Enum.Material.ClayRoofTiles,
 			Size = Vector3.new(roofLength, 1.4, depth + 4),
 			CFrame = center
 				* CFrame.new(side * houseHalfWidth / 2, 1 + wallHeight + roofRise / 2, midZ)
@@ -349,6 +369,7 @@ local function buildBase(index: number, folder: Folder): Base
 	end
 	local chimney = part({
 		Name = "Cheminee",
+		Material = Enum.Material.Brick,
 		Size = Vector3.new(3, 6, 3),
 		CFrame = center * CFrame.new(8, 1 + wallHeight + 6, houseBack - 5),
 		Color = Color3.fromRGB(200, 110, 90),
