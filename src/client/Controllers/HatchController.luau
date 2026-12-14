@@ -1,0 +1,239 @@
+--!strict
+-- Animation d'éclosion des œufs : l'œuf apparaît au milieu de l'écran, tremble de plus en plus,
+-- flash blanc, puis le pet apparaît en tournant avec son nom et sa rareté.
+-- Avec le pass Triple Hatch, 3 œufs s'ouvrent côte à côte.
+-- Gère aussi le bouton "Auto Hatch" (pass Auto Hatch).
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameData = require(Shared:WaitForChild("GameData"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Format = require(Shared:WaitForChild("Format"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
+
+local player = Players.LocalPlayer
+local DARK = Color3.fromRGB(35, 25, 45)
+
+local HatchController = {}
+
+local screen: ScreenGui
+local playing = false
+
+local function makeEgg(color: Color3): Model
+	local model = Instance.new("Model")
+	local shell = Instance.new("Part")
+	shell.Size = Vector3.new(2.6, 3.4, 2.6)
+	shell.Color = color
+	shell.Material = Enum.Material.SmoothPlastic
+	shell.Reflectance = 0.15
+	shell.Anchored = true
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = shell
+	shell.Parent = model
+	-- Petits pois blancs.
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2
+		local dot = Instance.new("Part")
+		dot.Shape = Enum.PartType.Ball
+		dot.Size = Vector3.one * 0.5
+		dot.Color = Color3.new(1, 1, 1)
+		dot.Material = Enum.Material.SmoothPlastic
+		dot.Anchored = true
+		dot.CFrame = CFrame.new(math.cos(a) * 1.2, (i % 2) * 0.8 - 0.2, math.sin(a) * 1.2)
+		dot.Parent = model
+	end
+	model.PrimaryPart = shell
+	return model
+end
+
+-- Une case d'animation (un œuf) dans le cadre central.
+local function playOne(parent: Frame, index: number, total: number, eggColor: Color3, petId: string)
+	local size = if total > 1 then 0.32 else 0.6
+	local viewport = Instance.new("ViewportFrame")
+	viewport.AnchorPoint = Vector2.new(0.5, 0.5)
+	viewport.Position = UDim2.fromScale((index - 0.5) / total, 0.45)
+	viewport.Size = UDim2.fromScale(size, size * 1.6)
+	viewport.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	viewport.BackgroundTransparency = 1
+	viewport.Ambient = Color3.fromRGB(200, 200, 200)
+	viewport.LightColor = Color3.new(1, 1, 1)
+	viewport.Parent = parent
+	local camera = Instance.new("Camera")
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, -8), Vector3.zero)
+	camera.FieldOfView = 40
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+
+	local egg = makeEgg(eggColor)
+	egg.Parent = viewport
+	local start = os.clock()
+	-- L'œuf tremble de plus en plus fort pendant 0,9 s.
+	while os.clock() - start < 0.9 do
+		local t = os.clock() - start
+		local strength = t / 0.9
+		local angle = math.sin(t * (12 + 30 * strength)) * math.rad(8 + 22 * strength)
+		egg:PivotTo(CFrame.Angles(0, t * 1.5, angle))
+		RunService.RenderStepped:Wait()
+	end
+	egg:Destroy()
+
+	local pet = GameData.Pets[petId]
+	local model = PetFollowController.buildPreview(petId)
+	if model then
+		model.Parent = viewport
+		local spawnAt = os.clock()
+		task.spawn(function()
+			while model.Parent do
+				local t = os.clock() - spawnAt
+				local grow = math.min(1, t / 0.25)
+				model:PivotTo(CFrame.new(0, 0.3, 0) * CFrame.Angles(0, t * 1.2, 0))
+				model:ScaleTo(math.max(0.05, grow))
+				RunService.RenderStepped:Wait()
+			end
+		end)
+	end
+	local rarityColor = GameData.Rarities[pet.rarity].color
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.AnchorPoint = Vector2.new(0.5, 0)
+	nameLabel.Position = UDim2.fromScale(0.5, 0.82)
+	nameLabel.Size = UDim2.fromScale(1.2, 0.14)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Font = Enum.Font.FredokaOne
+	nameLabel.TextScaled = true
+	nameLabel.TextColor3 = Color3.new(1, 1, 1)
+	nameLabel.Text = pet.name
+	nameLabel.Parent = viewport
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = DARK
+	stroke.Parent = nameLabel
+	local rarityLabel = nameLabel:Clone()
+	rarityLabel.Position = UDim2.fromScale(0.5, 0.95)
+	rarityLabel.Size = UDim2.fromScale(1.2, 0.1)
+	rarityLabel.TextColor3 = rarityColor
+	rarityLabel.Text = `{pet.rarity}  +{Format.number(pet.income)}/s`
+	rarityLabel.Parent = viewport
+end
+
+local function play(reward: Types.Reward)
+	local egg = reward.egg and GameData.getEgg(reward.egg)
+	local pets = reward.pets or (if reward.pet then { reward.pet } else {})
+	if not egg or #pets == 0 or playing then
+		return
+	end
+	playing = true
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.45)
+	frame.Size = UDim2.fromScale(0.8, 0.6)
+	frame.BackgroundTransparency = 1
+	frame.Parent = screen
+	local constraint = Instance.new("UISizeConstraint")
+	constraint.MaxSize = Vector2.new(900, 520)
+	constraint.Parent = frame
+
+	-- Fond sombre derrière les œufs.
+	local shade = Instance.new("Frame")
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.BackgroundColor3 = Color3.new(0, 0, 0)
+	shade.BackgroundTransparency = 1
+	shade.ZIndex = 0
+	shade.Parent = screen
+	TweenService:Create(shade, TweenInfo.new(0.2), { BackgroundTransparency = 0.5 }):Play()
+
+	for index, petId in pets do
+		task.spawn(playOne, frame, index, #pets, egg.color, petId)
+	end
+	-- Flash blanc au moment où l'œuf s'ouvre.
+	task.delay(0.9, function()
+		local flash = Instance.new("Frame")
+		flash.Size = UDim2.fromScale(1, 1)
+		flash.BackgroundColor3 = Color3.new(1, 1, 1)
+		flash.BackgroundTransparency = 0
+		flash.ZIndex = 10
+		flash.Parent = screen
+		TweenService:Create(flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+		task.delay(0.6, function()
+			flash:Destroy()
+		end)
+	end)
+	task.delay(1.9, function()
+		frame:Destroy()
+		shade:Destroy()
+		playing = false
+	end)
+end
+
+-- Bouton "Auto Hatch" : visible avec le pass, après avoir utilisé un œuf.
+local function setupAutoButton()
+	local lastEgg: string? = nil
+	local buttonGui = Instance.new("TextButton")
+	buttonGui.Name = "AutoHatch"
+	buttonGui.AnchorPoint = Vector2.new(1, 1)
+	buttonGui.Position = UDim2.new(1, -16, 1, -90)
+	buttonGui.Size = UDim2.fromOffset(190, 46)
+	buttonGui.Font = Enum.Font.FredokaOne
+	buttonGui.TextScaled = true
+	buttonGui.TextColor3 = Color3.new(1, 1, 1)
+	buttonGui.Visible = false
+	buttonGui.Parent = screen
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = buttonGui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = DARK
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = buttonGui
+
+	local function refresh()
+		local on = player:GetAttribute("AutoHatch") ~= nil
+		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true and (lastEgg ~= nil or on)
+		buttonGui.Text = if on then "🔁 Auto Hatch: ON" else "🔁 Auto Hatch: OFF"
+		buttonGui.BackgroundColor3 = if on
+			then Color3.fromRGB(60, 190, 90)
+			else Color3.fromRGB(120, 120, 140)
+	end
+	buttonGui.Activated:Connect(function()
+		if player:GetAttribute("AutoHatch") ~= nil then
+			Remotes.SetAutoHatch:FireServer(nil)
+		elseif lastEgg then
+			Remotes.SetAutoHatch:FireServer(lastEgg)
+		end
+	end)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		local eggId = prompt:GetAttribute("EggId")
+		if typeof(eggId) == "string" then
+			lastEgg = eggId
+			refresh()
+		end
+	end)
+	player:GetAttributeChangedSignal("AutoHatch"):Connect(refresh)
+	player:GetAttributeChangedSignal("Pass_autoHatch"):Connect(refresh)
+	refresh()
+end
+
+function HatchController.start()
+	screen = Instance.new("ScreenGui")
+	screen.Name = "Eclosion"
+	screen.ResetOnSpawn = false
+	screen.DisplayOrder = 20
+	screen.IgnoreGuiInset = true
+	screen.Parent = player:WaitForChild("PlayerGui")
+	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
+		if reward.egg then
+			play(reward)
+		end
+	end)
+	setupAutoButton()
+end
+
+return HatchController

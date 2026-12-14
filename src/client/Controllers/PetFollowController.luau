@@ -1513,6 +1513,20 @@ local function update(dt: number)
 	end
 end
 
+-- Modèle d'un pet pour un aperçu (ex. animation d'éclosion dans un ViewportFrame).
+-- Le pet est centré sur l'origine et regarde vers -Z.
+function PetFollowController.buildPreview(petId: string): Model?
+	if not GameData.Pets[petId] then
+		return nil
+	end
+	local visual = makePet(petId, false)
+	visual.model.Parent = nil
+	for _, entry in visual.parts do
+		entry.part.CFrame = entry.offset
+	end
+	return visual.model
+end
+
 function PetFollowController.start()
 	folder = Instance.new("Folder")
 	folder.Name = "PetsVisuels"

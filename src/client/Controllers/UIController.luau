@@ -1313,7 +1313,10 @@ function UIController.init()
 	end)
 	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
 		if screen then
-			showReward(reward)
+			-- Les œufs ont leur propre animation (HatchController).
+			if not reward.egg then
+				showReward(reward)
+			end
 			local color = if reward.pet
 				then GameData.Rarities[GameData.Pets[reward.pet].rarity].color
 				else Color3.fromRGB(255, 210, 70)

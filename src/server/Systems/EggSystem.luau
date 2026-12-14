@@ -14,14 +14,18 @@ local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
-local COOLDOWN = 0.6 -- secondes entre deux œufs (le temps de voir l'animation)
+local COOLDOWN = 2.2 -- secondes entre deux œufs (le temps de voir l'animation)
+local AUTO_RANGE = 16 -- distance max de l'œuf pour l'éclosion automatique
 
 local EggSystem = {}
 
 local random = Random.new()
 local lastHatch: { [Player]: number } = {}
+local standPositions: { [string]: Vector3 } = {}
+local autoHatch: { [Player]: string } = {} -- œuf choisi pour l'éclosion automatique
 
 local function part(props: { [string]: any }, parent: Instance): Part
 	local p = Instance.new("Part")
@@ -36,31 +40,62 @@ local function part(props: { [string]: any }, parent: Instance): Part
 	return p
 end
 
-local function hatch(player: Player, egg: GameData.EggInfo)
+-- Ouvre 1 œuf (ou 3 avec le pass Triple Hatch, si on a assez de pièces et de place).
+-- Renvoie false si ce n'est pas possible (pas assez de pièces, inventaire plein...).
+local function hatch(player: Player, egg: GameData.EggInfo): boolean
 	local now = os.clock()
 	if lastHatch[player] and now - lastHatch[player] < COOLDOWN then
-		return
+		return true
 	end
-	lastHatch[player] = now
 
 	local data = DataSystem.get(player)
 	if not data then
-		return
+		return false
 	end
 	if data.coins < egg.price then
 		Remotes.Notify:FireClient(player, `You need {Format.number(egg.price)} coins for this egg.`)
-		return
+		return false
 	end
-	if #data.pets >= GameData.MAX_INVENTORY then
+	local room = GameData.MAX_INVENTORY - #data.pets
+	if room <= 0 then
 		Remotes.Notify:FireClient(player, "Inventory full! Sell some pets.")
-		return
+		return false
 	end
-	data.coins -= egg.price
-	local petId = GameData.roll(egg.drops, random)
-	DataSystem.addPet(player, data, petId)
+	lastHatch[player] = now
+	local wanted = if PassSystem.owns(player, "tripleHatch") then 3 else 1
+	local count = math.min(wanted, room, math.floor(data.coins / egg.price))
+	local pets = {}
+	for _ = 1, count do
+		data.coins -= egg.price
+		local petId = GameData.roll(egg.drops, random)
+		DataSystem.addPet(player, data, petId)
+		table.insert(pets, petId)
+	end
 	DataSystem.replicate(player)
-	local reward: Types.Reward = { egg = egg.id, pet = petId }
+	local reward: Types.Reward = { egg = egg.id, pet = pets[1], pets = pets }
 	Remotes.RewardGiven:FireClient(player, reward)
+	return true
+end
+
+-- Éclosion automatique (pass Auto Hatch) : tant que le joueur reste près de l'œuf choisi.
+local function autoHatchLoop()
+	while true do
+		task.wait(0.5)
+		for player, eggId in autoHatch do
+			local egg = GameData.getEgg(eggId)
+			local position = standPositions[eggId]
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not egg or not position or not PassSystem.owns(player, "autoHatch") then
+				autoHatch[player] = nil
+			elseif root and (root.Position - position).Magnitude <= AUTO_RANGE then
+				if not hatch(player, egg) then
+					autoHatch[player] = nil
+					player:SetAttribute("AutoHatch", nil)
+				end
+			end
+		end
+	end
 end
 
 local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instance)
@@ -148,10 +183,12 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	prompt.ObjectText = egg.name
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("EggId", egg.id)
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
 		hatch(player, egg)
 	end)
+	standPositions[egg.id] = pedestal.Position
 
 	-- Panneau avec le prix et les chances.
 	local billboard = Instance.new("BillboardGui")
@@ -218,7 +255,23 @@ function EggSystem.start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastHatch[player] = nil
+		autoHatch[player] = nil
 	end)
+
+	Remotes.SetAutoHatch.OnServerEvent:Connect(function(player, eggId: any)
+		if
+			typeof(eggId) == "string"
+			and GameData.getEgg(eggId)
+			and PassSystem.owns(player, "autoHatch")
+		then
+			autoHatch[player] = eggId
+			player:SetAttribute("AutoHatch", eggId)
+		else
+			autoHatch[player] = nil
+			player:SetAttribute("AutoHatch", nil)
+		end
+	end)
+	task.spawn(autoHatchLoop)
 end
 
 return EggSystem
