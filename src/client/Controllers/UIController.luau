@@ -1,0 +1,650 @@
+--!strict
+-- Toute l'interface du joueur, construite par le code (aucune image) :
+--   - en haut : pièces, revenu par seconde, zone actuelle, coffre porté
+--   - à gauche : boutons Pets / Boutique / Améliorations qui ouvrent des fenêtres
+--   - au centre : animation de récompense quand un coffre est ouvert
+--   - en bas : petits messages du serveur
+-- Le client n'a aucun pouvoir : il demande au serveur, qui vérifie et répond.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameData = require(Shared:WaitForChild("GameData"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Types = require(Shared:WaitForChild("Types"))
+local Format = require(Shared:WaitForChild("Format"))
+
+local player = Players.LocalPlayer
+
+local UIController = {}
+
+-- Couleurs de l'interface.
+local DARK = Color3.fromRGB(30, 32, 45)
+local PANEL = Color3.fromRGB(45, 48, 66)
+local CARD = Color3.fromRGB(60, 64, 86)
+local GREEN = Color3.fromRGB(70, 190, 100)
+local RED = Color3.fromRGB(210, 80, 80)
+local GREY = Color3.fromRGB(110, 110, 120)
+local GOLD = Color3.fromRGB(255, 210, 70)
+local FONT = Enum.Font.FredokaOne
+
+local state: Types.ClientState = { pets = {}, upgrades = {}, maxEquipped = GameData.BASE_EQUIPPED }
+local screen: ScreenGui
+local panels: { [string]: Frame } = {}
+local panelLists: { [string]: ScrollingFrame } = {}
+local currentPanel: string? = nil
+local petsHeader: TextLabel
+local toastLabel: TextLabel
+local toastToken = 0
+-- Boutons d'achat affichés, pour les recolorer quand l'argent change.
+local priceButtons: { { button: TextButton, price: number } } = {}
+
+-- Petit utilitaire : crée une instance avec ses propriétés et ses enfants.
+local function create(className: string, props: { [string]: any }, children: { Instance }?): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		if key ~= "Parent" then
+			(instance :: any)[key] = value
+		end
+	end
+	if children then
+		for _, child in children do
+			child.Parent = instance
+		end
+	end
+	if props.Parent then
+		instance.Parent = props.Parent
+	end
+	return instance
+end
+
+local function corner(radius: number?): UICorner
+	return create("UICorner", { CornerRadius = UDim.new(0, radius or 10) })
+end
+
+local function label(props: { [string]: any }): TextLabel
+	local base = {
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = FONT,
+		TextScaled = true,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	return create("TextLabel", base)
+end
+
+local function button(props: { [string]: any }): TextButton
+	local base = {
+		BackgroundColor3 = GREEN,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = FONT,
+		TextScaled = true,
+		AutoButtonColor = true,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	local b = create("TextButton", base, { corner(8) })
+	create("UIPadding", {
+		PaddingLeft = UDim.new(0, 6),
+		PaddingRight = UDim.new(0, 6),
+		PaddingTop = UDim.new(0, 3),
+		PaddingBottom = UDim.new(0, 3),
+		Parent = b,
+	})
+	return b
+end
+
+local function coins(): number
+	local value = player:GetAttribute("Coins")
+	return if typeof(value) == "number" then value else 0
+end
+
+------------------------------------------------------------------------
+-- Messages et récompenses
+------------------------------------------------------------------------
+
+local function showToast(message: string)
+	toastToken += 1
+	local token = toastToken
+	toastLabel.Text = message
+	toastLabel.Visible = true
+	toastLabel.TextTransparency = 0
+	toastLabel.BackgroundTransparency = 0.25
+	task.delay(3, function()
+		if token ~= toastToken then
+			return
+		end
+		local info = TweenInfo.new(0.4)
+		TweenService:Create(toastLabel, info, { TextTransparency = 1, BackgroundTransparency = 1 })
+			:Play()
+	end)
+end
+
+local function showReward(reward: Types.Reward)
+	local chest = GameData.Chests[reward.chest]
+	local title, detail, color
+	if reward.pet then
+		local pet = GameData.Pets[reward.pet]
+		title = "Un objet rare !"
+		detail = `Nouveau pet : {pet.name} ({pet.rarity})`
+		color = GameData.Rarities[pet.rarity].color
+	else
+		title = "Code craqué !"
+		detail = `+{Format.number(reward.coins or 0)} pièces`
+		color = GOLD
+	end
+
+	local popup = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromScale(0.36, 0.22),
+		BackgroundColor3 = DARK,
+		Parent = screen,
+	}, {
+		corner(16),
+		create("UIStroke", { Color = color, Thickness = 4 }),
+		create("UISizeConstraint", { MinSize = Vector2.new(260, 140) }),
+		label({
+			Text = chest and chest.name or "",
+			Size = UDim2.fromScale(0.9, 0.2),
+			Position = UDim2.fromScale(0.05, 0.06),
+			TextColor3 = GREY,
+		}),
+		label({
+			Text = title,
+			Size = UDim2.fromScale(0.9, 0.32),
+			Position = UDim2.fromScale(0.05, 0.26),
+		}),
+		label({
+			Text = detail,
+			Size = UDim2.fromScale(0.9, 0.28),
+			Position = UDim2.fromScale(0.05, 0.62),
+			TextColor3 = color,
+		}),
+	})
+	local scale = create("UIScale", { Scale = 0.2, Parent = popup })
+	TweenService:Create(
+		scale,
+		TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	):Play()
+	task.delay(2.8, function()
+		local tween = TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0 })
+		tween:Play()
+		tween.Completed:Wait()
+		popup:Destroy()
+	end)
+end
+
+------------------------------------------------------------------------
+-- Fenêtres (Pets, Boutique, Améliorations)
+------------------------------------------------------------------------
+
+local function clearList(list: ScrollingFrame)
+	table.clear(priceButtons)
+	for _, child in list:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function petIcon(petId: string, parent: Instance)
+	local pet = GameData.Pets[petId]
+	create("Frame", {
+		Size = UDim2.fromScale(0.8, 0.8),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		BackgroundColor3 = pet.color,
+		Parent = parent,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = GameData.Rarities[pet.rarity].color, Thickness = 3 }),
+	})
+end
+
+local function row(list: ScrollingFrame, order: number): Frame
+	return create("Frame", {
+		Size = UDim2.new(1, -8, 0, 64),
+		BackgroundColor3 = CARD,
+		LayoutOrder = order,
+		Parent = list,
+	}, { corner(10) })
+end
+
+local function renderPets()
+	local list = panelLists.pets
+	if not list then
+		return
+	end
+	clearList(list)
+	local equipped = 0
+	for _, owned in state.pets do
+		if owned.equipped then
+			equipped += 1
+		end
+	end
+	petsHeader.Text =
+		`Équipés : {equipped}/{state.maxEquipped}   ·   Inventaire : {#state.pets}/{GameData.MAX_INVENTORY}`
+
+	-- Les équipés d'abord, puis les meilleurs revenus.
+	local sorted = table.clone(state.pets)
+	table.sort(sorted, function(a, b)
+		if a.equipped ~= b.equipped then
+			return a.equipped
+		end
+		return GameData.Pets[a.id].income > GameData.Pets[b.id].income
+	end)
+
+	if #sorted == 0 then
+		label({
+			Text = "Aucun pet. Achète-en dans la Boutique ou trouve-en dans les coffres !",
+			Size = UDim2.new(1, -8, 0, 50),
+			Parent = list,
+		})
+	end
+	for index, owned in sorted do
+		local pet = GameData.Pets[owned.id]
+		local card = row(list, index)
+		petIcon(owned.id, card)
+		label({
+			Text = pet.name,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.4, 0, 0.45, 0),
+			Position = UDim2.new(0, 70, 0.08, 0),
+			Parent = card,
+		})
+		label({
+			Text = `{pet.rarity}  ·  +{Format.number(pet.income)}/s`,
+			TextColor3 = GameData.Rarities[pet.rarity].color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.4, 0, 0.35, 0),
+			Position = UDim2.new(0, 70, 0.55, 0),
+			Parent = card,
+		})
+		local equipButton = button({
+			Text = if owned.equipped then "Retirer" else "Équiper",
+			BackgroundColor3 = if owned.equipped then GREY else GREEN,
+			Size = UDim2.fromScale(0.2, 0.6),
+			Position = UDim2.fromScale(0.56, 0.2),
+			Parent = card,
+		})
+		equipButton.Activated:Connect(function()
+			Remotes.SetEquipped:FireServer(owned.uid, not owned.equipped)
+		end)
+		local sellButton = button({
+			Text = `Vendre {Format.number(GameData.getSellPrice(owned.id))}`,
+			BackgroundColor3 = RED,
+			Size = UDim2.fromScale(0.2, 0.6),
+			Position = UDim2.fromScale(0.78, 0.2),
+			Parent = card,
+		})
+		sellButton.Activated:Connect(function()
+			Remotes.SellPet:FireServer(owned.uid)
+		end)
+	end
+end
+
+local function renderShop()
+	local list = panelLists.shop
+	if not list then
+		return
+	end
+	clearList(list)
+	for index, petId in GameData.SHOP_ORDER do
+		local pet = GameData.Pets[petId]
+		local price = pet.price or 0
+		local card = row(list, index)
+		petIcon(petId, card)
+		label({
+			Text = pet.name,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.4, 0, 0.45, 0),
+			Position = UDim2.new(0, 70, 0.08, 0),
+			Parent = card,
+		})
+		label({
+			Text = `{pet.rarity}  ·  +{Format.number(pet.income)}/s`,
+			TextColor3 = GameData.Rarities[pet.rarity].color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.4, 0, 0.35, 0),
+			Position = UDim2.new(0, 70, 0.55, 0),
+			Parent = card,
+		})
+		local buy = button({
+			Text = `Acheter  💰 {Format.number(price)}`,
+			BackgroundColor3 = if coins() >= price then GREEN else GREY,
+			Size = UDim2.fromScale(0.36, 0.6),
+			Position = UDim2.fromScale(0.62, 0.2),
+			Parent = card,
+		})
+		table.insert(priceButtons, { button = buy, price = price })
+		buy.Activated:Connect(function()
+			Remotes.BuyPet:FireServer(petId)
+		end)
+	end
+	label({
+		Text = "Les pets les plus rares ne s'achètent pas : trouve-les dans les coffres !",
+		TextColor3 = GREY,
+		Size = UDim2.new(1, -8, 0, 36),
+		LayoutOrder = 100,
+		Parent = list,
+	})
+end
+
+local function renderUpgrades()
+	local list = panelLists.upgrades
+	if not list then
+		return
+	end
+	clearList(list)
+	for index, upgrade in GameData.Upgrades do
+		local level = state.upgrades[upgrade.id] or 0
+		local isMax = level >= upgrade.maxLevel
+		local price = GameData.getUpgradePrice(upgrade, level)
+		local card = row(list, index)
+		label({
+			Text = `{upgrade.name}  (niv. {level}/{upgrade.maxLevel})`,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.58, 0, 0.45, 0),
+			Position = UDim2.new(0, 12, 0.08, 0),
+			Parent = card,
+		})
+		label({
+			Text = upgrade.description,
+			TextColor3 = Color3.fromRGB(190, 200, 220),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.58, 0, 0.35, 0),
+			Position = UDim2.new(0, 12, 0.55, 0),
+			Parent = card,
+		})
+		local buy = button({
+			Text = if isMax then "MAX" else `💰 {Format.number(price)}`,
+			BackgroundColor3 = if isMax then GOLD elseif coins() >= price then GREEN else GREY,
+			Size = UDim2.fromScale(0.32, 0.6),
+			Position = UDim2.fromScale(0.66, 0.2),
+			Parent = card,
+		})
+		if not isMax then
+			table.insert(priceButtons, { button = buy, price = price })
+		end
+		buy.Activated:Connect(function()
+			if not isMax then
+				Remotes.BuyUpgrade:FireServer(upgrade.id)
+			end
+		end)
+	end
+end
+
+local function renderCurrent()
+	if currentPanel == "pets" then
+		renderPets()
+	elseif currentPanel == "shop" then
+		renderShop()
+	elseif currentPanel == "upgrades" then
+		renderUpgrades()
+	end
+end
+
+local function openPanel(name: string?)
+	if currentPanel == name then
+		name = nil -- recliquer sur le bouton referme la fenêtre
+	end
+	currentPanel = name
+	for panelName, panel in panels do
+		panel.Visible = panelName == name
+	end
+	renderCurrent()
+end
+
+local function makePanel(name: string, title: string): Frame
+	local panel = create("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.fromScale(0.55, 0.65),
+		BackgroundColor3 = PANEL,
+		Visible = false,
+		Parent = screen,
+	}, {
+		corner(16),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
+		create(
+			"UISizeConstraint",
+			{ MinSize = Vector2.new(320, 260), MaxSize = Vector2.new(720, 560) }
+		),
+		label({
+			Text = title,
+			Size = UDim2.new(1, -80, 0, 40),
+			Position = UDim2.new(0, 16, 0, 8),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}),
+	})
+	local close = button({
+		Text = "X",
+		BackgroundColor3 = RED,
+		Size = UDim2.fromOffset(40, 40),
+		Position = UDim2.new(1, -52, 0, 8),
+		Parent = panel,
+	})
+	close.Activated:Connect(function()
+		openPanel(nil)
+	end)
+	local list = create("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 1, -96),
+		Position = UDim2.new(0, 12, 0, 84),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 8,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = panel,
+	}, {
+		create(
+			"UIListLayout",
+			{ Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }
+		),
+	})
+	panels[name] = panel
+	panelLists[name] = list
+	return panel
+end
+
+------------------------------------------------------------------------
+-- Construction de l'écran
+------------------------------------------------------------------------
+
+local function build()
+	screen = create("ScreenGui", {
+		Name = "JeuUI",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+
+	-- Pièces et revenu, en haut au centre.
+	local top = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.fromOffset(300, 70),
+		BackgroundColor3 = DARK,
+		BackgroundTransparency = 0.15,
+		Parent = screen,
+	}, { corner(14) })
+	local coinsLabel = label({
+		Text = "💰 0",
+		TextColor3 = GOLD,
+		Size = UDim2.new(1, -16, 0.6, 0),
+		Position = UDim2.new(0, 8, 0, 2),
+		Parent = top,
+	})
+	local incomeLabel = label({
+		Text = "+0 / seconde",
+		Size = UDim2.new(1, -16, 0.35, 0),
+		Position = UDim2.new(0, 8, 0.62, 0),
+		Parent = top,
+	})
+
+	-- Coffre porté, sous les pièces.
+	local carryLabel = label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 84),
+		Size = UDim2.fromOffset(460, 34),
+		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Color3.fromRGB(120, 80, 30),
+		Visible = false,
+		Parent = screen,
+	})
+	corner(10).Parent = carryLabel
+
+	-- Zone actuelle, en haut à gauche.
+	local zoneLabel = label({
+		Text = "",
+		Position = UDim2.new(0, 12, 0, 60),
+		Size = UDim2.fromOffset(240, 32),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.4,
+		Parent = screen,
+	})
+
+	-- Boutons à gauche.
+	local menu = create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(170, 190),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	}, { create("UIListLayout", { Padding = UDim.new(0, 10) }) })
+	for _, entry in
+		{
+			{ name = "pets", text = "🐾 Pets", color = Color3.fromRGB(90, 140, 230) },
+			{ name = "shop", text = "🛒 Boutique", color = Color3.fromRGB(70, 170, 100) },
+			{
+				name = "upgrades",
+				text = "⬆️ Améliorations",
+				color = Color3.fromRGB(200, 120, 50),
+			},
+		}
+	do
+		local b = button({
+			Text = entry.text,
+			BackgroundColor3 = entry.color,
+			Size = UDim2.new(1, 0, 0, 52),
+			Parent = menu,
+		})
+		b.Activated:Connect(function()
+			openPanel(entry.name)
+		end)
+	end
+
+	local petsPanel = makePanel("pets", "🐾 Mes pets")
+	petsHeader = label({
+		Text = "",
+		TextColor3 = Color3.fromRGB(190, 200, 220),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 50),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = petsPanel,
+	})
+	local shopPanel = makePanel("shop", "🛒 Boutique de pets")
+	label({
+		Text = "Chaque pet équipé te rapporte des pièces chaque seconde.",
+		TextColor3 = Color3.fromRGB(190, 200, 220),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 50),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = shopPanel,
+	})
+	local upgradesPanel = makePanel("upgrades", "⬆️ Améliorations")
+	label({
+		Text = "Deviens plus rapide et gagne plus avec chaque coffre.",
+		TextColor3 = Color3.fromRGB(190, 200, 220),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 50),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = upgradesPanel,
+	})
+
+	-- Petits messages en bas.
+	toastLabel = label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -110),
+		Size = UDim2.fromOffset(520, 40),
+		BackgroundColor3 = DARK,
+		BackgroundTransparency = 1,
+		TextTransparency = 1,
+		Parent = screen,
+	})
+	corner(10).Parent = toastLabel
+
+	-- Mises à jour automatiques.
+	local function updateCoins()
+		coinsLabel.Text = `💰 {Format.number(coins())}`
+		-- Les boutons d'achat changent de couleur selon l'argent.
+		local current = coins()
+		for _, entry in priceButtons do
+			entry.button.BackgroundColor3 = if current >= entry.price then GREEN else GREY
+		end
+	end
+	local function updateIncome()
+		local income = player:GetAttribute("Income")
+		incomeLabel.Text =
+			`+{Format.number(if typeof(income) == "number" then income else 0)} / seconde`
+	end
+	local function updateCarry()
+		local carried = player:GetAttribute("Carrying")
+		carryLabel.Visible = carried ~= nil
+		if typeof(carried) == "string" then
+			carryLabel.Text = `📦 {carried} : ramène-le à ta base !`
+		end
+	end
+	player:GetAttributeChangedSignal("Coins"):Connect(updateCoins)
+	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
+	player:GetAttributeChangedSignal("Carrying"):Connect(updateCarry)
+	updateCoins()
+	updateIncome()
+	updateCarry()
+
+	-- Zone actuelle, vérifiée 2 fois par seconde.
+	task.spawn(function()
+		while true do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local zone = GameData.getZoneAt(root.Position)
+				zoneLabel.Text = if zone then `📍 {zone.name}` else ""
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
+function UIController.init()
+	Remotes.StateUpdated.OnClientEvent:Connect(function(newState: Types.ClientState)
+		state = newState
+		renderCurrent()
+	end)
+	Remotes.Notify.OnClientEvent:Connect(function(message: string)
+		if toastLabel and typeof(message) == "string" then
+			showToast(message)
+		end
+	end)
+	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
+		if screen then
+			showReward(reward)
+		end
+	end)
+end
+
+function UIController.start()
+	build()
+	Remotes.RequestSync:FireServer()
+end
+
+return UIController

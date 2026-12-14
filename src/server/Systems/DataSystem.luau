@@ -1,0 +1,352 @@
+--!strict
+-- Chargement et sauvegarde des données des joueurs (pièces, pets, améliorations).
+-- Les autres systèmes passent par DataSystem.get(player) pour lire/modifier les données,
+-- puis appellent DataSystem.replicate(player) pour mettre à jour l'écran du joueur.
+--
+-- Sauvegarde : au départ du joueur, toutes les 60 secondes, et à la fermeture du serveur.
+-- Dans Studio, il faut activer "Enable Studio Access to API Services" (Game Settings > Security),
+-- sinon le jeu marche quand même mais rien n'est sauvegardé.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameData = require(Shared:WaitForChild("GameData"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Types = require(Shared:WaitForChild("Types"))
+
+type PlayerData = Types.PlayerData
+
+local STORE_NAME = "PlayerData_v1"
+local DATA_VERSION = 1
+local AUTOSAVE_INTERVAL = 60
+-- Dans Studio on n'insiste pas (sinon on attend 15 s si l'accès API est coupé).
+local MAX_ATTEMPTS = if RunService:IsStudio() then 1 else 4
+
+local DataSystem = {}
+
+local profiles: { [Player]: PlayerData } = {}
+local canSave: { [Player]: boolean } = {}
+local loadedCallbacks: { (Player, PlayerData) -> () } = {}
+local store: DataStore? = nil
+
+local function key(player: Player): string
+	return "player_" .. player.UserId
+end
+
+local function defaultData(): PlayerData
+	return {
+		version = DATA_VERSION,
+		coins = GameData.STARTING_COINS,
+		totalEarned = 0,
+		nextUid = 1,
+		pets = {},
+		upgrades = {},
+		cracking = nil,
+	}
+end
+
+local function isValidNumber(value: any): boolean
+	return typeof(value) == "number" and value == value and value >= 0 and value < math.huge
+end
+
+-- Vérifie et nettoie ce qui vient du DataStore (au cas où le format change un jour).
+local function sanitize(raw: any): PlayerData
+	local data = defaultData()
+	if typeof(raw) ~= "table" then
+		return data
+	end
+	if isValidNumber(raw.coins) then
+		data.coins = raw.coins
+	end
+	if isValidNumber(raw.totalEarned) then
+		data.totalEarned = raw.totalEarned
+	end
+	if isValidNumber(raw.nextUid) then
+		data.nextUid = math.floor(raw.nextUid)
+	end
+	if typeof(raw.upgrades) == "table" then
+		for _, upgrade in GameData.Upgrades do
+			local level = raw.upgrades[upgrade.id]
+			if isValidNumber(level) then
+				data.upgrades[upgrade.id] = math.clamp(math.floor(level), 0, upgrade.maxLevel)
+			end
+		end
+	end
+	if typeof(raw.pets) == "table" then
+		local maxEquipped = GameData.getMaxEquipped(data.upgrades.slots or 0)
+		local equippedCount = 0
+		for _, entry in raw.pets do
+			if
+				typeof(entry) == "table"
+				and typeof(entry.id) == "string"
+				and GameData.Pets[entry.id] ~= nil
+				and isValidNumber(entry.uid)
+				and #data.pets < GameData.MAX_INVENTORY
+			then
+				local equipped = entry.equipped == true and equippedCount < maxEquipped
+				if equipped then
+					equippedCount += 1
+				end
+				table.insert(data.pets, { uid = entry.uid, id = entry.id, equipped = equipped })
+				data.nextUid = math.max(data.nextUid, entry.uid + 1)
+			end
+		end
+	end
+	local cracking = raw.cracking
+	if
+		typeof(cracking) == "table"
+		and typeof(cracking.chest) == "string"
+		and GameData.Chests[cracking.chest] ~= nil
+		and isValidNumber(cracking.finishAt)
+	then
+		data.cracking = { chest = cracking.chest, finishAt = cracking.finishAt }
+	end
+	return data
+end
+
+-- Essaie plusieurs fois, en attendant de plus en plus longtemps entre deux essais.
+local function withRetries(label: string, fn: () -> any): (boolean, any)
+	for attempt = 1, MAX_ATTEMPTS do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		warn(`[DataSystem] {label} échec (essai {attempt}/{MAX_ATTEMPTS}) : {result}`)
+		if attempt < MAX_ATTEMPTS then
+			task.wait(2 ^ attempt)
+		end
+	end
+	return false, nil
+end
+
+local function save(player: Player)
+	local data = profiles[player]
+	if not data or not canSave[player] or not store then
+		return
+	end
+	local dataStore = store :: DataStore
+	withRetries(`sauvegarde de {player.Name}`, function()
+		return dataStore:UpdateAsync(key(player), function()
+			return data
+		end)
+	end)
+end
+
+local function createLeaderstats(player: Player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Pièces"
+	coins.Parent = leaderstats
+	leaderstats.Parent = player
+end
+
+local function onPlayerAdded(player: Player)
+	local data: PlayerData
+	local ok, raw = false, nil
+	if store then
+		local dataStore = store :: DataStore
+		ok, raw = withRetries(`chargement de {player.Name}`, function()
+			return dataStore:GetAsync(key(player))
+		end)
+	end
+
+	if ok then
+		data = sanitize(raw)
+		canSave[player] = true
+	elseif RunService:IsStudio() then
+		warn(
+			"[DataSystem] Pas de sauvegarde dans Studio. Active 'Enable Studio Access to API Services' "
+				.. "dans Game Settings > Security pour tester la sauvegarde."
+		)
+		data = defaultData()
+		canSave[player] = false
+	else
+		-- En vrai jeu : on préfère expulser plutôt que d'écraser la vraie sauvegarde par du vide.
+		player:Kick("Impossible de charger ta sauvegarde. Réessaie dans un instant !")
+		return
+	end
+
+	if player.Parent ~= Players then
+		-- Le joueur est parti pendant le chargement.
+		canSave[player] = nil
+		return
+	end
+
+	profiles[player] = data
+	createLeaderstats(player)
+	DataSystem.replicate(player)
+	for _, callback in loadedCallbacks do
+		task.spawn(callback, player, data)
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	save(player)
+	profiles[player] = nil
+	canSave[player] = nil
+end
+
+-- Données d'un joueur, ou nil si elles ne sont pas encore chargées.
+function DataSystem.get(player: Player): PlayerData?
+	return profiles[player]
+end
+
+-- Tous les joueurs chargés (pour la boucle de revenu).
+function DataSystem.all(): { [Player]: PlayerData }
+	return profiles
+end
+
+-- Appelle callback quand les données d'un joueur sont prêtes.
+function DataSystem.onLoaded(callback: (Player, PlayerData) -> ())
+	table.insert(loadedCallbacks, callback)
+end
+
+-- Revenu par seconde = somme des pets équipés.
+function DataSystem.getIncome(data: PlayerData): number
+	local income = 0
+	for _, owned in data.pets do
+		if owned.equipped then
+			local info = GameData.Pets[owned.id]
+			if info then
+				income += info.income
+			end
+		end
+	end
+	return income
+end
+
+function DataSystem.getUpgradeLevel(data: PlayerData, upgradeId: string): number
+	return data.upgrades[upgradeId] or 0
+end
+
+function DataSystem.getMaxEquipped(data: PlayerData): number
+	return GameData.getMaxEquipped(DataSystem.getUpgradeLevel(data, "slots"))
+end
+
+function DataSystem.countEquipped(data: PlayerData): number
+	local count = 0
+	for _, owned in data.pets do
+		if owned.equipped then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Ajoute un pet à l'inventaire (équipé tout de suite s'il reste une place).
+-- Renvoie false si l'inventaire est plein.
+function DataSystem.addPet(data: PlayerData, petId: string): boolean
+	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
+		return false
+	end
+	table.insert(data.pets, {
+		uid = data.nextUid,
+		id = petId,
+		equipped = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(data),
+	})
+	data.nextUid += 1
+	return true
+end
+
+-- Met à jour seulement l'affichage des pièces (appelé chaque seconde).
+function DataSystem.replicateCoins(player: Player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	player:SetAttribute("Coins", data.coins)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local coinsValue = leaderstats and leaderstats:FindFirstChild("Pièces")
+	if coinsValue and coinsValue:IsA("IntValue") then
+		coinsValue.Value = math.floor(data.coins)
+	end
+end
+
+-- Met à jour tout l'affichage du joueur : pièces, revenu et inventaire.
+function DataSystem.replicate(player: Player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	player:SetAttribute("Income", DataSystem.getIncome(data))
+	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
+	local equippedIds = {}
+	for _, owned in data.pets do
+		if owned.equipped then
+			table.insert(equippedIds, owned.id)
+		end
+	end
+	player:SetAttribute("EquippedPets", table.concat(equippedIds, ","))
+	DataSystem.replicateCoins(player)
+	local state: Types.ClientState = {
+		pets = data.pets,
+		upgrades = data.upgrades,
+		maxEquipped = DataSystem.getMaxEquipped(data),
+	}
+	Remotes.StateUpdated:FireClient(player, state)
+end
+
+function DataSystem.init()
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn(`[DataSystem] DataStore indisponible : {result}`)
+	end
+end
+
+function DataSystem.start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	-- Le client demande son inventaire quand il est prêt.
+	local lastSync: { [Player]: number } = {}
+	Remotes.RequestSync.OnServerEvent:Connect(function(player: Player)
+		local now = os.clock()
+		if lastSync[player] and now - lastSync[player] < 1 then
+			return
+		end
+		lastSync[player] = now
+		DataSystem.replicate(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastSync[player] = nil
+	end)
+
+	-- Sauvegarde automatique.
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_INTERVAL)
+			for player in profiles do
+				task.spawn(save, player)
+			end
+		end
+	end)
+
+	-- Quand le serveur s'éteint, on sauvegarde tout le monde avant de fermer.
+	game:BindToClose(function()
+		local pending = 0
+		for player in profiles do
+			pending += 1
+			task.spawn(function()
+				save(player)
+				pending -= 1
+			end)
+		end
+		local deadline = os.clock() + 25
+		while pending > 0 and os.clock() < deadline do
+			task.wait()
+		end
+	end)
+end
+
+return DataSystem
