@@ -38,6 +38,23 @@ local function makePet(petId: string): PetVisual
 	body.CanTouch = false
 	body.Parent = model
 
+	-- Les pets Épiques et Légendaires brillent.
+	local order = GameData.Rarities[info.rarity].order
+	if order >= 3 then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(GameData.Rarities[info.rarity].color)
+		sparkle.LightEmission = 1
+		sparkle.Rate = if order == 4 then 10 else 4
+		sparkle.Lifetime = NumberRange.new(0.6, 1.2)
+		sparkle.Speed = NumberRange.new(0.5, 1.5)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkle.Parent = body
+	end
+
 	for _, side in { -1, 1 } do
 		local eye = Instance.new("Part")
 		eye.Shape = Enum.PartType.Ball

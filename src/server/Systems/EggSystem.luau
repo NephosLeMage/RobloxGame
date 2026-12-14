@@ -14,6 +14,7 @@ local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
+local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local COOLDOWN = 0.6 -- secondes entre deux œufs (le temps de voir l'animation)
 
@@ -85,13 +86,16 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 		Material = Enum.Material.Neon,
 	}, model)
 
-	-- L'œuf : une boule étirée en hauteur, avec des taches.
+	-- L'œuf : une boule étirée en hauteur, avec des taches. Il flotte et tourne (animé par le client).
+	local eggVisual = Instance.new("Model")
+	eggVisual.Name = "OeufVisuel"
+	eggVisual.Parent = model
 	local shell = part({
 		Name = "Oeuf",
 		Size = Vector3.new(5, 6.5, 5),
 		CFrame = cframe * CFrame.new(0, 5.3, 0),
 		Color = egg.color,
-	}, model)
+	}, eggVisual)
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = shell
@@ -105,9 +109,13 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 				* CFrame.new(math.cos(angle) * 2.3, 5 + (i % 2) * 1.6, math.sin(angle) * 2.3),
 			Color = egg.color:Lerp(Color3.new(1, 1, 1), 0.6),
 			CanCollide = false,
-		}, model)
+		}, eggVisual)
 		spot.CastShadow = false
 	end
+	eggVisual.PrimaryPart = shell
+	Build.float(eggVisual, 0.6)
+	Build.spin(eggVisual, 0.5)
+	Build.particles(shell, egg.color:Lerp(Color3.new(1, 1, 1), 0.3), { Rate = 4 })
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = `Ouvrir ({Format.number(egg.price)} pièces)`

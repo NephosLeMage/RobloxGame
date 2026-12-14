@@ -14,6 +14,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Landmarks"))
+local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local SEED = 2026
 local TILE = 100 -- taille des dalles du sol
@@ -319,7 +321,7 @@ end
 
 local function lavaPool(position: Vector3, parent: Instance)
 	local size = random:NextNumber(10, 22)
-	part({
+	local pool = part({
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.4, size, size),
 		CFrame = CFrame.new(position + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
@@ -327,6 +329,15 @@ local function lavaPool(position: Vector3, parent: Instance)
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 	}, parent)
+	-- Braises qui montent (une mare sur trois, pour rester léger).
+	if random:NextNumber() < 0.35 then
+		Build.particles(pool, Color3.fromRGB(255, 150, 50), {
+			Rate = 3,
+			EmissionDirection = Enum.NormalId.Right,
+			Speed = NumberRange.new(3, 6),
+			SpreadAngle = Vector2.new(30, 30),
+		})
+	end
 end
 
 local function cloud(position: Vector3, parent: Instance)
@@ -610,6 +621,7 @@ function WorldSystem.init()
 		buildPlaza(world, ground)
 		buildBorder(world, worldFolder)
 		buildDecor(world, worldFolder)
+		Landmarks.build(world.id, world.origin, worldFolder)
 		worldFolder.Parent = root
 	end
 

@@ -21,6 +21,7 @@ local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local ChestSystem = require(Systems:WaitForChild("ChestSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
 local PortalSystem = require(Systems:WaitForChild("PortalSystem"))
+local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local BASE_COUNT = 8
 local BASE_RADIUS = 120 -- distance des bases au centre
@@ -205,6 +206,15 @@ local function setDisplay(base: Base, chestId: string?)
 	if chestId then
 		local model = ChestSystem.buildChestModel(chestId)
 		model:PivotTo(base.center * CFrame.new(0, 5.6, 12))
+		-- Étincelles pendant le craquage.
+		local body = model.PrimaryPart
+		if body then
+			Build.particles(
+				body,
+				GameData.Chests[chestId].color,
+				{ Rate = 8, Speed = NumberRange.new(2, 4) }
+			)
+		end
 		model.Parent = base.model
 		base.display = model
 	end

@@ -19,6 +19,7 @@ local Monetization = require(Shared:WaitForChild("Monetization"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local VIP_PASS = Monetization.getPass("vipWorld")
 local VIP_PASS_ID = if VIP_PASS then VIP_PASS.id else 0
@@ -128,6 +129,24 @@ local function buildPortal(
 		Transparency = 0.35,
 		CanCollide = false,
 	}, model)
+
+	-- Tourbillon de particules dans le portail.
+	Build.particles(disc, color, {
+		Rate = 20,
+		Speed = NumberRange.new(0.5, 1.5),
+		Lifetime = NumberRange.new(1.5, 2.5),
+		RotSpeed = NumberRange.new(90, 180),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.8),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+	})
+	-- Les boules en haut des piliers tournent doucement.
+	for _, child in model:GetChildren() do
+		if child.Name == "Boule" then
+			Build.float(child, 0.5)
+		end
+	end
 
 	local light = Instance.new("PointLight")
 	light.Color = color

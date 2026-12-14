@@ -1,0 +1,558 @@
+--!strict
+-- Les monuments de chaque monde : moulin, pyramide, château de glace, volcan, arc-en-ciel...
+-- Tout est construit en Parts (aucune image), avec des particules et des animations
+-- (étiquettes "Spin" et "Float" animées par le client, voir AmbientController).
+
+local Build = require(script.Parent:WaitForChild("Build"))
+
+local part, ball, cylinder, oval = Build.part, Build.ball, Build.cylinder, Build.oval
+
+local Landmarks = {}
+
+local random = Random.new(77)
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+local function model(name: string, parent: Instance): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = parent
+	return m
+end
+
+-- Cône fait de cylindres empilés de plus en plus petits.
+local function cone(
+	base: Vector3,
+	height: number,
+	diameter: number,
+	color: Color3,
+	steps: number,
+	parent: Instance
+)
+	for i = 0, steps - 1 do
+		local t = i / steps
+		local d = diameter * (1 - t)
+		local h = height / steps
+		cylinder(base + Vector3.new(0, h * i + h / 2, 0), h, d, color, parent)
+	end
+end
+
+------------------------------------------------------------------------
+-- Monde des coffres
+------------------------------------------------------------------------
+
+local function lamp(position: Vector3, parent: Instance)
+	cylinder(position + Vector3.new(0, 4, 0), 8, 0.8, rgb(70, 70, 90), parent)
+	local bulb = ball(position + Vector3.new(0, 8.6, 0), 2, rgb(255, 235, 160), parent)
+	bulb.Material = Enum.Material.Neon
+	Build.light(bulb, rgb(255, 220, 150), 22, 1.2)
+end
+
+local function windmill(position: Vector3, parent: Instance)
+	local m = model("Moulin", parent)
+	cylinder(position + Vector3.new(0, 10, 0), 20, 14, rgb(250, 245, 235), m)
+	cylinder(position + Vector3.new(0, 24, 0), 8, 11, rgb(250, 245, 235), m)
+	cone(position + Vector3.new(0, 28, 0), 10, 14, rgb(230, 90, 80), 5, m)
+	part(
+		{
+			Size = Vector3.new(4, 7, 1),
+			Position = position + Vector3.new(0, 3.5, -7),
+			Color = rgb(150, 100, 60),
+		},
+		m
+	)
+	-- Les ailes tournent autour de leur axe (SpinAxis = "Z").
+	local blades = model("Ailes", m)
+	local hub = position + Vector3.new(0, 22, -7.5)
+	local hubPart = ball(hub, 3, rgb(150, 100, 60), blades)
+	for i = 0, 3 do
+		local angle = i * math.pi / 2
+		part({
+			Size = Vector3.new(3, 14, 0.4),
+			CFrame = CFrame.new(hub) * CFrame.Angles(0, 0, angle) * CFrame.new(0, 8, 0),
+			Color = rgb(255, 255, 255),
+		}, blades)
+	end
+	blades.PrimaryPart = hubPart
+	blades:SetAttribute("SpinAxis", "Z")
+	Build.spin(blades, 0.6)
+end
+
+local function balloon(position: Vector3, color: Color3, parent: Instance)
+	local m = model("Montgolfiere", parent)
+	local envelope = oval(position, Vector3.new(14, 17, 14), color, m)
+	oval(position + Vector3.new(0, 0, 0), Vector3.new(14.2, 4, 14.2), rgb(255, 255, 255), m)
+	for _, x in { -2.5, 2.5 } do
+		part(
+			{
+				Size = Vector3.new(0.3, 7, 0.3),
+				Position = position + Vector3.new(x, -10, 0),
+				Color = rgb(90, 70, 50),
+			},
+			m
+		)
+	end
+	part(
+		{
+			Size = Vector3.new(5, 3, 5),
+			Position = position + Vector3.new(0, -14.5, 0),
+			Color = rgb(170, 115, 70),
+		},
+		m
+	)
+	m.PrimaryPart = envelope
+	Build.float(m, 3)
+end
+
+local function pond(position: Vector3, size: number, parent: Instance)
+	local m = model("Etang", parent)
+	part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, size + 4, size + 4),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = rgb(190, 170, 130),
+	}, m)
+	part({
+		Name = "Eau",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.5, size, size),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = rgb(90, 190, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.25,
+		CanCollide = false,
+	}, m)
+	for _ = 1, 6 do
+		local offset = Vector3.new(
+			random:NextNumber(-0.35, 0.35) * size,
+			0.6,
+			random:NextNumber(-0.35, 0.35) * size
+		)
+		oval(position + offset, Vector3.new(3, 0.3, 3), rgb(90, 190, 90), m).CanCollide = false
+	end
+	for _ = 1, 8 do
+		local angle = random:NextNumber(0, math.pi * 2)
+		ball(
+			position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (size / 2 + 2),
+			random:NextNumber(2, 4),
+			rgb(160, 160, 170),
+			m
+		)
+	end
+end
+
+local function ancientTree(position: Vector3, parent: Instance)
+	local m = model("ArbreAncien", parent)
+	cylinder(position + Vector3.new(0, 18, 0), 36, 9, rgb(120, 80, 50), m)
+	for i = 0, 4 do
+		local angle = i / 5 * math.pi * 2
+		part({
+			Size = Vector3.new(3, 3, 12),
+			CFrame = CFrame.new(position + Vector3.new(0, 1, 0))
+				* CFrame.Angles(0, angle, 0)
+				* CFrame.new(0, 0, 6)
+				* CFrame.Angles(-0.3, 0, 0),
+			Color = rgb(110, 75, 45),
+		}, m)
+	end
+	local leaves = { rgb(80, 190, 90), rgb(110, 210, 80), rgb(60, 170, 100) }
+	ball(position + Vector3.new(0, 42, 0), 30, leaves[1], m)
+	ball(position + Vector3.new(12, 36, 4), 20, leaves[2], m)
+	ball(position + Vector3.new(-11, 37, -6), 22, leaves[3], m)
+	ball(position + Vector3.new(2, 35, 13), 18, leaves[2], m)
+	-- Lucioles.
+	local glow = ball(position + Vector3.new(0, 30, 0), 1, rgb(255, 255, 150), m, false)
+	glow.Transparency = 1
+	Build.particles(glow, rgb(255, 250, 140), {
+		Rate = 6,
+		Speed = NumberRange.new(0.5, 1.5),
+		Lifetime = NumberRange.new(3, 5),
+		EmissionDirection = Enum.NormalId.Top,
+	}).SpreadAngle =
+		Vector2.new(180, 180)
+end
+
+local function pyramid(position: Vector3, parent: Instance)
+	local m = model("Pyramide", parent)
+	local layers = 10
+	for i = 0, layers - 1 do
+		local size = 80 - i * 7.5
+		part({
+			Size = Vector3.new(size, 5, size),
+			Position = position + Vector3.new(0, 2.5 + i * 5, 0),
+			Color = if i % 2 == 0 then rgb(240, 205, 120) else rgb(225, 190, 105),
+		}, m)
+	end
+	local top = part({
+		Size = Vector3.new(5, 5, 5),
+		Position = position + Vector3.new(0, 53, 0),
+		Color = rgb(255, 215, 70),
+		Material = Enum.Material.Neon,
+	}, m)
+	Build.particles(top, rgb(255, 220, 100), { Rate = 8 })
+	part(
+		{
+			Size = Vector3.new(8, 10, 2),
+			Position = position + Vector3.new(0, 5, -40.5),
+			Color = rgb(60, 45, 30),
+		},
+		m
+	)
+end
+
+local function palm(position: Vector3, parent: Instance)
+	for i = 0, 5 do
+		ball(
+			position + Vector3.new(i * 0.4, 1 + i * 2, 0),
+			2.4 - i * 0.15,
+			rgb(170, 120, 70),
+			parent
+		)
+	end
+	local top = position + Vector3.new(2.4, 13, 0)
+	for i = 0, 4 do
+		local angle = i / 5 * math.pi * 2
+		part({
+			Size = Vector3.new(1.5, 0.4, 8),
+			CFrame = CFrame.new(top)
+				* CFrame.Angles(0, angle, 0)
+				* CFrame.new(0, 0, 4)
+				* CFrame.Angles(0.35, 0, 0),
+			Color = rgb(80, 180, 80),
+			CanCollide = false,
+		}, parent)
+	end
+	ball(top - Vector3.new(0, 1, 0), 1.6, rgb(120, 80, 40), parent)
+end
+
+local function oasis(position: Vector3, parent: Instance)
+	local m = model("Oasis", parent)
+	pond(position, 30, m)
+	for i = 0, 5 do
+		local angle = i / 6 * math.pi * 2
+		palm(position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 22, m)
+	end
+end
+
+local function iceCastle(position: Vector3, parent: Instance)
+	local m = model("ChateauDeGlace", parent)
+	local ice = rgb(170, 225, 255)
+	part({
+		Size = Vector3.new(50, 16, 50),
+		Position = position + Vector3.new(0, 8, 0),
+		Color = ice,
+		Material = Enum.Material.Glass,
+		Transparency = 0.2,
+	}, m)
+	for _, corner in
+		{
+			Vector3.new(1, 0, 1),
+			Vector3.new(-1, 0, 1),
+			Vector3.new(1, 0, -1),
+			Vector3.new(-1, 0, -1),
+		}
+	do
+		local base = position + corner * 25
+		cylinder(base + Vector3.new(0, 15, 0), 30, 12, ice, m).Material = Enum.Material.Glass
+		cone(base + Vector3.new(0, 30, 0), 14, 13, rgb(110, 170, 255), 5, m)
+	end
+	local tower = cylinder(position + Vector3.new(0, 26, 0), 20, 16, ice, m)
+	tower.Material = Enum.Material.Glass
+	cone(position + Vector3.new(0, 36, 0), 18, 17, rgb(110, 170, 255), 6, m)
+	local star = ball(position + Vector3.new(0, 56, 0), 4, rgb(200, 240, 255), m)
+	star.Material = Enum.Material.Neon
+	Build.particles(star, rgb(220, 245, 255), { Rate = 10 })
+	Build.light(star, rgb(180, 230, 255), 40, 2)
+end
+
+local function igloo(position: Vector3, parent: Instance)
+	local m = model("Igloo", parent)
+	oval(position, Vector3.new(22, 18, 22), rgb(245, 250, 255), m)
+	oval(position + Vector3.new(0, 0, -10), Vector3.new(8, 10, 8), rgb(235, 245, 255), m)
+end
+
+------------------------------------------------------------------------
+-- Vallée des champignons
+------------------------------------------------------------------------
+
+local function giantMushroom(position: Vector3, parent: Instance)
+	local m = model("ChampignonGeant", parent)
+	cylinder(position + Vector3.new(0, 25, 0), 50, 14, rgb(255, 240, 225), m)
+	local cap =
+		oval(position + Vector3.new(0, 52, 0), Vector3.new(70, 30, 70), rgb(240, 70, 120), m)
+	for _ = 1, 12 do
+		local angle = random:NextNumber(0, math.pi * 2)
+		local radius = random:NextNumber(8, 28)
+		ball(
+			position
+				+ Vector3.new(
+					math.cos(angle) * radius,
+					60 + (28 - radius) * 0.25,
+					math.sin(angle) * radius
+				),
+			random:NextNumber(4, 8),
+			rgb(255, 255, 255),
+			m,
+			false
+		)
+	end
+	-- Spores lumineuses qui tombent du chapeau.
+	Build.particles(cap, rgb(255, 180, 230), {
+		Rate = 15,
+		Lifetime = NumberRange.new(4, 7),
+		Speed = NumberRange.new(1, 2),
+		Acceleration = Vector3.new(0, -1, 0),
+	})
+	Build.light(cap, rgb(255, 120, 200), 50, 1.5)
+end
+
+local function crystalArch(position: Vector3, parent: Instance)
+	local m = model("ArcheDeCristal", parent)
+	local segments = 14
+	for i = 0, segments do
+		local angle = i / segments * math.pi
+		local p = position + Vector3.new(math.cos(angle) * 25, math.sin(angle) * 25, 0)
+		local crystal = part({
+			Size = Vector3.new(5, 7, 5),
+			CFrame = CFrame.new(p) * CFrame.Angles(0, random:NextNumber(0, 6), angle),
+			Color = if i % 2 == 0 then rgb(190, 120, 255) else rgb(140, 220, 255),
+			Material = Enum.Material.Neon,
+			Transparency = 0.1,
+		}, m)
+		if i % 3 == 0 then
+			Build.particles(crystal, crystal.Color, { Rate = 3 })
+		end
+	end
+end
+
+local function sporeOrb(position: Vector3, parent: Instance)
+	local orb = ball(position, random:NextNumber(2, 4), rgb(150, 255, 220), parent, false)
+	orb.Material = Enum.Material.Neon
+	orb.Transparency = 0.2
+	Build.light(orb, rgb(150, 255, 220), 14, 1)
+	Build.float(orb, random:NextNumber(2, 5))
+end
+
+------------------------------------------------------------------------
+-- Terres de lave
+------------------------------------------------------------------------
+
+local function volcano(position: Vector3, parent: Instance)
+	local m = model("Volcan", parent)
+	cone(position, 90, 160, rgb(70, 55, 55), 9, m)
+	local crater = part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2, 20, 20),
+		CFrame = CFrame.new(position + Vector3.new(0, 90, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = rgb(255, 110, 30),
+		Material = Enum.Material.Neon,
+	}, m)
+	Build.particles(crater, rgb(255, 140, 40), {
+		Rate = 25,
+		Speed = NumberRange.new(10, 20),
+		Lifetime = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(25, 25),
+		EmissionDirection = Enum.NormalId.Right, -- le haut du cylindre couché
+		Acceleration = Vector3.new(0, -8, 0),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1.5),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+	})
+	local smoke = Instance.new("Smoke")
+	smoke.Color = rgb(80, 70, 70)
+	smoke.Size = 30
+	smoke.RiseVelocity = 15
+	smoke.Opacity = 0.15
+	smoke.Parent = crater
+	Build.light(crater, rgb(255, 120, 40), 60, 3)
+	-- Coulées de lave sur les flancs.
+	for i = 0, 3 do
+		local angle = i / 4 * math.pi * 2 + 0.4
+		part({
+			Size = Vector3.new(4, 0.6, 70),
+			CFrame = CFrame.new(position + Vector3.new(0, 52, 0))
+				* CFrame.Angles(0, angle, 0)
+				* CFrame.new(0, 0, 38)
+				* CFrame.Angles(math.rad(-48), 0, 0),
+			Color = rgb(255, 120, 30),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}, m)
+	end
+end
+
+local function obsidianSpike(position: Vector3, parent: Instance)
+	local height = random:NextNumber(10, 25)
+	part({
+		Size = Vector3.new(4, height, 4),
+		CFrame = CFrame.new(position + Vector3.new(0, height / 2 - 1, 0)) * CFrame.Angles(
+			random:NextNumber(-0.25, 0.25),
+			random:NextNumber(0, 6),
+			random:NextNumber(-0.25, 0.25)
+		),
+		Color = rgb(40, 30, 50),
+		Material = Enum.Material.Glass,
+	}, parent)
+end
+
+local function brazier(position: Vector3, parent: Instance)
+	cylinder(position + Vector3.new(0, 2, 0), 4, 3, rgb(60, 50, 55), parent)
+	local bowl = cylinder(position + Vector3.new(0, 4.5, 0), 1, 5, rgb(90, 70, 70), parent)
+	local fire = Instance.new("Fire")
+	fire.Heat = 8
+	fire.Size = 5
+	fire.Parent = bowl
+	Build.light(bowl, rgb(255, 150, 60), 20, 2)
+end
+
+------------------------------------------------------------------------
+-- Jardin céleste VIP
+------------------------------------------------------------------------
+
+local function rainbow(position: Vector3, parent: Instance)
+	local m = model("ArcEnCiel", parent)
+	local colors = {
+		rgb(255, 90, 90),
+		rgb(255, 170, 60),
+		rgb(255, 235, 80),
+		rgb(110, 220, 110),
+		rgb(90, 170, 255),
+		rgb(170, 110, 255),
+	}
+	for band, color in colors do
+		local radius = 60 - band * 3
+		local segments = 24
+		for i = 0, segments - 1 do
+			local angle = (i + 0.5) / segments * math.pi
+			part({
+				Size = Vector3.new(3, radius * math.pi / segments + 0.5, 3),
+				CFrame = CFrame.new(
+					position + Vector3.new(math.cos(angle) * radius, math.sin(angle) * radius, 0)
+				) * CFrame.Angles(0, 0, angle),
+				Color = color,
+				Material = Enum.Material.Neon,
+				Transparency = 0.15,
+				CanCollide = false,
+			}, m)
+		end
+	end
+	-- Nuages au pied de l'arc-en-ciel.
+	for _, x in { -55, 55 } do
+		for i = 0, 3 do
+			ball(
+				position + Vector3.new(x + i * 4 - 6, 3, random:NextNumber(-3, 3)),
+				random:NextNumber(8, 12),
+				rgb(255, 255, 255),
+				m
+			)
+		end
+	end
+end
+
+local function floatingIsland(position: Vector3, parent: Instance)
+	local m = model("IleVolante", parent)
+	local top = oval(position, Vector3.new(26, 6, 26), rgb(140, 220, 110), m)
+	cone(position - Vector3.new(0, 14, 0), 12, 24, rgb(170, 130, 90), 4, m)
+	cylinder(position + Vector3.new(0, 6, 0), 10, 1.8, rgb(255, 250, 240), m)
+	ball(position + Vector3.new(0, 13, 0), 9, rgb(255, 210, 80), m)
+	m.PrimaryPart = top
+	Build.float(m, 4)
+	Build.particles(top, rgb(255, 240, 160), { Rate = 3 })
+end
+
+local function goldenFountain(position: Vector3, parent: Instance)
+	local m = model("FontaineDoree", parent)
+	local gold = rgb(255, 205, 70)
+	cylinder(position + Vector3.new(0, 1.5, 0), 3, 26, gold, m)
+	local water = cylinder(position + Vector3.new(0, 3.1, 0), 0.4, 23, rgb(140, 220, 255), m)
+	water.Material = Enum.Material.Glass
+	water.Transparency = 0.2
+	cylinder(position + Vector3.new(0, 6, 0), 8, 3, gold, m)
+	local top = ball(position + Vector3.new(0, 11, 0), 5, gold, m)
+	Build.particles(top, rgb(170, 230, 255), {
+		Rate = 40,
+		Speed = NumberRange.new(10, 14),
+		SpreadAngle = Vector2.new(20, 20),
+		EmissionDirection = Enum.NormalId.Top,
+		Acceleration = Vector3.new(0, -30, 0),
+		Lifetime = NumberRange.new(0.8, 1.2),
+	})
+end
+
+------------------------------------------------------------------------
+-- Placement dans chaque monde (positions relatives au centre du monde)
+------------------------------------------------------------------------
+
+function Landmarks.build(worldId: string, origin: Vector3, parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Monuments"
+	folder.Parent = parent
+
+	if worldId == "principal" then
+		for i = 0, 3 do
+			local angle = math.rad(90 * i)
+			lamp(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 48, folder)
+		end
+		windmill(origin + Vector3.new(240, 0, 240), folder)
+		windmill(origin + Vector3.new(-240, 0, 220), folder)
+		balloon(origin + Vector3.new(160, 70, -200), Color3.fromRGB(255, 110, 110), folder)
+		balloon(origin + Vector3.new(-200, 85, -120), Color3.fromRGB(110, 180, 255), folder)
+		balloon(origin + Vector3.new(60, 95, 260), Color3.fromRGB(255, 210, 80), folder)
+		pond(origin + Vector3.new(-450, 0, 150), 40, folder)
+		pond(origin + Vector3.new(380, 0, 460), 28, folder)
+		ancientTree(origin + Vector3.new(450, 0, -450), folder)
+		pyramid(origin + Vector3.new(-750, 0, -750), folder)
+		pyramid(origin + Vector3.new(-820, 0, 640), folder)
+		oasis(origin + Vector3.new(760, 0, 60), folder)
+		iceCastle(origin + Vector3.new(1050, 0, 1050), folder)
+		igloo(origin + Vector3.new(-1000, 0, 300), folder)
+		igloo(origin + Vector3.new(300, 0, -1050), folder)
+	elseif worldId == "champignons" then
+		giantMushroom(origin + Vector3.new(200, 0, -200), folder)
+		giantMushroom(origin + Vector3.new(-180, 0, 220), folder)
+		crystalArch(origin + Vector3.new(-450, 0, 0), folder)
+		crystalArch(origin + Vector3.new(420, 0, 380), folder)
+		for _ = 1, 14 do
+			local angle = random:NextNumber(0, math.pi * 2)
+			local radius = random:NextNumber(60, 520)
+			sporeOrb(
+				origin
+					+ Vector3.new(
+						math.cos(angle) * radius,
+						random:NextNumber(12, 35),
+						math.sin(angle) * radius
+					),
+				folder
+			)
+		end
+	elseif worldId == "lave" then
+		volcano(origin + Vector3.new(0, 0, -440), folder)
+		for _ = 1, 30 do
+			local angle = random:NextNumber(0, math.pi * 2)
+			local radius = random:NextNumber(60, 540)
+			obsidianSpike(
+				origin + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius),
+				folder
+			)
+		end
+		for i = 0, 3 do
+			local angle = math.rad(45 + 90 * i)
+			brazier(origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * 30, folder)
+		end
+	elseif worldId == "vip" then
+		rainbow(origin + Vector3.new(0, 0, -200), folder)
+		goldenFountain(origin + Vector3.new(150, 0, 150), folder)
+		for i = 1, 6 do
+			local angle = i / 6 * math.pi * 2
+			floatingIsland(
+				origin + Vector3.new(math.cos(angle) * 230, 45 + i * 6, math.sin(angle) * 230),
+				folder
+			)
+		end
+	end
+end
+
+return Landmarks

@@ -13,6 +13,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local WorldSystem = require(script.Parent:WaitForChild("WorldSystem"))
+local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 
 local RESPAWN_DELAY = 8 -- secondes avant qu'un nouveau coffre réapparaisse
@@ -96,6 +97,13 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 	prompt.Parent = body
 
 	-- Une lumière pour les repérer de loin.
+	-- Étincelles de la couleur du coffre.
+	Build.particles(
+		body,
+		GameData.Chests[zone.chest].color,
+		{ Rate = 3, Speed = NumberRange.new(0.5, 2) }
+	)
+
 	local light = Instance.new("PointLight")
 	light.Color = GameData.Chests[zone.chest].color
 	light.Range = 14

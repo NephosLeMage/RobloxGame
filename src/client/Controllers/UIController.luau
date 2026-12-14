@@ -19,6 +19,8 @@ local Format = require(Shared:WaitForChild("Format"))
 local Icons = require(Shared:WaitForChild("Icons"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 
+local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
+
 local player = Players.LocalPlayer
 
 local UIController = {}
@@ -896,6 +898,10 @@ function UIController.init()
 	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
 		if screen then
 			showReward(reward)
+			local color = if reward.pet
+				then GameData.Rarities[GameData.Pets[reward.pet].rarity].color
+				else Color3.fromRGB(255, 210, 70)
+			AmbientController.burst(color)
 		end
 	end)
 end

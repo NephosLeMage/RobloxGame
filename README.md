@@ -120,7 +120,10 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/UpgradeSystem` | Les améliorations |
 | `server/Systems/PassSystem` | Qui possède quel Game Pass |
 | `server/Systems/ShopSystem` | Achats Robux, starter pack, gains hors ligne |
+| `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
+| `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
 | `client/Controllers/UIController` | Toute l'interface |
+| `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
 | `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
 
