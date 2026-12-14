@@ -41,6 +41,17 @@ local function variantOf(petId: string): number
 	return sum % 4
 end
 
+-- Forme de la tête (et du corps) de chaque pet : pour que les pets ne soient pas tous des
+-- cubes de couleurs différentes. Choisie à partir du nom, donc toujours la même.
+local HEAD_SHAPES = { "cube", "ball", "egg", "bun" }
+local function shapeOf(petId: string): string
+	local sum = 0
+	for i = 1, #petId do
+		sum += string.byte(petId, i) * i
+	end
+	return HEAD_SHAPES[sum % #HEAD_SHAPES + 1]
+end
+
 -- Chaque pet a ses propres signes distinctifs (oreilles, chapeau, motifs...),
 -- pour qu'aucun pet ne ressemble à un autre.
 local PET_LOOKS: { [string]: { string } } = {
@@ -182,9 +193,30 @@ local function makePet(petId: string, outline: boolean): PetVisual
 	end
 
 	local isSecret = info.rarity == "Secret"
-	local head = add({ Size = Vector3.one * s, Color = info.color }, CFrame.new())
-	-- Bords arrondis : une plaque un peu plus claire sur le dessus.
-	if not (info.style == "levy" and Icons.levyFace ~= 0) then
+	-- Les formes spéciales (chien, télé...) gardent la tête carrée.
+	local shape = if info.style then "cube" else shapeOf(petId)
+	local head: BasePart
+	if shape == "ball" then
+		head = add(
+			{ Shape = Enum.PartType.Ball, Size = Vector3.one * s * 1.08, Color = info.color },
+			CFrame.new()
+		)
+	elseif shape == "egg" or shape == "bun" then
+		-- Ovale (en hauteur) ou petit pain (large et aplati), grâce au maillage "Sphere".
+		head = add({
+			Size = if shape == "egg"
+				then Vector3.new(s, s * 1.2, s)
+				else Vector3.new(s * 1.3, s * 0.85, s),
+			Color = info.color,
+		}, CFrame.new())
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = head
+	else
+		head = add({ Size = Vector3.one * s, Color = info.color }, CFrame.new())
+	end
+	-- Bords arrondis : une plaque un peu plus claire sur le dessus (têtes carrées).
+	if shape == "cube" and not (info.style == "levy" and Icons.levyFace ~= 0) then
 		add(
 			{ Size = Vector3.new(s * 0.9, s * 0.08, s * 0.9), Color = info.color:Lerp(WHITE, 0.2) },
 			CFrame.new(0, s / 2, 0)
@@ -229,6 +261,10 @@ local function makePet(petId: string, outline: boolean): PetVisual
 				disc(s * 0.16, Color3.fromRGB(255, 130, 160), side * s * 0.33, -s * 0.12, 0.02)
 			cheek.Transparency = 0.15
 		end
+	end
+	-- Museau clair derrière la bouche (un pet sur deux), pour varier les visages.
+	if not noMouth and not isSecret and (#petId % 2 == 0) then
+		disc(s * 0.42, info.color:Lerp(WHITE, 0.55), 0, -s * 0.17, 0.005)
 	end
 	-- La bouche.
 	if not noMouth then
@@ -1372,10 +1408,21 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			elseif metal then Color3.fromRGB(90, 95, 110)
 			else info.color:Lerp(DARK, 0.3)
 		bodyIndex = #parts + 1
-		add(
-			{ Size = Vector3.new(s * 0.78, s * 0.5, s * 0.7), Color = bodyColor },
-			CFrame.new(0, -s * 0.68, s * 0.05)
-		)
+		if shape == "cube" then
+			add(
+				{ Size = Vector3.new(s * 0.78, s * 0.5, s * 0.7), Color = bodyColor },
+				CFrame.new(0, -s * 0.68, s * 0.05)
+			)
+		else
+			-- Corps tout rond pour les têtes rondes.
+			local body = add({
+				Size = Vector3.new(s * (if shape == "bun" then 0.95 else 0.8), s * 0.6, s * 0.75),
+				Color = bodyColor,
+			}, CFrame.new(0, -s * 0.68, s * 0.05))
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = body
+		end
 		disc(s * 0.42, info.color:Lerp(WHITE, 0.45), 0, -s * 0.7, -s * 0.19)
 		for _, x in { -1, 1 } do
 			for _, z in { -1, 1 } do
