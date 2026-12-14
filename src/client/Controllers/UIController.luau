@@ -684,6 +684,22 @@ local function build()
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 
+	-- Tout le HUD est dessiné pour un écran de 1280 x 720 ; on le réduit sur les petits
+	-- écrans (téléphones) pour que rien ne se chevauche.
+	local uiScale = create("UIScale", { Parent = screen })
+	local function updateScale()
+		local camera = Workspace.CurrentCamera
+		if camera then
+			local size = camera.ViewportSize
+			uiScale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1)
+		end
+	end
+	updateScale()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	end
+
 	-- Pastille (fond coloré arrondi, contour sombre) pour les infos du HUD.
 	local function pill(props: { [string]: any }, color: Color3): TextLabel
 		local l = label(props)
@@ -722,13 +738,14 @@ local function build()
 		iconName: string,
 		barColor: Color3,
 		badgeColor: Color3,
-		position: UDim2
+		position: UDim2,
+		parent: Instance
 	): TextLabel
 		local holder = create("Frame", {
 			Position = position,
 			Size = UDim2.fromOffset(270, 64),
 			BackgroundTransparency = 1,
-			Parent = screen,
+			Parent = parent,
 		})
 		local bar = create("Frame", {
 			Position = UDim2.fromOffset(30, 10),
@@ -787,12 +804,21 @@ local function build()
 		return value
 	end
 
-	-- Boutons carrés en haut à gauche, avec leur nom en dessous.
-	local menu = create("Frame", {
-		Position = UDim2.fromOffset(16, 58),
-		Size = UDim2.fromOffset(260, 92),
+	-- Colonne de gauche, collée en bas de l'écran (le chat Roblox occupe le haut à gauche).
+	local leftColumn = create("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -20),
+		Size = UDim2.fromOffset(320, 290),
 		BackgroundTransparency = 1,
 		Parent = screen,
+	})
+
+	-- Boutons carrés avec leur nom en dessous.
+	local menu = create("Frame", {
+		Position = UDim2.fromOffset(4, 0),
+		Size = UDim2.fromOffset(260, 92),
+		BackgroundTransparency = 1,
+		Parent = leftColumn,
 	}, {
 		create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
@@ -851,22 +877,29 @@ local function build()
 	end
 
 	-- Pièces et revenu à gauche, sous les boutons.
-	local coinsLabel =
-		statBar("💰", "coins", Color3.fromRGB(60, 150, 245), GOLD, UDim2.fromOffset(12, 160))
+	local coinsLabel = statBar(
+		"💰",
+		"coins",
+		Color3.fromRGB(60, 150, 245),
+		GOLD,
+		UDim2.fromOffset(0, 100),
+		leftColumn
+	)
 	local incomeLabel = statBar(
 		"⏱️",
 		"income",
 		Color3.fromRGB(70, 200, 110),
 		Color3.fromRGB(255, 255, 255),
-		UDim2.fromOffset(12, 228)
+		UDim2.fromOffset(0, 168),
+		leftColumn
 	)
 
 	-- Zone actuelle, sous les barres.
 	local zoneLabel = pill({
 		Text = "",
-		Position = UDim2.fromOffset(20, 300),
+		Position = UDim2.fromOffset(8, 244),
 		Size = UDim2.fromOffset(300, 30),
-		Parent = screen,
+		Parent = leftColumn,
 	}, Color3.fromRGB(120, 100, 200))
 
 	-- Boost x2 en cours et coffre porté, en haut au centre.
@@ -880,7 +913,7 @@ local function build()
 	local carryLabel = pill({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 100),
-		Size = UDim2.fromOffset(440, 38),
+		Size = UDim2.fromOffset(380, 38),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(190, 120, 60))
@@ -888,10 +921,16 @@ local function build()
 	-- Barre de progression de la route en bas : un rond par monde, et un repère qui avance
 	-- avec le joueur (distance depuis la ville en mètres).
 	local routeLength = GameData.WORLD_SIZE * 15
+	local function meters(n: number): string
+		if n >= 1000 then
+			return string.format("%.1fkm", math.floor(n / 100) / 10)
+		end
+		return `{math.floor(n)}m`
+	end
 	local progress = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -34),
-		Size = UDim2.fromOffset(640, 22),
+		Size = UDim2.fromOffset(600, 22),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = screen,
 	}, {
@@ -928,11 +967,12 @@ local function build()
 				Parent = bubble,
 			})
 			if world.index % 3 == 1 or world.index == 15 then
+				-- Le repère et les distances comptent depuis le début du monde 1 (bord de la ville).
 				local startDistance = GameData.WORLD_SIZE * (world.index - 1)
 				label({
-					Text = `{Format.number(startDistance)}m`,
+					Text = meters(startDistance),
 					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new(fraction, 0, 1, 6),
+					Position = UDim2.new((world.index - 1) / 15, 0, 1, 6),
 					Size = UDim2.fromOffset(60, 16),
 					Parent = progress,
 				})
@@ -969,7 +1009,7 @@ local function build()
 			if root then
 				local distance = math.clamp(root.Position.Z - GameData.CITY_HALF, 0, routeLength)
 				marker.Position = UDim2.new(distance / routeLength, 0, 0, -2)
-				marker.Text = `{Format.number(distance)}m\n▼`
+				marker.Text = `{meters(distance)}\n▼`
 			end
 			task.wait(0.2)
 		end
