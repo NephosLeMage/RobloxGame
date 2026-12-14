@@ -19,6 +19,8 @@ local Format = require(Shared:WaitForChild("Format"))
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local ChestSystem = require(Systems:WaitForChild("ChestSystem"))
+local PassSystem = require(Systems:WaitForChild("PassSystem"))
+local PortalSystem = require(Systems:WaitForChild("PortalSystem"))
 
 local BASE_COUNT = 8
 local BASE_RADIUS = 120 -- distance des bases au centre
@@ -180,6 +182,16 @@ local function teleportToBase(player: Player)
 	end
 end
 
+-- Temps de craquage avec l'amélioration et le pass "Crack rapide".
+local function crackTimeFor(player: Player, data: Types.PlayerData, chestId: string): number
+	local seconds =
+		GameData.getCrackTime(GameData.Chests[chestId], DataSystem.getUpgradeLevel(data, "crack"))
+	if PassSystem.owns(player, "fastCrack") then
+		seconds = math.ceil(seconds / 2)
+	end
+	return seconds
+end
+
 -- Affiche (ou enlève) le coffre posé sur l'établi.
 local function setDisplay(base: Base, chestId: string?)
 	if base.displayedChest == chestId then
@@ -209,6 +221,13 @@ local function refreshBase(base: Base)
 		return
 	end
 	base.prompt.Enabled = true
+	-- Un coffre légendaire acheté attend : il se pose tout seul sur l'établi libre.
+	if not data.cracking and data.pendingChests > 0 then
+		data.pendingChests -= 1
+		data.cracking =
+			{ chest = "legendaire", finishAt = os.time() + crackTimeFor(owner, data, "legendaire") }
+		DataSystem.replicate(owner)
+	end
 	local cracking = data.cracking
 	if cracking then
 		setDisplay(base, cracking.chest)
@@ -231,19 +250,27 @@ local function refreshBase(base: Base)
 end
 
 -- Tire au sort la récompense d'un coffre et la donne au joueur.
-local function giveReward(data: Types.PlayerData, chestId: string): Types.Reward
+local function giveReward(player: Player, data: Types.PlayerData, chestId: string): Types.Reward
 	local chest = GameData.Chests[chestId]
 	if random:NextNumber() < chest.itemChance and #data.pets < GameData.MAX_INVENTORY then
-		local petId = GameData.roll(chest.drops, random)
-		DataSystem.addPet(data, petId)
+		local drops = chest.drops
+		if chest.dynamic then
+			local bestEgg = GameData.getBestEgg(function(world)
+				return PortalSystem.canEnter(player, world)
+			end)
+			drops = GameData.getBoostedDrops(bestEgg.drops, "big")
+		end
+		local petId = GameData.roll(drops, random)
+		DataSystem.addPet(player, data, petId)
 		return { chest = chestId, pet = petId }
 	end
 	local coins = random:NextInteger(chest.coinsMin, chest.coinsMax)
 	if chest.incomeSeconds then
 		coins = math.max(coins, DataSystem.getIncome(data) * chest.incomeSeconds)
 	end
-	coins =
-		math.floor(coins * GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure")))
+	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+		* DataSystem.getCoinMultiplier(player, data)
+	coins = math.floor(coins * multiplier)
 	data.coins += coins
 	data.totalEarned += coins
 	return { chest = chestId, coins = coins }
@@ -267,7 +294,7 @@ local function onPromptTriggered(base: Base, player: Player)
 			return
 		end
 		data.cracking = nil
-		local reward = giveReward(data, cracking.chest)
+		local reward = giveReward(player, data, cracking.chest)
 		DataSystem.replicate(player)
 		Remotes.RewardGiven:FireClient(player, reward)
 		if reward.coins then
@@ -285,9 +312,7 @@ local function onPromptTriggered(base: Base, player: Player)
 		)
 		return
 	end
-	local crackTime =
-		GameData.getCrackTime(GameData.Chests[chestId], DataSystem.getUpgradeLevel(data, "crack"))
-	data.cracking = { chest = chestId, finishAt = os.time() + crackTime }
+	data.cracking = { chest = chestId, finishAt = os.time() + crackTimeFor(player, data, chestId) }
 	refreshBase(base)
 end
 

@@ -118,6 +118,8 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/EconomySystem` | Les pièces par seconde des pets équipés |
 | `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
 | `server/Systems/UpgradeSystem` | Les améliorations |
+| `server/Systems/PassSystem` | Qui possède quel Game Pass |
+| `server/Systems/ShopSystem` | Achats Robux, starter pack, gains hors ligne |
 | `client/Controllers/UIController` | Toute l'interface |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
 | `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
@@ -150,16 +152,51 @@ points de vie, objets achetés) est décidé et vérifié par le serveur.
 | Terres de lave | 150M pièces | magma, dragon | braise, dragon |
 | Jardin céleste VIP | Game Pass « Monde VIP » | céleste (vaut au moins 10 min de revenu) | céleste |
 
-### Le Game Pass du monde VIP
+### Les achats Robux (Game Pass et Developer Products)
 
-Tant que le Game Pass n'existe pas, le monde VIP est **ouvert à tout le monde dans Studio** (pour tester)
-et **fermé dans le vrai jeu**. Pour le mettre en vente :
-1. Publie le jeu, puis va sur [create.roblox.com](https://create.roblox.com/) > ton jeu > *Monetization > Passes*.
-2. Crée un pass « Monde VIP » (prix conseillé : 299 Robux) et copie son numéro (ID).
-3. Remplace le `0` dans `src/shared/Monetization.luau` par ce numéro.
+Tout est dans `src/shared/Monetization.luau` (liste, descriptions, prix conseillés) et codé dans
+`ShopSystem` et `PassSystem`. On les achète dans le menu **🛒 Boutique**.
 
-Les pets du monde VIP se trouvent aussi (plus rarement) dans les coffres de magma : payer fait gagner du temps,
-mais rien n'est impossible à obtenir gratuitement.
+| Game Pass | Prix conseillé | Effet |
+| --- | --- | --- |
+| Starter pack | 149 | Pet exclusif Étoilou + 5 000 pièces + boost x2 30 min |
+| Pièces x2 | 399 | Revenu et coffres doublés |
+| Places de pets +3 | 349 | 3 pets équipés en plus |
+| Crack rapide | 249 | Craquage 2 fois plus rapide |
+| Porteur VIP | 199 | Pas ralenti en portant un coffre |
+| Gains hors ligne | 299 | 50 % du revenu pendant l'absence (12 h max) |
+| Monde VIP | 299 | Accès au Jardin céleste |
+
+| Developer Product | Prix conseillé | Effet |
+| --- | --- | --- |
+| Petit œuf Robux | 99 | Pet Rare ou mieux de ton meilleur œuf |
+| Gros œuf Robux | 299 | Pet Épique ou Légendaire de ton meilleur œuf |
+| Paquets de pièces | 49 / 199 / 499 | 15 min / 1 h / 4 h de ton revenu |
+| Coffre légendaire | 199 | Livré sur l'établi de ta base |
+| Boost x2 | 99 | Pièces doublées 30 min |
+
+**Tester dans Studio** : tant que les IDs valent `0`, cliquer sur un article dans Studio te le donne
+gratuitement (pour tester, rien n'est vendu). Dans le vrai jeu, il affiche « Bientôt disponible ».
+
+**Mettre en vente** :
+1. Publie le jeu, puis va sur [create.roblox.com](https://create.roblox.com/) > ton jeu > *Monetization*.
+2. Crée chaque **Pass** et chaque **Developer Product** avec son nom et son prix.
+3. Copie le numéro (ID) de chacun dans `src/shared/Monetization.luau`, à la place du `0`.
+
+Les œufs Robux affichent leurs chances et sont cachés dans les pays qui interdisent les achats au hasard
+(règle de Roblox). Payer fait gagner du temps, mais rien n'est impossible à obtenir gratuitement.
+
+### Les icônes de l'interface
+
+Les icônes viennent de [game-icons.net](https://game-icons.net) (auteurs **Lorc** et **Delapouite**,
+licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) : gratuites, à condition de citer
+les auteurs (par exemple dans la description du jeu). Elles sont dans `assets/icons/`, coloriées pour le jeu.
+
+Pour les afficher dans le jeu :
+1. Dans Studio : *View > Asset Manager*, puis le bouton **Bulk Import**, et choisis les 14 PNG de `assets/icons/`.
+2. Clic droit sur chaque image > **Copy Asset ID**, et colle le numéro dans `src/shared/Icons.luau` à la place du `0`.
+
+Tant qu'une icône vaut `0`, l'interface affiche un emoji à la place.
 
 ### Tester la sauvegarde dans Studio
 

@@ -16,6 +16,8 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
+local Icons = require(Shared:WaitForChild("Icons"))
+local Monetization = require(Shared:WaitForChild("Monetization"))
 
 local player = Players.LocalPlayer
 
@@ -31,8 +33,13 @@ local GREY = Color3.fromRGB(110, 110, 120)
 local GOLD = Color3.fromRGB(255, 210, 70)
 local FONT = Enum.Font.FredokaOne
 
-local state: Types.ClientState =
-	{ pets = {}, upgrades = {}, maxEquipped = GameData.BASE_EQUIPPED, worlds = {} }
+local state: Types.ClientState = {
+	pets = {},
+	upgrades = {},
+	maxEquipped = GameData.BASE_EQUIPPED,
+	worlds = {},
+	pendingChests = 0,
+}
 local screen: ScreenGui
 local panels: { [string]: Frame } = {}
 local panelLists: { [string]: ScrollingFrame } = {}
@@ -118,6 +125,59 @@ local function coins(): number
 	return if typeof(value) == "number" then value else 0
 end
 
+-- Une icône : l'image libre de droits si elle a été envoyée sur Roblox (Icons.luau),
+-- sinon l'emoji de secours.
+local function icon(name: string, emoji: string, props: { [string]: any }): GuiObject
+	local id = Icons[name]
+	local base: { [string]: any }
+	if id and id ~= 0 then
+		base = {
+			Image = `rbxassetid://{id}`,
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+		}
+		for key, value in props do
+			base[key] = value
+		end
+		return create("ImageLabel", base)
+	end
+	base = { Text = emoji }
+	for key, value in props do
+		base[key] = value
+	end
+	return label(base)
+end
+
+-- Bouton du menu : icône à gauche, texte à droite.
+local function menuButton(
+	iconName: string,
+	emoji: string,
+	text: string,
+	color: Color3,
+	parent: Instance
+): TextButton
+	local b = button({
+		Text = "",
+		BackgroundColor3 = color,
+		Size = UDim2.new(1, 0, 0, 56),
+		Parent = parent,
+	})
+	icon(iconName, emoji, {
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.new(0, 2, 0.5, -22),
+		Parent = b,
+	})
+	label({
+		Text = text,
+		Size = UDim2.new(1, -56, 0.7, 0),
+		Position = UDim2.new(0, 52, 0.15, 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.6,
+		Parent = b,
+	})
+	return b
+end
+
 ------------------------------------------------------------------------
 -- Messages et récompenses
 ------------------------------------------------------------------------
@@ -140,8 +200,10 @@ local function showToast(message: string)
 end
 
 local function showReward(reward: Types.Reward)
-	local source = ""
-	if reward.chest then
+	local source = reward.source or ""
+	if reward.source then
+		source = reward.source
+	elseif reward.chest then
 		source = GameData.Chests[reward.chest].name
 	elseif reward.egg then
 		local egg = GameData.getEgg(reward.egg)
@@ -150,11 +212,11 @@ local function showReward(reward: Types.Reward)
 	local title, detail, color
 	if reward.pet then
 		local pet = GameData.Pets[reward.pet]
-		title = if reward.egg then "L'œuf éclot !" else "Un objet rare !"
+		title = if reward.egg or reward.source then "L'œuf éclot !" else "Un objet rare !"
 		detail = `{pet.name} ({pet.rarity}) +{Format.number(pet.income)}/s`
 		color = GameData.Rarities[pet.rarity].color
 	else
-		title = "Code craqué !"
+		title = if reward.chest then "Code craqué !" else "Merci !"
 		detail = `+{Format.number(reward.coins or 0)} pièces`
 		color = GOLD
 	end
@@ -355,11 +417,135 @@ local function renderUpgrades()
 	end
 end
 
+local function shopRow(
+	list: ScrollingFrame,
+	order: number,
+	iconName: string,
+	emoji: string,
+	name: string,
+	description: string
+): Frame
+	local card = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 74),
+		BackgroundColor3 = CARD,
+		LayoutOrder = order,
+		Parent = list,
+	}, { corner(10) })
+	icon(
+		iconName,
+		emoji,
+		{ Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0, 10, 0.5, -27), Parent = card }
+	)
+	label({
+		Text = name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.6, -70, 0.4, 0),
+		Position = UDim2.new(0, 74, 0.08, 0),
+		Parent = card,
+	})
+	label({
+		Text = description,
+		TextColor3 = Color3.fromRGB(190, 200, 220),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.66, -70, 0.42, 0),
+		Position = UDim2.new(0, 74, 0.5, 0),
+		Parent = card,
+	})
+	return card
+end
+
+local function sectionTitle(list: ScrollingFrame, order: number, text: string)
+	label({
+		Text = text,
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -8, 0, 30),
+		LayoutOrder = order,
+		Parent = list,
+	})
+end
+
+-- Chances affichées pour les œufs Robux (calculées comme sur le serveur).
+local function robuxEggOdds(key: string): string
+	local vip = player:GetAttribute("Pass_vipWorld") == true
+	local bestEgg = GameData.getBestEgg(function(world)
+		if world.vip then
+			return vip
+		end
+		return world.unlockPrice <= 0 or state.worlds[world.id] == true
+	end)
+	local drops =
+		GameData.getBoostedDrops(bestEgg.drops, if key == "eggBig" then "big" else "small")
+	local parts = {}
+	for _, odd in GameData.getOdds(drops) do
+		table.insert(parts, `{GameData.Pets[odd.pet].name} {string.format("%.1f", odd.percent)} %`)
+	end
+	return `{bestEgg.name} : ` .. table.concat(parts, ", ")
+end
+
+local function renderShop()
+	local list = panelLists.shop
+	if not list then
+		return
+	end
+	clearList(list)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+
+	sectionTitle(list, nextOrder(), "Game Pass (pour toujours)")
+	for _, pass in Monetization.GamePasses do
+		local card = shopRow(list, nextOrder(), pass.icon, "⭐", pass.name, pass.description)
+		local owned = player:GetAttribute(`Pass_{pass.key}`) == true
+		local buy = button({
+			Text = if owned then "✓ Possédé" else `R$ {pass.price}`,
+			BackgroundColor3 = if owned then GREY else Color3.fromRGB(40, 180, 90),
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = card,
+		})
+		buy.Activated:Connect(function()
+			if not owned then
+				Remotes.RequestPurchase:FireServer("pass", pass.key)
+			end
+		end)
+	end
+
+	sectionTitle(list, nextOrder(), "Achats")
+	local randomAllowed = player:GetAttribute("RandomItemsRestricted") == false
+	for _, product in Monetization.Products do
+		if product.randomItem and not randomAllowed then
+			continue -- interdit dans le pays du joueur : on n'affiche pas
+		end
+		local description = product.description
+		if product.randomItem then
+			description ..= "\n" .. robuxEggOdds(product.key)
+		elseif product.key == "legendaryChest" and state.pendingChests > 0 then
+			description ..= ` ({state.pendingChests} en attente)`
+		end
+		local card = shopRow(list, nextOrder(), product.icon, "🛒", product.name, description)
+		local buy = button({
+			Text = `R$ {product.price}`,
+			BackgroundColor3 = Color3.fromRGB(40, 180, 90),
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = card,
+		})
+		buy.Activated:Connect(function()
+			Remotes.RequestPurchase:FireServer("product", product.key)
+		end)
+	end
+end
+
 local function renderCurrent()
 	if currentPanel == "pets" then
 		renderPets()
 	elseif currentPanel == "upgrades" then
 		renderUpgrades()
+	elseif currentPanel == "shop" then
+		renderShop()
 	end
 end
 
@@ -443,30 +629,53 @@ local function build()
 	local top = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(300, 70),
+		Size = UDim2.fromOffset(320, 76),
 		BackgroundColor3 = DARK,
-		BackgroundTransparency = 0.15,
+		BackgroundTransparency = 0.1,
 		Parent = screen,
-	}, { corner(14) })
+	}, {
+		corner(18),
+		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }),
+	})
+	icon(
+		"coins",
+		"💰",
+		{ Size = UDim2.fromOffset(60, 60), Position = UDim2.new(0, 8, 0.5, -30), Parent = top }
+	)
 	local coinsLabel = label({
-		Text = "💰 0",
+		Text = "0",
 		TextColor3 = GOLD,
-		Size = UDim2.new(1, -16, 0.6, 0),
-		Position = UDim2.new(0, 8, 0, 2),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.5,
+		Size = UDim2.new(1, -86, 0.58, 0),
+		Position = UDim2.new(0, 76, 0, 4),
 		Parent = top,
 	})
 	local incomeLabel = label({
 		Text = "+0 / seconde",
-		Size = UDim2.new(1, -16, 0.35, 0),
-		Position = UDim2.new(0, 8, 0.62, 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -86, 0.32, 0),
+		Position = UDim2.new(0, 76, 0.62, 0),
 		Parent = top,
 	})
+
+	-- Boost x2 en cours (sous les pièces).
+	local boostLabel = label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 126),
+		Size = UDim2.fromOffset(240, 28),
+		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Color3.fromRGB(230, 170, 30),
+		Visible = false,
+		Parent = screen,
+	})
+	corner(10).Parent = boostLabel
 
 	-- Coffre porté, sous les pièces.
 	local carryLabel = label({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 84),
-		Size = UDim2.fromOffset(460, 34),
+		Position = UDim2.new(0.5, 0, 0, 90),
+		Size = UDim2.fromOffset(460, 32),
 		BackgroundTransparency = 0.25,
 		BackgroundColor3 = Color3.fromRGB(120, 80, 30),
 		Visible = false,
@@ -488,26 +697,36 @@ local function build()
 	local menu = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 12, 0.5, 0),
-		Size = UDim2.fromOffset(170, 130),
+		Size = UDim2.fromOffset(190, 200),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	}, { create("UIListLayout", { Padding = UDim.new(0, 10) }) })
 	for _, entry in
 		{
-			{ name = "pets", text = "🐾 Pets", color = Color3.fromRGB(90, 140, 230) },
+			{
+				name = "pets",
+				iconName = "pets",
+				emoji = "🐾",
+				text = "Pets",
+				color = Color3.fromRGB(90, 140, 230),
+			},
 			{
 				name = "upgrades",
-				text = "⬆️ Améliorations",
-				color = Color3.fromRGB(200, 120, 50),
+				iconName = "upgrades",
+				emoji = "⬆️",
+				text = "Améliorations",
+				color = Color3.fromRGB(230, 140, 50),
+			},
+			{
+				name = "shop",
+				iconName = "shop",
+				emoji = "🛒",
+				text = "Boutique",
+				color = Color3.fromRGB(60, 185, 110),
 			},
 		}
 	do
-		local b = button({
-			Text = entry.text,
-			BackgroundColor3 = entry.color,
-			Size = UDim2.new(1, 0, 0, 52),
-			Parent = menu,
-		})
+		local b = menuButton(entry.iconName, entry.emoji, entry.text, entry.color, menu)
 		b.Activated:Connect(function()
 			openPanel(entry.name)
 		end)
@@ -532,6 +751,16 @@ local function build()
 		Parent = upgradesPanel,
 	})
 
+	local shopPanel = makePanel("shop", "🛒 Boutique")
+	label({
+		Text = "Achats en Robux. Tout reste possible sans payer : ça fait juste gagner du temps.",
+		TextColor3 = Color3.fromRGB(190, 200, 220),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 50),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = shopPanel,
+	})
+
 	-- Petits messages en bas.
 	toastLabel = label({
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -546,7 +775,7 @@ local function build()
 
 	-- Mises à jour automatiques.
 	local function updateCoins()
-		coinsLabel.Text = `💰 {Format.number(coins())}`
+		coinsLabel.Text = Format.number(coins())
 		-- Les boutons d'achat changent de couleur selon l'argent.
 		local current = coins()
 		for _, entry in priceButtons do
@@ -565,6 +794,29 @@ local function build()
 			carryLabel.Text = `📦 {carried} : ramène-le à ta base !`
 		end
 	end
+	-- Le boost x2 : compte à rebours.
+	task.spawn(function()
+		while true do
+			local untilTime = player:GetAttribute("BoostUntil")
+			local remaining = if typeof(untilTime) == "number" then untilTime - os.time() else 0
+			boostLabel.Visible = remaining > 0
+			if remaining > 0 then
+				boostLabel.Text =
+					string.format("⚡ Boost x2 : %d:%02d", remaining // 60, remaining % 60)
+			end
+			task.wait(1)
+		end
+	end)
+	-- La boutique se met à jour quand un pass est acheté.
+	player.AttributeChanged:Connect(function(name)
+		if
+			currentPanel == "shop"
+			and (string.sub(name, 1, 5) == "Pass_" or name == "RandomItemsRestricted")
+		then
+			renderShop()
+		end
+	end)
+
 	player:GetAttributeChangedSignal("Coins"):Connect(updateCoins)
 	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
 	player:GetAttributeChangedSignal("Carrying"):Connect(updateCarry)

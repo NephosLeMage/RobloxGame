@@ -9,7 +9,6 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -19,13 +18,14 @@ local Format = require(Shared:WaitForChild("Format"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
-local VIP_PASS_ID = Monetization.GamePasses.vipWorld.id
+local VIP_PASS = Monetization.getPass("vipWorld")
+local VIP_PASS_ID = if VIP_PASS then VIP_PASS.id else 0
 local TOUCH_COOLDOWN = 2
 
 local PortalSystem = {}
 
-local vipOwners: { [Player]: boolean } = {}
 local lastTouch: { [Player]: number } = {}
 
 local function part(props: { [string]: any }, parent: Instance): Part
@@ -46,25 +46,7 @@ end
 ------------------------------------------------------------------------
 
 local function ownsVip(player: Player): boolean
-	if VIP_PASS_ID == 0 then
-		-- Pas encore de vrai Game Pass : ouvert dans Studio pour tester, fermé en vrai.
-		local studio = RunService:IsStudio()
-		player:SetAttribute("VIP", studio)
-		return studio
-	end
-	local cached = vipOwners[player]
-	if cached ~= nil then
-		return cached
-	end
-	local ok, owns = pcall(function()
-		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, VIP_PASS_ID)
-	end)
-	if ok then
-		vipOwners[player] = owns
-		player:SetAttribute("VIP", owns)
-		return owns
-	end
-	return false -- erreur réseau : on réessaiera au prochain passage
+	return PassSystem.owns(player, "vipWorld")
 end
 
 function PortalSystem.canEnter(player: Player, world: GameData.WorldInfo): boolean
@@ -290,23 +272,13 @@ function PortalSystem.start()
 	end
 	folder.Parent = Workspace
 
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
-		if purchased and passId == VIP_PASS_ID then
-			vipOwners[player] = true
-			player:SetAttribute("VIP", true)
+	PassSystem.onGranted(function(player, key)
+		if key == "vipWorld" then
 			Remotes.Notify:FireClient(player, "Merci ! Le Jardin céleste VIP est ouvert ⭐")
 		end
 	end)
 
-	local function onPlayerAdded(player: Player)
-		task.spawn(ownsVip, player) -- vérifie le pass tout de suite (met l'attribut VIP)
-	end
-	Players.PlayerAdded:Connect(onPlayerAdded)
-	for _, player in Players:GetPlayers() do
-		onPlayerAdded(player)
-	end
 	Players.PlayerRemoving:Connect(function(player)
-		vipOwners[player] = nil
 		lastTouch[player] = nil
 	end)
 end

@@ -59,7 +59,7 @@ local function hatch(player: Player, egg: GameData.EggInfo)
 	end
 	data.coins -= egg.price
 	local petId = GameData.roll(egg.drops, random)
-	DataSystem.addPet(data, petId)
+	DataSystem.addPet(player, data, petId)
 	DataSystem.replicate(player)
 	local reward: Types.Reward = { egg = egg.id, pet = petId }
 	Remotes.RewardGiven:FireClient(player, reward)

@@ -42,6 +42,7 @@ return {
 	SellPet = event("SellPet"), -- (uid)
 	BuyUpgrade = event("BuyUpgrade"), -- (upgradeId)
 	RequestSync = event("RequestSync"), -- () "renvoie-moi mon état"
+	RequestPurchase = event("RequestPurchase"), -- ("pass" | "product", clé) acheter en Robux
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	Notify = event("Notify"), -- (message)

@@ -2,6 +2,7 @@
 -- Les coffres dans le monde : ils apparaissent dans les zones, le joueur les ramasse
 -- (touche E), les porte au-dessus de sa tête, et les ramène à sa base (voir BaseSystem).
 -- S'il meurt en route, le coffre est perdu (un autre réapparaît ailleurs).
+-- En portant un coffre, on marche un peu moins vite (sauf avec le pass "Porteur VIP").
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local WorldSystem = require(script.Parent:WaitForChild("WorldSystem"))
+local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 
 local RESPAWN_DELAY = 8 -- secondes avant qu'un nouveau coffre réapparaisse
 local PICKUP_RANGE = 15 -- distance max (vérifiée par le serveur)
@@ -151,6 +153,7 @@ local function clearCarried(player: Player)
 		carrying[player] = nil
 	end
 	player:SetAttribute("Carrying", nil)
+	DataSystem.applyWalkSpeed(player)
 end
 
 -- Place un coffre au-dessus de la tête du joueur.
@@ -178,6 +181,7 @@ function ChestSystem.giveCarried(player: Player, chestId: string)
 	model.Parent = character
 	carrying[player] = { chest = chestId, model = model }
 	player:SetAttribute("Carrying", GameData.Chests[chestId].name)
+	DataSystem.applyWalkSpeed(player) -- un peu ralenti en portant (sauf pass Porteur VIP)
 	Remotes.Notify:FireClient(
 		player,
 		"Coffre ramassé ! Ramène-le à ta base pour craquer son code."

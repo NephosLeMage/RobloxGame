@@ -1,15 +1,200 @@
 --!strict
--- Les achats en Robux. Les IDs viennent du Creator Dashboard (create.roblox.com) :
--- crée le Game Pass, copie son numéro, et remplace le 0 ici.
--- Tant que l'ID vaut 0, le monde VIP est ouvert à tout le monde DANS STUDIO (pour tester),
--- et fermé dans le vrai jeu.
+-- Les achats en Robux (liste décidée avec Nephos, prix conseillés).
+--
+-- Les IDs viennent du Creator Dashboard (create.roblox.com > ton jeu > Monetization) :
+-- crée chaque Game Pass / Developer Product, copie son numéro, et remplace le 0 ici.
+-- Tant qu'un ID vaut 0, l'article affiche « Bientôt » dans le vrai jeu.
+--
+-- Pour tester dans Studio sans rien payer : laisse STUDIO_TEST à true. Dans Studio seulement,
+-- cliquer sur un article avec l'ID 0 te le donne directement (rien n'est vendu pour de vrai).
 
-return table.freeze({
-	GamePasses = table.freeze({
-		vipWorld = table.freeze({
-			id = 0, -- À REMPLACER par l'ID du Game Pass "Monde VIP"
-			name = "Monde VIP",
-			price = 299, -- prix conseillé en Robux (se règle sur le Creator Dashboard)
-		}),
-	}),
-})
+export type PassInfo = {
+	key: string,
+	id: number,
+	name: string,
+	description: string,
+	price: number, -- prix conseillé (le vrai prix se règle sur le Creator Dashboard)
+	icon: string, -- nom de l'icône (voir Icons.luau)
+}
+
+export type ProductInfo = {
+	key: string,
+	id: number,
+	name: string,
+	description: string,
+	price: number,
+	icon: string,
+	randomItem: boolean, -- true = objet au hasard (règles spéciales de Roblox)
+}
+
+local Monetization = {}
+
+Monetization.STUDIO_TEST = true
+
+-- Game Pass : achetés une fois, gardés pour toujours. Dans l'ordre d'affichage.
+Monetization.GamePasses = table.freeze({
+	{
+		key = "starter",
+		id = 0,
+		name = "Starter pack",
+		description = "Le pet exclusif Étoilou, 5 000 pièces et un boost x2 de 30 min",
+		price = 149,
+		icon = "gift",
+	},
+	{
+		key = "coins2x",
+		id = 0,
+		name = "Pièces x2",
+		description = "Toutes les pièces gagnées sont doublées",
+		price = 399,
+		icon = "coins",
+	},
+	{
+		key = "slots",
+		id = 0,
+		name = "Places de pets +3",
+		description = "Équipe 3 pets de plus en même temps",
+		price = 349,
+		icon = "slots",
+	},
+	{
+		key = "fastCrack",
+		id = 0,
+		name = "Crack rapide",
+		description = "Le code des coffres se craque 2 fois plus vite",
+		price = 249,
+		icon = "chest",
+	},
+	{
+		key = "carrier",
+		id = 0,
+		name = "Porteur VIP",
+		description = "Pas ralenti quand tu portes un coffre",
+		price = 199,
+		icon = "base",
+	},
+	{
+		key = "offline",
+		id = 0,
+		name = "Gains hors ligne",
+		description = "Gagne la moitié de ton revenu pendant que tu es déconnecté (12 h max)",
+		price = 299,
+		icon = "offline",
+	},
+	{
+		key = "vipWorld",
+		id = 0,
+		name = "Monde VIP",
+		description = "Accès au Jardin céleste, ses coffres et son œuf",
+		price = 299,
+		icon = "vip",
+	},
+} :: { PassInfo })
+
+-- Developer Products : achetables plusieurs fois. Dans l'ordre d'affichage.
+Monetization.Products = table.freeze({
+	{
+		key = "eggSmall",
+		id = 0,
+		name = "Petit œuf Robux",
+		description = "Un pet Rare ou mieux de ton meilleur œuf",
+		price = 99,
+		icon = "egg",
+		randomItem = true,
+	},
+	{
+		key = "eggBig",
+		id = 0,
+		name = "Gros œuf Robux",
+		description = "Un pet Épique ou Légendaire de ton meilleur œuf",
+		price = 299,
+		icon = "egg",
+		randomItem = true,
+	},
+	{
+		key = "coinsSmall",
+		id = 0,
+		name = "Petit sac de pièces",
+		description = "15 minutes de ton revenu (5 000 minimum)",
+		price = 49,
+		icon = "coins",
+		randomItem = false,
+	},
+	{
+		key = "coinsMedium",
+		id = 0,
+		name = "Coffre de pièces",
+		description = "1 heure de ton revenu (50 000 minimum)",
+		price = 199,
+		icon = "coins",
+		randomItem = false,
+	},
+	{
+		key = "coinsLarge",
+		id = 0,
+		name = "Trésor de pièces",
+		description = "4 heures de ton revenu (300 000 minimum)",
+		price = 499,
+		icon = "coins",
+		randomItem = false,
+	},
+	{
+		key = "legendaryChest",
+		id = 0,
+		name = "Coffre légendaire",
+		description = "Livré à ta base, prêt à craquer",
+		price = 199,
+		icon = "chest",
+		randomItem = false,
+	},
+	{
+		key = "boost",
+		id = 0,
+		name = "Boost x2 (30 min)",
+		description = "Pièces doublées pendant 30 minutes",
+		price = 99,
+		icon = "boost",
+		randomItem = false,
+	},
+} :: { ProductInfo })
+
+function Monetization.getPass(key: string): PassInfo?
+	for _, pass in Monetization.GamePasses do
+		if pass.key == key then
+			return pass
+		end
+	end
+	return nil
+end
+
+function Monetization.getProduct(key: string): ProductInfo?
+	for _, product in Monetization.Products do
+		if product.key == key then
+			return product
+		end
+	end
+	return nil
+end
+
+function Monetization.getProductById(id: number): ProductInfo?
+	for _, product in Monetization.Products do
+		if product.id ~= 0 and product.id == id then
+			return product
+		end
+	end
+	return nil
+end
+
+-- Montants des paquets de pièces : ils grandissent avec le revenu du joueur.
+function Monetization.getCoinPackAmount(key: string, incomePerSecond: number): number
+	if key == "coinsSmall" then
+		return math.floor(math.max(5000, incomePerSecond * 15 * 60))
+	elseif key == "coinsMedium" then
+		return math.floor(math.max(50000, incomePerSecond * 3600))
+	elseif key == "coinsLarge" then
+		return math.floor(math.max(300000, incomePerSecond * 4 * 3600))
+	end
+	return 0
+end
+
+return table.freeze(Monetization)

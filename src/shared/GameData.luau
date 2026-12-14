@@ -32,6 +32,8 @@ export type ChestInfo = {
 	incomeSeconds: number?,
 	itemChance: number, -- chance (0 à 1) d'obtenir un pet au lieu des pièces
 	drops: { Drop },
+	-- true = le pet vient du meilleur œuf du joueur (coffre légendaire acheté en Robux).
+	dynamic: boolean?,
 }
 
 export type EggInfo = {
@@ -142,6 +144,8 @@ GameData.Pets = table.freeze({
 	nuageon = pet("Nuageon", "Rare", 2000, rgb(250, 250, 255)),
 	angelo = pet("Angelo", "Épique", 6000, rgb(255, 240, 180)),
 	astralis = pet("Astralis", "Légendaire", 20000, rgb(110, 90, 230)),
+	-- Starter pack
+	etoilou = pet("Étoilou", "Épique", 50, rgb(255, 225, 90)),
 } :: { [string]: PetInfo })
 
 ------------------------------------------------------------------------
@@ -407,6 +411,18 @@ GameData.Chests = table.freeze({
 		itemChance = 0.15,
 		drops = { { pet = "angelo", weight = 85 }, { pet = "astralis", weight = 15 } },
 	}),
+	legendaire = chest({
+		id = "legendaire",
+		name = "Coffre légendaire",
+		color = rgb(255, 170, 40),
+		crackTime = 30,
+		coinsMin = 100000,
+		coinsMax = 300000,
+		incomeSeconds = 1800, -- au moins 30 minutes de revenu
+		itemChance = 0.35,
+		drops = {},
+		dynamic = true,
+	}),
 } :: { [string]: ChestInfo })
 
 ------------------------------------------------------------------------
@@ -572,6 +588,49 @@ function GameData.getZoneAt(position: Vector3): (WorldInfo?, ZoneInfo?)
 	return nil, nil
 end
 
+-- Le meilleur œuf auquel le joueur a accès (canEnter dit si un monde est accessible).
+-- Sert aux œufs Robux et au coffre légendaire : ils restent utiles à tous les niveaux.
+function GameData.getBestEgg(canEnter: (WorldInfo) -> boolean): EggInfo
+	local best = GameData.Eggs[1]
+	for _, egg in GameData.Eggs do
+		local world = GameData.getWorld(egg.world)
+		if world and canEnter(world) and egg.price > best.price then
+			best = egg
+		end
+	end
+	return best
+end
+
+-- Chances améliorées : "small" enlève les Communs, "big" ne garde que Épique et Légendaire
+-- (Légendaire 3 fois plus souvent).
+function GameData.getBoostedDrops(drops: { Drop }, mode: string): { Drop }
+	local result: { Drop } = {}
+	for _, drop in drops do
+		local rarity = GameData.Rarities[GameData.Pets[drop.pet].rarity].order
+		if mode == "small" and rarity >= 2 then
+			table.insert(result, drop)
+		elseif mode == "big" and rarity >= 3 then
+			table.insert(
+				result,
+				{ pet = drop.pet, weight = if rarity == 4 then drop.weight * 3 else drop.weight }
+			)
+		end
+	end
+	if #result == 0 then
+		-- Œuf sans pet assez rare : on garde les plus rares qu'il a.
+		local maxOrder = 0
+		for _, drop in drops do
+			maxOrder = math.max(maxOrder, GameData.Rarities[GameData.Pets[drop.pet].rarity].order)
+		end
+		for _, drop in drops do
+			if GameData.Rarities[GameData.Pets[drop.pet].rarity].order == maxOrder then
+				table.insert(result, drop)
+			end
+		end
+	end
+	return result
+end
+
 ------------------------------------------------------------------------
 -- Améliorations
 ------------------------------------------------------------------------
@@ -634,8 +693,9 @@ function GameData.getWalkSpeed(speedLevel: number): number
 	return GameData.BASE_WALK_SPEED + 3 * speedLevel
 end
 
-function GameData.getMaxEquipped(slotsLevel: number): number
-	return GameData.BASE_EQUIPPED + slotsLevel
+-- slotsPass : le joueur a le Game Pass "Places de pets +3".
+function GameData.getMaxEquipped(slotsLevel: number, slotsPass: boolean?): number
+	return GameData.BASE_EQUIPPED + slotsLevel + (if slotsPass then 3 else 0)
 end
 
 function GameData.getCoinMultiplier(treasureLevel: number): number

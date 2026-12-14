@@ -48,7 +48,7 @@ local function onSetEquipped(player: Player, uid: any, equipped: any)
 	if not owned or owned.equipped == equipped then
 		return
 	end
-	if equipped and DataSystem.countEquipped(data) >= DataSystem.getMaxEquipped(data) then
+	if equipped and DataSystem.countEquipped(data) >= DataSystem.getMaxEquipped(player, data) then
 		Remotes.Notify:FireClient(
 			player,
 			"Plus de place ! Retire un pet ou achète l'amélioration « Place de pet »."

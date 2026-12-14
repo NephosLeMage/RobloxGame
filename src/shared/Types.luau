@@ -27,6 +27,11 @@ export type PlayerData = {
 	upgrades: { [string]: number }, -- id de l'amélioration -> niveau
 	cracking: Cracking?,
 	worlds: { [string]: boolean }, -- mondes débloqués (id -> true)
+	boostUntil: number, -- heure os.time() de fin du boost x2 (0 = pas de boost)
+	lastOnline: number, -- heure os.time() de la dernière sauvegarde (gains hors ligne)
+	starterClaimed: boolean, -- starter pack déjà reçu
+	pendingChests: number, -- coffres légendaires achetés, en attente sur l'établi
+	receipts: { string }, -- derniers achats Robux traités (pour ne jamais donner 2 fois)
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -35,12 +40,14 @@ export type ClientState = {
 	upgrades: { [string]: number },
 	maxEquipped: number,
 	worlds: { [string]: boolean },
+	pendingChests: number,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.
 export type Reward = {
 	chest: string?,
 	egg: string?,
+	source: string?, -- nom à afficher (ex. "Petit œuf Robux")
 	coins: number?,
 	pet: string?,
 }

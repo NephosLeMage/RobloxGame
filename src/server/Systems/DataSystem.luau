@@ -17,6 +17,8 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+
 type PlayerData = Types.PlayerData
 
 local STORE_NAME = "PlayerData_v1"
@@ -46,6 +48,11 @@ local function defaultData(): PlayerData
 		upgrades = {},
 		cracking = nil,
 		worlds = {},
+		boostUntil = 0,
+		lastOnline = 0,
+		starterClaimed = false,
+		pendingChests = 0,
+		receipts = {},
 	}
 end
 
@@ -77,7 +84,7 @@ local function sanitize(raw: any): PlayerData
 		end
 	end
 	if typeof(raw.pets) == "table" then
-		local maxEquipped = GameData.getMaxEquipped(data.upgrades.slots or 0)
+		local maxEquipped = GameData.getMaxEquipped(data.upgrades.slots or 0, true)
 		local equippedCount = 0
 		for _, entry in raw.pets do
 			if
@@ -100,6 +107,23 @@ local function sanitize(raw: any): PlayerData
 		for _, world in GameData.Worlds do
 			if raw.worlds[world.id] == true then
 				data.worlds[world.id] = true
+			end
+		end
+	end
+	if isValidNumber(raw.boostUntil) then
+		data.boostUntil = raw.boostUntil
+	end
+	if isValidNumber(raw.lastOnline) then
+		data.lastOnline = raw.lastOnline
+	end
+	data.starterClaimed = raw.starterClaimed == true
+	if isValidNumber(raw.pendingChests) then
+		data.pendingChests = math.min(math.floor(raw.pendingChests), 100)
+	end
+	if typeof(raw.receipts) == "table" then
+		for _, receipt in raw.receipts do
+			if typeof(receipt) == "string" and #data.receipts < 50 then
+				table.insert(data.receipts, receipt)
 			end
 		end
 	end
@@ -130,13 +154,14 @@ local function withRetries(label: string, fn: () -> any): (boolean, any)
 	return false, nil
 end
 
-local function save(player: Player)
+local function save(player: Player): boolean
 	local data = profiles[player]
 	if not data or not canSave[player] or not store then
-		return
+		return false
 	end
 	local dataStore = store :: DataStore
-	withRetries(`sauvegarde de {player.Name}`, function()
+	data.lastOnline = os.time()
+	return withRetries(`sauvegarde de {player.Name}`, function()
 		return dataStore:UpdateAsync(key(player), function()
 			return data
 		end)
@@ -231,8 +256,49 @@ function DataSystem.getUpgradeLevel(data: PlayerData, upgradeId: string): number
 	return data.upgrades[upgradeId] or 0
 end
 
-function DataSystem.getMaxEquipped(data: PlayerData): number
-	return GameData.getMaxEquipped(DataSystem.getUpgradeLevel(data, "slots"))
+function DataSystem.getMaxEquipped(player: Player, data: PlayerData): number
+	return GameData.getMaxEquipped(
+		DataSystem.getUpgradeLevel(data, "slots"),
+		PassSystem.owns(player, "slots")
+	)
+end
+
+-- Multiplicateur de pièces : pass "Pièces x2" et boost x2 se cumulent (jusqu'à x4).
+function DataSystem.getCoinMultiplier(player: Player, data: PlayerData): number
+	local multiplier = 1
+	if PassSystem.owns(player, "coins2x") then
+		multiplier *= 2
+	end
+	if data.boostUntil > os.time() then
+		multiplier *= 2
+	end
+	return multiplier
+end
+
+-- Revenu par seconde réel (avec les multiplicateurs).
+function DataSystem.getEffectiveIncome(player: Player, data: PlayerData): number
+	return DataSystem.getIncome(data) * DataSystem.getCoinMultiplier(player, data)
+end
+
+-- Sauvegarde tout de suite (après un achat Robux). Renvoie true si c'est réussi.
+function DataSystem.saveNow(player: Player): boolean
+	return save(player)
+end
+
+-- Vitesse de marche : amélioration "Bottes de course", ralenti en portant un coffre
+-- (sauf avec le pass "Porteur VIP").
+function DataSystem.applyWalkSpeed(player: Player)
+	local data = profiles[player]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not data or not humanoid then
+		return
+	end
+	local speed = GameData.getWalkSpeed(DataSystem.getUpgradeLevel(data, "speed"))
+	if player:GetAttribute("Carrying") ~= nil and not PassSystem.owns(player, "carrier") then
+		speed *= 0.75
+	end
+	humanoid.WalkSpeed = speed
 end
 
 function DataSystem.countEquipped(data: PlayerData): number
@@ -247,14 +313,14 @@ end
 
 -- Ajoute un pet à l'inventaire (équipé tout de suite s'il reste une place).
 -- Renvoie false si l'inventaire est plein.
-function DataSystem.addPet(data: PlayerData, petId: string): boolean
+function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boolean
 	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
 		return false
 	end
 	table.insert(data.pets, {
 		uid = data.nextUid,
 		id = petId,
-		equipped = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(data),
+		equipped = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(player, data),
 	})
 	data.nextUid += 1
 	return true
@@ -280,7 +346,8 @@ function DataSystem.replicate(player: Player)
 	if not data then
 		return
 	end
-	player:SetAttribute("Income", DataSystem.getIncome(data))
+	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
+	player:SetAttribute("BoostUntil", data.boostUntil)
 	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
 	local equippedIds = {}
 	for _, owned in data.pets do
@@ -293,8 +360,9 @@ function DataSystem.replicate(player: Player)
 	local state: Types.ClientState = {
 		pets = data.pets,
 		upgrades = data.upgrades,
-		maxEquipped = DataSystem.getMaxEquipped(data),
+		maxEquipped = DataSystem.getMaxEquipped(player, data),
 		worlds = data.worlds,
+		pendingChests = data.pendingChests,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

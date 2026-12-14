@@ -16,14 +16,8 @@ local UpgradeSystem = {}
 
 local lastAction: { [Player]: number } = {}
 
--- Applique la vitesse de marche selon le niveau des "Bottes de course".
 local function applyWalkSpeed(player: Player)
-	local data = DataSystem.get(player)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if data and humanoid then
-		humanoid.WalkSpeed = GameData.getWalkSpeed(DataSystem.getUpgradeLevel(data, "speed"))
-	end
+	DataSystem.applyWalkSpeed(player)
 end
 
 local function onBuyUpgrade(player: Player, upgradeId: any)
