@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
@@ -691,7 +692,9 @@ local function build()
 		local camera = Workspace.CurrentCamera
 		if camera then
 			local size = camera.ViewportSize
-			uiScale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1)
+			-- Sur écran tactile, on garde des boutons assez gros pour le doigt.
+			local floor = if UserInputService.TouchEnabled then 0.62 else 0.5
+			uiScale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), floor, 1)
 		end
 	end
 	updateScale()
@@ -904,15 +907,15 @@ local function build()
 
 	-- Boost x2 en cours et coffre porté, en haut au centre.
 	local boostLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 58),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -284),
 		Size = UDim2.fromOffset(200, 36),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(255, 150, 40))
 	local carryLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 100),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -238),
 		Size = UDim2.fromOffset(380, 38),
 		Visible = false,
 		Parent = screen,
@@ -1110,10 +1113,10 @@ local function build()
 		Parent = shopPanel,
 	})
 
-	-- Petits messages, en haut au centre sous le HUD.
+	-- Petits messages, en bas au centre au-dessus du tutoriel (le chat occupe le haut à gauche).
 	toastLabel = label({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 146),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -190),
 		Size = UDim2.fromOffset(520, 40),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		TextColor3 = Color3.new(1, 1, 1),

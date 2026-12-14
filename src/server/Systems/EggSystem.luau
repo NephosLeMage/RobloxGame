@@ -97,42 +97,30 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	shell.Name = "Oeuf"
 	local light = egg.color:Lerp(Color3.new(1, 1, 1), 0.55)
 	local dark = egg.color:Lerp(Color3.new(0, 0, 0), 0.25)
-	-- Bande en zigzag autour du milieu : des petits losanges.
-	for i = 0, 13 do
-		local angle = i / 14 * math.pi * 2
-		local y = if i % 2 == 0 then 0.35 else -0.35
-		local r = a * math.sqrt(1 - (y / b) ^ 2) + 0.02
-		local position = center.Position + Vector3.new(math.cos(angle) * r, y, math.sin(angle) * r)
-		local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local zig = part({
-			Name = "Zigzag",
-			Size = Vector3.new(1.3, 1.3, 0.25),
-			CFrame = CFrame.lookAt(position, position + outward)
-				* CFrame.Angles(0, 0, math.rad(45)),
-			Color = light,
-			CanCollide = false,
-		}, eggVisual)
-		Build.gloss(zig, 0.1)
+	-- Bande en zigzag autour du milieu et gros pois : des petites boules à moitié
+	-- enfoncées dans la coquille (rien ne dépasse de la silhouette).
+	local function bead(normal: Vector3, diameter: number, color: Color3)
+		local surface = center.Position + Vector3.new(normal.X * a, normal.Y * b, normal.Z * a)
+		local p =
+			Build.ball(surface - normal.Unit * diameter * 0.3, diameter, color, eggVisual, false)
+		p.CastShadow = false
+		Build.gloss(p, 0.1)
 	end
-	-- Gros pois sur le haut et le bas de la coquille (posés sur la surface de l'ovale).
+	for i = 0, 17 do
+		local angle = i / 18 * math.pi * 2
+		local y = if i % 2 == 0 then 0.12 else -0.12 -- en cosinus de l'angle vertical
+		local horizontal = math.sqrt(1 - y * y)
+		bead(Vector3.new(math.cos(angle) * horizontal, y, math.sin(angle) * horizontal), 0.8, light)
+	end
 	for i = 1, 8 do
 		local theta = i / 8 * math.pi * 2 + (if i % 2 == 0 then 0.4 else 0)
-		local phi = if i % 2 == 0 then math.rad(40) else math.rad(130)
+		local phi = if i % 2 == 0 then math.rad(42) else math.rad(128)
 		local normal = Vector3.new(
 			math.cos(theta) * math.sin(phi),
 			math.cos(phi),
 			math.sin(theta) * math.sin(phi)
 		)
-		local position = center.Position + Vector3.new(normal.X * a, normal.Y * b, normal.Z * a)
-		local dot = part({
-			Name = "Pois",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.2, 1.3, 1.3),
-			CFrame = CFrame.lookAt(position, position + normal) * CFrame.Angles(0, math.rad(90), 0),
-			Color = if i % 3 == 0 then dark else Color3.new(1, 1, 1),
-			CanCollide = false,
-		}, eggVisual)
-		dot.CastShadow = false
+		bead(normal, 1.2, if i % 3 == 0 then dark else Color3.new(1, 1, 1))
 	end
 	-- Reflet blanc en haut à gauche (donne l'effet "brillant" cartoon).
 	local shine = Build.oval(
