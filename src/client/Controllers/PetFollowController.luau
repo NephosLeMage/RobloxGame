@@ -1460,18 +1460,25 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	-- Pets fusionnés : Golden (tout doré qui brille) ou Shiny (reflets bleutés et étincelles
 	-- arc-en-ciel). Les yeux (noir et blanc) et les parties néon gardent leur couleur.
 	if tier and tier > 0 then
-		local tint = if tier == 1
-			then Color3.fromRGB(255, 200, 50)
-			else Color3.fromRGB(170, 240, 255)
+		local golden = tier == 1
+		local tint = if golden then Color3.fromRGB(255, 200, 50) else Color3.fromRGB(185, 240, 255)
 		for _, entry in parts do
 			local p = entry.part
 			if p.Material ~= Enum.Material.Neon and p.Color ~= DARK and p.Color ~= WHITE then
-				p.Color = p.Color:Lerp(tint, if tier == 1 then 0.6 else 0.45)
-				p.Reflectance = if tier == 1 then 0.35 else 0.5
+				-- Presque tout doré (ou nacré), en matière métallique qui brille. Le reflet du ciel
+				-- (Reflectance) ternissait la couleur : on l'enlève.
+				p.Color = p.Color:Lerp(tint, if golden then 0.85 else 0.7)
+				p.Material = Enum.Material.Foil
+				p.Reflectance = 0
 			end
 		end
+		local glow = Instance.new("PointLight")
+		glow.Color = if golden then Color3.fromRGB(255, 210, 90) else Color3.fromRGB(170, 230, 255)
+		glow.Range = 7
+		glow.Brightness = 1.2
+		glow.Parent = head
 		local shine = Instance.new("ParticleEmitter")
-		shine.Color = if tier == 1
+		shine.Color = if golden
 			then ColorSequence.new(Color3.fromRGB(255, 230, 120))
 			else ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 200)),
@@ -1479,12 +1486,12 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 				ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 255, 140)),
 			})
 		shine.LightEmission = 1
-		shine.Rate = if tier == 1 then 8 else 16
+		shine.Rate = if golden then 12 else 18
 		shine.Lifetime = NumberRange.new(0.5, 1)
 		shine.Speed = NumberRange.new(1, 2)
 		shine.SpreadAngle = Vector2.new(180, 180)
 		shine.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(0, 0.45),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		shine.Parent = head
@@ -1612,11 +1619,11 @@ end
 
 -- Modèle d'un pet pour un aperçu (ex. animation d'éclosion dans un ViewportFrame).
 -- Le pet est centré sur l'origine et regarde vers -Z.
-function PetFollowController.buildPreview(petId: string): Model?
+function PetFollowController.buildPreview(petId: string, tier: number?): Model?
 	if not GameData.Pets[petId] then
 		return nil
 	end
-	local visual = makePet(petId, false)
+	local visual = makePet(petId, false, tier)
 	visual.model.Parent = nil
 	for _, entry in visual.parts do
 		entry.part.CFrame = entry.offset

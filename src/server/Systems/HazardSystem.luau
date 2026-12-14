@@ -13,11 +13,19 @@ local BURN_COOLDOWN = 0.8 -- secondes entre deux brûlures
 local BALL_DAMAGE = 35 -- dégâts d'une boule de lave
 local BALL_INTERVAL = 2.5 -- secondes entre deux boules par volcan
 local PLAYER_RANGE = 260 -- le volcan ne tire que si un joueur est assez près
+local FEET_MARGIN = 1.5 -- tolérance (en studs) au-dessus de la lave pour les pieds
 
 local HazardSystem = {}
 
-local lastBurn: { [Humanoid]: number } = {}
+-- Clés "faibles" : l'entrée disparaît toute seule quand l'ancien personnage est détruit.
+local lastBurn: { [Humanoid]: number } = setmetatable({}, { __mode = "k" }) :: any
 local random = Random.new()
+
+-- Toutes les pièces de lave, pour vérifier régulièrement si quelqu'un a les pieds dedans
+-- (l'événement Touched ne se déclenche qu'au premier contact : immobile, on ne brûlait plus).
+local lavaParts: { Instance } = {}
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Include
 
 local function burn(hit: BasePart, damage: number)
 	local character = hit.Parent
@@ -54,9 +62,62 @@ end
 local function watchLava(part: Instance)
 	if part:IsA("BasePart") then
 		part.CanTouch = true
+		part.CanQuery = true
 		part.Touched:Connect(function(hit)
 			burn(hit, LAVA_DAMAGE)
 		end)
+		table.insert(lavaParts, part)
+		overlap.FilterDescendantsInstances = lavaParts
+	end
+end
+
+local function unwatchLava(part: Instance)
+	local index = table.find(lavaParts, part)
+	if index then
+		table.remove(lavaParts, index)
+		overlap.FilterDescendantsInstances = lavaParts
+	end
+end
+
+-- Vrai si le point (les pieds) est vraiment dans la pièce de lave, avec sa vraie forme :
+-- disque pour les mares (cylindres couchés), rectangle penché pour les coulées.
+local function feetInLava(part: BasePart, feet: Vector3): boolean
+	local localPos = part.CFrame:PointToObjectSpace(feet)
+	local half = part.Size / 2
+	if part:IsA("Part") and part.Shape == Enum.PartType.Cylinder then
+		-- L'axe du cylindre est son X local (ici vertical, car la mare est couchée).
+		local radius = math.min(half.Y, half.Z)
+		return math.abs(localPos.X) <= half.X + FEET_MARGIN
+			and Vector2.new(localPos.Y, localPos.Z).Magnitude <= radius
+	end
+	return math.abs(localPos.X) <= half.X
+		and math.abs(localPos.Y) <= half.Y + FEET_MARGIN
+		and math.abs(localPos.Z) <= half.Z
+end
+
+-- Toutes les BURN_COOLDOWN secondes : brûle les joueurs qui ont les pieds dans la lave.
+local function burnLoop()
+	while true do
+		task.wait(BURN_COOLDOWN)
+		if #lavaParts == 0 then
+			continue
+		end
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if root and humanoid and humanoid.Health > 0 then
+				local feet = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+				local nearby =
+					Workspace:GetPartBoundsInBox(CFrame.new(feet), Vector3.new(3, 4, 3), overlap)
+				for _, lava in nearby do
+					if feetInLava(lava, feet) then
+						burn(root, LAVA_DAMAGE)
+						break
+					end
+				end
+			end
+		end
 	end
 end
 
@@ -128,17 +189,12 @@ function HazardSystem.start()
 		watchLava(part)
 	end
 	CollectionService:GetInstanceAddedSignal("Lava"):Connect(watchLava)
+	CollectionService:GetInstanceRemovedSignal("Lava"):Connect(unwatchLava)
+	task.spawn(burnLoop)
 	for _, crater in CollectionService:GetTagged("Volcano") do
 		watchVolcano(crater)
 	end
 	CollectionService:GetInstanceAddedSignal("Volcano"):Connect(watchVolcano)
-	Players.PlayerRemoving:Connect(function(player)
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			lastBurn[humanoid] = nil
-		end
-	end)
 end
 
 return HazardSystem

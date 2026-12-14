@@ -306,18 +306,26 @@ local function clearList(list: ScrollingFrame)
 	end
 end
 
-local function petIcon(petId: string, parent: Instance)
+local function petIcon(petId: string, parent: Instance, tier: number?)
 	local pet = GameData.Pets[petId]
+	-- Pets fusionnés : rond doré (Golden) ou nacré (Shiny), avec un contour de la même teinte.
+	local tint = if tier == 1
+		then Color3.fromRGB(255, 200, 50)
+		elseif tier == 2 then Color3.fromRGB(185, 240, 255)
+		else nil
 	create("Frame", {
 		Size = UDim2.fromScale(0.8, 0.8),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
-		BackgroundColor3 = pet.color,
+		BackgroundColor3 = if tint then pet.color:Lerp(tint, 0.8) else pet.color,
 		Parent = parent,
 	}, {
 		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		create("UIStroke", { Color = GameData.Rarities[pet.rarity].color, Thickness = 3 }),
+		create("UIStroke", {
+			Color = if tint then tint else GameData.Rarities[pet.rarity].color,
+			Thickness = if tint then 4 else 3,
+		}),
 	})
 end
 
@@ -371,7 +379,7 @@ local function renderPets()
 	for index, owned in sorted do
 		local pet = GameData.Pets[owned.id]
 		local card = row(list, index)
-		petIcon(owned.id, card)
+		petIcon(owned.id, card, owned.tier)
 		local tier = owned.tier or 0
 		local tierName = GameData.PetTiers[tier].name
 		local groupKey = `{owned.id}:{tier}`

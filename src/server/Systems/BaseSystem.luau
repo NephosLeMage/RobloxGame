@@ -752,7 +752,12 @@ local function buildBase(index: number, folder: Folder): Base
 	lockPrompt.RequiresLineOfSight = false
 	lockPrompt.KeyboardKeyCode = Enum.KeyCode.R
 	lockPrompt.Parent = button
-	local lockLabel = makeBillboard(button, UDim2.fromOffset(170, 36), Vector3.new(0, 2.5, 0), 50)
+	local lockLabel = makeBillboard(button, UDim2.fromOffset(170, 36), Vector3.new(0, 3.2, 0), 40)
+	-- Toujours devant : la colonne dorée de la porte le cachait à moitié.
+	local lockBillboard = lockLabel.Parent
+	if lockBillboard and lockBillboard:IsA("BillboardGui") then
+		lockBillboard.AlwaysOnTop = true
+	end
 
 	-- Panneau avec le nom du propriétaire.
 	local post = part({
