@@ -426,7 +426,7 @@ function DataSystem.replicate(player: Player)
 	local equippedIds = {}
 	for _, owned in data.pets do
 		if owned.equipped then
-			-- "id:niveau" pour les Golden et Shiny (le client les dessine dorés ou brillants).
+			-- "id:niveau" pour les pets fusionnés (le client les dessine avec la couleur du niveau).
 			table.insert(equippedIds, if owned.tier then `{owned.id}:{owned.tier}` else owned.id)
 		end
 	end

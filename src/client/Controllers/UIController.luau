@@ -308,11 +308,10 @@ end
 
 local function petIcon(petId: string, parent: Instance, tier: number?)
 	local pet = GameData.Pets[petId]
-	-- Pets fusionnés : rond doré (Golden) ou nacré (Shiny), avec un contour de la même teinte.
-	local tint = if tier == 1
-		then Color3.fromRGB(255, 200, 50)
-		elseif tier == 2 then Color3.fromRGB(185, 240, 255)
-		else nil
+	-- Pets fusionnés : rond de la couleur du niveau (Golden, Shiny, God-like, Best Friend),
+	-- avec un contour de la même teinte.
+	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
+	local tint = if tierInfo then tierInfo.color else nil
 	create("Frame", {
 		Size = UDim2.fromScale(0.8, 0.8),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
@@ -389,10 +388,7 @@ local function renderPets()
 			and not fuseShown[groupKey]
 		label({
 			Text = if tier > 0 then `{tierName} {pet.name}` else pet.name,
-			TextColor3 = if tier == 1
-				then Color3.fromRGB(255, 210, 60)
-				elseif tier == 2 then Color3.fromRGB(150, 240, 255)
-				else Color3.new(1, 1, 1),
+			TextColor3 = if tier > 0 then GameData.PetTiers[tier].color else Color3.new(1, 1, 1),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(if canFuse then 0.26 else 0.4, 0, 0.45, 0),
 			Position = UDim2.new(0, 70, 0.08, 0),
@@ -403,9 +399,7 @@ local function renderPets()
 			local nextName = GameData.PetTiers[tier + 1].name
 			local fuseButton = button({
 				Text = `Fuse 10 → {nextName}`,
-				BackgroundColor3 = if tier == 0
-					then Color3.fromRGB(230, 170, 30)
-					else Color3.fromRGB(70, 190, 230),
+				BackgroundColor3 = GameData.PetTiers[tier + 1].color:Lerp(DARK, 0.15),
 				Size = UDim2.fromScale(0.2, 0.42),
 				Position = UDim2.fromScale(0.35, 0.06),
 				Parent = card,

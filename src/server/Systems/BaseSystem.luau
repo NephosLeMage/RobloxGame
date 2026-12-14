@@ -175,7 +175,7 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 	-- Gros minuteur au-dessus du coffre, toujours visible (même à travers la porte).
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(240, 86)
-	billboard.StudsOffset = Vector3.new(0, 6.5, 0)
+	billboard.StudsOffset = Vector3.new(0, 8, 0) -- au-dessus des plus gros coffres
 	billboard.MaxDistance = 60
 	billboard.AlwaysOnTop = true
 	billboard.Parent = bench
@@ -1020,8 +1020,9 @@ local function setDisplay(base: Base, bench: Bench, chestId: string?)
 	end
 	bench.displayedChest = chestId
 	if chestId then
-		local model = ChestSystem.buildChestModel(chestId)
-		model:PivotTo(bench.part.CFrame * CFrame.new(0, 3.1, 0))
+		-- Posé sur la lumière de l'établi (le pivot est en bas du coffre), pas plus gros que 1,5.
+		local model = ChestSystem.buildChestModel(chestId, 1.5)
+		model:PivotTo(bench.part.CFrame * CFrame.new(0, 1.62, 0))
 		-- Étincelles pendant le craquage.
 		local body = model.PrimaryPart
 		if body then

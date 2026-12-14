@@ -15,7 +15,8 @@ local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 
 local PetFollowController = {}
 
-type PetPart = { part: BasePart, offset: CFrame, step: number? } -- step : patte qui bouge en marchant
+-- step : patte qui bouge en marchant ; orbit : décor qui tourne autour du pet (vitesse)
+type PetPart = { part: BasePart, offset: CFrame, step: number?, orbit: number? }
 type PetVisual = {
 	model: Model,
 	root: BasePart,
@@ -1458,44 +1459,85 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		end
 	end
 
-	-- Pets fusionnés : Golden (tout doré qui brille) ou Shiny (reflets bleutés et étincelles
-	-- arc-en-ciel). Les yeux (noir et blanc) et les parties néon gardent leur couleur.
-	if tier and tier > 0 then
-		local golden = tier == 1
-		local tint = if golden then Color3.fromRGB(255, 200, 50) else Color3.fromRGB(185, 240, 255)
+	-- Pets fusionnés (10 pets identiques = 1 pet du niveau au-dessus). La teinte vient de
+	-- GameData.PetTiers : 1 Golden (doré), 2 Shiny (nacré, étincelles arc-en-ciel),
+	-- 3 God-like (blanc doré, orbes de lumière qui tournent autour),
+	-- 4 Best Friend (rose, cœur néon qui tourne au-dessus de la tête).
+	-- Les yeux (noir et blanc) et les parties néon gardent leur couleur. Matière lisse.
+	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
+	if tier and tierInfo then
+		local tint = tierInfo.color
+		local strength = ({ 0.85, 0.7, 0.75, 0.6 })[tier] or 0.7
 		for _, entry in parts do
 			local p = entry.part
 			if p.Material ~= Enum.Material.Neon and p.Color ~= DARK and p.Color ~= WHITE then
-				-- Presque tout doré (ou nacré), en matière métallique qui brille. Le reflet du ciel
-				-- (Reflectance) ternissait la couleur : on l'enlève.
-				p.Color = p.Color:Lerp(tint, if golden then 0.85 else 0.7)
-				p.Material = Enum.Material.Foil
-				p.Reflectance = 0
+				p.Color = p.Color:Lerp(tint, strength)
+				p.Material = Enum.Material.SmoothPlastic
+				p.Reflectance = if tier >= 3 then 0.15 else 0.1
 			end
 		end
 		local glow = Instance.new("PointLight")
-		glow.Color = if golden then Color3.fromRGB(255, 210, 90) else Color3.fromRGB(170, 230, 255)
-		glow.Range = 7
-		glow.Brightness = 1.2
+		glow.Color = tint
+		glow.Range = 5 + tier * 2
+		glow.Brightness = 1 + tier * 0.3
 		glow.Parent = head
 		local shine = Instance.new("ParticleEmitter")
-		shine.Color = if golden
-			then ColorSequence.new(Color3.fromRGB(255, 230, 120))
-			else ColorSequence.new({
+		shine.Color = if tier == 2
+			then ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 200)),
 				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 230, 255)),
 				ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 255, 140)),
 			})
+			else ColorSequence.new(WHITE, tint)
 		shine.LightEmission = 1
-		shine.Rate = if golden then 12 else 18
+		shine.Rate = ({ 12, 18, 24, 24 })[tier] or 12
 		shine.Lifetime = NumberRange.new(0.5, 1)
 		shine.Speed = NumberRange.new(1, 2)
 		shine.SpreadAngle = Vector2.new(180, 180)
 		shine.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.45),
+			NumberSequenceKeypoint.new(0, if tier >= 3 then 0.6 else 0.45),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		shine.Parent = head
+
+		if tier == 3 then
+			-- God-like : 6 orbes de lumière qui tournent autour de la tête.
+			for i = 0, 5 do
+				local angle = i * math.pi / 3
+				add({
+					Shape = Enum.PartType.Ball,
+					Size = Vector3.one * s * 0.16,
+					Color = Color3.fromRGB(255, 245, 205),
+					Material = Enum.Material.Neon,
+				}, CFrame.new(math.cos(angle) * s * 0.78, s * 0.05, math.sin(angle) * s * 0.78))
+				parts[#parts].orbit = 1.8
+			end
+		elseif tier == 4 then
+			-- Best Friend : un cœur néon rose (un carré tourné et deux ronds) qui tourne
+			-- au-dessus de la tête.
+			local a = s * 0.32
+			local depth = s * 0.12
+			local y = s * 1.22
+			local pink = Color3.fromRGB(255, 90, 170)
+			add(
+				{ Size = Vector3.new(a, a, depth), Color = pink, Material = Enum.Material.Neon },
+				CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(45))
+			)
+			parts[#parts].orbit = 2
+			for _, side in { -1, 1 } do
+				add(
+					{
+						Shape = Enum.PartType.Cylinder,
+						Size = Vector3.new(depth, a, a),
+						Color = pink,
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(side * a * 0.354, y + a * 0.354, 0)
+						* CFrame.Angles(0, math.rad(90), 0)
+				)
+				parts[#parts].orbit = 2
+			end
+		end
 	end
 
 	-- Contour noir cartoon pour ses propres pets (les "Highlight" sont limités en nombre).
@@ -1542,7 +1584,7 @@ local function rebuildPets(player: Player)
 	end
 	local list = {}
 	for _, entry in string.split(value, ",") do
-		-- "id" ou "id:niveau" (pets Golden et Shiny).
+		-- "id" ou "id:niveau" (pets fusionnés : Golden, Shiny, God-like, Best Friend).
 		local pieces = string.split(entry, ":")
 		local petId = pieces[1]
 		local tier = tonumber(pieces[2])
@@ -1613,6 +1655,9 @@ local function update(dt: number)
 					if entry.step and moving then
 						offset = CFrame.new(0, math.max(0, math.sin(t * 14 + entry.step)) * 0.25, 0)
 							* offset
+					end
+					if entry.orbit then
+						offset = CFrame.Angles(0, t * entry.orbit, 0) * offset
 					end
 					entry.part.CFrame = cframe * offset
 				end

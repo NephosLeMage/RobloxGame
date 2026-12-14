@@ -35,6 +35,8 @@ export type ChestInfo = {
 	drops: { Drop },
 	-- true = le pet vient du meilleur œuf du joueur (coffre légendaire acheté en Robux).
 	dynamic: boolean?,
+	-- Taille du coffre (1 = normale) : plus il est rare, plus il est gros.
+	scale: number?,
 }
 
 export type EggInfo = {
@@ -615,6 +617,7 @@ local chests: { [string]: ChestInfo } = {
 		incomeSeconds = 600, -- au moins 10 minutes de revenu
 		itemChance = 0.15,
 		drops = { { pet = "angelo", weight = 85 }, { pet = "astralis", weight = 15 } },
+		scale = 1.85,
 	},
 	legendaire = {
 		id = "legendaire",
@@ -627,6 +630,7 @@ local chests: { [string]: ChestInfo } = {
 		itemChance = 0.35,
 		drops = {},
 		dynamic = true,
+		scale = 2,
 	},
 }
 for k, theme in THEMES do
@@ -641,6 +645,7 @@ for k, theme in THEMES do
 		itemChance = 0.15,
 		-- Le pet Rare ou le meilleur pet du monde.
 		drops = { { pet = theme.pets[2].id, weight = 85 }, { pet = theme.pets[3].id, weight = 15 } },
+		scale = 1 + 0.04 * (k - 1), -- de 1 (monde 1) à 1,76 (monde 20)
 	}
 end
 GameData.Chests = table.freeze(chests)
@@ -1051,14 +1056,23 @@ function GameData.getCoinMultiplier(treasureLevel: number): number
 	return 1 + 0.25 * treasureLevel
 end
 
--- Fusion : 10 pets identiques = 1 pet Golden ; 10 Golden = 1 Shiny.
+-- Fusion (à la machine de fusion de la ville) : 10 pets identiques (même pet, même niveau)
+-- donnent 1 pet du niveau au-dessus : Golden, puis Shiny, puis God-like, puis Best Friend.
+-- Chaque niveau rapporte un peu plus que les 10 pets qu'il a fallu.
 GameData.FUSE_COUNT = 10
 GameData.PetTiers = table.freeze({
-	[0] = { name = "", multiplier = 1 },
-	[1] = { name = "Golden", multiplier = 12 },
-	[2] = { name = "Shiny", multiplier = 150 },
+	[0] = { name = "", multiplier = 1, color = rgb(255, 255, 255) },
+	[1] = { name = "Golden", multiplier = 12, color = rgb(255, 200, 50) },
+	[2] = { name = "Shiny", multiplier = 150, color = rgb(150, 240, 255) },
+	[3] = { name = "God-like", multiplier = 2000, color = rgb(255, 240, 190) },
+	[4] = { name = "Best Friend", multiplier = 25000, color = rgb(255, 120, 190) },
 })
-GameData.MAX_TIER = 2
+GameData.MAX_TIER = 4
+
+-- Machine de fusion : sur la place de la ville, sur le même cercle que la boutique.
+GameData.FUSION_MACHINE =
+	Vector3.new(math.sin(math.rad(112.5)) * 95, 0, math.cos(math.rad(112.5)) * 95)
+GameData.FUSION_RANGE = 35 -- distance max pour fusionner (vérifiée par le serveur)
 
 -- Revenu d'un pet en tenant compte de son niveau (normal, Golden, Shiny).
 function GameData.getPetIncome(petId: string, tier: number?): number

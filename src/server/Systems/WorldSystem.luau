@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
 local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Landmarks"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
@@ -1108,7 +1109,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			parent
 		)
 		rockPart.Name = "Falaise"
-		rockPart.Material = cliffMaterial
+		rockPart.Material = TexturePack.material(cliffMaterial)
 		local topPart = block(
 			CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
 			Vector3.new(width + 1, 3, width + 1),
@@ -1116,7 +1117,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			parent
 		)
 		topPart.Name = "Falaise"
-		topPart.Material = topMaterial
+		topPart.Material = TexturePack.material(topMaterial)
 	end
 
 	local wallHeight = 300
