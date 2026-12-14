@@ -40,6 +40,80 @@ local function variantOf(petId: string): number
 	return sum % 4
 end
 
+-- Chaque pet a ses propres signes distinctifs (oreilles, chapeau, motifs...),
+-- pour qu'aucun pet ne ressemble à un autre.
+local PET_LOOKS: { [string]: { string } } = {
+	-- Prairie
+	gloupi = { "slime", "drip" },
+	brindille = { "leafEars", "sprout" },
+	pompon = { "roundEars", "pompomTail", "tuft" },
+	-- Forêt
+	feuillu = { "leafCrown", "spots" },
+	noisette = { "catEars", "acorn", "bigTail" },
+	hibou = { "owlTufts", "eyeRings", "beak" },
+	-- Plage
+	crabou = { "eyeStalks", "claws" },
+	coquillou = { "shell", "roundEars" },
+	dauphy = { "topFin", "sideFins" },
+	-- Désert
+	scarabee = { "antennae", "stripes" },
+	cactou = { "cactusDots", "flowerTop" },
+	mirage = { "wings", "sparkle" },
+	-- Canyon
+	rocaille = { "rockChunks", "sleepy" },
+	lezardo = { "spikeRow", "spots" },
+	pharaon = { "nemes" },
+	-- Neige
+	flocon = { "snowflake", "roundEars" },
+	pingou = { "faceMask", "beak" },
+	yetou = { "fluff", "smallHorns" },
+	-- Glacier
+	glacon = { "iceBody", "icicles" },
+	morsou = { "tusks", "whiskers" },
+	aurore = { "wings", "rainbowHalo" },
+	-- Marais
+	grenouz = { "frogEyes", "spots" },
+	libellou = { "wings", "antennae" },
+	crocodou = { "snoutTeeth", "spikeRow" },
+	-- Champignons
+	spora = { "mushroomCap", "spots" },
+	morille = { "tallCap" },
+	lumicelle = { "glowCap" },
+	-- Cristaux
+	gemmy = { "foreheadGem", "catEars" },
+	prisma = { "crystals" },
+	cristallo = { "crystalCrown", "sparkle" },
+	-- Bonbons
+	sucrette = { "lollipop", "stripes" },
+	guimauvo = { "toasted", "roundEars" },
+	chocoloup = { "wolfEars", "snout", "drip" },
+	-- Ruines
+	totemi = { "totemStripes", "feather" },
+	golemou = { "runes", "rockChunks" },
+	sphinxou = { "nemes", "catEars" },
+	-- Cendres
+	braisou = { "flame" },
+	fumeron = { "smokePuff", "sleepy" },
+	magmo = { "lavaCracks" },
+	-- Volcan
+	dracou = { "dragonHorns", "wings" },
+	pyros = { "fireMane" },
+	volcanou = { "volcanoTop" },
+	-- Étoiles
+	cometou = { "cometTail", "star" },
+	nebula = { "nebulaSpots", "antennae" },
+	solaria = { "sunRays" },
+	-- Jardin céleste et starter pack
+	nuageon = { "cloudPuffs" },
+	angelo = { "halo", "wings" },
+	astralis = { "nebulaSpots", "halo", "star" },
+	etoilou = { "star", "sparkle" },
+	-- Secrets du début
+	roicanyon = { "dragonHorns", "crownBig" },
+	fantome = { "iceBody", "crystals" },
+	empereur = { "nebulaSpots", "crownBig", "halo" },
+}
+
 -- Les pets sont des têtes carrées cartoon (aucune image) : gros yeux brillants, joues roses,
 -- oreilles, et des décorations selon la rareté (cornes, couronne, aura...).
 local function makePet(petId: string, outline: boolean): PetVisual
@@ -96,7 +170,16 @@ local function makePet(petId: string, outline: boolean): PetVisual
 	-- Forme spéciale (chien, télé, masque...) : certaines ont leur propre visage.
 	local style = info.style
 	local ownFace = style == "tv" or style == "cyclops" or style == "mask" or style == "ghost"
-	local noMouth = ownFace or style == "dog" or style == "chicken"
+	local look = PET_LOOKS[petId]
+	local hasLook = function(name: string): boolean
+		return look ~= nil and table.find(look, name) ~= nil
+	end
+	ownFace = ownFace or hasLook("frogEyes")
+	local noMouth = ownFace
+		or style == "dog"
+		or style == "chicken"
+		or hasLook("snout")
+		or hasLook("snoutTeeth")
 
 	-- Les yeux.
 	for _, side in (if ownFace then {} else { -1, 1 }) :: { number } do
@@ -130,7 +213,7 @@ local function makePet(petId: string, outline: boolean): PetVisual
 	-- Les oreilles (forme selon le pet).
 	local variant = variantOf(petId)
 	local earColor = info.color:Lerp(DARK, 0.15)
-	for _, side in (if style then {} else { -1, 1 }) :: { number } do
+	for _, side in (if style or look then {} else { -1, 1 }) :: { number } do
 		if isSecret then
 			-- Piques sombres.
 			add(
@@ -480,8 +563,587 @@ local function makePet(petId: string, outline: boolean): PetVisual
 		end
 	end
 
+	-- Les signes distinctifs de chaque pet (voir PET_LOOKS).
+	local light = info.color:Lerp(WHITE, 0.45)
+	local dark = info.color:Lerp(DARK, 0.35)
+	local function feature(name: string)
+		local top = s / 2
+		if name == "slime" then
+			head.Transparency = 0.15
+			head.Reflectance = 0.25
+		elseif name == "drip" then
+			for _, x in { -0.3, 0.1, 0.35 } do
+				add(
+					{
+						Size = Vector3.new(s * 0.14, s * (0.25 + math.abs(x) * 0.3), 0.06),
+						Color = light,
+					},
+					CFrame.new(x * s, top - s * 0.12, front - 0.03)
+				)
+			end
+			add(
+				{ Size = Vector3.new(s * 1.02, s * 0.1, s * 1.02), Color = light },
+				CFrame.new(0, top - 0.02, 0)
+			)
+		elseif name == "leafEars" or name == "leafCrown" then
+			local count = if name == "leafCrown" then 5 else 2
+			for k = 1, count do
+				local x = if count == 2 then (k - 1.5) * s * 0.7 else (k - 3) * s * 0.2
+				local lean = if count == 2 then (k - 1.5) * -60 else (k - 3) * -15
+				add(
+					{
+						Size = Vector3.new(s * 0.22, s * 0.45, s * 0.08),
+						Color = Color3.fromRGB(90, 200, 80),
+					},
+					CFrame.new(x, top + s * 0.18, 0)
+						* CFrame.Angles(0, 0, math.rad(lean))
+						* CFrame.Angles(0, math.rad(45), 0)
+				)
+			end
+		elseif name == "sprout" then
+			add(
+				{ Size = Vector3.new(0.08, s * 0.3, 0.08), Color = Color3.fromRGB(80, 170, 60) },
+				CFrame.new(0, top + s * 0.15, 0)
+			)
+			for _, side in { -1, 1 } do
+				ball(
+					s * 0.18,
+					Color3.fromRGB(110, 220, 90),
+					CFrame.new(side * s * 0.09, top + s * 0.3, 0)
+				)
+			end
+		elseif name == "roundEars" then
+			for _, side in { -1, 1 } do
+				ball(s * 0.36, dark, CFrame.new(side * s * 0.4, top, 0))
+				disc(s * 0.2, light, side * s * 0.4, top, -s * 0.33)
+			end
+		elseif name == "catEars" or name == "wolfEars" then
+			local h = if name == "wolfEars" then 0.45 else 0.3
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.28, s * h, s * 0.14), Color = dark },
+					CFrame.new(side * s * 0.3, top + s * h * 0.3, 0)
+						* CFrame.Angles(0, 0, math.rad(side * -15))
+				)
+				add(
+					{
+						Size = Vector3.new(s * 0.14, s * h * 0.6, 0.05),
+						Color = Color3.fromRGB(255, 160, 180),
+					},
+					CFrame.new(side * s * 0.3, top + s * h * 0.3, -s * 0.08)
+						* CFrame.Angles(0, 0, math.rad(side * -15))
+				)
+			end
+		elseif name == "pompomTail" or name == "bigTail" then
+			local d = if name == "bigTail" then 0.6 else 0.45
+			ball(s * d, light, CFrame.new(0, -s * 0.35, s * 0.6))
+		elseif name == "tuft" or name == "fluff" then
+			for k = -1, 1 do
+				ball(
+					s * (if name == "fluff" then 0.4 else 0.25),
+					light,
+					CFrame.new(k * s * 0.18, top + s * 0.05, -s * 0.1 + math.abs(k) * 0.1)
+				)
+			end
+		elseif name == "acorn" then
+			ball(s * 0.32, Color3.fromRGB(190, 130, 60), CFrame.new(s * 0.15, top + s * 0.2, 0))
+			add(
+				{
+					Size = Vector3.new(s * 0.36, s * 0.1, s * 0.36),
+					Color = Color3.fromRGB(110, 70, 40),
+				},
+				CFrame.new(s * 0.15, top + s * 0.33, 0)
+			)
+		elseif name == "owlTufts" then
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.14, s * 0.4, s * 0.14), Color = dark },
+					CFrame.new(side * s * 0.38, top + s * 0.1, 0)
+						* CFrame.Angles(0, 0, math.rad(side * -30))
+				)
+			end
+		elseif name == "eyeRings" then
+			for _, side in { -1, 1 } do
+				disc(s * 0.46, light, side * s * 0.22, s * 0.08, 0.005)
+			end
+		elseif name == "beak" then
+			add(
+				{ Size = Vector3.one * s * 0.18, Color = Color3.fromRGB(255, 170, 40) },
+				CFrame.new(0, -s * 0.12, front - 0.02) * CFrame.Angles(math.rad(45), 0, 0)
+			)
+		elseif name == "eyeStalks" then
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(0.1, s * 0.35, 0.1), Color = dark },
+					CFrame.new(side * s * 0.22, top + s * 0.15, -s * 0.2)
+				)
+				ball(s * 0.2, WHITE, CFrame.new(side * s * 0.22, top + s * 0.35, -s * 0.2))
+				ball(s * 0.1, DARK, CFrame.new(side * s * 0.22, top + s * 0.36, -s * 0.29))
+			end
+		elseif name == "claws" then
+			for _, side in { -1, 1 } do
+				ball(s * 0.4, info.color, CFrame.new(side * s * 0.7, -s * 0.1, -s * 0.15))
+				add(
+					{ Size = Vector3.new(s * 0.08, s * 0.25, s * 0.3), Color = DARK },
+					CFrame.new(side * s * 0.7, s * 0.05, -s * 0.3)
+				)
+			end
+		elseif name == "shell" then
+			ball(s * 0.9, Color3.fromRGB(255, 210, 160), CFrame.new(0, s * 0.05, s * 0.45))
+			for k = -1, 1 do
+				add(
+					{
+						Size = Vector3.new(0.08, s * 0.8, s * 0.1),
+						Color = Color3.fromRGB(230, 160, 120),
+					},
+					CFrame.new(k * s * 0.2, s * 0.05, s * 0.88)
+						* CFrame.Angles(0, 0, math.rad(k * 20))
+				)
+			end
+		elseif name == "topFin" then
+			add(
+				{ Size = Vector3.new(s * 0.1, s * 0.4, s * 0.45), Color = dark },
+				CFrame.new(0, top + s * 0.12, s * 0.1) * CFrame.Angles(math.rad(-25), 0, 0)
+			)
+		elseif name == "sideFins" then
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.35, s * 0.08, s * 0.25), Color = dark },
+					CFrame.new(side * s * 0.62, -s * 0.2, 0)
+						* CFrame.Angles(0, 0, math.rad(side * -25))
+				)
+			end
+		elseif name == "antennae" then
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(0.07, s * 0.45, 0.07), Color = DARK },
+					CFrame.new(side * s * 0.18, top + s * 0.2, 0)
+						* CFrame.Angles(0, 0, math.rad(side * -20))
+				)
+				ball(s * 0.14, light, CFrame.new(side * s * 0.27, top + s * 0.43, 0), true)
+			end
+		elseif name == "stripes" then
+			for _, y in { 0.38, -0.05, -0.4 } do
+				add(
+					{ Size = Vector3.new(s * 1.02, s * 0.08, s * 1.02), Color = dark },
+					CFrame.new(0, y * s, 0)
+				)
+			end
+		elseif name == "spots" or name == "cactusDots" or name == "nebulaSpots" then
+			local spots = { { 0.35, 0.3 }, { -0.38, -0.3 }, { 0.3, -0.35 } }
+			for _, spot in spots do
+				for _, sideFace in { -1, 1 } do
+					local c = if name == "nebulaSpots"
+						then Color3.fromRGB(255, 240, 150)
+						elseif name == "cactusDots" then Color3.fromRGB(255, 250, 220)
+						else dark
+					add({
+						Shape = Enum.PartType.Cylinder,
+						Size = Vector3.new(0.06, s * 0.16, s * 0.16),
+						Color = c,
+						Material = if name == "nebulaSpots"
+							then Enum.Material.Neon
+							else Enum.Material.SmoothPlastic,
+					}, CFrame.new(sideFace * s / 2, spot[1] * s, spot[2] * s))
+				end
+			end
+		elseif name == "flowerTop" then
+			for k = 0, 4 do
+				local a = math.rad(k * 72)
+				ball(
+					s * 0.18,
+					Color3.fromRGB(255, 120, 180),
+					CFrame.new(math.cos(a) * s * 0.12, top + s * 0.06, math.sin(a) * s * 0.12)
+				)
+			end
+			ball(s * 0.14, Color3.fromRGB(255, 230, 80), CFrame.new(0, top + s * 0.1, 0))
+		elseif name == "wings" then
+			for _, side in { -1, 1 } do
+				for k = 0, 1 do
+					add(
+						{
+							Size = Vector3.new(s * (0.6 - k * 0.15), s * 0.3, 0.08),
+							Color = WHITE,
+							Transparency = 0.15,
+						},
+						CFrame.new(side * s * (0.7 + k * 0.1), s * (0.1 - k * 0.2), s * 0.3)
+							* CFrame.Angles(0, math.rad(side * 25), math.rad(side * (25 - k * 30)))
+					)
+				end
+			end
+		elseif name == "sparkle" then
+			local sparkle = Instance.new("ParticleEmitter")
+			sparkle.Color = ColorSequence.new(light)
+			sparkle.LightEmission = 1
+			sparkle.Rate = 6
+			sparkle.Lifetime = NumberRange.new(0.5, 1)
+			sparkle.Speed = NumberRange.new(0.5, 1)
+			sparkle.SpreadAngle = Vector2.new(180, 180)
+			sparkle.Size = NumberSequence.new(0.25, 0)
+			sparkle.Parent = head
+		elseif name == "rockChunks" then
+			for k, offset in { { -0.5, 0.45, -0.1 }, { 0.45, 0.5, 0.2 }, { 0.1, 0.55, -0.3 } } do
+				add(
+					{ Size = Vector3.one * s * (0.22 + k * 0.03), Color = dark },
+					CFrame.new(offset[1] * s, offset[2] * s, offset[3] * s)
+						* CFrame.Angles(math.rad(30 * k), math.rad(40 * k), 0)
+				)
+			end
+		elseif name == "sleepy" then
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.38, s * 0.12, 0.04), Color = info.color },
+					CFrame.new(side * s * 0.22, s * 0.2, front - 0.11)
+				)
+			end
+		elseif name == "spikeRow" then
+			for k = 0, 3 do
+				add(
+					{ Size = Vector3.one * s * 0.2, Color = dark },
+					CFrame.new(0, top + s * 0.02, -s * 0.3 + k * s * 0.22)
+						* CFrame.Angles(0, 0, math.rad(45))
+				)
+			end
+		elseif name == "nemes" then
+			local blue = Color3.fromRGB(50, 90, 200)
+			add(
+				{
+					Size = Vector3.new(s * 1.08, s * 0.3, s * 1.08),
+					Color = Color3.fromRGB(255, 205, 60),
+				},
+				CFrame.new(0, top - s * 0.05, 0)
+			)
+			for _, side in { -1, 1 } do
+				for k = 0, 2 do
+					add(
+						{
+							Size = Vector3.new(s * 0.1, s * 0.75, s * 0.32),
+							Color = if k % 2 == 0 then blue else Color3.fromRGB(255, 205, 60),
+						},
+						CFrame.new(side * s * 0.55, -s * 0.05, -s * 0.25 + k * s * 0.08)
+					)
+				end
+			end
+			ball(
+				s * 0.14,
+				Color3.fromRGB(60, 200, 255),
+				CFrame.new(0, top - s * 0.05, front - 0.05),
+				true
+			)
+		elseif name == "snowflake" then
+			for k = 0, 2 do
+				add(
+					{
+						Size = Vector3.new(s * 0.06, s * 0.5, s * 0.06),
+						Color = Color3.fromRGB(200, 240, 255),
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(0, top + s * 0.3, 0) * CFrame.Angles(0, 0, math.rad(k * 60))
+				)
+			end
+		elseif name == "faceMask" then
+			add(
+				{ Size = Vector3.new(s * 0.8, s * 0.75, 0.04), Color = WHITE },
+				CFrame.new(0, -s * 0.05, front - 0.01)
+			)
+		elseif name == "smallHorns" then
+			for _, side in { -1, 1 } do
+				add(
+					{
+						Size = Vector3.new(s * 0.12, s * 0.3, s * 0.12),
+						Color = Color3.fromRGB(150, 170, 200),
+					},
+					CFrame.new(side * s * 0.38, top + s * 0.1, 0)
+						* CFrame.Angles(0, 0, math.rad(side * -35))
+				)
+			end
+		elseif name == "iceBody" then
+			head.Material = Enum.Material.Glass
+			head.Transparency = 0.3
+		elseif name == "icicles" then
+			for k = -2, 2 do
+				add(
+					{
+						Size = Vector3.new(s * 0.1, s * (0.18 + (k % 2) * 0.12), s * 0.1),
+						Color = Color3.fromRGB(200, 240, 255),
+					},
+					CFrame.new(k * s * 0.2, -top - s * 0.08, front + s * 0.08)
+				)
+			end
+		elseif name == "tusks" then
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.08, s * 0.35, s * 0.08), Color = WHITE },
+					CFrame.new(side * s * 0.1, -s * 0.38, front - 0.06)
+				)
+			end
+		elseif name == "whiskers" then
+			for _, side in { -1, 1 } do
+				for k = -1, 1 do
+					add(
+						{ Size = Vector3.new(s * 0.35, 0.04, 0.04), Color = DARK },
+						CFrame.new(side * s * 0.4, -s * 0.15 + k * s * 0.06, front - 0.04)
+							* CFrame.Angles(0, 0, math.rad(k * side * 10))
+					)
+				end
+			end
+		elseif name == "rainbowHalo" or name == "halo" then
+			local c = if name == "rainbowHalo"
+				then Color3.fromRGB(150, 255, 220)
+				else Color3.fromRGB(255, 230, 100)
+			add({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.08, s * 0.8, s * 0.8),
+				Color = c,
+				Material = Enum.Material.Neon,
+				Transparency = 0.2,
+			}, CFrame.new(0, top + s * 0.35, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		elseif name == "frogEyes" then
+			for _, side in { -1, 1 } do
+				ball(s * 0.36, info.color, CFrame.new(side * s * 0.25, top + s * 0.05, -s * 0.15))
+				ball(s * 0.26, WHITE, CFrame.new(side * s * 0.25, top + s * 0.08, -s * 0.25))
+				ball(s * 0.13, DARK, CFrame.new(side * s * 0.25, top + s * 0.08, -s * 0.36))
+			end
+		elseif name == "snoutTeeth" or name == "snout" then
+			add(
+				{
+					Size = Vector3.new(s * 0.6, s * 0.3, s * 0.35),
+					Color = if name == "snout" then light else dark,
+				},
+				CFrame.new(0, -s * 0.22, front - s * 0.15)
+			)
+			ball(s * 0.12, DARK, CFrame.new(0, -s * 0.1, front - s * 0.32))
+			if name == "snoutTeeth" then
+				for k = -1, 1 do
+					add(
+						{ Size = Vector3.new(s * 0.08, s * 0.1, s * 0.05), Color = WHITE },
+						CFrame.new(k * s * 0.18, -s * 0.4, front - s * 0.3)
+							* CFrame.Angles(0, 0, math.rad(45))
+					)
+				end
+			end
+		elseif name == "mushroomCap" or name == "glowCap" then
+			local glow = name == "glowCap"
+			local cap = add({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(s * 0.35, s * 1.4, s * 1.4),
+				Color = if glow then Color3.fromRGB(120, 255, 220) else Color3.fromRGB(240, 70, 80),
+				Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+			}, CFrame.new(0, top + s * 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)))
+			if glow then
+				cap.Transparency = 0.25
+			else
+				for k = 0, 3 do
+					local a = math.rad(k * 90 + 45)
+					ball(
+						s * 0.2,
+						WHITE,
+						CFrame.new(math.cos(a) * s * 0.45, top + s * 0.28, math.sin(a) * s * 0.45)
+					)
+				end
+			end
+		elseif name == "tallCap" then
+			for k = 0, 3 do
+				add(
+					{
+						Size = Vector3.new(s * (0.9 - k * 0.2), s * 0.22, s * (0.9 - k * 0.2)),
+						Color = if k % 2 == 0
+							then Color3.fromRGB(170, 120, 70)
+							else Color3.fromRGB(130, 85, 50),
+					},
+					CFrame.new(0, top + s * (0.1 + k * 0.2), 0)
+						* CFrame.Angles(0, math.rad(k * 20), 0)
+				)
+			end
+		elseif name == "foreheadGem" then
+			add(
+				{
+					Size = Vector3.one * s * 0.2,
+					Color = Color3.fromRGB(255, 80, 200),
+					Material = Enum.Material.Neon,
+				},
+				CFrame.new(0, s * 0.33, front - 0.04) * CFrame.Angles(0, 0, math.rad(45))
+			)
+		elseif name == "crystals" or name == "crystalCrown" then
+			local n = if name == "crystalCrown" then 5 else 3
+			for k = 1, n do
+				local x = (k - (n + 1) / 2) * s * 0.22
+				add(
+					{
+						Size = Vector3.new(s * 0.16, s * (0.35 + (k % 2) * 0.2), s * 0.16),
+						Color = light,
+						Material = Enum.Material.Neon,
+						Transparency = 0.2,
+					},
+					CFrame.new(x, top + s * 0.18, 0)
+						* CFrame.Angles(0, math.rad(45), math.rad(x * -40))
+				)
+			end
+		elseif name == "lollipop" then
+			add(
+				{ Size = Vector3.new(0.08, s * 0.5, 0.08), Color = WHITE },
+				CFrame.new(0, top + s * 0.25, 0)
+			)
+			add(
+				{
+					Shape = Enum.PartType.Cylinder,
+					Size = Vector3.new(s * 0.1, s * 0.45, s * 0.45),
+					Color = Color3.fromRGB(255, 90, 160),
+				},
+				CFrame.new(0, top + s * 0.6, 0) * CFrame.Angles(0, math.rad(90), 0)
+			)
+		elseif name == "toasted" then
+			add(
+				{
+					Size = Vector3.new(s * 1.02, s * 0.15, s * 1.02),
+					Color = Color3.fromRGB(210, 150, 80),
+				},
+				CFrame.new(0, top - s * 0.05, 0)
+			)
+		elseif name == "totemStripes" then
+			for k, y in { 0.3, 0 } do
+				add(
+					{
+						Size = Vector3.new(s * 1.03, s * 0.06, s * 1.03),
+						Color = if k == 1
+							then Color3.fromRGB(240, 60, 60)
+							else Color3.fromRGB(60, 150, 240),
+					},
+					CFrame.new(0, y * s - s * 0.42, 0)
+				)
+			end
+		elseif name == "feather" then
+			add(
+				{
+					Size = Vector3.new(s * 0.12, s * 0.55, s * 0.05),
+					Color = Color3.fromRGB(240, 70, 70),
+				},
+				CFrame.new(s * 0.3, top + s * 0.25, s * 0.2) * CFrame.Angles(0, 0, math.rad(-20))
+			)
+		elseif name == "runes" then
+			for _, x in { -0.3, 0.3 } do
+				add(
+					{
+						Size = Vector3.new(s * 0.12, s * 0.12, 0.04),
+						Color = Color3.fromRGB(90, 255, 200),
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(x * s, s * 0.35, front - 0.03) * CFrame.Angles(0, 0, math.rad(45))
+				)
+			end
+		elseif name == "flame" or name == "fireMane" then
+			local fire = Instance.new("ParticleEmitter")
+			fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+			fire.Color =
+				ColorSequence.new(Color3.fromRGB(255, 220, 80), Color3.fromRGB(255, 80, 20))
+			fire.LightEmission = 0.5
+			fire.LightInfluence = 0
+			fire.Rate = if name == "fireMane" then 30 else 18
+			fire.Lifetime = NumberRange.new(0.4, 0.7)
+			fire.Speed = NumberRange.new(1.5, 2.5)
+			fire.SpreadAngle = Vector2.new(if name == "fireMane" then 40 else 10, 10)
+			fire.Size = NumberSequence.new(s * 0.6, 0.2)
+			fire.Transparency = NumberSequence.new(0.1, 1)
+			local spot = Instance.new("Attachment")
+			spot.Position = Vector3.new(0, top, 0)
+			spot.Parent = head
+			fire.Parent = spot
+		elseif name == "smokePuff" then
+			for k = 0, 2 do
+				ball(
+					s * (0.3 + k * 0.08),
+					Color3.fromRGB(150, 145, 150),
+					CFrame.new((k - 1) * s * 0.2, top + s * (0.1 + k * 0.12), 0)
+				)
+			end
+		elseif name == "lavaCracks" then
+			for k = -1, 1 do
+				add(
+					{
+						Size = Vector3.new(s * 0.05, s * 0.5, 0.04),
+						Color = Color3.fromRGB(255, 120, 30),
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(k * s * 0.35, -s * 0.15, front - 0.03)
+						* CFrame.Angles(0, 0, math.rad(k * 25 + 10))
+				)
+			end
+			add(
+				{
+					Size = Vector3.new(s * 1.02, s * 0.06, s * 1.02),
+					Color = Color3.fromRGB(255, 120, 30),
+					Material = Enum.Material.Neon,
+				},
+				CFrame.new(0, -s * 0.45, 0)
+			)
+		elseif name == "dragonHorns" then
+			for _, side in { -1, 1 } do
+				add(
+					{
+						Size = Vector3.new(s * 0.14, s * 0.4, s * 0.14),
+						Color = Color3.fromRGB(255, 235, 200),
+					},
+					CFrame.new(side * s * 0.3, top + s * 0.12, s * 0.15)
+						* CFrame.Angles(math.rad(-30), 0, math.rad(side * -20))
+				)
+			end
+		elseif name == "volcanoTop" then
+			add(
+				{ Size = Vector3.new(s * 0.6, s * 0.3, s * 0.6), Color = dark },
+				CFrame.new(0, top + s * 0.12, 0)
+			)
+			ball(s * 0.35, Color3.fromRGB(255, 120, 30), CFrame.new(0, top + s * 0.25, 0), true)
+		elseif name == "cometTail" then
+			for k = 1, 3 do
+				local b = ball(
+					s * (0.45 - k * 0.1),
+					light,
+					CFrame.new(0, s * 0.1, s * (0.4 + k * 0.3)),
+					true
+				)
+				b.Transparency = 0.2 + k * 0.2
+			end
+		elseif name == "star" then
+			for k = 0, 1 do
+				add(
+					{
+						Size = Vector3.new(s * 0.35, s * 0.35, s * 0.1),
+						Color = Color3.fromRGB(255, 225, 80),
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(0, top + s * 0.3, 0) * CFrame.Angles(0, 0, math.rad(k * 45))
+				)
+			end
+		elseif name == "sunRays" then
+			for k = 0, 7 do
+				local a = math.rad(k * 45)
+				add(
+					{
+						Size = Vector3.new(s * 0.12, s * 0.3, 0.08),
+						Color = Color3.fromRGB(255, 200, 40),
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(math.sin(a) * s * 0.7, math.cos(a) * s * 0.7, s * 0.1)
+						* CFrame.Angles(0, 0, -a)
+				)
+			end
+		elseif name == "cloudPuffs" then
+			for _, offset in
+				{ { -0.45, 0.3 }, { 0.45, 0.25 }, { 0, 0.5 }, { -0.5, -0.2 }, { 0.5, -0.25 } }
+			do
+				ball(s * 0.5, WHITE, CFrame.new(offset[1] * s, offset[2] * s, s * 0.1))
+			end
+		elseif name == "crownBig" then
+			crown()
+		end
+	end
+
 	if style then
 		decorate(style)
+	elseif look then
+		for _, name in look do
+			feature(name)
+		end
 	elseif order == 3 then
 		-- Épique : petites cornes claires.
 		for _, side in { -1, 1 } do
