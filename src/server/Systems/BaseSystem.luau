@@ -42,7 +42,7 @@ type Base = {
 
 local bases: { Base } = {}
 
--- Couleurs des auvents et des fleurs, une par base.
+-- Couleur de chaque base.
 local BASE_COLORS = {
 	Color3.fromRGB(255, 100, 110),
 	Color3.fromRGB(90, 170, 255),
@@ -99,117 +99,80 @@ local function buildBase(index: number, folder: Folder): Base
 	local model = Instance.new("Model")
 	model.Name = `Base{index}`
 
-	-- Chaque base a sa couleur (auvent, fleurs).
+	-- Chaque base a sa couleur (sol, murets, arche).
 	local accent = BASE_COLORS[(index - 1) % #BASE_COLORS + 1]
 
-	-- Sol : une pelouse avec un bord en planches.
+	-- Sol : plateforme à la couleur de la base, avec un bord épais plus foncé.
+	local h, sat, v = accent:ToHSV()
 	local floor = part({
 		Name = "Sol",
 		Size = Vector3.new(BASE_SIZE, 1, BASE_SIZE),
 		CFrame = center * CFrame.new(0, 0.4, 0),
-		Color = Color3.fromRGB(205, 160, 110),
+		Color = Color3.fromHSV(h, sat, v * 0.7),
 	})
 	floor.Parent = model
 	part({
-		Name = "Pelouse",
-		Size = Vector3.new(BASE_SIZE - 4, 1, BASE_SIZE - 4),
+		Name = "Dessus",
+		Size = Vector3.new(BASE_SIZE - 3, 1, BASE_SIZE - 3),
 		CFrame = center * CFrame.new(0, 0.55, 0),
-		Color = Color3.fromRGB(140, 220, 100),
+		Color = Color3.fromHSV(h, sat * 0.35, 1),
 	}).Parent =
 		model
-	-- Allée en pierres jusqu'à l'établi.
-	for i = 0, 4 do
-		part({
-			Name = "Dalle",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.3, 3.2, 3.2),
-			CFrame = center
-				* CFrame.new(if i % 2 == 0 then 0.6 else -0.6, 1.1, -16 + i * 5)
-				* CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(225, 220, 210),
-		}).Parent =
-			model
-	end
 
-	-- Clôture en bois sur 3 côtés (le côté vers le centre reste ouvert).
-	local fenceColor = Color3.fromRGB(255, 250, 240)
+	-- Murets arrondis sur 3 côtés (le côté vers le centre reste ouvert), boules aux coins.
+	local wallColor = accent
 	local half = BASE_SIZE / 2
-	local sides: { { from: Vector3, to: Vector3 } } = {
-		{ from = Vector3.new(-half, 0, half), to = Vector3.new(half, 0, half) },
-		{ from = Vector3.new(half, 0, -half), to = Vector3.new(half, 0, half) },
-		{ from = Vector3.new(-half, 0, -half), to = Vector3.new(-half, 0, half) },
-	}
-	for _, side in sides do
-		local length = (side.to - side.from).Magnitude
-		local direction = (side.to - side.from).Unit
-		for i = 0, math.floor(length / 4) do
-			local p = side.from + direction * i * 4
-			part({
-				Name = "Piquet",
-				Size = Vector3.new(0.8, 3.6, 0.8),
-				CFrame = center * CFrame.new(p + Vector3.new(0, 2.6, 0)),
-				Color = fenceColor,
-			}).Parent =
-				model
-		end
-		for _, y in { 2, 3.4 } do
-			local mid = (side.from + side.to) / 2
-			part({
-				Name = "Traverse",
-				Size = Vector3.new(0.4, 0.5, length),
-				CFrame = center
-					* CFrame.lookAt(mid + Vector3.new(0, y, 0), side.to + Vector3.new(0, y, 0)),
-				Color = fenceColor,
-			}).Parent =
-				model
-		end
-	end
-
-	-- Bacs à fleurs devant.
-	for _, x in { -14, 14 } do
+	for _, wall in
+		{
+			{ offset = CFrame.new(0, 1.8, half), size = Vector3.new(BASE_SIZE, 2.4, 1.6) },
+			{ offset = CFrame.new(half, 1.8, 0), size = Vector3.new(1.6, 2.4, BASE_SIZE) },
+			{ offset = CFrame.new(-half, 1.8, 0), size = Vector3.new(1.6, 2.4, BASE_SIZE) },
+		}
+	do
 		part({
-			Name = "Bac",
-			Size = Vector3.new(8, 1.6, 3),
-			CFrame = center * CFrame.new(x, 1.6, -17),
-			Color = Color3.fromRGB(170, 115, 70),
+			Name = "Muret",
+			Size = wall.size,
+			CFrame = center * wall.offset,
+			Color = wallColor,
 		}).Parent =
 			model
-		for i = 0, 3 do
-			local flowerBall = part({
-				Name = "Fleur",
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.one * 1.6,
-				CFrame = center * CFrame.new(x - 3 + i * 2, 2.9, -17),
-				Color = if i % 2 == 0 then accent else Color3.fromRGB(255, 240, 120),
-				CanCollide = false,
-			})
-			flowerBall.Parent = model
-		end
+	end
+	for _, corner in
+		{
+			Vector3.new(half, 0, half),
+			Vector3.new(-half, 0, half),
+			Vector3.new(half, 0, -half),
+			Vector3.new(-half, 0, -half),
+		}
+	do
+		part({
+			Name = "Coin",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 3.6,
+			CFrame = center * CFrame.new(corner + Vector3.new(0, 3.2, 0)),
+			Color = Color3.fromRGB(255, 255, 255),
+		}).Parent =
+			model
 	end
 
-	-- Auvent rayé au-dessus de l'établi (comme un petit étal de marché).
+	-- Arche au-dessus de l'établi.
 	for _, x in { -6, 6 } do
-		for _, z in { 8.5, 15.5 } do
-			part({
-				Name = "Poteau",
-				Size = Vector3.new(0.8, 10, 0.8),
-				CFrame = center * CFrame.new(x, 5.5, z),
-				Color = Color3.fromRGB(255, 250, 240),
-			}).Parent =
-				model
-		end
-	end
-	for i = 0, 6 do
 		part({
-			Name = "Auvent",
-			Size = Vector3.new(14 / 7 + 0.05, 0.5, 9),
-			CFrame = center
-				* CFrame.new(-7 + (i + 0.5) * 2, 11, 12)
-				* CFrame.Angles(math.rad(12), 0, 0),
-			Color = if i % 2 == 0 then accent else Color3.fromRGB(255, 255, 255),
+			Name = "Pilier",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(10, 1.6, 1.6),
+			CFrame = center * CFrame.new(x, 5.5, 15) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(255, 255, 255),
 		}).Parent =
 			model
 	end
+	part({
+		Name = "Fronton",
+		Size = Vector3.new(14, 1.6, 2),
+		CFrame = center * CFrame.new(0, 11, 15),
+		Color = wallColor,
+	}).Parent =
+		model
 
 	-- L'établi à coffres, au fond de la base.
 	local bench = part({

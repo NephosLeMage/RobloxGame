@@ -634,7 +634,7 @@ local function buildPaths(world: GameData.WorldInfo, parent: Instance)
 end
 
 local function setupLighting()
-	-- Lumière chaude et douce, ombres légères, couleurs vives : ambiance "jardin ensoleillé".
+	-- Lumière chaude et douce, ombres légères, couleurs vives : rendu cartoon ensoleillé.
 	Lighting.ClockTime = 13.5
 	Lighting.Brightness = 3
 	Lighting.Ambient = Color3.fromRGB(140, 135, 130)
