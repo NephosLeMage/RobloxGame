@@ -362,11 +362,11 @@ local function shopBuilding(
 	end
 	-- Grande enseigne en arc, bordée d'ampoules, comme une devanture de fête foraine.
 	local gold = rgb(255, 200, 60)
-	local signCenter = base * CFrame.new(0, 15, -8.9)
+	local signCenter = base * CFrame.new(0, 19.5, -10.2)
 	Build.gloss(
 		part({
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(1, 16, 16),
+			Size = Vector3.new(1, 12, 12),
 			CFrame = signCenter * CFrame.Angles(0, math.rad(90), 0),
 			Color = gold,
 		}, m),
@@ -375,7 +375,7 @@ local function shopBuilding(
 	Build.gloss(
 		part({
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(1.2, 13, 13),
+			Size = Vector3.new(1.2, 9.6, 9.6),
 			CFrame = signCenter * CFrame.new(0, 0, -0.1) * CFrame.Angles(0, math.rad(90), 0),
 			Color = roofColor,
 		}, m),
@@ -384,7 +384,7 @@ local function shopBuilding(
 	for i = 0, 12 do
 		local angle = math.rad(-10 + i * 200 / 12)
 		Build.ball(
-			(signCenter * CFrame.new(math.cos(angle) * 7.4, math.sin(angle) * 7.4, -0.7)).Position,
+			(signCenter * CFrame.new(math.cos(angle) * 5.6, math.sin(angle) * 5.6, -0.7)).Position,
 			0.9,
 			rgb(255, 245, 200),
 			m,
@@ -394,7 +394,7 @@ local function shopBuilding(
 	end
 	-- Plaque avec le nom, devant l'arc.
 	local sign = part({
-		Size = Vector3.new(12, 3.6, 0.4),
+		Size = Vector3.new(9, 2.8, 0.4),
 		CFrame = signCenter * CFrame.new(0, 0.5, -0.9),
 		Transparency = 1,
 		CanCollide = false,
@@ -451,7 +451,7 @@ local function shopBuilding(
 	})
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(180, 40)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 9, 0)
 	billboard.MaxDistance = 80
 	billboard.Parent = pad
 	local label = Instance.new("TextLabel")
