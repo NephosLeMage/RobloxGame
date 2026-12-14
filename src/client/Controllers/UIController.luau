@@ -191,35 +191,6 @@ local function icon(name: string, emoji: string, props: { [string]: any }): GuiO
 	return label(base)
 end
 
--- Bouton du menu : icône à gauche, texte à droite.
-local function menuButton(
-	iconName: string,
-	emoji: string,
-	text: string,
-	color: Color3,
-	parent: Instance
-): TextButton
-	-- Grosse tuile carrée : icône en haut, nom en bas.
-	local b = button({
-		Text = "",
-		BackgroundColor3 = color,
-		Size = UDim2.fromOffset(84, 84),
-		Parent = parent,
-	})
-	icon(iconName, emoji, {
-		Size = UDim2.fromOffset(50, 50),
-		Position = UDim2.new(0.5, -25, 0, 2),
-		Parent = b,
-	})
-	label({
-		Text = text,
-		Size = UDim2.new(1, 4, 0, 22),
-		Position = UDim2.new(0, -2, 1, -24),
-		Parent = b,
-	})
-	return b
-end
-
 ------------------------------------------------------------------------
 -- Messages et récompenses
 ------------------------------------------------------------------------
@@ -744,73 +715,90 @@ local function build()
 		return l
 	end
 
-	-- Pièces (grosse pastille dorée) et revenu (pastille verte), en haut au centre.
-	local top = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(300, 96),
-		BackgroundTransparency = 1,
-		Parent = screen,
-	})
-	local coinsLabel = pill({
-		Text = "0",
-		Size = UDim2.new(1, -40, 0, 54),
-		Position = UDim2.new(0, 40, 0, 0),
-		Parent = top,
-	}, GOLD)
-	create("UIGradient", {
-		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(230, 190, 120)),
-		Rotation = 90,
-		Parent = coinsLabel,
-	})
-	icon("coins", "💰", {
-		Size = UDim2.fromOffset(72, 72),
-		Position = UDim2.new(0, 0, 0, -9),
-		ZIndex = 2,
-		Parent = top,
-	})
-	local incomeLabel = pill({
-		Text = "+0 / s",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.new(0.7, 0, 0, 32),
-		Position = UDim2.new(0.55, 0, 0, 60),
-		Parent = top,
-	}, GREEN)
+	-- Barre de stat façon "simulateur" : grosse barre arrondie avec un motif de pois,
+	-- un gros badge rond qui dépasse à gauche et un nombre bien épais.
+	local function statBar(
+		emoji: string,
+		iconName: string,
+		barColor: Color3,
+		badgeColor: Color3,
+		position: UDim2
+	): TextLabel
+		local holder = create("Frame", {
+			Position = position,
+			Size = UDim2.fromOffset(270, 64),
+			BackgroundTransparency = 1,
+			Parent = screen,
+		})
+		local bar = create("Frame", {
+			Position = UDim2.fromOffset(30, 10),
+			Size = UDim2.new(1, -30, 0, 44),
+			BackgroundColor3 = barColor,
+			Parent = holder,
+		}, {
+			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			create("UIStroke", { Color = DARK, Thickness = 3 }),
+			create("UIGradient", {
+				Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 210)),
+				Rotation = 90,
+			}),
+		})
+		-- Motif de pois clairs dans la barre.
+		for i = 0, 7 do
+			create("Frame", {
+				Size = UDim2.fromOffset(9, 9),
+				Position = UDim2.new(0, 70 + i * 22, 0, if i % 2 == 0 then 8 else 25),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.75,
+				Parent = bar,
+			}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+		end
+		local value = label({
+			Text = "0",
+			Position = UDim2.fromOffset(42, 4),
+			Size = UDim2.new(1, -52, 1, -8),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = bar,
+		})
+		local stroke = value:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Thickness = 3
+		end
+		-- Badge rond qui dépasse.
+		local badge = create("Frame", {
+			Size = UDim2.fromOffset(64, 64),
+			BackgroundColor3 = badgeColor,
+			ZIndex = 2,
+			Parent = holder,
+		}, {
+			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			create("UIStroke", { Color = DARK, Thickness = 3 }),
+			create("UIGradient", {
+				Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(210, 190, 160)),
+				Rotation = 90,
+			}),
+		})
+		icon(iconName, emoji, {
+			Size = UDim2.new(1, -14, 1, -14),
+			Position = UDim2.fromOffset(7, 7),
+			ZIndex = 3,
+			Parent = badge,
+		})
+		return value
+	end
 
-	-- Boost x2 en cours, au centre sous le coffre porté (loin de la liste des joueurs).
-	local boostLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 152),
-		Size = UDim2.fromOffset(190, 36),
-		Visible = false,
-		Parent = screen,
-	}, Color3.fromRGB(255, 150, 40))
-
-	-- Coffre porté, sous le revenu.
-	local carryLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 112),
-		Size = UDim2.fromOffset(440, 36),
-		Visible = false,
-		Parent = screen,
-	}, Color3.fromRGB(190, 120, 60))
-
-	-- Zone actuelle, en haut à gauche (sous la barre Roblox).
-	local zoneLabel = pill({
-		Text = "",
-		Position = UDim2.new(0, 12, 0, 62),
-		Size = UDim2.fromOffset(340, 32),
-		Parent = screen,
-	}, Color3.fromRGB(120, 100, 200))
-
-	-- Grosses tuiles à gauche.
+	-- Boutons carrés en haut à gauche, avec leur nom en dessous.
 	local menu = create("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0.5, 0),
-		Size = UDim2.fromOffset(90, 290),
+		Position = UDim2.fromOffset(16, 58),
+		Size = UDim2.fromOffset(260, 92),
 		BackgroundTransparency = 1,
 		Parent = screen,
-	}, { create("UIListLayout", { Padding = UDim.new(0, 10) }) })
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 14),
+		}),
+	})
 	for _, entry in
 		{
 			{
@@ -818,29 +806,240 @@ local function build()
 				iconName = "pets",
 				emoji = "🐾",
 				text = "Pets",
-				color = Color3.fromRGB(255, 120, 170),
+				color = Color3.fromRGB(255, 150, 200),
 			},
 			{
 				name = "upgrades",
 				iconName = "upgrades",
 				emoji = "⬆️",
 				text = "Upgrades",
-				color = Color3.fromRGB(255, 170, 50),
+				color = Color3.fromRGB(255, 200, 90),
 			},
 			{
 				name = "shop",
 				iconName = "shop",
 				emoji = "🛒",
 				text = "Shop",
-				color = Color3.fromRGB(80, 200, 110),
+				color = Color3.fromRGB(120, 220, 140),
 			},
 		}
 	do
-		local b = menuButton(entry.iconName, entry.emoji, entry.text, entry.color, menu)
+		local cell = create(
+			"Frame",
+			{ Size = UDim2.fromOffset(70, 92), BackgroundTransparency = 1, Parent = menu }
+		)
+		local b = button({
+			Text = "",
+			BackgroundColor3 = entry.color,
+			Size = UDim2.fromOffset(70, 70),
+			Parent = cell,
+		})
+		icon(entry.iconName, entry.emoji, {
+			Size = UDim2.fromOffset(52, 52),
+			Position = UDim2.new(0.5, -26, 0.5, -26),
+			Parent = b,
+		})
+		label({
+			Text = entry.text,
+			Size = UDim2.new(1, 16, 0, 22),
+			Position = UDim2.new(0, -8, 1, -20),
+			Parent = cell,
+		})
 		b.Activated:Connect(function()
 			openPanel(entry.name)
 		end)
 	end
+
+	-- Pièces et revenu à gauche, sous les boutons.
+	local coinsLabel =
+		statBar("💰", "coins", Color3.fromRGB(60, 150, 245), GOLD, UDim2.fromOffset(12, 160))
+	local incomeLabel = statBar(
+		"⏱️",
+		"income",
+		Color3.fromRGB(70, 200, 110),
+		Color3.fromRGB(255, 255, 255),
+		UDim2.fromOffset(12, 228)
+	)
+
+	-- Zone actuelle, sous les barres.
+	local zoneLabel = pill({
+		Text = "",
+		Position = UDim2.fromOffset(20, 300),
+		Size = UDim2.fromOffset(300, 30),
+		Parent = screen,
+	}, Color3.fromRGB(120, 100, 200))
+
+	-- Boost x2 en cours et coffre porté, en haut au centre.
+	local boostLabel = pill({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 58),
+		Size = UDim2.fromOffset(200, 36),
+		Visible = false,
+		Parent = screen,
+	}, Color3.fromRGB(255, 150, 40))
+	local carryLabel = pill({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 100),
+		Size = UDim2.fromOffset(440, 38),
+		Visible = false,
+		Parent = screen,
+	}, Color3.fromRGB(190, 120, 60))
+
+	-- Barre de progression de la route en bas : un rond par monde, et un repère qui avance
+	-- avec le joueur (distance depuis la ville en mètres).
+	local routeLength = GameData.WORLD_SIZE * 15
+	local progress = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -34),
+		Size = UDim2.fromOffset(640, 22),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Parent = screen,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
+		create("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 210, 90)),
+				ColorSequenceKeypoint.new(0.45, Color3.fromRGB(250, 225, 60)),
+				ColorSequenceKeypoint.new(0.75, Color3.fromRGB(255, 150, 50)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 70, 70)),
+			}),
+		}),
+	})
+	local bubbles: { { frame: Frame, text: TextLabel, world: GameData.WorldInfo } } = {}
+	for _, world in GameData.Worlds do
+		if world.index > 0 then
+			local fraction = (world.index - 0.5) / 15
+			local bubble = create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(fraction, 0, 0.5, 0),
+				Size = UDim2.fromOffset(30, 30),
+				BackgroundColor3 = world.portalColor,
+				ZIndex = 2,
+				Parent = progress,
+			}, {
+				create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+				create("UIStroke", { Color = DARK, Thickness = 2.5 }),
+			})
+			local text = label({
+				Text = tostring(world.index),
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 3,
+				Parent = bubble,
+			})
+			if world.index % 3 == 1 or world.index == 15 then
+				local startDistance = GameData.WORLD_SIZE * (world.index - 1)
+				label({
+					Text = `{Format.number(startDistance)}m`,
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(fraction, 0, 1, 6),
+					Size = UDim2.fromOffset(60, 16),
+					Parent = progress,
+				})
+			end
+			table.insert(bubbles, { frame = bubble, text = text, world = world })
+		end
+	end
+	local marker = label({
+		Text = "0m\n▼",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0, 0, 0, -2),
+		Size = UDim2.fromOffset(70, 38),
+		ZIndex = 4,
+		Parent = progress,
+	})
+	local function refreshBubbles()
+		for _, entry in bubbles do
+			local world = entry.world
+			local open = world.unlockPrice <= 0 or state.worlds[world.id] == true
+			entry.text.Text = if open then tostring(world.index) else "?"
+			entry.frame.BackgroundColor3 = if open
+				then world.portalColor
+				else Color3.fromRGB(90, 90, 120)
+		end
+	end
+	refreshBubbles()
+	Remotes.StateUpdated.OnClientEvent:Connect(function()
+		task.defer(refreshBubbles)
+	end)
+	task.spawn(function()
+		while true do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local distance = math.clamp(root.Position.Z - GameData.CITY_HALF, 0, routeLength)
+				marker.Position = UDim2.new(distance / routeLength, 0, 0, -2)
+				marker.Text = `{Format.number(distance)}m\n▼`
+			end
+			task.wait(0.2)
+		end
+	end)
+
+	-- Bannière de tutoriel (étapes) au-dessus de la barre de progression.
+	local tutorial = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -96),
+		Size = UDim2.fromOffset(560, 84),
+		BackgroundColor3 = Color3.fromRGB(255, 150, 200),
+		Visible = false,
+		Parent = screen,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(0, 16) }),
+		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4 }),
+	})
+	local tutorialIcon = label({
+		Text = "🥚",
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.fromOffset(60, 60),
+		Parent = tutorial,
+	})
+	local tutorialStep = label({
+		Text = "STEP 1/4",
+		TextColor3 = Color3.fromRGB(255, 230, 80),
+		Position = UDim2.fromOffset(84, 8),
+		Size = UDim2.fromOffset(200, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = tutorial,
+	})
+	local tutorialText = label({
+		Text = "",
+		Position = UDim2.fromOffset(84, 32),
+		Size = UDim2.new(1, -96, 0, 42),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = tutorial,
+	})
+	local chestOpened = false
+	local hadChest = false
+	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
+		if reward.chest then
+			chestOpened = true
+		end
+	end)
+	task.spawn(function()
+		while true do
+			local carrying = player:GetAttribute("Carrying") ~= nil
+			if carrying then
+				hadChest = true
+			end
+			local unlockedAny = next(state.worlds) ~= nil
+			local done = chestOpened or unlockedAny or #state.pets >= 4
+			local step, text, emoji
+			if #state.pets == 0 then
+				step, text, emoji = 1, "Hatch an egg at the start of the Meadow!", "🥚"
+			elseif carrying then
+				step, text, emoji = 3, "Bring the chest back to your base!", "🏠"
+			elseif hadChest then
+				step, text, emoji = 4, "Put it on your workbench and crack its code!", "🔓"
+			else
+				step, text, emoji = 2, "Follow the road and grab a chest!", "📦"
+			end
+			tutorial.Visible = not done
+			tutorialStep.Text = `STEP {step}/4`
+			tutorialText.Text = text
+			tutorialIcon.Text = emoji
+			task.wait(0.5)
+		end
+	end)
 
 	local petsPanel = makePanel("pets", "🐾 My Pets")
 	petsHeader = label({
@@ -874,7 +1073,7 @@ local function build()
 	-- Petits messages, en haut au centre sous le HUD.
 	toastLabel = label({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 156),
+		Position = UDim2.new(0.5, 0, 0, 146),
 		Size = UDim2.fromOffset(520, 40),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		TextColor3 = Color3.new(1, 1, 1),

@@ -303,6 +303,13 @@ end
 
 -- Petit bâtiment de la place (boutique, atelier...). Toucher E devant la porte ouvre
 -- la fenêtre correspondante (le client lit l'attribut "OpenPanel" de l'invite).
+-- Petite astuce sous le nom de chaque bâtiment.
+local HINTS: { [string]: string } = {
+	shop = "Passes, boosts and Robux eggs!",
+	upgrades = "Run faster, crack faster!",
+	pets = "Equip and sell your pets!",
+}
+
 local function shopBuilding(
 	position: Vector3,
 	lookAt: Vector3,
@@ -449,20 +456,38 @@ local function shopBuilding(
 		Speed = NumberRange.new(1, 2),
 		Lifetime = NumberRange.new(1, 1.5),
 	})
+	-- Nom en 2 lignes au-dessus du rond : le titre en couleur, puis une petite astuce.
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(180, 40)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 9, 0)
+	billboard.Size = UDim2.fromOffset(240, 62)
+	billboard.StudsOffset = Vector3.new(0, 7, 0)
 	billboard.MaxDistance = 80
+	billboard.LightInfluence = 0
 	billboard.Parent = pad
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.TextColor3 = rgb(255, 255, 255)
-	label.TextStrokeTransparency = 0
-	label.Text = title
-	label.Parent = billboard
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Size = UDim2.fromScale(1, 0.6)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Font = Enum.Font.FredokaOne
+	titleLabel.TextScaled = true
+	titleLabel.TextColor3 = roofColor:Lerp(rgb(255, 255, 255), 0.25)
+	titleLabel.Text = string.upper(string.sub(title, 1, 1)) .. string.lower(string.sub(title, 2))
+	titleLabel.Parent = billboard
+	local titleStroke = Instance.new("UIStroke")
+	titleStroke.Color = rgb(45, 30, 70)
+	titleStroke.Thickness = 3
+	titleStroke.Parent = titleLabel
+	local hint = Instance.new("TextLabel")
+	hint.Position = UDim2.fromScale(0, 0.6)
+	hint.Size = UDim2.fromScale(1, 0.4)
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.FredokaOne
+	hint.TextScaled = true
+	hint.TextColor3 = rgb(255, 255, 255)
+	hint.Text = HINTS[panel] or ""
+	hint.Parent = billboard
+	local hintStroke = Instance.new("UIStroke")
+	hintStroke.Color = rgb(45, 30, 70)
+	hintStroke.Thickness = 2
+	hintStroke.Parent = hint
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Enter"
 	prompt.ObjectText = title
