@@ -126,60 +126,161 @@ local function buildBase(index: number, folder: Folder): Base
 	}).Parent =
 		model
 
-	-- Murets arrondis sur 3 côtés (le côté vers le centre reste ouvert), boules aux coins.
-	local wallColor = accent
-	local half = BASE_SIZE / 2
-	for _, wall in
-		{
-			{ offset = CFrame.new(0, 1.8, half), size = Vector3.new(BASE_SIZE, 2.4, 1.6) },
-			{ offset = CFrame.new(half, 1.8, 0), size = Vector3.new(1.6, 2.4, BASE_SIZE) },
-			{ offset = CFrame.new(-half, 1.8, 0), size = Vector3.new(1.6, 2.4, BASE_SIZE) },
-		}
-	do
-		part({
-			Name = "Muret",
-			Size = wall.size,
-			CFrame = center * wall.offset,
-			Color = wallColor,
-		}).Parent =
-			model
+	-- Petite maison au fond du terrain : l'établi est à l'intérieur, la porte regarde la place.
+	-- (Repère local : -Z = vers le centre de la ville, +Z = le fond du terrain.)
+	local wallColor = Color3.fromHSV(h, sat * 0.3, 1)
+	local trim = Color3.fromRGB(255, 255, 255)
+	local roofColor = accent
+	local houseFront, houseBack = -1, 19 -- de z = -1 à z = 19
+	local houseHalfWidth = 15
+	local wallHeight = 11
+	local depth = houseBack - houseFront
+	local midZ = (houseFront + houseBack) / 2
+	local function wallPart(name: string, size: Vector3, offset: CFrame, color: Color3)
+		part({ Name = name, Size = size, CFrame = center * offset, Color = color }).Parent = model
 	end
-	for _, corner in
-		{
-			Vector3.new(half, 0, half),
-			Vector3.new(-half, 0, half),
-			Vector3.new(half, 0, -half),
-			Vector3.new(-half, 0, -half),
-		}
-	do
-		part({
-			Name = "Coin",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * 3.6,
-			CFrame = center * CFrame.new(corner + Vector3.new(0, 3.2, 0)),
-			Color = Color3.fromRGB(255, 255, 255),
-		}).Parent =
-			model
+	-- Murs du fond et des côtés.
+	wallPart(
+		"Mur",
+		Vector3.new(houseHalfWidth * 2, wallHeight, 1.2),
+		CFrame.new(0, 1 + wallHeight / 2, houseBack),
+		wallColor
+	)
+	for _, side in { -1, 1 } do
+		wallPart(
+			"Mur",
+			Vector3.new(1.2, wallHeight, depth),
+			CFrame.new(side * houseHalfWidth, 1 + wallHeight / 2, midZ),
+			wallColor
+		)
+		-- Fenêtre sur le côté.
+		local window = part({
+			Name = "Fenetre",
+			Size = Vector3.new(1.4, 4, 5),
+			CFrame = center * CFrame.new(side * houseHalfWidth, 6.5, midZ),
+			Color = Color3.fromRGB(170, 225, 255),
+			Material = Enum.Material.Glass,
+			Transparency = 0.3,
+		})
+		window.Parent = model
+		wallPart(
+			"Volet",
+			Vector3.new(1.6, 4.4, 0.6),
+			CFrame.new(side * houseHalfWidth, 6.5, midZ - 3),
+			accent
+		)
+		wallPart(
+			"Volet",
+			Vector3.new(1.6, 4.4, 0.6),
+			CFrame.new(side * houseHalfWidth, 6.5, midZ + 3),
+			accent
+		)
 	end
-
-	-- Arche au-dessus de l'établi.
-	for _, x in { -6, 6 } do
-		part({
-			Name = "Pilier",
+	-- Façade avec une grande porte ouverte au milieu (10 de large).
+	local doorHalf = 5
+	local sideWidth = houseHalfWidth - doorHalf
+	for _, side in { -1, 1 } do
+		wallPart(
+			"Facade",
+			Vector3.new(sideWidth, wallHeight, 1.2),
+			CFrame.new(side * (doorHalf + sideWidth / 2), 1 + wallHeight / 2, houseFront),
+			wallColor
+		)
+		-- Fenêtre ronde de chaque côté de la porte.
+		local round = part({
+			Name = "Hublot",
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(10, 1.6, 1.6),
-			CFrame = center * CFrame.new(x, 5.5, 15) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(255, 255, 255),
-		}).Parent =
-			model
+			Size = Vector3.new(1.4, 3.6, 3.6),
+			CFrame = center
+				* CFrame.new(side * (doorHalf + sideWidth / 2), 6.5, houseFront)
+				* CFrame.Angles(0, math.rad(90), 0),
+			Color = Color3.fromRGB(170, 225, 255),
+			Material = Enum.Material.Glass,
+		})
+		round.Parent = model
+		-- Cadre de porte blanc.
+		wallPart(
+			"Cadre",
+			Vector3.new(1, 9, 1.6),
+			CFrame.new(side * (doorHalf - 0.5), 5.5, houseFront),
+			trim
+		)
 	end
-	part({
-		Name = "Fronton",
-		Size = Vector3.new(14, 1.6, 2),
-		CFrame = center * CFrame.new(0, 11, 15),
-		Color = wallColor,
-	}).Parent =
-		model
+	wallPart(
+		"Linteau",
+		Vector3.new(doorHalf * 2, wallHeight - 8, 1.2),
+		CFrame.new(0, 1 + 8 + (wallHeight - 8) / 2, houseFront),
+		wallColor
+	)
+	wallPart("Cadre", Vector3.new(doorHalf * 2 + 1, 1, 1.6), CFrame.new(0, 9.5, houseFront), trim)
+	-- Toit à deux pentes, avec un rebord blanc et une cheminée.
+	local roofRise = 7
+	local slope = math.atan2(roofRise, houseHalfWidth)
+	local roofLength = math.sqrt(roofRise ^ 2 + houseHalfWidth ^ 2) + 2
+	for _, side in { -1, 1 } do
+		local roof = part({
+			Name = "Toit",
+			Size = Vector3.new(roofLength, 1.4, depth + 4),
+			CFrame = center
+				* CFrame.new(side * houseHalfWidth / 2, 1 + wallHeight + roofRise / 2, midZ)
+				* CFrame.Angles(0, 0, -side * slope),
+			Color = roofColor,
+		})
+		roof.Parent = model
+	end
+	-- Pignons (triangles faits de marches) devant et derrière.
+	for _, z in { houseFront, houseBack } do
+		for i = 0, 5 do
+			local w = (houseHalfWidth * 2) * (1 - i / 6)
+			wallPart(
+				"Pignon",
+				Vector3.new(w, roofRise / 6, 1.2),
+				CFrame.new(0, 1 + wallHeight + (i + 0.5) * roofRise / 6, z),
+				wallColor
+			)
+		end
+	end
+	wallPart(
+		"Cheminee",
+		Vector3.new(3, 6, 3),
+		CFrame.new(8, 1 + wallHeight + 6, houseBack - 5),
+		Color3.fromRGB(200, 110, 90)
+	)
+	-- Lumière chaude à l'intérieur.
+	local lamp = part({
+		Name = "Lampe",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 1.6,
+		CFrame = center * CFrame.new(0, wallHeight - 0.5, midZ),
+		Color = Color3.fromRGB(255, 230, 160),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	lamp.Parent = model
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 220, 160)
+	light.Range = 18
+	light.Brightness = 1.5
+	light.Parent = lamp
+
+	-- Jardin devant la maison : petite clôture blanche sur les côtés et des fleurs.
+	for _, side in { -1, 1 } do
+		for z = -19, -3, 4 do
+			wallPart("Cloture", Vector3.new(0.6, 2.6, 0.6), CFrame.new(side * 19, 2.3, z), trim)
+		end
+		wallPart("Cloture", Vector3.new(0.4, 0.5, 17), CFrame.new(side * 19, 3, -11), trim)
+		for i = 0, 3 do
+			local flower = part({
+				Name = "Fleur",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 1.4,
+				CFrame = center * CFrame.new(side * 16.5, 1.9, -16 + i * 3.5),
+				Color = BASE_COLORS[(index + i) % #BASE_COLORS + 1],
+				CanCollide = false,
+			})
+			flower.Parent = model
+		end
+	end
 
 	-- L'établi à coffres, au fond de la base.
 	local bench = part({
@@ -224,7 +325,7 @@ local function buildBase(index: number, folder: Folder): Base
 	local post = part({
 		Name = "Panneau",
 		Size = Vector3.new(12, 4, 0.6),
-		CFrame = center * CFrame.new(0, 8, BASE_SIZE / 2) * CFrame.Angles(0, math.pi, 0),
+		CFrame = center * CFrame.new(0, 13.5, -1.9),
 		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model

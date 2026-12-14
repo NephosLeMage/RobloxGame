@@ -970,7 +970,7 @@ local function refreshGates()
 	if not folder then
 		return
 	end
-	local vip = player:GetAttribute("VIP") == true
+	local vip = player:GetAttribute("Pass_vipWorld") == true
 	for _, gate in folder:GetChildren() do
 		local worldId = gate:GetAttribute("World")
 		local world = typeof(worldId) == "string" and GameData.getWorld(worldId)
@@ -1022,7 +1022,7 @@ end
 function UIController.start()
 	build()
 	Remotes.RequestSync:FireServer()
-	player:GetAttributeChangedSignal("VIP"):Connect(refreshGates)
+	player:GetAttributeChangedSignal("Pass_vipWorld"):Connect(refreshGates)
 	-- Les bâtiments de la place ouvrent une fenêtre (Boutique, Bonus, Mes pets).
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local panelName = prompt:GetAttribute("OpenPanel")

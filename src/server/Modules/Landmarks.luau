@@ -997,6 +997,53 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance)
 	if builder then
 		builder(origin, folder)
 	end
+	-- Dans chaque monde : des lampadaires bonbons le long de la route, des parterres de fleurs,
+	-- une arche géante au-dessus de la route et un dé, aux couleurs du monde.
+	local info = GameData.getWorld(worldId)
+	if info and info.index ~= 0 then
+		local accent = info.portalColor
+		for z = -info.half + 30, info.half - 30, 40 do
+			local side = if (z // 40) % 2 == 0 then 1 else -1
+			local base = origin + Vector3.new(side * 11, 0, z)
+			Build.candyStick(base + Vector3.new(0, 5, 0), 10, 0.9, rgb(255, 255, 255), folder)
+			-- Spirale de couleur autour du poteau (anneaux).
+			for i = 0, 3 do
+				Build.candyStick(base + Vector3.new(0, 1.5 + i * 2.4, 0), 0.6, 1.2, accent, folder)
+			end
+			local bulb = Build.candy(
+				base + Vector3.new(0, 11, 0),
+				Vector3.one * 2.4,
+				accent:Lerp(rgb(255, 255, 255), 0.4),
+				folder
+			)
+			bulb.Material = Enum.Material.Neon
+			Build.light(bulb, accent, 20, 1)
+		end
+		for _, offset in { Vector3.new(45, 0, -60), Vector3.new(-50, 0, 70) } do
+			local center = origin + offset
+			Build.gloss(
+				Build.cylinder(center + Vector3.new(0, 0.5, 0), 1, 14, rgb(255, 255, 255), folder)
+			)
+			Build.gloss(
+				Build.cylinder(center + Vector3.new(0, 0.6, 0), 1.1, 12, rgb(120, 85, 60), folder)
+			)
+			for i = 1, 10 do
+				local angle = i / 10 * math.pi * 2
+				local r = if i % 2 == 0 then 3 else 4.5
+				Build.candy(
+					center + Vector3.new(math.cos(angle) * r, 1.8, math.sin(angle) * r),
+					Vector3.one * 1.6,
+					if i % 3 == 0
+						then rgb(255, 255, 255)
+						elseif i % 3 == 1 then accent
+						else rgb(255, 220, 80),
+					folder,
+					false
+				)
+			end
+		end
+	end
+
 	-- Dans chaque monde : une arche géante au-dessus de la route, aux couleurs du monde.
 	local world = GameData.getWorld(worldId)
 	if world and world.index ~= 0 then
