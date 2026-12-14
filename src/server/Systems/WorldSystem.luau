@@ -1361,7 +1361,7 @@ end
 local function setupLighting()
 	-- Lumière chaude et douce, ombres légères, couleurs vives : rendu cartoon ensoleillé.
 	Lighting.ClockTime = 13.5
-	Lighting.Brightness = 3
+	Lighting.Brightness = 2.2 -- moins lumineux (demande de Nephos)
 	Lighting.Ambient = Color3.fromRGB(140, 135, 130)
 	Lighting.OutdoorAmbient = Color3.fromRGB(175, 170, 165)
 	Lighting.ShadowSoftness = 0.6
@@ -1369,14 +1369,14 @@ local function setupLighting()
 	Lighting.EnvironmentSpecularScale = 0.1
 
 	local correction = Instance.new("ColorCorrectionEffect")
-	correction.Saturation = 0.45
+	correction.Saturation = 0.3
 	correction.Contrast = 0.08
-	correction.Brightness = 0.03
+	correction.Brightness = 0
 	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.7
+	bloom.Intensity = 0.4
 	bloom.Size = 24
 	bloom.Threshold = 1.1
 	bloom.Parent = Lighting

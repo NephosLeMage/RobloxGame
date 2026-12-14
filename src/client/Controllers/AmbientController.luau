@@ -6,9 +6,11 @@
 --   - explosion de confettis quand on gagne quelque chose (AmbientController.burst)
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
@@ -211,6 +213,92 @@ local WEATHER: { [string]: Weather } = {
 	},
 }
 
+------------------------------------------------------------------------
+-- Ciel de chaque monde (heure, couleur de l'air, étoiles)
+------------------------------------------------------------------------
+
+type SkyStyle = {
+	clock: number, -- heure du jour (13.5 = plein jour, 0 = nuit)
+	air: Color3, -- couleur de l'atmosphère
+	density: number,
+	tint: Color3, -- teinte de l'image
+	stars: number, -- nombre d'étoiles
+}
+
+local function sky(
+	clock: number,
+	air: Color3,
+	density: number,
+	tint: Color3,
+	stars: number?
+): SkyStyle
+	return { clock = clock, air = air, density = density, tint = tint, stars = stars or 0 }
+end
+local rgb = Color3.fromRGB
+local DAY = sky(13.5, rgb(210, 235, 255), 0.18, rgb(255, 250, 240))
+local SKIES: { [string]: SkyStyle } = {
+	ville = DAY,
+	prairie = DAY,
+	foret = sky(12, rgb(200, 235, 210), 0.25, rgb(245, 255, 240)),
+	plage = sky(14, rgb(190, 235, 255), 0.15, rgb(255, 250, 235)),
+	desert = sky(15, rgb(255, 225, 180), 0.25, rgb(255, 240, 215)),
+	canyon = sky(17, rgb(255, 190, 140), 0.3, rgb(255, 225, 200)), -- fin d'après-midi
+	neige = sky(12, rgb(230, 240, 255), 0.35, rgb(235, 245, 255)),
+	glacier = sky(11, rgb(200, 230, 255), 0.3, rgb(225, 240, 255)),
+	marais = sky(18, rgb(170, 200, 150), 0.45, rgb(225, 240, 210)), -- brume verte
+	champignons = sky(19.5, rgb(220, 170, 230), 0.35, rgb(245, 225, 255), 800), -- crépuscule
+	cristaux = sky(21, rgb(170, 150, 255), 0.3, rgb(225, 215, 255), 1500),
+	bonbons = sky(14, rgb(255, 210, 235), 0.25, rgb(255, 240, 248)),
+	ruines = sky(17.5, rgb(240, 210, 170), 0.3, rgb(255, 235, 210)),
+	cendres = sky(18.5, rgb(140, 110, 100), 0.45, rgb(240, 215, 200)),
+	volcan = sky(19, rgb(200, 90, 60), 0.4, rgb(255, 215, 195)),
+	etoiles = sky(0, rgb(70, 60, 140), 0.2, rgb(220, 215, 255), 5000), -- nuit étoilée
+	jungle = sky(12.5, rgb(190, 235, 190), 0.35, rgb(240, 255, 235)),
+	recif = sky(13, rgb(110, 200, 240), 0.4, rgb(215, 240, 255)), -- comme sous l'eau
+	arcenciel = sky(13, rgb(255, 225, 250), 0.2, rgb(255, 245, 255)),
+	neon = sky(22, rgb(90, 40, 150), 0.25, rgb(235, 215, 255), 2000), -- ville de nuit
+	galaxie = sky(0, rgb(40, 20, 80), 0.15, rgb(210, 195, 255), 5000),
+	vip = sky(16, rgb(255, 230, 190), 0.2, rgb(255, 245, 225)),
+}
+
+local skyObject: Sky? = nil
+local currentSky = ""
+local SKY_TWEEN = TweenInfo.new(2.5, Enum.EasingStyle.Sine)
+
+local function updateSky(worldId: string)
+	local style = SKIES[worldId] or DAY
+	local key = if SKIES[worldId] then worldId else "ville"
+	if key == currentSky then
+		return
+	end
+	currentSky = key
+	-- La nuit tombe en douceur (on passe par l'heure la plus courte).
+	TweenService:Create(Lighting, SKY_TWEEN, { ClockTime = style.clock }):Play()
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		TweenService:Create(atmosphere, SKY_TWEEN, {
+			Color = style.air,
+			Decay = style.air:Lerp(Color3.new(0, 0, 0), 0.2),
+			Density = style.density,
+		}):Play()
+	end
+	local correction = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	if correction then
+		TweenService:Create(correction, SKY_TWEEN, { TintColor = style.tint }):Play()
+	end
+	if not skyObject then
+		local created = Instance.new("Sky")
+		created.Name = "CielDuMonde"
+		created.SunAngularSize = 14
+		created.MoonAngularSize = 9
+		created.Parent = Lighting
+		skyObject = created
+	end
+	if skyObject then
+		skyObject.StarCount = style.stars
+	end
+end
+
 local function setupWeather()
 	weatherPart = Instance.new("Part")
 	weatherPart.Name = "Meteo"
@@ -236,7 +324,10 @@ local function updateWeather()
 	if not camera then
 		return
 	end
-	local _, zone = GameData.getZoneAt(camera.CFrame.Position)
+	local world, zone = GameData.getZoneAt(camera.CFrame.Position)
+	if world then
+		updateSky(world.id)
+	end
 	local key = if zone and WEATHER[zone.id] then zone.id else ""
 	local weather = WEATHER[key]
 	if key ~= currentWeather then
