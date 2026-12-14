@@ -62,6 +62,43 @@ function Build.oval(position: Vector3, size: Vector3, color: Color3, parent: Ins
 	return p
 end
 
+-- Style "bonbon" : plastique lisse et un peu brillant, sans picots (pour les objets du décor).
+function Build.gloss(p: Part, shine: number?): Part
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Reflectance = shine or 0.12
+	return p
+end
+
+-- Boule ou ovale brillant (bonbon).
+function Build.candy(
+	position: Vector3,
+	size: Vector3,
+	color: Color3,
+	parent: Instance,
+	collide: boolean?
+): Part
+	local p = if size.X == size.Y and size.Y == size.Z
+		then Build.ball(position, size.X, color, parent, collide)
+		else Build.oval(position, size, color, parent)
+	if collide == false then
+		p.CanCollide = false
+	end
+	return Build.gloss(p)
+end
+
+-- Cylindre vertical brillant (tronc, tige, colonne).
+function Build.candyStick(
+	position: Vector3,
+	height: number,
+	diameter: number,
+	color: Color3,
+	parent: Instance
+): Part
+	return Build.gloss(Build.cylinder(position, height, diameter, color, parent))
+end
+
 -- Particules avec la texture par défaut de Roblox (petites étincelles, pas d'image à envoyer).
 function Build.particles(
 	parent: Instance,

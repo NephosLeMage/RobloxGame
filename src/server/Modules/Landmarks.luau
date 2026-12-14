@@ -46,30 +46,21 @@ end
 
 -- Feuillage en cubes.
 local function voxelCanopy(center: Vector3, size: number, color: Color3, parent: Instance)
-	part({ Size = Vector3.new(size, size * 0.6, size), Position = center, Color = color }, parent)
-	for _ = 1, 7 do
-		local cube = size * random:NextNumber(0.35, 0.55)
-		part({
-			Size = Vector3.one * cube,
-			Position = center + Vector3.new(
-				random:NextNumber(-0.5, 0.5) * size,
-				random:NextNumber(-0.1, 0.45) * size,
-				random:NextNumber(-0.5, 0.5) * size
-			),
-			Color = color:Lerp(Color3.new(1, 1, 1), random:NextNumber(0, 0.15)),
-		}, parent)
-	end
-	for _ = 1, 4 do
-		part({
-			Size = Vector3.new(size * 0.2, size * 0.4, size * 0.2),
-			Position = center + Vector3.new(
-				random:NextNumber(-0.45, 0.45) * size,
-				-size * 0.45,
-				random:NextNumber(-0.45, 0.45) * size
-			),
-			Color = color:Lerp(Color3.new(0, 0, 0), 0.15),
-			CanCollide = false,
-		}, parent)
+	-- Feuillage rond et brillant (style bonbon) : une grosse boule et des boules autour.
+	Build.candy(center, Vector3.new(size, size * 0.85, size), color, parent)
+	for _ = 1, 5 do
+		local angle = random:NextNumber(0, math.pi * 2)
+		Build.candy(
+			center
+				+ Vector3.new(
+					math.cos(angle) * size * 0.4,
+					random:NextNumber(-0.1, 0.3) * size,
+					math.sin(angle) * size * 0.4
+				),
+			Vector3.one * size * random:NextNumber(0.45, 0.6),
+			color:Lerp(Color3.new(1, 1, 1), random:NextNumber(0, 0.15)),
+			parent
+		)
 	end
 end
 
@@ -129,32 +120,13 @@ end
 
 local function balloon(position: Vector3, color: Color3, parent: Instance)
 	local m = model("Montgolfiere", parent)
-	local envelope = part({ Size = Vector3.new(12, 10, 12), Position = position, Color = color }, m)
-	part({
-		Size = Vector3.new(14, 4, 14),
-		Position = position + Vector3.new(0, -1, 0),
-		Color = rgb(255, 255, 255),
-	}, m)
-	part(
-		{ Size = Vector3.new(9, 4, 9), Position = position + Vector3.new(0, 7, 0), Color = color },
-		m
-	)
-	part(
-		{ Size = Vector3.new(7, 3, 7), Position = position + Vector3.new(0, -7, 0), Color = color },
-		m
-	)
+	local envelope = Build.candy(position, Vector3.new(13, 15, 13), color, m)
+	-- Bande blanche autour du ballon.
+	Build.candy(position + Vector3.new(0, -1, 0), Vector3.new(13.6, 3, 13.6), rgb(255, 255, 255), m)
 	for _, x in { -2.5, 2.5 } do
-		part({
-			Size = Vector3.new(0.3, 5, 0.3),
-			Position = position + Vector3.new(x, -11, 0),
-			Color = rgb(90, 70, 50),
-		}, m)
+		Build.candyStick(position + Vector3.new(x, -10, 0), 5, 0.3, rgb(90, 70, 50), m)
 	end
-	part({
-		Size = Vector3.new(5, 3, 5),
-		Position = position + Vector3.new(0, -14.5, 0),
-		Color = rgb(170, 115, 70),
-	}, m)
+	Build.candyStick(position + Vector3.new(0, -13.5, 0), 3, 5, rgb(200, 140, 80), m)
 	m.PrimaryPart = envelope
 	Build.float(m, 3)
 end
@@ -426,34 +398,19 @@ end
 
 local function giantMushroom(position: Vector3, parent: Instance)
 	local m = model("ChampignonGeant", parent)
-	part({
-		Size = Vector3.new(14, 50, 14),
-		Position = position + Vector3.new(0, 25, 0),
-		Color = rgb(255, 240, 225),
-	}, m)
-	local cap = part({
-		Size = Vector3.new(70, 10, 70),
-		Position = position + Vector3.new(0, 52, 0),
-		Color = rgb(240, 70, 120),
-	}, m)
-	part({
-		Size = Vector3.new(50, 8, 50),
-		Position = position + Vector3.new(0, 61, 0),
-		Color = rgb(240, 70, 120),
-	}, m)
-	part({
-		Size = Vector3.new(28, 6, 28),
-		Position = position + Vector3.new(0, 68, 0),
-		Color = rgb(240, 70, 120),
-	}, m)
+	Build.candyStick(position + Vector3.new(0, 25, 0), 50, 14, rgb(255, 240, 225), m)
+	local cap =
+		Build.candy(position + Vector3.new(0, 56, 0), Vector3.new(70, 30, 70), rgb(240, 70, 120), m)
 	for _ = 1, 10 do
-		part({
-			Size = Vector3.new(6, 2, 6),
-			Position = position
-				+ Vector3.new(random:NextNumber(-22, 22), 65.5, random:NextNumber(-22, 22)),
-			Color = rgb(255, 255, 255),
-			CanCollide = false,
-		}, m)
+		local angle = random:NextNumber(0, math.pi * 2)
+		local r = random:NextNumber(6, 22)
+		Build.candy(
+			position + Vector3.new(math.cos(angle) * r, 69, math.sin(angle) * r),
+			Vector3.new(7, 3, 7),
+			rgb(255, 255, 255),
+			m,
+			false
+		)
 	end
 	Build.particles(cap, rgb(255, 180, 230), {
 		Rate = 15,

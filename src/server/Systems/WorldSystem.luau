@@ -115,56 +115,49 @@ local function block(
 	)
 end
 
--- Feuillage en cubes : un gros bloc central, des blocs autour et quelques blocs qui pendent.
-local function voxelCanopy(center: Vector3, size: number, color: Color3, parent: Instance)
-	block(CFrame.new(center), Vector3.new(size, size * 0.6, size), color, parent)
-	local h, s, v = color:ToHSV()
-	local light = Color3.fromHSV(h, s * 0.85, math.min(v * 1.12, 1))
-	local dark = Color3.fromHSV(h, s, v * 0.85)
-	for _ = 1, random:NextInteger(5, 7) do
-		local cube = size * random:NextNumber(0.35, 0.55)
-		local offset = Vector3.new(
-			random:NextNumber(-0.5, 0.5) * size,
-			random:NextNumber(-0.15, 0.45) * size,
-			random:NextNumber(-0.5, 0.5) * size
-		)
-		block(
-			CFrame.new(center + offset),
-			Vector3.one * cube,
-			if random:NextNumber() < 0.5 then light else color,
+-- Les objets du décor sont en style "bonbon" : formes rondes, lisses et brillantes,
+-- couleurs vives (voir Build.candy). Le sol et les falaises restent en blocs à picots.
+local candy, stick = Build.candy, Build.candyStick
+
+local function lighter(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.new(1, 1, 1), amount)
+end
+
+-- Feuillage rond : une grosse boule et des petites boules autour, comme un nuage de bonbons.
+local function puffCanopy(center: Vector3, size: number, color: Color3, parent: Instance)
+	candy(center, Vector3.new(size, size * 0.85, size), color, parent)
+	for _ = 1, random:NextInteger(3, 5) do
+		local angle = random:NextNumber(0, math.pi * 2)
+		local puff = size * random:NextNumber(0.45, 0.65)
+		candy(
+			center
+				+ Vector3.new(
+					math.cos(angle) * size * 0.4,
+					random:NextNumber(-0.1, 0.3) * size,
+					math.sin(angle) * size * 0.4
+				),
+			Vector3.one * puff,
+			if random:NextNumber() < 0.5 then lighter(color, 0.12) else color,
 			parent
-		)
-	end
-	for _ = 1, random:NextInteger(2, 4) do
-		local offset = Vector3.new(
-			random:NextNumber(-0.45, 0.45) * size,
-			-size * 0.45,
-			random:NextNumber(-0.45, 0.45) * size
-		)
-		block(
-			CFrame.new(center + offset),
-			Vector3.new(size * 0.22, size * 0.4, size * 0.22),
-			dark,
-			parent,
-			false
 		)
 	end
 end
 
 local TREE_COLORS = {
-	Color3.fromRGB(100, 200, 70),
-	Color3.fromRGB(80, 185, 80),
-	Color3.fromRGB(130, 215, 70),
+	Color3.fromRGB(100, 210, 80),
+	Color3.fromRGB(80, 195, 100),
+	Color3.fromRGB(140, 225, 70),
 	Color3.fromRGB(255, 175, 210), -- cerisier rose
-	Color3.fromRGB(150, 110, 230), -- arbre violet
+	Color3.fromRGB(160, 120, 240), -- arbre violet
 }
 
 local function roundTree(position: Vector3, parent: Instance)
 	local height = random:NextInteger(8, 14)
-	block(
-		CFrame.new(position + Vector3.new(0, height / 2, 0)),
-		Vector3.new(3, height, 3),
-		Color3.fromRGB(125, 85, 55),
+	stick(
+		position + Vector3.new(0, height / 2, 0),
+		height,
+		2.6,
+		Color3.fromRGB(150, 100, 65),
 		parent
 	)
 	-- Surtout du vert, parfois un arbre rose ou violet.
@@ -173,72 +166,75 @@ local function roundTree(position: Vector3, parent: Instance)
 		then TREE_COLORS[random:NextInteger(1, 3)]
 		elseif roll < 0.9 then TREE_COLORS[4]
 		else TREE_COLORS[5]
-	voxelCanopy(position + Vector3.new(0, height + 2, 0), random:NextNumber(10, 14), color, parent)
+	puffCanopy(position + Vector3.new(0, height + 3, 0), random:NextNumber(10, 13), color, parent)
 end
 
 local function bush(position: Vector3, parent: Instance)
 	local color = TREE_COLORS[random:NextInteger(1, 3)]
-	block(CFrame.new(position + Vector3.new(0, 1.5, 0)), Vector3.new(4, 3, 4), color, parent)
-	block(
-		CFrame.new(position + Vector3.new(2, 1, 1)),
-		Vector3.new(3, 2, 3),
-		vary(color, 0.08),
+	candy(position + Vector3.new(0, 1.5, 0), Vector3.new(5, 3.6, 5), color, parent)
+	candy(
+		position + Vector3.new(2, 1.2, 1),
+		Vector3.new(3.4, 2.6, 3.4),
+		lighter(color, 0.1),
 		parent
 	)
-	block(
-		CFrame.new(position + Vector3.new(-1.5, 1, -1.5)),
-		Vector3.new(2.5, 2, 2.5),
-		vary(color, 0.08),
-		parent
-	)
+	-- Petites baies.
+	for _ = 1, 3 do
+		candy(
+			position
+				+ Vector3.new(
+					random:NextNumber(-2, 2),
+					random:NextNumber(2, 3.2),
+					random:NextNumber(-2, 2)
+				),
+			Vector3.one * 0.7,
+			Color3.fromRGB(255, 80, 110),
+			parent,
+			false
+		)
+	end
 end
 
 local function flower(position: Vector3, parent: Instance)
-	block(
-		CFrame.new(position + Vector3.new(0, 1, 0)),
-		Vector3.new(0.4, 2, 0.4),
-		Color3.fromRGB(80, 170, 70),
-		parent,
+	local color = pick(FLOWER_COLORS)
+	stick(position + Vector3.new(0, 1, 0), 2, 0.35, Color3.fromRGB(80, 180, 70), parent).CanCollide =
 		false
-	)
-	block(
-		CFrame.new(position + Vector3.new(0, 2.3, 0)),
-		Vector3.new(1.4, 1, 1.4),
-		pick(FLOWER_COLORS),
+	-- 4 pétales ronds et un cœur jaune.
+	for i = 0, 3 do
+		local angle = i * math.pi / 2
+		candy(
+			position + Vector3.new(math.cos(angle) * 0.6, 2.2, math.sin(angle) * 0.6),
+			Vector3.new(0.9, 0.5, 0.9),
+			color,
+			parent,
+			false
+		)
+	end
+	candy(
+		position + Vector3.new(0, 2.3, 0),
+		Vector3.one * 0.6,
+		Color3.fromRGB(255, 220, 60),
 		parent,
 		false
 	)
 end
 
 local function cactus(position: Vector3, parent: Instance)
-	local color = Color3.fromRGB(90, 185, 95)
+	local color = Color3.fromRGB(90, 200, 105)
 	local height = random:NextInteger(7, 11)
-	block(
-		CFrame.new(position + Vector3.new(0, height / 2, 0)),
-		Vector3.new(3, height, 3),
-		color,
-		parent
-	)
+	stick(position + Vector3.new(0, height / 2, 0), height, 3, color, parent)
+	candy(position + Vector3.new(0, height, 0), Vector3.one * 3, color, parent)
 	for _, side in { -1, 1 } do
 		if random:NextNumber() < 0.7 then
 			local y = random:NextNumber(height * 0.35, height * 0.6)
-			block(
-				CFrame.new(position + Vector3.new(side * 2.5, y, 0)),
-				Vector3.new(2, 2, 2),
-				color,
-				parent
-			)
-			block(
-				CFrame.new(position + Vector3.new(side * 3.5, y + 2, 0)),
-				Vector3.new(2, 4, 2),
-				color,
-				parent
-			)
+			candy(position + Vector3.new(side * 2.2, y, 0), Vector3.new(3, 2, 2), color, parent)
+			stick(position + Vector3.new(side * 3.4, y + 1.5, 0), 3, 2, color, parent)
+			candy(position + Vector3.new(side * 3.4, y + 3, 0), Vector3.one * 2, color, parent)
 		end
 	end
-	block(
-		CFrame.new(position + Vector3.new(0, height + 0.6, 0)),
-		Vector3.new(1.4, 1.2, 1.4),
+	candy(
+		position + Vector3.new(0, height + 1.7, 0),
+		Vector3.one * 1.2,
 		Color3.fromRGB(255, 120, 170),
 		parent,
 		false
@@ -246,60 +242,54 @@ local function cactus(position: Vector3, parent: Instance)
 end
 
 local function pine(position: Vector3, parent: Instance)
-	block(
-		CFrame.new(position + Vector3.new(0, 3, 0)),
-		Vector3.new(2, 6, 2),
-		Color3.fromRGB(120, 80, 55),
-		parent
-	)
+	stick(position + Vector3.new(0, 3, 0), 6, 1.8, Color3.fromRGB(140, 95, 60), parent)
+	-- Sapin en boules aplaties de plus en plus petites, avec de la neige sur le dessus.
 	for level = 0, 3 do
-		local size = 12 - level * 3
-		block(
-			CFrame.new(position + Vector3.new(0, 6.5 + level * 3, 0)),
-			Vector3.new(size, 3, size),
-			Color3.fromRGB(60, 140, 100),
+		local size = 11 - level * 2.4
+		local y = 6 + level * 2.8
+		candy(
+			position + Vector3.new(0, y, 0),
+			Vector3.new(size, 3.4, size),
+			Color3.fromRGB(60, 150, 105),
 			parent
 		)
-		block(
-			CFrame.new(position + Vector3.new(0, 8.2 + level * 3, 0)),
-			Vector3.new(size - 1, 0.6, size - 1),
+		candy(
+			position + Vector3.new(0, y + 1.3, 0),
+			Vector3.new(size * 0.75, 1.2, size * 0.75),
 			Color3.fromRGB(250, 252, 255),
-			parent
+			parent,
+			false
 		)
 	end
 end
 
 local function snowman(position: Vector3, parent: Instance)
 	local white = Color3.fromRGB(250, 252, 255)
-	block(CFrame.new(position + Vector3.new(0, 2, 0)), Vector3.new(5, 4, 5), white, parent)
-	block(CFrame.new(position + Vector3.new(0, 5.5, 0)), Vector3.new(3.6, 3, 3.6), white, parent)
-	block(CFrame.new(position + Vector3.new(0, 8.2, 0)), Vector3.new(2.6, 2.4, 2.6), white, parent)
-	block(
-		CFrame.new(position + Vector3.new(0, 8.2, -1.8)),
-		Vector3.new(0.6, 0.6, 1.4),
+	candy(position + Vector3.new(0, 2.2, 0), Vector3.one * 5, white, parent)
+	candy(position + Vector3.new(0, 5.6, 0), Vector3.one * 3.8, white, parent)
+	candy(position + Vector3.new(0, 8.2, 0), Vector3.one * 2.8, white, parent)
+	candy(
+		position + Vector3.new(0, 8.2, -1.6),
+		Vector3.new(0.5, 0.5, 1.4),
 		Color3.fromRGB(255, 140, 40),
 		parent
 	)
-	block(
-		CFrame.new(position + Vector3.new(0, 9.8, 0)),
-		Vector3.new(3, 0.6, 3),
-		Color3.fromRGB(60, 60, 70),
-		parent
-	)
+	stick(position + Vector3.new(0, 9.9, 0), 1.2, 2.2, Color3.fromRGB(60, 60, 70), parent)
+	stick(position + Vector3.new(0, 7, 0), 0.6, 3.6, Color3.fromRGB(230, 70, 80), parent) -- écharpe
 end
 
 local function rock(position: Vector3, parent: Instance)
-	local color = Color3.fromRGB(150, 150, 160)
+	local color = Color3.fromRGB(160, 165, 180)
 	local size = random:NextInteger(3, 6)
-	block(
-		CFrame.new(position + Vector3.new(0, size / 2, 0)),
-		Vector3.new(size * 1.3, size, size),
+	candy(
+		position + Vector3.new(0, size * 0.35, 0),
+		Vector3.new(size * 1.4, size, size * 1.1),
 		vary(color, 0.06),
 		parent
 	)
-	block(
-		CFrame.new(position + Vector3.new(size * 0.6, size * 0.3, size * 0.3)),
-		Vector3.one * size * 0.6,
+	candy(
+		position + Vector3.new(size * 0.6, size * 0.25, size * 0.3),
+		Vector3.new(size * 0.7, size * 0.55, size * 0.7),
 		vary(color, 0.06),
 		parent
 	)
@@ -307,10 +297,10 @@ end
 
 local function mushroom(position: Vector3, parent: Instance)
 	local height = random:NextInteger(8, 16)
-	local stem = height * 0.22
-	block(
-		CFrame.new(position + Vector3.new(0, height / 2, 0)),
-		Vector3.new(stem, height, stem),
+	stick(
+		position + Vector3.new(0, height / 2, 0),
+		height,
+		height * 0.22,
 		Color3.fromRGB(255, 240, 220),
 		parent
 	)
@@ -319,29 +309,21 @@ local function mushroom(position: Vector3, parent: Instance)
 		Color3.fromRGB(180, 100, 255),
 		Color3.fromRGB(255, 130, 200),
 	})
-	-- Chapeau en marches (2 étages) avec des taches blanches carrées.
+	-- Chapeau en demi-boule brillante, avec des pois blancs.
 	local capSize = height * 1.1
-	block(
-		CFrame.new(position + Vector3.new(0, height, 0)),
-		Vector3.new(capSize, capSize * 0.22, capSize),
+	candy(
+		position + Vector3.new(0, height + capSize * 0.1, 0),
+		Vector3.new(capSize, capSize * 0.55, capSize),
 		capColor,
 		parent
 	)
-	block(
-		CFrame.new(position + Vector3.new(0, height + capSize * 0.2, 0)),
-		Vector3.new(capSize * 0.65, capSize * 0.2, capSize * 0.65),
-		capColor,
-		parent
-	)
-	for _ = 1, 4 do
-		local offset = Vector3.new(
-			random:NextNumber(-0.3, 0.3) * capSize,
-			height + capSize * 0.12,
-			random:NextNumber(-0.3, 0.3) * capSize
-		)
-		block(
-			CFrame.new(position + offset),
-			Vector3.new(capSize * 0.14, capSize * 0.08, capSize * 0.14),
+	for _ = 1, 5 do
+		local angle = random:NextNumber(0, math.pi * 2)
+		local r = random:NextNumber(0.1, 0.32) * capSize
+		candy(
+			position
+				+ Vector3.new(math.cos(angle) * r, height + capSize * 0.33, math.sin(angle) * r),
+			Vector3.new(capSize * 0.14, capSize * 0.06, capSize * 0.14),
 			Color3.new(1, 1, 1),
 			parent,
 			false
@@ -357,7 +339,7 @@ local function crystal(position: Vector3, parent: Instance)
 	})
 	for _ = 1, random:NextInteger(2, 4) do
 		local height = random:NextNumber(4, 10)
-		part({
+		local shard = part({
 			Size = Vector3.new(1.6, height, 1.6),
 			CFrame = CFrame.new(
 				position
@@ -372,48 +354,51 @@ local function crystal(position: Vector3, parent: Instance)
 				random:NextNumber(-0.4, 0.4)
 			),
 			Color = color,
-			Material = Enum.Material.Neon,
-			Transparency = 0.15,
+			Material = Enum.Material.Glass,
+			Transparency = 0.2,
 		}, parent)
+		Build.gloss(shard, 0.3).Material = Enum.Material.Glass
 	end
 end
 
 local function volcanicRock(position: Vector3, parent: Instance)
 	local size = random:NextInteger(5, 10)
-	local color = Color3.fromRGB(60, 50, 55)
-	block(
-		CFrame.new(position + Vector3.new(0, size / 2, 0))
-			* CFrame.Angles(0, random:NextNumber(0, 6), 0),
-		Vector3.new(size * 1.2, size, size),
-		vary(color, 0.05),
+	candy(
+		position + Vector3.new(0, size * 0.35, 0),
+		Vector3.new(size * 1.3, size, size * 1.1),
+		vary(Color3.fromRGB(70, 55, 60), 0.05),
 		parent
 	)
-	block(
-		CFrame.new(position + Vector3.new(0, size + 0.3, 0)),
-		Vector3.new(size * 0.6, 0.6, size * 0.6),
+	local glow = candy(
+		position + Vector3.new(0, size * 0.8, 0),
+		Vector3.new(size * 0.6, size * 0.25, size * 0.6),
 		Color3.fromRGB(255, 120, 40),
 		parent,
 		false
-	).Material =
-		Enum.Material.Neon
+	)
+	glow.Material = Enum.Material.Neon
 end
 
 local function lavaPool(position: Vector3, parent: Instance)
 	local size = random:NextInteger(10, 20)
-	block(
-		CFrame.new(position + Vector3.new(0, 0.2, 0)),
-		Vector3.new(size + 3, 0.4, size + 3),
-		Color3.fromRGB(50, 40, 45),
-		parent,
-		false
+	local rim = Build.gloss(
+		Build.cylinder(
+			position + Vector3.new(0, 0.2, 0),
+			0.5,
+			size + 3,
+			Color3.fromRGB(55, 45, 50),
+			parent
+		)
 	)
-	local pool = block(
-		CFrame.new(position + Vector3.new(0, 0.35, 0)),
-		Vector3.new(size, 0.4, size),
+	rim.CanCollide = false
+	local pool = Build.cylinder(
+		position + Vector3.new(0, 0.35, 0),
+		0.5,
+		size,
 		Color3.fromRGB(255, 110, 30),
-		parent,
-		false
+		parent
 	)
+	pool.CanCollide = false
 	pool.Material = Enum.Material.Neon
 	-- Braises qui montent (une mare sur trois, pour rester léger).
 	if random:NextNumber() < 0.35 then
@@ -431,15 +416,13 @@ local function cloud(position: Vector3, parent: Instance)
 	local y = random:NextNumber(2, 5)
 	for i = 0, 3 do
 		local size = random:NextInteger(4, 7)
-		block(
-			CFrame.new(
-				position
-					+ Vector3.new(
-						i * 4 - 6,
-						y + random:NextNumber(0, 2),
-						random:NextNumber(-1.5, 1.5)
-					)
-			),
+		candy(
+			position
+				+ Vector3.new(
+					i * 3.5 - 5,
+					y + random:NextNumber(0, 2),
+					random:NextNumber(-1.5, 1.5)
+				),
 			Vector3.new(size + 2, size, size),
 			white,
 			parent
@@ -449,15 +432,16 @@ end
 
 local function goldenTree(position: Vector3, parent: Instance)
 	local height = random:NextInteger(9, 13)
-	block(
-		CFrame.new(position + Vector3.new(0, height / 2, 0)),
-		Vector3.new(2.6, height, 2.6),
+	stick(
+		position + Vector3.new(0, height / 2, 0),
+		height,
+		2.4,
 		Color3.fromRGB(255, 250, 240),
 		parent
 	)
-	voxelCanopy(
-		position + Vector3.new(0, height + 2, 0),
-		random:NextNumber(10, 13),
+	puffCanopy(
+		position + Vector3.new(0, height + 3, 0),
+		random:NextNumber(10, 12),
 		Color3.fromRGB(255, 210, 80),
 		parent
 	)
