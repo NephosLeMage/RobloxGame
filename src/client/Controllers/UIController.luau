@@ -777,9 +777,10 @@ local function build()
 		Parent = top,
 	}, GREEN)
 
-	-- Boost x2 en cours, à droite des pièces (jamais caché par une fenêtre).
+	-- Boost x2 en cours, au centre sous le coffre porté (loin de la liste des joueurs).
 	local boostLabel = pill({
-		Position = UDim2.new(0.5, 165, 0, 18),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 152),
 		Size = UDim2.fromOffset(190, 36),
 		Visible = false,
 		Parent = screen,

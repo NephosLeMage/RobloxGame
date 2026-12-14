@@ -81,7 +81,7 @@ function ChestSystem.buildChestModel(chestId: string): Model
 end
 
 local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
-	local position = WorldSystem.randomPoint(world, 0, world.half - 20, random)
+	local position = WorldSystem.randomOffRoad(world, 20, random) -- pas sur la route
 	local model = ChestSystem.buildChestModel(zone.chest)
 	model:PivotTo(
 		CFrame.new(position + Vector3.new(0, 1.3, 0))

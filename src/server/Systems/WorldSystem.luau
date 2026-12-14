@@ -623,8 +623,15 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 		if hills then
 			local h, s, v = zone.groundColor:ToHSV()
 			for _ = 1, hills do
-				local p = WorldSystem.randomOffRoad(world, 30)
 				local size = random:NextNumber(20, 40)
+				local p = WorldSystem.randomOffRoad(world, 30)
+				-- La colline ne doit pas déborder sur la route (x = 0).
+				local offsetX = p.X - world.origin.X
+				local minX = ROAD_CLEARANCE + size / 2
+				if math.abs(offsetX) < minX then
+					local sign = if offsetX < 0 then -1 else 1
+					p = Vector3.new(world.origin.X + sign * minX, p.Y, p.Z)
+				end
 				local color = Color3.fromHSV(h, s, math.clamp(v - 0.06, 0, 1))
 				-- Colline en 2 marches de blocs.
 				local height = random:NextNumber(4, 8)
