@@ -20,6 +20,7 @@ type PetVisual = {
 	parts: { PetPart },
 	yaw: number, -- direction où regarde le pet (lissée)
 	last: Vector3, -- position à l'image précédente (pour savoir s'il avance)
+	feet: number, -- distance entre le centre de la tête et le bas des pattes
 }
 
 local visuals: { [Player]: { PetVisual } } = {}
@@ -566,7 +567,15 @@ local function makePet(petId: string, outline: boolean): PetVisual
 
 	model.PrimaryPart = head
 	model.Parent = folder
-	return { model = model, root = head, parts = parts, yaw = 0, last = Vector3.new(0, 1e6, 0) }
+	return {
+		model = model,
+		root = head,
+		parts = parts,
+		yaw = 0,
+		last = Vector3.new(0, 1e6, 0),
+		-- Le fantôme flotte un peu plus haut ; les autres marchent sur le sol.
+		feet = if style == "ghost" then s * 0.7 - 1 else s * 1.1,
+	}
 end
 
 local function clearPets(player: Player)
@@ -609,13 +618,20 @@ local function update(dt: number)
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
 			local look = root.CFrame.LookVector
+			-- Hauteur du sol sous le joueur (par rapport au centre de son HumanoidRootPart).
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local ground = -(root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2))
 			for index, visual in list do
 				-- Les pets se placent sur les côtés du joueur (gauche, droite, gauche...),
 				-- jamais entre la caméra et le personnage.
 				local side = if index % 2 == 1 then 1 else -1
 				local rank = math.ceil(index / 2)
 				local target = root.CFrame
-					* CFrame.new(side * (2.5 + rank * 2), 1, 0.5 + rank * 0.8)
+					* CFrame.new(
+						side * (2.5 + rank * 2),
+						ground + visual.feet + 0.05,
+						0.5 + rank * 0.8
+					)
 				local current = visual.last
 				-- Après un portail, le pet se téléporte aussi au lieu de traverser la carte.
 				local alpha = if (current - target.Position).Magnitude > 100 then 1 else 0.15

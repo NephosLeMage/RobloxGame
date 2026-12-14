@@ -39,6 +39,7 @@ type Base = {
 	center: CFrame, -- centre du sol, tourné vers la place centrale
 	owner: Player?,
 	sign: TextLabel,
+	plate: TextLabel, -- nom écrit sur le panneau jaune de la façade
 	status: TextLabel,
 	prompt: ProximityPrompt,
 	stealPrompt: ProximityPrompt,
@@ -254,15 +255,21 @@ local function buildBase(index: number, folder: Folder): Base
 		trim
 	)
 	-- Petite fumée qui sort de la cheminée.
-	Build.particles(chimney, Color3.fromRGB(235, 235, 245), {
+	local smokeOut = Instance.new("Attachment")
+	smokeOut.Position = Vector3.new(0, 3.6, 0)
+	smokeOut.Parent = chimney
+	Build.particles(smokeOut, Color3.fromRGB(240, 240, 250), {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
 		LightEmission = 0,
-		Rate = 3,
-		Lifetime = NumberRange.new(2, 3),
-		Speed = NumberRange.new(2, 3),
-		SpreadAngle = Vector2.new(10, 10),
+		LightInfluence = 0.3,
+		Rate = 6,
+		Lifetime = NumberRange.new(2.5, 3.5),
+		Speed = NumberRange.new(2.5, 3.5),
+		SpreadAngle = Vector2.new(12, 12),
 		EmissionDirection = Enum.NormalId.Top,
-		Size = NumberSequence.new(1, 2.5),
-		Transparency = NumberSequence.new(0.3, 1),
+		Size = NumberSequence.new(1.8, 4),
+		Transparency = NumberSequence.new(0.15, 1),
+		RotSpeed = NumberRange.new(-30, 30),
 	})
 
 	-- Détails cartoon de la maison.
@@ -481,12 +488,15 @@ local function buildBase(index: number, folder: Folder): Base
 	stealPrompt.Parent = bench
 
 	local status = makeBillboard(bench, UDim2.fromOffset(220, 46), Vector3.new(0, 5, 0), 45)
+	-- Toujours visible, même vu à travers la porte (sinon le haut de la porte le coupe).
+	local statusGui = status.Parent :: BillboardGui
+	statusGui.AlwaysOnTop = true
 
 	-- Panneau avec le nom du propriétaire.
 	local post = part({
 		Name = "Panneau",
 		Size = Vector3.new(12, 4, 0.6),
-		CFrame = center * CFrame.new(0, 13.5, -1.9),
+		CFrame = center * CFrame.new(0, 15.6, -1.9), -- au-dessus de l'arc d'ampoules
 		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model
@@ -500,6 +510,30 @@ local function buildBase(index: number, folder: Folder): Base
 		model
 	local sign = makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, 8, 0), 140)
 	sign.Text = "" -- base libre : pas de panneau
+	-- Texte écrit directement sur le panneau jaune (face vers la place).
+	local plateGui = Instance.new("SurfaceGui")
+	plateGui.Face = Enum.NormalId.Front
+	plateGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	plateGui.PixelsPerStud = 40
+	plateGui.Parent = post
+	local plate = Instance.new("TextLabel")
+	plate.Size = UDim2.fromScale(1, 1)
+	plate.BackgroundTransparency = 1
+	plate.Font = Enum.Font.FredokaOne
+	plate.TextScaled = true
+	plate.TextColor3 = Color3.new(1, 1, 1)
+	plate.Text = "FREE"
+	plate.Parent = plateGui
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(120, 60, 20)
+	stroke.Thickness = 3
+	stroke.Parent = plate
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 16)
+	padding.PaddingRight = UDim.new(0, 16)
+	padding.PaddingTop = UDim.new(0, 10)
+	padding.PaddingBottom = UDim.new(0, 10)
+	padding.Parent = plate
 
 	model.PrimaryPart = floor
 	-- Toujours chargée chez les joueurs, même de loin (pour le marqueur "TA BASE").
@@ -511,6 +545,7 @@ local function buildBase(index: number, folder: Folder): Base
 		center = center,
 		owner = nil,
 		sign = sign,
+		plate = plate,
 		status = status,
 		prompt = prompt,
 		stealPrompt = stealPrompt,
@@ -726,6 +761,7 @@ local function assignBase(player: Player)
 		if base.owner == nil then
 			base.owner = player
 			base.sign.Text = `{player.DisplayName}'s Base`
+			base.plate.Text = player.DisplayName
 			base.model:SetAttribute("OwnerUserId", player.UserId)
 			refreshBase(base)
 			teleportToBase(player)
@@ -740,6 +776,7 @@ local function releaseBase(player: Player)
 	if base then
 		base.owner = nil
 		base.sign.Text = "" -- base libre : pas de panneau
+		base.plate.Text = "FREE"
 		base.model:SetAttribute("OwnerUserId", nil)
 		refreshBase(base)
 	end
