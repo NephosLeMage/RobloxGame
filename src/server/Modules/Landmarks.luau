@@ -3,6 +3,7 @@
 -- Tout est construit en Parts (aucune image), avec des particules et des animations
 -- (étiquettes "Spin" et "Float" animées par le client, voir AmbientController).
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Build = require(script.Parent:WaitForChild("Build"))
@@ -642,6 +643,8 @@ local function volcano(position: Vector3, parent: Instance)
 		Color = rgb(255, 110, 30),
 		Material = Enum.Material.Neon,
 	}, m)
+	-- Le cratère crache des boules de lave (HazardSystem).
+	CollectionService:AddTag(crater, "Volcano")
 	Build.particles(crater, rgb(255, 140, 40), {
 		Rate = 25,
 		Speed = NumberRange.new(10, 20),
@@ -664,7 +667,7 @@ local function volcano(position: Vector3, parent: Instance)
 	-- Coulées de lave sur les flancs.
 	for i = 0, 3 do
 		local angle = i / 4 * math.pi * 2 + 0.4
-		part({
+		local flow = part({
 			Size = Vector3.new(4, 0.6, 70),
 			CFrame = CFrame.new(position + Vector3.new(0, 52, 0))
 				* CFrame.Angles(0, angle, 0)
@@ -674,6 +677,7 @@ local function volcano(position: Vector3, parent: Instance)
 			Material = Enum.Material.Neon,
 			CanCollide = false,
 		}, m)
+		CollectionService:AddTag(flow, "Lava")
 	end
 end
 

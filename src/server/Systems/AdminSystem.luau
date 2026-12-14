@@ -46,7 +46,7 @@ local function loadHdAdmin()
 	end
 end
 
-local function isAdmin(player: Player): boolean
+function AdminSystem.isAdmin(player: Player): boolean
 	if RunService:IsStudio() then
 		return true
 	end
@@ -107,7 +107,7 @@ local function onChatted(player: Player, message: string)
 	if command ~= "coins" and command ~= "pass" and command ~= "passes" and command ~= "tp" then
 		return
 	end
-	if not isAdmin(player) then
+	if not AdminSystem.isAdmin(player) then
 		Remotes.Notify:FireClient(player, "Admins only!")
 		return
 	end
@@ -216,10 +216,20 @@ local function onChatted(player: Player, message: string)
 	print(`[AdminSystem] {player.Name} : {message}`)
 end
 
+-- Attribut "IsAdmin" sur le joueur : les autres systèmes (œuf Levy, maison admin) le lisent
+-- sans refaire les appels réseau. Revérifié une fois HD Admin chargé.
+local function refreshAdminFlag(player: Player)
+	if player.Parent then
+		player:SetAttribute("IsAdmin", AdminSystem.isAdmin(player))
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	player.Chatted:Connect(function(message)
 		onChatted(player, message)
 	end)
+	task.spawn(refreshAdminFlag, player)
+	task.delay(25, refreshAdminFlag, player)
 end
 
 function AdminSystem.start()

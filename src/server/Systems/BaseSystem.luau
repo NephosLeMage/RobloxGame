@@ -696,6 +696,20 @@ function BaseSystem.getBase(player: Player): Base?
 	return nil
 end
 
+-- Vrai si le joueur se tient sur le terrain de sa propre base (là, on ne peut pas le frapper :
+-- il peut poser son coffre tranquille).
+function BaseSystem.isInOwnBase(player: Player): boolean
+	local base = BaseSystem.getBase(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not base or not root then
+		return false
+	end
+	local localPos = base.center:PointToObjectSpace(root.Position)
+	local half = BASE_SIZE / 2 + 6 * base.extensionLevel + 2
+	return math.abs(localPos.X) < half and math.abs(localPos.Z) < half and localPos.Y < 30
+end
+
 local function teleportToBase(player: Player)
 	local base = BaseSystem.getBase(player)
 	local character = player.Character
@@ -898,6 +912,44 @@ local function applySkin(base: Base, skinId: string)
 				child.Material = (Enum.Material :: any)[origMaterial]
 			end
 		end
+	end
+	-- Décor propre au skin (lunettes et moustache de la maison Levy).
+	local oldDeco = base.model:FindFirstChild("DecoSkin")
+	if oldDeco then
+		oldDeco:Destroy()
+	end
+	if skin.id == "levy" then
+		local deco = Instance.new("Model")
+		deco.Name = "DecoSkin"
+		local black = Color3.fromRGB(25, 20, 25)
+		for _, child in base.model:GetChildren() do
+			if child:IsA("BasePart") and child.Name == "Hublot" then
+				-- Monture de lunettes noire autour de chaque hublot.
+				part({
+					Name = "Lunettes",
+					Shape = Enum.PartType.Cylinder,
+					Size = Vector3.new(1.2, 4.8, 4.8),
+					CFrame = child.CFrame,
+					Color = black,
+					CanCollide = false,
+				}).Parent =
+					deco
+			end
+		end
+		-- Moustache au-dessus de la porte, et petite barbiche dessous.
+		for _, side in { -1, 1 } do
+			part({
+				Name = "Moustache",
+				Size = Vector3.new(3.2, 0.9, 0.4),
+				CFrame = base.center
+					* CFrame.new(side * 1.5, 10.8, -1.85)
+					* CFrame.Angles(0, 0, math.rad(side * 12)),
+				Color = Color3.fromRGB(70, 40, 25),
+				CanCollide = false,
+			}).Parent =
+				deco
+		end
+		deco.Parent = base.model
 	end
 end
 

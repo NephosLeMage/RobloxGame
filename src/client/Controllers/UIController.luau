@@ -526,12 +526,17 @@ local function renderShop()
 	end
 
 	sectionTitle(list, nextOrder(), "House Skins")
+	local isAdmin = player:GetAttribute("IsAdmin") == true
 	for _, skin in GameData.HouseSkins do
+		if skin.adminOnly and not isAdmin then
+			continue -- skin admin : invisible pour les autres joueurs
+		end
 		local owned = table.find(state.skins, skin.id) ~= nil
 		local wearing = state.houseSkin == skin.id
 		local product = skin.product and Monetization.getProduct(skin.product)
-		local priceText = if product
-			then `R$ {product.price}`
+		local priceText = if skin.adminOnly
+			then "Admin"
+			elseif product then `R$ {product.price}`
 			elseif skin.price > 0 then `💰 {Format.number(skin.price)}`
 			else "Free"
 		local card = shopRow(
@@ -540,7 +545,10 @@ local function renderShop()
 			"base",
 			"🏠",
 			skin.name,
-			if product then "Robux skin for your house" else "Coin skin for your house"
+			if skin.adminOnly
+				then "Admin-only house skin"
+				elseif product then "Robux skin for your house"
+				else "Coin skin for your house"
 		)
 		local buy = button({
 			Text = if wearing then "✓ Wearing" elseif owned then "Wear" else priceText,

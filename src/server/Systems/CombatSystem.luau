@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
+local BaseSystem = require(script.Parent:WaitForChild("BaseSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 
 local HIT_RANGE = 8 -- distance max pour toucher
@@ -111,7 +112,8 @@ local function swing(tool: Tool, player: Player)
 	local bestDistance = HIT_RANGE
 	for _, other in Players:GetPlayers() do
 		local otherRoot = rootOf(other)
-		if other ~= player and otherRoot then
+		-- Personne ne peut être frappé sur le terrain de sa propre base.
+		if other ~= player and otherRoot and not BaseSystem.isInOwnBase(other) then
 			local offset = otherRoot.Position - root.Position
 			local distance = offset.Magnitude
 			local facing = if distance > 0.1 then root.CFrame.LookVector:Dot(offset.Unit) else 1

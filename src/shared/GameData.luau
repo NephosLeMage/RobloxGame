@@ -897,6 +897,7 @@ export type HouseSkin = {
 	roof: Color3?,
 	wallMaterial: Enum.Material?,
 	roofMaterial: Enum.Material?,
+	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
 }
 
 GameData.HouseSkins = table.freeze({
@@ -947,6 +948,18 @@ GameData.HouseSkins = table.freeze({
 		roof = rgb(0, 255, 220),
 		wallMaterial = Enum.Material.Concrete,
 		roofMaterial = Enum.Material.Neon,
+	},
+	{
+		-- Maison admin aux couleurs de Levy : murs couleur peau, toit en sweat rouge,
+		-- hublots cerclés de lunettes et grosse moustache au-dessus de la porte.
+		id = "levy",
+		name = "Levy's Lair",
+		price = 0,
+		adminOnly = true,
+		wall = rgb(250, 210, 185),
+		roof = rgb(210, 40, 50),
+		wallMaterial = Enum.Material.SmoothPlastic,
+		roofMaterial = Enum.Material.Fabric,
 	},
 } :: { HouseSkin })
 

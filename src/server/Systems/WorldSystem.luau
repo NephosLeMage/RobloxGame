@@ -9,6 +9,7 @@
 --
 -- Le monde est le même à chaque partie (graine aléatoire fixe).
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -473,6 +474,8 @@ local function lavaPool(position: Vector3, parent: Instance)
 	)
 	pool.CanCollide = false
 	pool.Material = Enum.Material.Neon
+	-- La lave brûle (voir HazardSystem).
+	CollectionService:AddTag(pool, "Lava")
 	-- Braises qui montent (une mare sur trois, pour rester léger).
 	if random:NextNumber() < 0.35 then
 		Build.particles(pool, Color3.fromRGB(255, 150, 50), {

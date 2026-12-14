@@ -52,6 +52,11 @@ local function hatch(player: Player, egg: GameData.EggInfo): boolean
 	if not data then
 		return false
 	end
+	-- L'œuf caché de la pyramide (Levy) est réservé aux admins.
+	if egg.hidden and player:GetAttribute("IsAdmin") ~= true then
+		Remotes.Notify:FireClient(player, "🔒 This egg is for admins only!")
+		return false
+	end
 	if data.coins < egg.price then
 		Remotes.Notify:FireClient(player, `You need {Format.number(egg.price)} coins for this egg.`)
 		return false
@@ -180,7 +185,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = `Hatch ({Format.number(egg.price)} coins)`
-	prompt.ObjectText = egg.name
+	prompt.ObjectText = if egg.hidden then `{egg.name} (admins only)` else egg.name
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("EggId", egg.id)
