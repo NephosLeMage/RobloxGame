@@ -292,17 +292,11 @@ function EggSystem.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Oeufs"
 	-- Chaque œuf est posé à l'entrée de son monde, à côté de la route.
+	-- (L'œuf Mystery a une place fixe : au milieu de la salle de la pyramide du désert.)
 	for _, egg in GameData.Eggs do
-		local world = GameData.getWorld(egg.world)
-		local previous = world and GameData.getPrevious(world)
-		local fixed = egg.position
-		if fixed then
-			-- Œuf secret (ex. salle cachée de la pyramide), tourné vers l'entrée (-Z).
-			buildStand(egg, CFrame.lookAt(fixed, fixed - Vector3.zAxis), folder)
-		elseif world and previous then
-			local toPrevious = (previous.origin - world.origin).Unit
-			local position = world.origin + toPrevious * (world.half - 30) + Vector3.new(20, 1, 0)
-			buildStand(egg, CFrame.lookAt(position, position - Vector3.new(20, 0, 0)), folder)
+		local stand = GameData.getEggStand(egg)
+		if stand then
+			buildStand(egg, stand, folder)
 		end
 	end
 	folder.Parent = Workspace

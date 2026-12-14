@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
+local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
 
 local PetFollowController = {}
 
@@ -1506,6 +1507,9 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 		highlight.Parent = model
 	end
+
+	-- Pack de textures lisses : comme le reste du jeu, pas de matière à texture.
+	TexturePack.apply(model)
 
 	model.PrimaryPart = head
 	model.Parent = folder

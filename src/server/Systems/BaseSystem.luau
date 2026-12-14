@@ -20,6 +20,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
+local TexturePack = require(Shared:WaitForChild("TexturePack"))
 
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
@@ -1044,10 +1045,11 @@ local function applySkin(base: Base, skinId: string)
 			local origMaterial = child:GetAttribute("OrigMaterial")
 			child.Color = color
 				or (if typeof(origColor) == "Color3" then origColor else child.Color)
+			-- (Toujours passé par le pack de textures lisses.)
 			if material then
-				child.Material = material
+				child.Material = TexturePack.material(material)
 			elseif typeof(origMaterial) == "string" then
-				child.Material = (Enum.Material :: any)[origMaterial]
+				child.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
 			end
 		end
 	end

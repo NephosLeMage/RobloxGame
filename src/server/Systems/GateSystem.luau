@@ -128,30 +128,15 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		CastShadow = false,
 	}, model)
 
-	-- Arche en blocs au-dessus de la route.
-	local white = Color3.new(1, 1, 1)
-	for _, x in { -14, 14 } do
-		part({
-			Name = "Pilier",
-			Size = Vector3.new(5, 24, 5),
-			CFrame = base * CFrame.new(x, 12, 0),
-			Color = white,
-		}, model)
-		local orb = part({
-			Name = "Boule",
-			Size = Vector3.new(4, 4, 4),
-			CFrame = base * CFrame.new(x, 26.5, 0),
-			Color = color,
-			Material = Enum.Material.Neon,
-		}, model)
-		Build.float(orb, 0.5)
-	end
-	part({
-		Name = "Arche",
-		Size = Vector3.new(34, 4, 6),
-		CFrame = base * CFrame.new(0, 22, 0),
-		Color = color,
-	}, model)
+	-- Arche d'entrée au-dessus de la route (piliers, arc rayé, ampoules, panneau).
+	Build.arch(
+		base,
+		14,
+		color,
+		Color3.new(1, 1, 1),
+		model,
+		if world.vip then "VIP" else `WORLD {world.index}`
+	)
 
 	-- Panneau : nom du monde et prix (le client affiche "Ouvert" si c'est débloqué).
 	local billboard = Instance.new("BillboardGui")
@@ -167,7 +152,7 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
-	title.TextColor3 = white
+	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextStrokeTransparency = 0.2
 	title.Text = if world.index > 0 then `World {world.index}: {world.name}` else world.name
 	title.Parent = billboard

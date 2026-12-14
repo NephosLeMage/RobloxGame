@@ -3,10 +3,12 @@
 -- (aucune image, aucun modèle importé). Style cartoon : couleurs vives, formes rondes,
 -- matériau lisse (SmoothPlastic).
 --
--- La Ville des bases est au centre. Une longue route part vers +Z et traverse les 15 mondes,
--- chacun un carré de 300 studs (voir GameData.Worlds). Les barrières entre les mondes sont
+-- La Ville des bases est au centre. Une longue route part vers +Z et traverse les 20 mondes,
+-- chacun un carré de 350 studs (voir GameData.Worlds). Les barrières entre les mondes sont
 -- construites par GateSystem. La zone VIP est de l'autre côté de la ville (-Z).
 --
+-- Ordre de construction d'un monde : sol, bords, monuments (avec les étangs creusés), puis
+-- collines, décors et détails du sol, chacun sur une place libre (rien ne se superpose).
 -- Le monde est le même à chaque partie (graine aléatoire fixe).
 
 local CollectionService = game:GetService("CollectionService")
@@ -123,6 +125,10 @@ local function lighter(color: Color3, amount: number): Color3
 	return color:Lerp(Color3.new(1, 1, 1), amount)
 end
 
+local function darker(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.new(0, 0, 0), amount)
+end
+
 -- Feuillage rond : une grosse boule et des petites boules autour, comme un nuage de bonbons.
 local function puffCanopy(center: Vector3, size: number, color: Color3, parent: Instance)
 	candy(center, Vector3.new(size, size * 0.85, size), color, parent)
@@ -151,15 +157,24 @@ local TREE_COLORS = {
 	Color3.fromRGB(160, 120, 240), -- arbre violet
 }
 
-local function roundTree(position: Vector3, parent: Instance)
-	local height = random:NextInteger(8, 14)
-	stick(
-		position + Vector3.new(0, height / 2, 0),
-		height,
-		2.6,
-		Color3.fromRGB(150, 100, 65),
-		parent
-	)
+local function roundTree(position: Vector3, worldParent: Instance)
+	local parent = Instance.new("Model")
+	parent.Name = "Arbre"
+	local height = random:NextNumber(8, 12)
+	local bark = Color3.fromRGB(150, 100, 65)
+	-- Tronc en deux morceaux (plus large en bas) et trois racines.
+	stick(position + Vector3.new(0, height * 0.3, 0), height * 0.6, 3, bark, parent)
+	stick(position + Vector3.new(0, height * 0.75, 0), height * 0.5, 2.2, bark, parent)
+	for i = 0, 2 do
+		local angle = i * math.pi * 2 / 3 + random:NextNumber(0, 1)
+		candy(
+			position + Vector3.new(math.cos(angle) * 1.5, 0.4, math.sin(angle) * 1.5),
+			Vector3.new(1.8, 1.2, 1.8),
+			darker(bark, 0.1),
+			parent,
+			false
+		)
+	end
 	-- Surtout du vert, parfois un arbre rose ou violet.
 	local roll = random:NextNumber()
 	local color = if roll < 0.8
@@ -167,18 +182,71 @@ local function roundTree(position: Vector3, parent: Instance)
 		elseif roll < 0.9 then TREE_COLORS[4]
 		else TREE_COLORS[5]
 	local size = random:NextNumber(10, 13)
-	puffCanopy(position + Vector3.new(0, height + 3, 0), size, color, parent)
+	local top = position + Vector3.new(0, height + 2.5, 0)
+	-- Deux branches qui portent chacune une petite boule de feuilles.
+	local first = random:NextNumber(0, math.pi * 2)
+	for k = 0, 1 do
+		local angle = first + k * math.pi + random:NextNumber(-0.4, 0.4)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local axis = (out * math.sin(math.rad(50)) + Vector3.yAxis * math.cos(math.rad(50))).Unit
+		local start = position + Vector3.new(0, height * 0.62, 0)
+		local branch = part({
+			Name = "Branche",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(4.6, 1.1, 1.1),
+			CFrame = CFrame.fromMatrix(start + axis * 2.3, axis, out:Cross(Vector3.yAxis).Unit),
+			Color = bark,
+		}, parent)
+		Build.gloss(branch, 0.08)
+		candy(start + axis * 4.6, Vector3.one * size * 0.42, lighter(color, 0.05), parent)
+	end
+	-- Feuillage en deux tons : dessous plus foncé, boules autour, reflets clairs dessus.
+	candy(
+		top - Vector3.new(0, size * 0.14, 0),
+		Vector3.new(size * 1.05, size * 0.7, size * 1.05),
+		darker(color, 0.14),
+		parent
+	)
+	candy(top, Vector3.new(size, size * 0.85, size), color, parent)
+	for i = 0, 3 do
+		local angle = i * math.pi / 2 + random:NextNumber(-0.3, 0.3)
+		candy(
+			top
+				+ Vector3.new(
+					math.cos(angle) * size * 0.42,
+					random:NextNumber(-0.12, 0.1) * size,
+					math.sin(angle) * size * 0.42
+				),
+			Vector3.one * size * random:NextNumber(0.48, 0.6),
+			if i % 2 == 0 then color else darker(color, 0.06),
+			parent
+		)
+	end
+	for _ = 1, 3 do
+		candy(
+			top
+				+ Vector3.new(
+					random:NextNumber(-0.2, 0.2) * size,
+					size * 0.3,
+					random:NextNumber(-0.2, 0.2) * size
+				),
+			Vector3.one * size * random:NextNumber(0.32, 0.42),
+			lighter(color, 0.18),
+			parent,
+			false
+		)
+	end
 	-- Fruits brillants sur les arbres verts (pommes, oranges).
 	if roll < 0.8 and random:NextNumber() < 0.6 then
 		local fruit = pick({ Color3.fromRGB(255, 70, 80), Color3.fromRGB(255, 160, 40) })
 		for _ = 1, 4 do
 			local angle = random:NextNumber(0, math.pi * 2)
 			candy(
-				position
+				top
 					+ Vector3.new(
-						math.cos(angle) * size * 0.5,
-						height + 3 + random:NextNumber(-2, 2),
-						math.sin(angle) * size * 0.5
+						math.cos(angle) * size * 0.52,
+						random:NextNumber(-2.5, 1),
+						math.sin(angle) * size * 0.52
 					),
 				Vector3.one * 1.1,
 				fruit,
@@ -188,7 +256,7 @@ local function roundTree(position: Vector3, parent: Instance)
 		end
 	end
 	-- Ombre ronde au pied de l'arbre.
-	local shadow = part({
+	part({
 		Name = "Ombre",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.1, size * 0.9, size * 0.9),
@@ -199,7 +267,7 @@ local function roundTree(position: Vector3, parent: Instance)
 		CanQuery = false,
 		CastShadow = false,
 	}, parent)
-	shadow.Material = Enum.Material.SmoothPlastic
+	parent.Parent = worldParent
 end
 
 local function bush(position: Vector3, parent: Instance)
@@ -276,16 +344,19 @@ local function cactus(position: Vector3, worldParent: Instance)
 		parent,
 		false
 	)
-	-- Texture de cactus : matière herbe (côtelée) au lieu du plastique lisse, et petites
-	-- épines blanches sur le tronc.
-	for _, child in parent:GetChildren() do
-		if
-			child:IsA("BasePart")
-			and child.Color == color
-			and child.Material == Enum.Material.SmoothPlastic
-		then
-			child.Material = Enum.Material.Grass
-		end
+	-- Côtes plus claires le long du tronc (cactus lisse, sans texture).
+	for i = 0, 3 do
+		local angle = i * math.pi / 2 + math.pi / 4
+		part({
+			Name = "Cote",
+			Size = Vector3.new(0.35, height - 1, 0.35),
+			Position = position
+				+ Vector3.new(math.cos(angle) * 1.4, height / 2, math.sin(angle) * 1.4),
+			Color = lighter(color, 0.2),
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, parent)
 	end
 	for i = 1, 6 do
 		local angle = i * math.pi / 3
@@ -306,26 +377,76 @@ local function cactus(position: Vector3, worldParent: Instance)
 	end
 end
 
-local function pine(position: Vector3, parent: Instance)
-	stick(position + Vector3.new(0, 3, 0), 6, 1.8, Color3.fromRGB(140, 95, 60), parent)
-	-- Sapin en boules aplaties de plus en plus petites, avec de la neige sur le dessus.
-	for level = 0, 3 do
-		local size = 11 - level * 2.4
-		local y = 6 + level * 2.8
-		candy(
-			position + Vector3.new(0, y, 0),
-			Vector3.new(size, 3.4, size),
-			Color3.fromRGB(60, 150, 105),
-			parent
-		)
-		candy(
-			position + Vector3.new(0, y + 1.3, 0),
-			Vector3.new(size * 0.75, 1.2, size * 0.75),
-			Color3.fromRGB(250, 252, 255),
+-- Sapin : trois étages de cônes lisses (plus de boules aplaties qui ressemblaient à des
+-- bouées). snowy = vrai : de la neige sur le haut de chaque étage.
+local PINE_GREENS = {
+	Color3.fromRGB(45, 140, 95),
+	Color3.fromRGB(55, 155, 100),
+	Color3.fromRGB(40, 128, 88),
+}
+local PINE_TIERS = {
+	{ y = 3, height = 7, radius = 6.5 },
+	{ y = 7, height = 6.5, radius = 5 },
+	{ y = 10.5, height = 6, radius = 3.6 },
+}
+
+local function pineTree(position: Vector3, worldParent: Instance, snowy: boolean)
+	local parent = Instance.new("Model")
+	parent.Name = "Sapin"
+	local scale = random:NextNumber(0.85, 1.2)
+	stick(
+		position + Vector3.new(0, 2 * scale, 0),
+		4 * scale,
+		1.6 * scale,
+		Color3.fromRGB(130, 85, 55),
+		parent
+	)
+	local green = pick(PINE_GREENS)
+	local turn = random:NextNumber(0, math.pi)
+	for i, tier in PINE_TIERS do
+		local base = position + Vector3.new(0, tier.y * scale, 0)
+		local height, radius = tier.height * scale, tier.radius * scale
+		local facets = turn + i * 0.3
+		Build.cone(
+			base,
+			height,
+			radius,
+			if i % 2 == 0 then lighter(green, 0.06) else green,
 			parent,
-			false
+			10,
+			facets
 		)
+		if snowy then
+			-- Un cône blanc de même pente, un peu plus haut : une couche de neige sur la pointe.
+			local share = 0.45
+			Build.cone(
+				base + Vector3.new(0, height * (1 - share) + 0.2, 0),
+				height * share,
+				radius * share,
+				Color3.fromRGB(250, 252, 255),
+				parent,
+				10,
+				facets
+			)
+		end
 	end
+	local tip = candy(
+		position + Vector3.new(0, (10.5 + 6) * scale + 0.3, 0),
+		Vector3.one * 1.3,
+		if snowy then Color3.fromRGB(250, 252, 255) else lighter(green, 0.1),
+		parent,
+		false
+	)
+	tip.CastShadow = false
+	parent.Parent = worldParent
+end
+
+local function pine(position: Vector3, parent: Instance)
+	pineTree(position, parent, false)
+end
+
+local function snowyPine(position: Vector3, parent: Instance)
+	pineTree(position, parent, true)
 end
 
 local function snowman(position: Vector3, parent: Instance)
@@ -537,6 +658,7 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 		{ builder = rock, count = 8 },
 	},
 	plage = {
+		{ builder = Landmarks.palm, count = 8 },
 		{ builder = rock, count = 12 },
 		{ builder = bush, count = 8 },
 		{ builder = flower, count = 20 },
@@ -544,7 +666,7 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 	desert = { { builder = cactus, count = 30 }, { builder = rock, count = 15 } },
 	canyon = { { builder = rock, count = 35 }, { builder = cactus, count = 12 } },
 	neige = {
-		{ builder = pine, count = 40 },
+		{ builder = snowyPine, count = 30 },
 		{ builder = snowman, count = 6 },
 		{ builder = rock, count = 8 },
 	},
@@ -578,7 +700,8 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 		{ builder = goldenTree, count = 8 },
 	},
 	jungle = {
-		{ builder = roundTree, count = 50 },
+		{ builder = roundTree, count = 45 },
+		{ builder = Landmarks.palm, count = 8 },
 		{ builder = bush, count = 40 },
 		{ builder = flower, count = 30 },
 	},
@@ -670,20 +793,148 @@ local BORDER_COLORS: { [string]: Color3 } = {
 	vip = Color3.fromRGB(255, 255, 255),
 }
 
--- Un point au hasard dans un monde, mais pas sur la route ni devant les barrières.
-local ROAD_CLEARANCE = 18
-function WorldSystem.randomOffRoad(world: GameData.WorldInfo, margin: number, rng: Random?): Vector3
-	local r = rng or random
-	local p = world.origin
-	for _ = 1, 30 do
-		p = WorldSystem.randomPoint(world, 0, world.half - margin, r)
-		local offset = p - world.origin
-		local nearCity = world.index == 0 and offset.Magnitude < 215 -- place et bases
-		if math.abs(offset.X) > ROAD_CLEARANCE and not nearCity then
-			return p
+------------------------------------------------------------------------
+-- Places prises : rien ne se superpose
+------------------------------------------------------------------------
+-- Tout ce qui est posé au sol (monuments, étangs, présentoirs d'œufs, collines, décors,
+-- détails du sol) réserve sa place : un rectangle vu de dessus. Ensuite, chaque nouvel objet
+-- cherche une place libre. Plus d'arbre dans un monument, de coffre dans un arbre, ni de
+-- rocher sur l'eau. Les places sont rangées par cases de 16 studs pour chercher vite.
+
+type Spot = { x0: number, x1: number, z0: number, z1: number }
+local CELL = 16
+local taken: { [string]: { [number]: { Spot } } } = {} -- monde -> case -> places
+
+local function cellsOf(x0: number, x1: number, z0: number, z1: number, visit: (number) -> boolean?)
+	for cx = math.floor(x0 / CELL), math.floor(x1 / CELL) do
+		for cz = math.floor(z0 / CELL), math.floor(z1 / CELL) do
+			if visit(cx * 100000 + cz) then
+				return
+			end
 		end
 	end
-	return p
+end
+
+local function reserveBox(world: GameData.WorldInfo, x0: number, x1: number, z0: number, z1: number)
+	local cells = taken[world.id]
+	if not cells then
+		cells = {}
+		taken[world.id] = cells
+	end
+	local spot: Spot = { x0 = x0, x1 = x1, z0 = z0, z1 = z1 }
+	cellsOf(x0, x1, z0, z1, function(key)
+		local list = cells[key]
+		if list then
+			table.insert(list, spot)
+		else
+			cells[key] = { spot }
+		end
+		return nil
+	end)
+end
+
+-- Réserve un rond (vu de dessus) autour d'une position.
+function WorldSystem.reserve(world: GameData.WorldInfo, position: Vector3, radius: number)
+	reserveBox(
+		world,
+		position.X - radius,
+		position.X + radius,
+		position.Z - radius,
+		position.Z + radius
+	)
+end
+
+-- Vrai si rien n'est encore posé dans ce rond.
+function WorldSystem.isFree(world: GameData.WorldInfo, position: Vector3, radius: number): boolean
+	local cells = taken[world.id]
+	if not cells then
+		return true
+	end
+	local px, pz = position.X, position.Z
+	local free = true
+	cellsOf(px - radius, px + radius, pz - radius, pz + radius, function(key)
+		local list = cells[key]
+		if list then
+			for _, spot in list do
+				local dx = math.max(spot.x0 - px, 0, px - spot.x1)
+				local dz = math.max(spot.z0 - pz, 0, pz - spot.z1)
+				if dx * dx + dz * dz < radius * radius then
+					free = false
+					return true
+				end
+			end
+		end
+		return nil
+	end)
+	return free
+end
+
+-- Réserve la place de toutes les pièces qui touchent le sol sous `root` (monuments...).
+local function reserveParts(world: GameData.WorldInfo, root: Instance, padding: number)
+	for _, descendant in root:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local cf, half = descendant.CFrame, descendant.Size / 2
+			local rx, ry, rz = cf.XVector, cf.YVector, cf.ZVector
+			-- Demi-taille de la boîte alignée sur les axes qui contient la pièce.
+			local ex = math.abs(rx.X) * half.X + math.abs(ry.X) * half.Y + math.abs(rz.X) * half.Z
+			local ey = math.abs(rx.Y) * half.X + math.abs(ry.Y) * half.Y + math.abs(rz.Y) * half.Z
+			local ez = math.abs(rx.Z) * half.X + math.abs(ry.Z) * half.Y + math.abs(rz.Z) * half.Z
+			if cf.Y - ey < 3 then
+				local p = cf.Position
+				reserveBox(
+					world,
+					p.X - ex - padding,
+					p.X + ex + padding,
+					p.Z - ez - padding,
+					p.Z + ez + padding
+				)
+			end
+		end
+	end
+end
+
+-- Une place libre au hasard dans un monde (pas sur la route, pas sur la place de la ville),
+-- ou nil s'il n'y en a plus. margin = distance minimale au bord du monde.
+local ROAD_CLEARANCE = 18
+function WorldSystem.findFreeSpot(
+	world: GameData.WorldInfo,
+	margin: number,
+	radius: number,
+	rng: Random?
+): Vector3?
+	local r = rng or random
+	local limit = world.half - margin
+	if limit <= 0 then
+		return nil
+	end
+	for _ = 1, 40 do
+		local x = r:NextNumber(-limit, limit)
+		local z = r:NextNumber(-limit, limit)
+		local nearCity = world.index == 0 and math.sqrt(x * x + z * z) < 215 -- place et bases
+		if math.abs(x) > ROAD_CLEARANCE + radius and not nearCity then
+			local p = world.origin + Vector3.new(x, 0, z)
+			if WorldSystem.isFree(world, p, radius) then
+				return Vector3.new(p.X, WorldSystem.groundHeight(p.X, p.Z), p.Z)
+			end
+		end
+	end
+	return nil
+end
+
+-- Un point au hasard dans un monde, pas sur la route ni devant les barrières. Avec un rayon,
+-- le point évite aussi tout ce qui est déjà posé (s'il reste de la place).
+function WorldSystem.randomOffRoad(
+	world: GameData.WorldInfo,
+	margin: number,
+	rng: Random?,
+	radius: number?
+): Vector3
+	local spot = WorldSystem.findFreeSpot(world, margin, radius or 0, rng)
+	if spot then
+		return spot
+	end
+	return WorldSystem.findFreeSpot(world, margin, 0, rng)
+		or WorldSystem.randomPoint(world, ROAD_CLEARANCE, world.half - margin, rng)
 end
 
 ------------------------------------------------------------------------
@@ -819,51 +1070,16 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 			}, parent)
 		end
 	end
-
-	for _, zone in world.zones do
-		local hills = HILLS[zone.id]
-		if hills then
-			local h, s, v = zone.groundColor:ToHSV()
-			for _ = 1, hills do
-				local size = random:NextNumber(20, 40)
-				local p = WorldSystem.randomOffRoad(world, 30)
-				-- La colline ne doit pas déborder sur la route (x = 0).
-				local offsetX = p.X - world.origin.X
-				local minX = ROAD_CLEARANCE + size / 2
-				if math.abs(offsetX) < minX then
-					local sign = if offsetX < 0 then -1 else 1
-					p = Vector3.new(world.origin.X + sign * minX, p.Y, p.Z)
-				end
-				local color = Color3.fromHSV(h, s, math.clamp(v - 0.06, 0, 1))
-				-- Colline en 2 marches de blocs.
-				local height = random:NextNumber(4, 8)
-				block(
-					CFrame.new(p.X, height / 2, p.Z),
-					Vector3.new(size, height, size),
-					color,
-					parent
-				).Name =
-					"Colline"
-				block(
-					CFrame.new(p.X, height * 1.5, p.Z),
-					Vector3.new(size * 0.6, height, size * 0.6),
-					color,
-					parent
-				).Name =
-					"Colline"
-			end
-		end
-	end
 end
 
-local function buildBorder(world: GameData.WorldInfo, parent: Instance)
+local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
 	local topColor = BORDER_TOPS[world.id] or Color3.fromRGB(110, 200, 80)
 	-- Les falaises mordent un peu sur le sol (pas de fente entre le sol et la falaise).
 	local edge = world.half + 14
 	local neighbors = GameData.getNeighbors(world)
 	-- Grande dalle sous tout le monde et ses falaises : plus aucun trou sur les côtés.
-	part({
+	local underground = part({
 		Name = "SousSol",
 		Size = Vector3.new(world.half * 2 + 140, 4, world.half * 2 + 140),
 		Position = world.origin + Vector3.new(0, -GROUND_THICKNESS - 1.5, 0),
@@ -971,6 +1187,87 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 		end
 		m.Parent = parent
 		Build.float(m, 4)
+	end
+	return underground
+end
+
+-- Collines rondes et lisses : une très grosse boule presque toute enterrée, dont on ne voit
+-- que le dessus (couleur du sol un peu plus foncée). On peut marcher dessus.
+local function buildHills(world: GameData.WorldInfo, parent: Instance)
+	local zone = world.zones[1]
+	local hills = HILLS[zone.id]
+	if not hills then
+		return
+	end
+	local h, s, v = zone.groundColor:ToHSV()
+	local color = Color3.fromHSV(h, s, math.clamp(v - 0.06, 0, 1))
+	local count = math.floor(hills * (world.half / 150) ^ 2 + 0.5)
+	for _ = 1, count do
+		local diameter = random:NextNumber(50, 90)
+		local height = random:NextNumber(5, 10)
+		local footprint = math.sqrt((diameter / 2) ^ 2 - (diameter / 2 - height) ^ 2)
+		local p = WorldSystem.findFreeSpot(world, 20 + footprint, footprint)
+		if p then
+			local hill = part({
+				Name = "Colline",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * diameter,
+				Position = Vector3.new(p.X, height - diameter / 2, p.Z),
+				Color = color,
+			}, parent)
+			Build.gloss(hill, 0.04)
+			WorldSystem.reserve(world, p, footprint)
+		end
+	end
+end
+
+-- Creuse un trou carré dans les dalles du sol (pour un étang) : chaque dalle touchée est
+-- remplacée par les morceaux qui restent autour du trou.
+local function cutHole(tiles: { BasePart }, center: Vector3, half: number): { BasePart }
+	local kept: { BasePart } = {}
+	local hx0, hx1 = center.X - half, center.X + half
+	local hz0, hz1 = center.Z - half, center.Z + half
+	for _, tile in tiles do
+		local p, size = tile.Position, tile.Size
+		local x0, x1 = p.X - size.X / 2, p.X + size.X / 2
+		local z0, z1 = p.Z - size.Z / 2, p.Z + size.Z / 2
+		local ix0, ix1 = math.max(x0, hx0), math.min(x1, hx1)
+		local iz0, iz1 = math.max(z0, hz0), math.min(z1, hz1)
+		if ix0 >= ix1 or iz0 >= iz1 then
+			table.insert(kept, tile)
+			continue
+		end
+		local pieces = {
+			{ x0, ix0, z0, z1 }, -- à gauche du trou
+			{ ix1, x1, z0, z1 }, -- à droite
+			{ ix0, ix1, z0, iz0 }, -- devant
+			{ ix0, ix1, iz1, z1 }, -- derrière
+		}
+		for _, piece in pieces do
+			local w, d = piece[2] - piece[1], piece[4] - piece[3]
+			if w > 0.05 and d > 0.05 then
+				local copy = tile:Clone()
+				copy.Size = Vector3.new(w, size.Y, d)
+				copy.Position =
+					Vector3.new((piece[1] + piece[2]) / 2, p.Y, (piece[3] + piece[4]) / 2)
+				copy.Parent = tile.Parent
+				table.insert(kept, copy)
+			end
+		end
+		tile:Destroy()
+	end
+	return kept
+end
+
+-- Les présentoirs d'œufs (construits plus tard par EggSystem) gardent leur place.
+local function reserveEggStands(world: GameData.WorldInfo)
+	for _, egg in GameData.Eggs do
+		if egg.world == world.id then
+			local stand = GameData.getEggStand(egg)
+			if stand then
+				WorldSystem.reserve(world, stand.Position, 9)
+			end
+		end
 	end
 end
 
@@ -1119,29 +1416,42 @@ local function buildGroundDetails(world: GameData.WorldInfo, parent: Instance)
 	folder.Parent = parent
 	local id = world.id
 	local ground = world.zones[1].groundColor
-	local function spot(): Vector3
-		return WorldSystem.randomOffRoad(world, 8)
+	-- Une place libre pour un détail de ce rayon (réservée tout de suite), ou nil.
+	local function spot(radius: number): Vector3?
+		local p = WorldSystem.findFreeSpot(world, 8, radius)
+		if p then
+			WorldSystem.reserve(world, p, radius)
+		end
+		return p
+	end
+	local function scatter(count: number, radius: number, make: (Vector3) -> ())
+		for _ = 1, count do
+			local p = spot(radius)
+			if p then
+				make(p)
+			end
+		end
 	end
 	if id == "prairie" or id == "foret" or id == "marais" or id == "ruines" then
-		for _ = 1, 140 do
-			tuft(spot(), shadeColor(ground, -0.12), folder)
-		end
+		scatter(140, 0.8, function(p)
+			tuft(p, shadeColor(ground, -0.12), folder)
+		end)
 	end
 	if id == "plage" or id == "desert" then
 		-- Ondulations du sable.
-		for _ = 1, 60 do
+		scatter(60, 7, function(p)
 			flat(
-				spot(),
+				p,
 				Vector3.new(random:NextNumber(6, 14), 0.1, 0.6),
 				shadeColor(ground, 0.06),
 				folder
 			)
-		end
+		end)
 	end
 	if id == "plage" then
-		for _ = 1, 25 do
+		scatter(25, 1, function(p)
 			disc(
-				spot(),
+				p,
 				random:NextNumber(1, 1.8),
 				pick({
 					Color3.fromRGB(255, 190, 200),
@@ -1150,37 +1460,36 @@ local function buildGroundDetails(world: GameData.WorldInfo, parent: Instance)
 				}),
 				folder
 			)
-		end
+		end)
 	end
 	if id == "canyon" or id == "ruines" then
 		-- Fissures.
-		for _ = 1, 40 do
+		scatter(40, 5, function(p)
 			flat(
-				spot(),
+				p,
 				Vector3.new(random:NextNumber(4, 10), 0.1, 0.4),
 				shadeColor(ground, -0.2),
 				folder
 			)
-		end
+		end)
 	end
 	if id == "neige" or id == "glacier" then
-		for _ = 1, 60 do
-			disc(spot(), random:NextNumber(0.4, 0.8), Color3.fromRGB(220, 245, 255), folder, true)
-		end
+		scatter(60, 0.5, function(p)
+			disc(p, random:NextNumber(0.4, 0.8), Color3.fromRGB(220, 245, 255), folder, true)
+		end)
 	end
 	if id == "marais" then
-		for _ = 1, 15 do
-			local puddle =
-				disc(spot(), random:NextNumber(6, 12), Color3.fromRGB(80, 140, 120), folder)
+		scatter(15, 6, function(p)
+			local puddle = disc(p, random:NextNumber(6, 12), Color3.fromRGB(80, 140, 120), folder)
 			puddle.Material = Enum.Material.Glass
 			puddle.Transparency = 0.2
-		end
+		end)
 	end
 	if id == "champignons" or id == "bonbons" then
 		-- Gros pois de couleur, comme du papier de bonbon.
-		for _ = 1, 50 do
+		scatter(50, 3, function(p)
 			disc(
-				spot(),
+				p,
 				random:NextNumber(3, 6),
 				pick({
 					Color3.fromRGB(255, 255, 255),
@@ -1189,12 +1498,12 @@ local function buildGroundDetails(world: GameData.WorldInfo, parent: Instance)
 				}),
 				folder
 			)
-		end
+		end)
 	end
 	if id == "cristaux" or id == "etoiles" or id == "galaxie" or id == "neon" then
-		for _ = 1, 70 do
+		scatter(70, 0.5, function(p)
 			disc(
-				spot(),
+				p,
 				random:NextNumber(0.4, 1),
 				pick({
 					Color3.fromRGB(255, 255, 255),
@@ -1204,35 +1513,60 @@ local function buildGroundDetails(world: GameData.WorldInfo, parent: Instance)
 				folder,
 				true
 			)
-		end
+		end)
 	end
 	if id == "cendres" or id == "volcan" then
 		-- Fissures de lave qui brillent.
-		for _ = 1, if id == "volcan" then 60 else 30 do
+		scatter(if id == "volcan" then 60 else 30, 6, function(p)
 			flat(
-				spot(),
+				p,
 				Vector3.new(random:NextNumber(4, 12), 0.1, 0.5),
 				Color3.fromRGB(255, 110, 30),
 				folder,
 				true
 			)
-		end
+		end)
 	end
 	if id == "vip" or id == "ville" then
-		for _ = 1, 30 do
-			disc(spot(), random:NextNumber(0.5, 1), Color3.fromRGB(255, 235, 150), folder, true)
-		end
+		scatter(30, 0.5, function(p)
+			disc(p, random:NextNumber(0.5, 1), Color3.fromRGB(255, 235, 150), folder, true)
+		end)
 	end
 end
 
+-- Taille (rayon vu de dessus) de chaque décor : sert à leur trouver une place libre.
+local DECOR_RADIUS: { [Builder]: number } = {
+	[roundTree] = 6.5,
+	[bush] = 3.5,
+	[flower] = 1.3,
+	[cactus] = 4.2,
+	[pine] = 7,
+	[snowyPine] = 7,
+	[snowman] = 3,
+	[rock] = 4.5,
+	[mushroom] = 9,
+	[crystal] = 3.5,
+	[volcanicRock] = 6.5,
+	[lavaPool] = 11.5,
+	[cloud] = 9,
+	[goldenTree] = 6.5,
+	[Landmarks.palm] = 6,
+}
+
 local function buildDecor(world: GameData.WorldInfo, parent: Instance)
 	local list = DECOR[world.id]
-	if list then
-		for _, entry in list do
-			-- Plus de décor dans les grands mondes (les nombres sont prévus pour 300 x 300).
-			local scale = if world.index == 0 then 1 else (world.half / 150) ^ 2
-			for _ = 1, math.floor(entry.count * scale) do
-				entry.builder(WorldSystem.randomOffRoad(world, 15), parent)
+	if not list then
+		return
+	end
+	-- Plus de décor dans les grands mondes (les nombres sont prévus pour 300 x 300).
+	local scale = if world.index == 0 then 1 else (world.half / 150) ^ 2
+	for _, entry in list do
+		local radius = DECOR_RADIUS[entry.builder] or 4
+		for _ = 1, math.floor(entry.count * scale) do
+			local p = WorldSystem.findFreeSpot(world, 20, radius)
+			if p then
+				WorldSystem.reserve(world, p, radius)
+				entry.builder(p, parent)
 			end
 		end
 	end
@@ -1381,6 +1715,14 @@ local function setupLighting()
 	bloom.Threshold = 1.1
 	bloom.Parent = Lighting
 
+	-- Eau des étangs (eau du terrain Roblox) : bleu vif, petites vagues.
+	local terrain = Workspace.Terrain
+	terrain.WaterColor = Color3.fromRGB(45, 185, 235)
+	terrain.WaterTransparency = 0.6
+	terrain.WaterReflectance = 0.35
+	terrain.WaterWaveSize = 0.06
+	terrain.WaterWaveSpeed = 6
+
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Density = 0.18
 	atmosphere.Color = Color3.fromRGB(210, 235, 255)
@@ -1420,11 +1762,26 @@ function WorldSystem.init()
 		ground.Parent = groundFolder
 		buildGround(world, ground)
 		buildPlaza(world, ground)
-		buildBorder(world, worldFolder)
-		buildGroundDetails(world, worldFolder)
+		local underground = buildBorder(world, worldFolder)
+		-- Les monuments d'abord (avec les trous des étangs), tout le reste se place autour.
+		local monuments, holes = Landmarks.build(world.id, world.origin, worldFolder)
+		if #holes > 0 then
+			local tiles: { BasePart } = { underground }
+			for _, child in ground:GetChildren() do
+				if child:IsA("BasePart") and child.Name == "Sol" then
+					table.insert(tiles, child)
+				end
+			end
+			for _, hole in holes do
+				tiles = cutHole(tiles, hole.center, hole.half)
+			end
+		end
+		reserveParts(world, monuments, 2)
+		reserveEggStands(world)
+		buildHills(world, ground)
 		buildDecor(world, worldFolder)
+		buildGroundDetails(world, worldFolder)
 		buildPaths(world, worldFolder)
-		Landmarks.build(world.id, world.origin, worldFolder)
 		worldFolder.Parent = root
 	end
 

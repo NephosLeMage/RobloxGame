@@ -199,7 +199,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "skinInferno",
-		id = 0, -- à créer sur le Creator Dashboard (prix voulu par Nephos : 500)
+		id = 3746004122,
 		name = "Inferno Casino skin",
 		description = "A blazing casino with flames on the roof (forever)",
 		price = 500,

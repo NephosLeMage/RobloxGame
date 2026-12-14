@@ -757,6 +757,23 @@ function GameData.getPrevious(world: WorldInfo): WorldInfo?
 	return GameData.Worlds[world.index] -- Worlds[1] est la ville, donc Worlds[k] = monde k-1
 end
 
+-- Où se trouve le présentoir d'un œuf (au sol) et vers où il regarde. Les œufs normaux sont
+-- à l'entrée de leur monde, à côté de la route ; l'œuf Mystery a une place fixe.
+function GameData.getEggStand(egg: EggInfo): CFrame?
+	local fixed = egg.position
+	if fixed then
+		return CFrame.lookAt(fixed, fixed - Vector3.zAxis)
+	end
+	local world = GameData.getWorld(egg.world)
+	local previous = world and GameData.getPrevious(world)
+	if world and previous then
+		local toPrevious = (previous.origin - world.origin).Unit
+		local position = world.origin + toPrevious * (world.half - 30) + Vector3.new(20, 1, 0)
+		return CFrame.lookAt(position, position - Vector3.new(20, 0, 0))
+	end
+	return nil
+end
+
 -- Les voisins d'un monde, avec le côté où ils se trouvent (+Z ou -Z).
 export type Neighbor = { world: WorldInfo, direction: Vector3 }
 

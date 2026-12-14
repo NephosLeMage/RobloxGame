@@ -604,7 +604,8 @@ local function makePickup(
 end
 
 local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
-	local position = WorldSystem.randomOffRoad(world, 20, random) -- pas sur la route
+	-- Pas sur la route, ni dans un arbre, un monument ou l'eau.
+	local position = WorldSystem.randomOffRoad(world, 20, random, 5)
 	makePickup(
 		zone.chest,
 		CFrame.new(position + Vector3.new(0, 1.3, 0))

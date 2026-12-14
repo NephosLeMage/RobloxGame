@@ -85,6 +85,10 @@ end
 local function feetInLava(part: BasePart, feet: Vector3): boolean
 	local localPos = part.CFrame:PointToObjectSpace(feet)
 	local half = part.Size / 2
+	if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+		-- Dôme de lave du volcan.
+		return localPos.Magnitude <= half.X + FEET_MARGIN
+	end
 	if part:IsA("Part") and part.Shape == Enum.PartType.Cylinder then
 		-- L'axe du cylindre est son X local (ici vertical, car la mare est couchée).
 		local radius = math.min(half.Y, half.Z)

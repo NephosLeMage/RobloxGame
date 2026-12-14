@@ -3,6 +3,7 @@
 -- Utilisé par Landmarks et par les systèmes qui ajoutent des effets.
 
 local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
 
 local Build = {}
 
@@ -151,6 +152,226 @@ local function rememberBase(instance: Instance)
 			instance:SetAttribute("BaseCFrame", instance.CFrame)
 		end
 	end)
+end
+
+------------------------------------------------------------------------
+-- Cônes lisses (toits de tours, sapins)
+------------------------------------------------------------------------
+
+-- Un WedgePart est un coin : haut d'un côté, sa pente descend vers l'autre. On mesure une
+-- seule fois de quel côté il est haut (deux rayons sur un coin d'essai), pour poser les
+-- coins des cônes dans le bon sens sans dépendre d'une convention.
+local wedgeOutward: number? = nil -- -1 : la pente descend vers -Z (le haut est en +Z)
+
+local function measureWedge(): number
+	local probe = Instance.new("WedgePart")
+	probe.Anchored = true
+	probe.Size = Vector3.new(4, 4, 4)
+	probe.CFrame = CFrame.new(0, 3000, 0) -- loin de tout
+	probe.Parent = Workspace
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { probe }
+	local function top(z: number): number
+		local hit = Workspace:Raycast(Vector3.new(0, 3010, z), Vector3.new(0, -20, 0), params)
+		return if hit then hit.Position.Y else -math.huge
+	end
+	local back, front = top(1.5), top(-1.5)
+	probe:Destroy()
+	return if front > back then 1 else -1
+end
+
+-- Cône fait de coins disposés en rond, la pente vers l'extérieur.
+-- base = centre du bas du cône. Renvoie les pièces (pour changer leur couleur, etc.).
+function Build.cone(
+	base: Vector3,
+	height: number,
+	radius: number,
+	color: Color3,
+	parent: Instance,
+	segments: number?,
+	turn: number?
+): { BasePart }
+	local outward = wedgeOutward or measureWedge()
+	wedgeOutward = outward
+	local count = segments or 12
+	local width = 2 * radius * math.tan(math.pi / count) + 0.1
+	local pieces: { BasePart } = {}
+	for i = 0, count - 1 do
+		local wedge = Instance.new("WedgePart")
+		wedge.Anchored = true
+		wedge.Material = Enum.Material.SmoothPlastic
+		wedge.TopSurface = Enum.SurfaceType.Smooth
+		wedge.BottomSurface = Enum.SurfaceType.Smooth
+		wedge.Size = Vector3.new(width, height, radius)
+		-- Le côté haut du coin est sur l'axe du cône, le côté bas à l'extérieur.
+		wedge.CFrame = CFrame.new(base)
+			* CFrame.Angles(0, (turn or 0) + i / count * math.pi * 2, 0)
+			* CFrame.new(0, height / 2, outward * radius / 2)
+		wedge.Color = color
+		wedge.Parent = parent
+		table.insert(pieces, wedge)
+	end
+	return pieces
+end
+
+------------------------------------------------------------------------
+-- Panneaux et arches
+------------------------------------------------------------------------
+
+-- Écrit un texte (gros, blanc à contour) sur une ou plusieurs faces d'une pièce.
+function Build.label(
+	target: BasePart,
+	text: string,
+	faces: { Enum.NormalId },
+	textColor: Color3?,
+	strokeColor: Color3?
+)
+	for _, face in faces do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.LightInfluence = 0
+		gui.Parent = target
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = text
+		label.TextColor3 = textColor or Color3.new(1, 1, 1)
+		label.Parent = gui
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0.06, 0)
+		padding.PaddingRight = UDim.new(0.06, 0)
+		padding.PaddingTop = UDim.new(0.12, 0)
+		padding.PaddingBottom = UDim.new(0.12, 0)
+		padding.Parent = label
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = strokeColor or Color3.fromRGB(50, 30, 80)
+		stroke.Thickness = 3
+		stroke.Parent = label
+	end
+end
+
+-- Grande arche de fête : deux piliers, un arc rayé bordé d'ampoules et un panneau en haut.
+-- cframe = milieu du sol sous l'arche ; l'arche s'étend le long de son axe X.
+function Build.arch(
+	cframe: CFrame,
+	radius: number,
+	colorA: Color3,
+	colorB: Color3,
+	parent: Instance,
+	title: string?
+): Model
+	local m = Instance.new("Model")
+	m.Name = "Arche"
+	local gold = Color3.fromRGB(255, 205, 70)
+	local white = Color3.new(1, 1, 1)
+	local thick = math.max(3.5, radius * 0.2)
+	local pillarHeight = radius * 0.8
+	for _, side in { -1, 1 } do
+		local x = side * radius
+		Build.gloss(Build.part({
+			Name = "Socle",
+			Size = Vector3.new(thick * 1.6, 2, thick * 1.6),
+			CFrame = cframe * CFrame.new(x, 1, 0),
+			Color = white,
+		}, m))
+		Build.gloss(Build.part({
+			Name = "Pilier",
+			Size = Vector3.new(thick, pillarHeight - 2, thick),
+			CFrame = cframe * CFrame.new(x, 2 + (pillarHeight - 2) / 2, 0),
+			Color = colorA,
+		}, m))
+		-- Bandes blanches sur le pilier.
+		for y = 5, pillarHeight - 3, 4 do
+			Build.part({
+				Name = "Bande",
+				Size = Vector3.new(thick + 0.3, 0.8, thick + 0.3),
+				CFrame = cframe * CFrame.new(x, y, 0),
+				Color = colorB,
+				CanCollide = false,
+			}, m)
+		end
+		Build.gloss(
+			Build.part({
+				Name = "Chapiteau",
+				Size = Vector3.new(thick * 1.45, 1.2, thick * 1.45),
+				CFrame = cframe * CFrame.new(x, pillarHeight - 0.4, 0),
+				Color = gold,
+			}, m),
+			0.2
+		)
+	end
+	-- L'arc : des morceaux posés le long d'un demi-cercle, couleurs alternées.
+	local count = 15
+	local segment = math.pi * (radius + thick / 2) / count + 0.25
+	for i = 0, count - 1 do
+		local angle = math.pi * (i + 0.5) / count
+		Build.gloss(Build.part({
+			Name = "Arc",
+			Size = Vector3.new(thick, segment, thick),
+			CFrame = cframe
+				* CFrame.new(math.cos(angle) * radius, pillarHeight + math.sin(angle) * radius, 0)
+				* CFrame.Angles(0, 0, angle),
+			Color = if i % 2 == 0 then colorA else colorB,
+		}, m))
+	end
+	-- Ampoules sur les deux faces de l'arc.
+	for i = 0, count do
+		local angle = math.pi * i / count
+		for _, z in { -1, 1 } do
+			local bulb = Build.ball(
+				(cframe * CFrame.new(
+					math.cos(angle) * radius,
+					pillarHeight + math.sin(angle) * radius,
+					z * (thick / 2 + 0.25)
+				)).Position,
+				0.9,
+				Color3.fromRGB(255, 245, 190),
+				m,
+				false
+			)
+			bulb.Material = Enum.Material.Neon
+			bulb.CastShadow = false
+		end
+	end
+	-- Panneau au sommet, lisible des deux côtés.
+	if title then
+		local top = pillarHeight + radius + thick / 2
+		local frame = Build.gloss(
+			Build.part({
+				Name = "CadrePanneau",
+				Size = Vector3.new(radius * 1.25 + 1, radius * 0.34 + 1, thick * 0.5),
+				CFrame = cframe * CFrame.new(0, top + radius * 0.1, 0),
+				Color = gold,
+				CanCollide = false,
+			}, m),
+			0.2
+		)
+		frame.CastShadow = false
+		local board = Build.part({
+			Name = "Panneau",
+			Size = Vector3.new(radius * 1.25, radius * 0.34, thick * 0.5 + 0.3),
+			CFrame = cframe * CFrame.new(0, top + radius * 0.1, 0),
+			Color = colorA,
+			CanCollide = false,
+		}, m)
+		Build.label(board, title, { Enum.NormalId.Front, Enum.NormalId.Back })
+		local star = Build.ball(
+			(cframe * CFrame.new(0, top + radius * 0.3 + 2.2, 0)).Position,
+			2.4,
+			Color3.fromRGB(255, 240, 150),
+			m,
+			false
+		)
+		star.Material = Enum.Material.Neon
+		Build.light(star, colorA, 24, 1.2)
+	end
+	m.Parent = parent
+	return m
 end
 
 function Build.spin(instance: Instance, speed: number?)
