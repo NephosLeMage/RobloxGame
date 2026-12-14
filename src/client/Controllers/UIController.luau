@@ -25,14 +25,15 @@ local player = Players.LocalPlayer
 
 local UIController = {}
 
--- Couleurs de l'interface.
-local DARK = Color3.fromRGB(30, 32, 45)
-local PANEL = Color3.fromRGB(45, 48, 66)
-local CARD = Color3.fromRGB(60, 64, 86)
-local GREEN = Color3.fromRGB(70, 190, 100)
-local RED = Color3.fromRGB(210, 80, 80)
-local GREY = Color3.fromRGB(110, 110, 120)
-local GOLD = Color3.fromRGB(255, 210, 70)
+-- Couleurs de l'interface : vives et joyeuses, avec un contour sombre partout (style cartoon).
+local DARK = Color3.fromRGB(45, 30, 70) -- contours
+local PANEL = Color3.fromRGB(80, 150, 240) -- fond des fenêtres
+local CARD = Color3.fromRGB(115, 180, 250) -- lignes dans les fenêtres
+local GREEN = Color3.fromRGB(90, 210, 90)
+local RED = Color3.fromRGB(255, 90, 90)
+local GREY = Color3.fromRGB(150, 150, 175)
+local GOLD = Color3.fromRGB(255, 215, 60)
+local BANNER = Color3.fromRGB(255, 165, 50) -- bandeau de titre
 local FONT = Enum.Font.FredokaOne
 
 local state: Types.ClientState = {
@@ -75,17 +76,51 @@ local function corner(radius: number?): UICorner
 	return create("UICorner", { CornerRadius = UDim.new(0, radius or 10) })
 end
 
+-- Texte blanc avec contour sombre (Stroke = false pour l'enlever).
 local function label(props: { [string]: any }): TextLabel
-	local base = {
+	local base: { [string]: any } = {
 		BackgroundTransparency = 1,
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = FONT,
 		TextScaled = true,
 	}
+	local stroke = true
 	for key, value in props do
-		base[key] = value
+		if key == "Stroke" then
+			stroke = value
+		else
+			base[key] = value
+		end
 	end
-	return create("TextLabel", base)
+	local children = {}
+	if stroke then
+		table.insert(
+			children,
+			create("UIStroke", {
+				Color = DARK,
+				Thickness = 2,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+			})
+		)
+	end
+	return create("TextLabel", base, children)
+end
+
+-- Petit rebond quand on appuie sur un bouton.
+local function bounce(target: GuiObject)
+	local scale = target:FindFirstChildOfClass("UIScale")
+	if not scale then
+		scale = create("UIScale", { Parent = target })
+	end
+	local s = scale :: UIScale
+	s.Scale = 0.88
+	TweenService
+		:Create(
+			s,
+			TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		:Play()
 end
 
 local function button(props: { [string]: any }): TextButton
@@ -95,23 +130,28 @@ local function button(props: { [string]: any }): TextButton
 		Font = FONT,
 		TextScaled = true,
 		AutoButtonColor = true,
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = DARK,
 	}
 	for key, value in props do
 		base[key] = value
 	end
-	-- Style cartoon : contour blanc épais et léger dégradé.
+	-- Style cartoon : contour sombre épais, dégradé et rebond au clic.
 	local b = create("TextButton", base, {
-		corner(10),
+		corner(12),
 		create("UIStroke", {
-			Color = Color3.new(1, 1, 1),
-			Thickness = 2,
+			Color = DARK,
+			Thickness = 3,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		}),
 		create("UIGradient", {
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)),
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(185, 185, 185)),
 			Rotation = 90,
 		}),
 	})
+	b.Activated:Connect(function()
+		bounce(b)
+	end)
 	create("UIPadding", {
 		PaddingLeft = UDim.new(0, 6),
 		PaddingRight = UDim.new(0, 6),
@@ -158,23 +198,22 @@ local function menuButton(
 	color: Color3,
 	parent: Instance
 ): TextButton
+	-- Grosse tuile carrée : icône en haut, nom en bas.
 	local b = button({
 		Text = "",
 		BackgroundColor3 = color,
-		Size = UDim2.new(1, 0, 0, 56),
+		Size = UDim2.fromOffset(84, 84),
 		Parent = parent,
 	})
 	icon(iconName, emoji, {
-		Size = UDim2.fromOffset(44, 44),
-		Position = UDim2.new(0, 2, 0.5, -22),
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(0.5, -25, 0, 2),
 		Parent = b,
 	})
 	label({
 		Text = text,
-		Size = UDim2.new(1, -56, 0.7, 0),
-		Position = UDim2.new(0, 52, 0.15, 0),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextStrokeTransparency = 0.6,
+		Size = UDim2.new(1, 4, 0, 22),
+		Position = UDim2.new(0, -2, 1, -24),
 		Parent = b,
 	})
 	return b
@@ -190,7 +229,12 @@ local function showToast(message: string)
 	toastLabel.Text = message
 	toastLabel.Visible = true
 	toastLabel.TextTransparency = 0
-	toastLabel.BackgroundTransparency = 0.25
+	toastLabel.BackgroundTransparency = 0
+	local stroke = toastLabel:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = 0
+	end
+	bounce(toastLabel)
 	task.delay(3, function()
 		if token ~= toastToken then
 			return
@@ -198,6 +242,9 @@ local function showToast(message: string)
 		local info = TweenInfo.new(0.4)
 		TweenService:Create(toastLabel, info, { TextTransparency = 1, BackgroundTransparency = 1 })
 			:Play()
+		if stroke then
+			TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+		end
 	end)
 end
 
@@ -305,7 +352,7 @@ local function row(list: ScrollingFrame, order: number): Frame
 		BackgroundColor3 = CARD,
 		LayoutOrder = order,
 		Parent = list,
-	}, { corner(10) })
+	}, { corner(12), create("UIStroke", { Color = DARK, Thickness = 2 }) })
 end
 
 local function renderPets()
@@ -401,7 +448,7 @@ local function renderUpgrades()
 		})
 		label({
 			Text = upgrade.description,
-			TextColor3 = Color3.fromRGB(190, 200, 220),
+			TextColor3 = Color3.fromRGB(235, 245, 255),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.58, 0, 0.35, 0),
 			Position = UDim2.new(0, 12, 0.55, 0),
@@ -453,7 +500,7 @@ local function shopRow(
 	})
 	label({
 		Text = description,
-		TextColor3 = Color3.fromRGB(190, 200, 220),
+		TextColor3 = Color3.fromRGB(235, 245, 255),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Size = UDim2.new(0.66, -70, 0.42, 0),
 		Position = UDim2.new(0, 74, 0.5, 0),
@@ -564,6 +611,17 @@ local function openPanel(name: string?)
 	currentPanel = name
 	for panelName, panel in panels do
 		panel.Visible = panelName == name
+		if panelName == name then
+			-- La fenêtre "saute" à l'ouverture.
+			local scale = panel:FindFirstChildOfClass("UIScale")
+				or create("UIScale", { Parent = panel })
+			scale.Scale = 0.6
+			TweenService:Create(
+				scale,
+				TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			):Play()
+		end
 	end
 	renderCurrent()
 end
@@ -572,32 +630,53 @@ local function makePanel(name: string, title: string): Frame
 	local panel = create("Frame", {
 		Name = name,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
-		Size = UDim2.fromScale(0.55, 0.65),
+		Position = UDim2.fromScale(0.5, 0.54),
+		Size = UDim2.fromScale(0.55, 0.62),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
 	}, {
-		corner(16),
-		create("UIStroke", { Color = DARK, Thickness = 3 }),
+		corner(20),
+		create("UIStroke", { Color = DARK, Thickness = 4 }),
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)),
+			Rotation = 90,
+		}),
 		create(
 			"UISizeConstraint",
 			{ MinSize = Vector2.new(320, 260), MaxSize = Vector2.new(720, 560) }
 		),
-		label({
-			Text = title,
-			Size = UDim2.new(1, -80, 0, 40),
-			Position = UDim2.new(0, 16, 0, 8),
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}),
 	})
+	-- Bandeau de titre qui dépasse en haut.
+	local banner = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.new(0.6, 0, 0, 48),
+		BackgroundColor3 = BANNER,
+		Parent = panel,
+	}, {
+		corner(14),
+		create("UIStroke", { Color = DARK, Thickness = 4 }),
+	})
+	label({
+		Text = title,
+		Size = UDim2.new(1, -20, 1, -10),
+		Position = UDim2.new(0, 10, 0, 5),
+		Parent = banner,
+	})
+	-- Bouton rond pour fermer, sur le coin.
 	local close = button({
 		Text = "X",
 		BackgroundColor3 = RED,
-		Size = UDim2.fromOffset(40, 40),
-		Position = UDim2.new(1, -52, 0, 8),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(46, 46),
+		Position = UDim2.new(1, -6, 0, 6),
 		Parent = panel,
 	})
+	local round = close:FindFirstChildOfClass("UICorner")
+	if round then
+		round.CornerRadius = UDim.new(1, 0)
+	end
 	close.Activated:Connect(function()
 		openPanel(nil)
 	end)
@@ -633,80 +712,100 @@ local function build()
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 
-	-- Pièces et revenu, en haut au centre.
+	-- Pastille (fond coloré arrondi, contour sombre) pour les infos du HUD.
+	local function pill(props: { [string]: any }, color: Color3): TextLabel
+		local l = label(props)
+		l.BackgroundTransparency = 0
+		l.BackgroundColor3 = color
+		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = l })
+		create("UIPadding", {
+			PaddingLeft = UDim.new(0, 14),
+			PaddingRight = UDim.new(0, 14),
+			PaddingTop = UDim.new(0, 3),
+			PaddingBottom = UDim.new(0, 3),
+			Parent = l,
+		})
+		-- Contour de la pastille (le texte a déjà le sien).
+		-- (le cadre compense le UIPadding pour couvrir toute la pastille)
+		local holder = create("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(-14, -3),
+			Size = UDim2.new(1, 28, 1, 6),
+			Parent = l,
+		}, {
+			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			create(
+				"UIStroke",
+				{ Color = DARK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
+			),
+		})
+		holder.ZIndex = 0
+		return l
+	end
+
+	-- Pièces (grosse pastille dorée) et revenu (pastille verte), en haut au centre.
 	local top = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(320, 76),
-		BackgroundColor3 = DARK,
-		BackgroundTransparency = 0.1,
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(300, 96),
+		BackgroundTransparency = 1,
 		Parent = screen,
-	}, {
-		corner(18),
-		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }),
 	})
-	icon(
-		"coins",
-		"💰",
-		{ Size = UDim2.fromOffset(60, 60), Position = UDim2.new(0, 8, 0.5, -30), Parent = top }
-	)
-	local coinsLabel = label({
+	local coinsLabel = pill({
 		Text = "0",
-		TextColor3 = GOLD,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextStrokeTransparency = 0.5,
-		Size = UDim2.new(1, -86, 0.58, 0),
-		Position = UDim2.new(0, 76, 0, 4),
+		Size = UDim2.new(1, -40, 0, 54),
+		Position = UDim2.new(0, 40, 0, 0),
+		Parent = top,
+	}, GOLD)
+	create("UIGradient", {
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(230, 190, 120)),
+		Rotation = 90,
+		Parent = coinsLabel,
+	})
+	icon("coins", "💰", {
+		Size = UDim2.fromOffset(72, 72),
+		Position = UDim2.new(0, 0, 0, -9),
+		ZIndex = 2,
 		Parent = top,
 	})
-	local incomeLabel = label({
-		Text = "+0 / seconde",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -86, 0.32, 0),
-		Position = UDim2.new(0, 76, 0.62, 0),
-		Parent = top,
-	})
-
-	-- Boost x2 en cours (sous les pièces).
-	local boostLabel = label({
-		-- À droite des pièces, pour ne jamais être caché par une fenêtre.
-		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.new(0.5, 172, 0, 32),
-		Size = UDim2.fromOffset(200, 30),
-		BackgroundTransparency = 0.2,
-		BackgroundColor3 = Color3.fromRGB(230, 170, 30),
-		Visible = false,
-		Parent = screen,
-	})
-	corner(10).Parent = boostLabel
-
-	-- Coffre porté, sous les pièces.
-	local carryLabel = label({
+	local incomeLabel = pill({
+		Text = "+0 / s",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 90),
-		Size = UDim2.fromOffset(460, 32),
-		BackgroundTransparency = 0.25,
-		BackgroundColor3 = Color3.fromRGB(120, 80, 30),
+		Size = UDim2.new(0.7, 0, 0, 32),
+		Position = UDim2.new(0.55, 0, 0, 60),
+		Parent = top,
+	}, GREEN)
+
+	-- Boost x2 en cours, à droite des pièces (jamais caché par une fenêtre).
+	local boostLabel = pill({
+		Position = UDim2.new(0.5, 165, 0, 18),
+		Size = UDim2.fromOffset(190, 36),
 		Visible = false,
 		Parent = screen,
-	})
-	corner(10).Parent = carryLabel
+	}, Color3.fromRGB(255, 150, 40))
 
-	-- Zone actuelle, en haut à gauche.
-	local zoneLabel = label({
-		Text = "",
-		Position = UDim2.new(0, 12, 0, 60),
-		Size = UDim2.fromOffset(380, 30),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextStrokeTransparency = 0.4,
+	-- Coffre porté, sous le revenu.
+	local carryLabel = pill({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 112),
+		Size = UDim2.fromOffset(440, 36),
+		Visible = false,
 		Parent = screen,
-	})
+	}, Color3.fromRGB(190, 120, 60))
 
-	-- Boutons à gauche.
+	-- Zone actuelle, en haut à gauche (sous la barre Roblox).
+	local zoneLabel = pill({
+		Text = "",
+		Position = UDim2.new(0, 12, 0, 62),
+		Size = UDim2.fromOffset(340, 32),
+		Parent = screen,
+	}, Color3.fromRGB(120, 100, 200))
+
+	-- Grosses tuiles à gauche.
 	local menu = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 12, 0.5, 0),
-		Size = UDim2.fromOffset(190, 200),
+		Position = UDim2.new(0, 16, 0.5, 0),
+		Size = UDim2.fromOffset(90, 290),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	}, { create("UIListLayout", { Padding = UDim.new(0, 10) }) })
@@ -717,21 +816,21 @@ local function build()
 				iconName = "pets",
 				emoji = "🐾",
 				text = "Pets",
-				color = Color3.fromRGB(90, 140, 230),
+				color = Color3.fromRGB(255, 120, 170),
 			},
 			{
 				name = "upgrades",
 				iconName = "upgrades",
 				emoji = "⬆️",
-				text = "Améliorations",
-				color = Color3.fromRGB(230, 140, 50),
+				text = "Bonus",
+				color = Color3.fromRGB(255, 170, 50),
 			},
 			{
 				name = "shop",
 				iconName = "shop",
 				emoji = "🛒",
 				text = "Boutique",
-				color = Color3.fromRGB(60, 185, 110),
+				color = Color3.fromRGB(80, 200, 110),
 			},
 		}
 	do
@@ -744,18 +843,18 @@ local function build()
 	local petsPanel = makePanel("pets", "🐾 Mes pets")
 	petsHeader = label({
 		Text = "",
-		TextColor3 = Color3.fromRGB(190, 200, 220),
+		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
-		Position = UDim2.new(0, 16, 0, 50),
+		Position = UDim2.new(0, 16, 0, 36),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = petsPanel,
 	})
 	local upgradesPanel = makePanel("upgrades", "⬆️ Améliorations")
 	label({
 		Text = "Deviens plus rapide et gagne plus avec chaque coffre.",
-		TextColor3 = Color3.fromRGB(190, 200, 220),
+		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
-		Position = UDim2.new(0, 16, 0, 50),
+		Position = UDim2.new(0, 16, 0, 36),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = upgradesPanel,
 	})
@@ -763,24 +862,33 @@ local function build()
 	local shopPanel = makePanel("shop", "🛒 Boutique")
 	label({
 		Text = "Achats en Robux. Tout reste possible sans payer : ça fait juste gagner du temps.",
-		TextColor3 = Color3.fromRGB(190, 200, 220),
+		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
-		Position = UDim2.new(0, 16, 0, 50),
+		Position = UDim2.new(0, 16, 0, 36),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = shopPanel,
 	})
 
-	-- Petits messages en bas.
+	-- Petits messages, en haut au centre sous le HUD.
 	toastLabel = label({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -110),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 156),
 		Size = UDim2.fromOffset(520, 40),
-		BackgroundColor3 = DARK,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		TextColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 1,
 		TextTransparency = 1,
 		Parent = screen,
 	})
-	corner(10).Parent = toastLabel
+	toastLabel.BackgroundColor3 = Color3.fromRGB(70, 60, 120)
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = toastLabel })
+	create("UIPadding", {
+		PaddingLeft = UDim.new(0, 16),
+		PaddingRight = UDim.new(0, 16),
+		PaddingTop = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 4),
+		Parent = toastLabel,
+	})
 
 	-- Mises à jour automatiques.
 	local function updateCoins()
@@ -793,8 +901,7 @@ local function build()
 	end
 	local function updateIncome()
 		local income = player:GetAttribute("Income")
-		incomeLabel.Text =
-			`+{Format.number(if typeof(income) == "number" then income else 0)} / seconde`
+		incomeLabel.Text = `+{Format.number(if typeof(income) == "number" then income else 0)} / s`
 	end
 	local function updateCarry()
 		local carried = player:GetAttribute("Carrying")
@@ -847,6 +954,7 @@ local function build()
 				else
 					zoneLabel.Text = ""
 				end
+				zoneLabel.Visible = zoneLabel.Text ~= ""
 			end
 			task.wait(0.5)
 		end

@@ -55,14 +55,11 @@ local function windmill(position: Vector3, parent: Instance)
 	cylinder(position + Vector3.new(0, 10, 0), 20, 14, rgb(250, 245, 235), m)
 	cylinder(position + Vector3.new(0, 24, 0), 8, 11, rgb(250, 245, 235), m)
 	cone(position + Vector3.new(0, 28, 0), 10, 14, rgb(230, 90, 80), 5, m)
-	part(
-		{
-			Size = Vector3.new(4, 7, 1),
-			Position = position + Vector3.new(0, 3.5, -7),
-			Color = rgb(150, 100, 60),
-		},
-		m
-	)
+	part({
+		Size = Vector3.new(4, 7, 1),
+		Position = position + Vector3.new(0, 3.5, -7),
+		Color = rgb(150, 100, 60),
+	}, m)
 	-- Les ailes tournent autour de leur axe (SpinAxis = "Z").
 	local blades = model("Ailes", m)
 	local hub = position + Vector3.new(0, 22, -7.5)
@@ -85,23 +82,17 @@ local function balloon(position: Vector3, color: Color3, parent: Instance)
 	local envelope = oval(position, Vector3.new(14, 17, 14), color, m)
 	oval(position + Vector3.new(0, 0, 0), Vector3.new(14.2, 4, 14.2), rgb(255, 255, 255), m)
 	for _, x in { -2.5, 2.5 } do
-		part(
-			{
-				Size = Vector3.new(0.3, 7, 0.3),
-				Position = position + Vector3.new(x, -10, 0),
-				Color = rgb(90, 70, 50),
-			},
-			m
-		)
+		part({
+			Size = Vector3.new(0.3, 7, 0.3),
+			Position = position + Vector3.new(x, -10, 0),
+			Color = rgb(90, 70, 50),
+		}, m)
 	end
-	part(
-		{
-			Size = Vector3.new(5, 3, 5),
-			Position = position + Vector3.new(0, -14.5, 0),
-			Color = rgb(170, 115, 70),
-		},
-		m
-	)
+	part({
+		Size = Vector3.new(5, 3, 5),
+		Position = position + Vector3.new(0, -14.5, 0),
+		Color = rgb(170, 115, 70),
+	}, m)
 	m.PrimaryPart = envelope
 	Build.float(m, 3)
 end
@@ -192,14 +183,11 @@ local function pyramid(position: Vector3, parent: Instance)
 		Material = Enum.Material.Neon,
 	}, m)
 	Build.particles(top, rgb(255, 220, 100), { Rate = 8 })
-	part(
-		{
-			Size = Vector3.new(8, 10, 2),
-			Position = position + Vector3.new(0, 5, -40.5),
-			Color = rgb(60, 45, 30),
-		},
-		m
-	)
+	part({
+		Size = Vector3.new(8, 10, 2),
+		Position = position + Vector3.new(0, 5, -40.5),
+		Color = rgb(60, 45, 30),
+	}, m)
 end
 
 local function palm(position: Vector3, parent: Instance)

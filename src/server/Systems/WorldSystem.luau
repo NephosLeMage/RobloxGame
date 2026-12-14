@@ -434,9 +434,9 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 			local x = -world.half + (ix + 0.5) * TILE
 			local z = -world.half + (iz + 0.5) * TILE
 			local zone = zoneAtDistance(world, math.max(math.abs(x), math.abs(z)))
-			-- Damier très léger pour un effet "dessin animé".
+			-- Bandes claires / foncées, comme une pelouse tondue.
 			local h, s, v = zone.groundColor:ToHSV()
-			local shade = if (ix + iz) % 2 == 0 then 0.03 else -0.01
+			local shade = if ix % 2 == 0 then 0.035 else -0.02
 			part({
 				Name = "Sol",
 				Size = Vector3.new(TILE, GROUND_THICKNESS, TILE),
@@ -559,33 +559,109 @@ local function buildDecor(world: GameData.WorldInfo, parent: Instance)
 	end
 end
 
+-- Chemins de terre : de la place vers les 4 côtés du monde, et un anneau autour des bases.
+local PATH_COLORS: { [string]: Color3 } = {
+	prairie = Color3.fromRGB(205, 165, 110),
+	foret = Color3.fromRGB(180, 140, 95),
+	desert = Color3.fromRGB(230, 195, 135),
+	neige = Color3.fromRGB(200, 215, 235),
+	clairiere = Color3.fromRGB(220, 170, 200),
+	grotte = Color3.fromRGB(130, 100, 170),
+	cendres = Color3.fromRGB(60, 50, 50),
+	volcan = Color3.fromRGB(45, 35, 35),
+	nuages = Color3.fromRGB(255, 225, 150),
+}
+
+local function pathSegment(
+	world: GameData.WorldInfo,
+	a: Vector3,
+	b: Vector3,
+	width: number,
+	parent: Instance
+)
+	local mid = (a + b) / 2
+	local zone = zoneAtDistance(world, GameData.distanceFromCenter(world, mid))
+	local length = (b - a).Magnitude
+	part({
+		Name = "Chemin",
+		Size = Vector3.new(width, 0.2, length + 0.5),
+		CFrame = CFrame.lookAt(mid + Vector3.new(0, 0.1, 0), b + Vector3.new(0, 0.1, 0)),
+		Color = PATH_COLORS[zone.id] or Color3.fromRGB(205, 165, 110),
+		CanCollide = false,
+		CastShadow = false,
+	}, parent)
+end
+
+local function buildPaths(world: GameData.WorldInfo, parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Chemins"
+	folder.Parent = parent
+	local start = if world.id == "principal" then 50 else 32
+	local step = 50
+	for _, direction in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local distance = start
+		while distance < world.half - 30 do
+			local nextDistance = math.min(distance + step, world.half - 30)
+			-- Léger zigzag pour un chemin plus naturel.
+			local wobbleA = math.sin(distance * 0.05) * 4
+			local wobbleB = math.sin(nextDistance * 0.05) * 4
+			local side = Vector3.new(direction.Z, 0, -direction.X)
+			pathSegment(
+				world,
+				world.origin + direction * distance + side * wobbleA,
+				world.origin + direction * nextDistance + side * wobbleB,
+				12,
+				folder
+			)
+			distance = nextDistance
+		end
+	end
+	if world.id == "principal" then
+		local segments = 40
+		local radius = 92
+		for i = 0, segments - 1 do
+			local a1 = i / segments * math.pi * 2
+			local a2 = (i + 1) / segments * math.pi * 2
+			pathSegment(
+				world,
+				world.origin + Vector3.new(math.sin(a1), 0, math.cos(a1)) * radius,
+				world.origin + Vector3.new(math.sin(a2), 0, math.cos(a2)) * radius,
+				9,
+				folder
+			)
+		end
+	end
+end
+
 local function setupLighting()
-	-- Lumière douce et couleurs saturées pour un rendu "dessin animé".
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.5
-	Lighting.Ambient = Color3.fromRGB(110, 110, 120)
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
-	Lighting.EnvironmentDiffuseScale = 0.5
-	Lighting.EnvironmentSpecularScale = 0.2
+	-- Lumière chaude et douce, ombres légères, couleurs vives : ambiance "jardin ensoleillé".
+	Lighting.ClockTime = 13.5
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(140, 135, 130)
+	Lighting.OutdoorAmbient = Color3.fromRGB(175, 170, 165)
+	Lighting.ShadowSoftness = 0.6
+	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.EnvironmentSpecularScale = 0.1
 
 	local correction = Instance.new("ColorCorrectionEffect")
-	correction.Saturation = 0.2
-	correction.Contrast = 0.05
-	correction.Brightness = 0.02
+	correction.Saturation = 0.3
+	correction.Contrast = 0.08
+	correction.Brightness = 0.03
+	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.4
-	bloom.Size = 20
-	bloom.Threshold = 1.5
+	bloom.Intensity = 0.35
+	bloom.Size = 18
+	bloom.Threshold = 1.6
 	bloom.Parent = Lighting
 
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.25
-	atmosphere.Color = Color3.fromRGB(200, 225, 255)
-	atmosphere.Decay = Color3.fromRGB(150, 190, 255)
+	atmosphere.Density = 0.18
+	atmosphere.Color = Color3.fromRGB(210, 235, 255)
+	atmosphere.Decay = Color3.fromRGB(170, 210, 255)
 	atmosphere.Glare = 0
-	atmosphere.Haze = 1
+	atmosphere.Haze = 0.5
 	atmosphere.Parent = Lighting
 end
 
@@ -621,6 +697,7 @@ function WorldSystem.init()
 		buildPlaza(world, ground)
 		buildBorder(world, worldFolder)
 		buildDecor(world, worldFolder)
+		buildPaths(world, worldFolder)
 		Landmarks.build(world.id, world.origin, worldFolder)
 		worldFolder.Parent = root
 	end

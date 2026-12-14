@@ -41,6 +41,18 @@ type Base = {
 }
 
 local bases: { Base } = {}
+
+-- Couleurs des auvents et des fleurs, une par base.
+local BASE_COLORS = {
+	Color3.fromRGB(255, 100, 110),
+	Color3.fromRGB(90, 170, 255),
+	Color3.fromRGB(255, 180, 60),
+	Color3.fromRGB(150, 110, 240),
+	Color3.fromRGB(80, 200, 140),
+	Color3.fromRGB(255, 130, 200),
+	Color3.fromRGB(60, 200, 220),
+	Color3.fromRGB(240, 220, 70),
+}
 local random = Random.new()
 
 local function part(props: { [string]: any }): Part
@@ -87,27 +99,114 @@ local function buildBase(index: number, folder: Folder): Base
 	local model = Instance.new("Model")
 	model.Name = `Base{index}`
 
+	-- Chaque base a sa couleur (auvent, fleurs).
+	local accent = BASE_COLORS[(index - 1) % #BASE_COLORS + 1]
+
+	-- Sol : une pelouse avec un bord en planches.
 	local floor = part({
 		Name = "Sol",
 		Size = Vector3.new(BASE_SIZE, 1, BASE_SIZE),
-		CFrame = center * CFrame.new(0, 0.5, 0),
-		Color = Color3.fromRGB(245, 215, 160),
+		CFrame = center * CFrame.new(0, 0.4, 0),
+		Color = Color3.fromRGB(205, 160, 110),
 	})
 	floor.Parent = model
-
-	-- Petites barrières sur 3 côtés (le côté vers le centre reste ouvert).
-	for _, wall in
-		{
-			{ offset = CFrame.new(0, 2, BASE_SIZE / 2), size = Vector3.new(BASE_SIZE, 3, 1) },
-			{ offset = CFrame.new(BASE_SIZE / 2, 2, 0), size = Vector3.new(1, 3, BASE_SIZE) },
-			{ offset = CFrame.new(-BASE_SIZE / 2, 2, 0), size = Vector3.new(1, 3, BASE_SIZE) },
-		}
-	do
+	part({
+		Name = "Pelouse",
+		Size = Vector3.new(BASE_SIZE - 4, 1, BASE_SIZE - 4),
+		CFrame = center * CFrame.new(0, 0.55, 0),
+		Color = Color3.fromRGB(140, 220, 100),
+	}).Parent =
+		model
+	-- Allée en pierres jusqu'à l'établi.
+	for i = 0, 4 do
 		part({
-			Name = "Barrière",
-			Size = wall.size,
-			CFrame = center * wall.offset,
-			Color = Color3.fromRGB(255, 255, 255),
+			Name = "Dalle",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.3, 3.2, 3.2),
+			CFrame = center
+				* CFrame.new(if i % 2 == 0 then 0.6 else -0.6, 1.1, -16 + i * 5)
+				* CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(225, 220, 210),
+		}).Parent =
+			model
+	end
+
+	-- Clôture en bois sur 3 côtés (le côté vers le centre reste ouvert).
+	local fenceColor = Color3.fromRGB(255, 250, 240)
+	local half = BASE_SIZE / 2
+	local sides: { { from: Vector3, to: Vector3 } } = {
+		{ from = Vector3.new(-half, 0, half), to = Vector3.new(half, 0, half) },
+		{ from = Vector3.new(half, 0, -half), to = Vector3.new(half, 0, half) },
+		{ from = Vector3.new(-half, 0, -half), to = Vector3.new(-half, 0, half) },
+	}
+	for _, side in sides do
+		local length = (side.to - side.from).Magnitude
+		local direction = (side.to - side.from).Unit
+		for i = 0, math.floor(length / 4) do
+			local p = side.from + direction * i * 4
+			part({
+				Name = "Piquet",
+				Size = Vector3.new(0.8, 3.6, 0.8),
+				CFrame = center * CFrame.new(p + Vector3.new(0, 2.6, 0)),
+				Color = fenceColor,
+			}).Parent =
+				model
+		end
+		for _, y in { 2, 3.4 } do
+			local mid = (side.from + side.to) / 2
+			part({
+				Name = "Traverse",
+				Size = Vector3.new(0.4, 0.5, length),
+				CFrame = center
+					* CFrame.lookAt(mid + Vector3.new(0, y, 0), side.to + Vector3.new(0, y, 0)),
+				Color = fenceColor,
+			}).Parent =
+				model
+		end
+	end
+
+	-- Bacs à fleurs devant.
+	for _, x in { -14, 14 } do
+		part({
+			Name = "Bac",
+			Size = Vector3.new(8, 1.6, 3),
+			CFrame = center * CFrame.new(x, 1.6, -17),
+			Color = Color3.fromRGB(170, 115, 70),
+		}).Parent =
+			model
+		for i = 0, 3 do
+			local flowerBall = part({
+				Name = "Fleur",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 1.6,
+				CFrame = center * CFrame.new(x - 3 + i * 2, 2.9, -17),
+				Color = if i % 2 == 0 then accent else Color3.fromRGB(255, 240, 120),
+				CanCollide = false,
+			})
+			flowerBall.Parent = model
+		end
+	end
+
+	-- Auvent rayé au-dessus de l'établi (comme un petit étal de marché).
+	for _, x in { -6, 6 } do
+		for _, z in { 8.5, 15.5 } do
+			part({
+				Name = "Poteau",
+				Size = Vector3.new(0.8, 10, 0.8),
+				CFrame = center * CFrame.new(x, 5.5, z),
+				Color = Color3.fromRGB(255, 250, 240),
+			}).Parent =
+				model
+		end
+	end
+	for i = 0, 6 do
+		part({
+			Name = "Auvent",
+			Size = Vector3.new(14 / 7 + 0.05, 0.5, 9),
+			CFrame = center
+				* CFrame.new(-7 + (i + 0.5) * 2, 11, 12)
+				* CFrame.Angles(math.rad(12), 0, 0),
+			Color = if i % 2 == 0 then accent else Color3.fromRGB(255, 255, 255),
 		}).Parent =
 			model
 	end
