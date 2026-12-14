@@ -47,4 +47,5 @@ return {
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	Notify = event("Notify"), -- (message)
 	RewardGiven = event("RewardGiven"), -- (Reward)
+	Knockback = event("Knockback"), -- (vitesse Vector3) le joueur a été frappé
 }

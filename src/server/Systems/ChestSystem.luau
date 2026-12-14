@@ -403,41 +403,42 @@ function ChestSystem.buildChestModel(chestId: string): Model
 	return model
 end
 
-local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
-	local position = WorldSystem.randomOffRoad(world, 20, random) -- pas sur la route
-	local model = ChestSystem.buildChestModel(zone.chest)
-	model:PivotTo(
-		CFrame.new(position + Vector3.new(0, 1.3, 0))
-			* CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
-	)
-	model:SetAttribute("Chest", zone.chest)
+-- Pose un coffre ramassable par terre. onTaken est appelé quand quelqu'un le prend.
+-- canTake permet de refuser (ex. monde pas débloqué).
+local function makePickup(
+	chestId: string,
+	cframe: CFrame,
+	canTake: (Player) -> boolean,
+	onTaken: () -> ()
+): Model
+	local model = ChestSystem.buildChestModel(chestId)
+	model:PivotTo(cframe)
+	model:SetAttribute("Chest", chestId)
 
 	local body = model.PrimaryPart :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick up"
-	prompt.ObjectText = GameData.Chests[zone.chest].name
+	prompt.ObjectText = GameData.Chests[chestId].name
 	prompt.HoldDuration = 0.4
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
 
-	-- Une lumière pour les repérer de loin.
-	-- Étincelles de la couleur du coffre.
+	-- Étincelles et lumière de la couleur du coffre, pour le repérer de loin.
 	Build.particles(
 		body,
-		GameData.Chests[zone.chest].color,
+		GameData.Chests[chestId].color,
 		{ Rate = 3, Speed = NumberRange.new(0.5, 2) }
 	)
-
 	local light = Instance.new("PointLight")
-	light.Color = GameData.Chests[zone.chest].color
+	light.Color = GameData.Chests[chestId].color
 	light.Range = 14
 	light.Brightness = 2
 	light.Parent = body
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(160, 36)
-	billboard.StudsOffset = Vector3.new(0, 4, 0)
+	billboard.StudsOffset = Vector3.new(0, 4.5, 0)
 	billboard.MaxDistance = 120
 	billboard.Parent = body
 	local label = Instance.new("TextLabel")
@@ -447,18 +448,19 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 	label.TextStrokeTransparency = 0.3
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.Text = GameData.Chests[zone.chest].name
+	label.Text = GameData.Chests[chestId].name
 	label.Parent = billboard
 
 	local taken = false
 	prompt.Triggered:Connect(function(player: Player)
-		if taken or carrying[player] then
-			if carrying[player] then
-				Remotes.Notify:FireClient(
-					player,
-					"You are already carrying a chest! Bring it back to your base."
-				)
-			end
+		if taken then
+			return
+		end
+		if carrying[player] then
+			Remotes.Notify:FireClient(
+				player,
+				"You are already carrying a chest! Bring it back to your base."
+			)
 			return
 		end
 		local character = player.Character
@@ -467,19 +469,32 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 		if not root or not humanoid or humanoid.Health <= 0 then
 			return
 		end
-		if (root.Position - body.Position).Magnitude > PICKUP_RANGE then
-			return
-		end
-		if not GateSystem.canEnter(player, world) then
+		if (root.Position - body.Position).Magnitude > PICKUP_RANGE or not canTake(player) then
 			return
 		end
 		taken = true
 		model:Destroy()
-		ChestSystem.giveCarried(player, zone.chest)
-		task.delay(RESPAWN_DELAY, spawnChest, world, zone)
+		ChestSystem.giveCarried(player, chestId)
+		onTaken()
 	end)
 
 	model.Parent = chestFolder
+	return model
+end
+
+local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
+	local position = WorldSystem.randomOffRoad(world, 20, random) -- pas sur la route
+	makePickup(
+		zone.chest,
+		CFrame.new(position + Vector3.new(0, 1.3, 0))
+			* CFrame.Angles(0, random:NextNumber(0, 6.28), 0),
+		function(player)
+			return GateSystem.canEnter(player, world)
+		end,
+		function()
+			task.delay(RESPAWN_DELAY, spawnChest, world, zone)
+		end
+	)
 end
 
 local function clearCarried(player: Player)
@@ -576,6 +591,34 @@ end
 
 function ChestSystem.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
+end
+
+-- Le joueur lâche son coffre (frappé 3 fois en PvP). Un coffre volé retourne chez son
+-- propriétaire ; sinon il tombe par terre et n'importe qui peut le ramasser (30 s).
+function ChestSystem.dropCarried(player: Player)
+	local carried = carrying[player]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not carried or not root then
+		return
+	end
+	clearCarried(player)
+	local owner = carried.stolenFrom
+	local giveBack = ChestSystem.returnToBase
+	if owner and owner.Parent and giveBack and giveBack(owner, carried.chest) then
+		Remotes.Notify:FireClient(player, "You dropped the chest! It went back to its owner.")
+		return
+	end
+	Remotes.Notify:FireClient(player, "You dropped your chest! Grab it again quick!")
+	local position = root.Position - Vector3.new(0, 1.7, 0) + root.CFrame.LookVector * -4
+	local pickup = makePickup(carried.chest, CFrame.new(position), function()
+		return true
+	end, function() end)
+	task.delay(30, function()
+		if pickup.Parent then
+			pickup:Destroy()
+		end
+	end)
 end
 
 local function onPlayerAdded(player: Player)
