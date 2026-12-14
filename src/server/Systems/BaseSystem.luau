@@ -1344,11 +1344,12 @@ local function flame(position: Vector3, scale: number, parent: Instance): Part
 	return bottom
 end
 
--- Casino de l'enfer (skin "inferno", vendu sous le nom Hell Made Casino) : flammes sur le toit,
--- néons magenta, fissures de lave, fenêtres vert fluo, grande porte rouge grande ouverte (on
--- doit toujours pouvoir entrer) et plaque de crédit sur le côté. Clin d'œil à ANTONBLAST par
--- les couleurs seulement : les formes sont les nôtres.
-local function buildHellMadeDeco(base: Base, deco: Model)
+-- Casino du diable (skin "inferno", vendu sous le nom Devil Jackpot) : flammes sur le toit,
+-- cornes de diable, « 7 » de machine à sous sur le fronton, néons magenta, zigzag lumineux,
+-- fissures de lave, fenêtres vert fluo, grande porte rouge grande ouverte (on doit toujours
+-- pouvoir entrer) et plaque de crédit sur le côté. Clin d'œil à ANTONBLAST par les couleurs et
+-- l'ambiance seulement : les formes sont les nôtres.
+local function buildDevilJackpotDeco(base: Base, deco: Model)
 	local center = base.center
 	local orange = Color3.fromRGB(255, 110, 30)
 	local magenta = Color3.fromRGB(255, 60, 180)
@@ -1363,7 +1364,8 @@ local function buildHellMadeDeco(base: Base, deco: Model)
 		return p
 	end
 	-- Grandes flammes aux quatre coins du toit (avec du vrai feu Roblox) et petites flammes
-	-- sur le haut du fronton, sauf au milieu (là où s'affiche le nom du propriétaire).
+	-- sur le haut du fronton, sauf au milieu (là où s'affiche le nom du propriétaire) et aux
+	-- coins (là où sont les cornes).
 	for _, x in { -14, 14 } do
 		for _, z in { 0.5, 17.5 } do
 			local fire = Instance.new("Fire")
@@ -1374,8 +1376,54 @@ local function buildHellMadeDeco(base: Base, deco: Model)
 			fire.Parent = flame((center * CFrame.new(x, roofTop, z)).Position, 1.2, deco)
 		end
 	end
-	for _, x in { -12, -8, -4, 4, 8, 12 } do
+	for _, x in { -8, -4, 4, 8 } do
 		flame((center * CFrame.new(x, 21, -1)).Position, 0.6, deco)
+	end
+	-- Cornes de diable aux coins du fronton : des boules rouges de plus en plus petites, qui
+	-- montent en s'écartant puis reviennent vers le milieu à la pointe.
+	local hornColor = Color3.fromRGB(210, 20, 45)
+	for _, side in { -1, 1 } do
+		for _, ballInfo in
+			{
+				{ 0, 0.6, 1.8 },
+				{ 0.5, 1.6, 1.5 },
+				{ 0.8, 2.6, 1.2 },
+				{ 0.8, 3.5, 0.9 },
+				{ 0.5, 4.3, 0.6 },
+			}
+		do
+			add({
+				Name = "Corne",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * ballInfo[3],
+				CFrame = center * CFrame.new(side * (12.5 + ballInfo[1]), 21 + ballInfo[2], -1),
+				Color = hornColor,
+				Reflectance = 0.15,
+			})
+		end
+	end
+	-- Deux rouleaux de machine à sous avec un gros « 7 » de chaque côté du panneau du nom.
+	for _, side in { -1, 1 } do
+		add({
+			Name = "RouleauCadre",
+			Size = Vector3.new(3.6, 4.4, 0.3),
+			CFrame = center * CFrame.new(side * 10, 15, -1.75),
+			Color = gold,
+			Material = Enum.Material.Foil,
+		})
+		add({
+			Name = "Rouleau",
+			Size = Vector3.new(3.2, 4, 0.4),
+			CFrame = center * CFrame.new(side * 10, 15, -1.95),
+			Color = red,
+		})
+		local window = add({
+			Name = "RouleauFenetre",
+			Size = Vector3.new(2.4, 3.1, 0.1),
+			CFrame = center * CFrame.new(side * 10, 15, -2.2),
+			Color = Color3.fromRGB(255, 250, 235),
+		})
+		Build.label(window, "7", { Enum.NormalId.Front }, red, Color3.fromRGB(90, 10, 20))
 	end
 	-- Liseré néon magenta en haut et en bas des murs.
 	for _, y in { 1.5, 11.6 } do
@@ -1395,6 +1443,39 @@ local function buildHellMadeDeco(base: Base, deco: Model)
 			Color = magenta,
 			Material = Enum.Material.Neon,
 		})
+	end
+	-- Sur la façade (de chaque côté de la porte) : zigzag lumineux jaune au-dessus d'un trait
+	-- rouge en bas, et trait magenta en haut.
+	local yellow = Color3.fromRGB(255, 220, 50)
+	for _, side in { -1, 1 } do
+		add({
+			Name = "Lisere",
+			Size = Vector3.new(8.6, 0.4, 0.3),
+			CFrame = center * CFrame.new(side * 10.8, 1.55, -1.75),
+			Color = Color3.fromRGB(255, 40, 60),
+			Material = Enum.Material.Neon,
+		})
+		add({
+			Name = "Lisere",
+			Size = Vector3.new(8.6, 0.4, 0.3),
+			CFrame = center * CFrame.new(side * 10.8, 11.6, -1.75),
+			Color = magenta,
+			Material = Enum.Material.Neon,
+		})
+		for i = 0, 10 do
+			local x0 = 6.8 + i * 0.7
+			local y0 = if i % 2 == 0 then 2.05 else 2.75
+			local y1 = if i % 2 == 0 then 2.75 else 2.05
+			add({
+				Name = "Zigzag",
+				Size = Vector3.new(1.05, 0.25, 0.15),
+				CFrame = center
+					* CFrame.new(side * (x0 + 0.35), (y0 + y1) / 2, -1.72)
+					* CFrame.Angles(0, 0, math.atan2(y1 - y0, side * 0.7)),
+				Color = yellow,
+				Material = Enum.Material.Neon,
+			})
+		end
 	end
 	-- Fissures de lave en zigzag sur la façade.
 	for _, side in { -1, 1 } do
@@ -1648,7 +1729,7 @@ local function applySkin(base: Base, skinId: string)
 		if skin.id == "levy" then
 			buildChessDeco(base, deco)
 		else
-			buildHellMadeDeco(base, deco)
+			buildDevilJackpotDeco(base, deco)
 		end
 		deco.Parent = base.model
 	end

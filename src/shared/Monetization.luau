@@ -24,6 +24,9 @@ export type ProductInfo = {
 	price: number,
 	icon: string,
 	randomItem: boolean, -- true = objet au hasard (règles spéciales de Roblox)
+	-- Anciens numéros du même article (plus en vente) : un achat en attente sur l'un d'eux
+	-- donne quand même l'objet.
+	oldIds: { number }?,
 }
 
 local Monetization = {}
@@ -199,12 +202,13 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "skinInferno",
-		id = 3746004122,
-		name = "Hell Made Casino skin",
+		id = 3746023961,
+		name = "Devil Jackpot skin",
 		description = "A blazing purple and red casino with flames on the roof (forever)",
 		price = 500,
 		icon = "base",
 		randomItem = false,
+		oldIds = { 3746004122 }, -- ancien article « Inferno Casino skin », plus en vente
 	},
 } :: { ProductInfo })
 
@@ -229,6 +233,9 @@ end
 function Monetization.getProductById(id: number): ProductInfo?
 	for _, product in Monetization.Products do
 		if product.id ~= 0 and product.id == id then
+			return product
+		end
+		if product.oldIds and table.find(product.oldIds, id) then
 			return product
 		end
 	end

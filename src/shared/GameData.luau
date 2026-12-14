@@ -973,14 +973,15 @@ GameData.HouseSkins = table.freeze({
 		roofMaterial = Enum.Material.Neon,
 	},
 	{
-		-- Casino de l'enfer (skin premium à 500 Robux). Clin d'œil assumé à ANTONBLAST
-		-- (Summitsphere) par les COULEURS seulement : murs violets, touches magenta et rouges,
-		-- fenêtres vert fluo, ampoules jaunes, lettres rouges bordées de jaune, porte rouge.
-		-- Le dessin reste le nôtre (pas d'enseigne en éclairs, pas de porte ronde à pois, pas de
-		-- bande en zigzag : ce dessin appartient à leurs créateurs). Plaque de crédit sur le côté.
+		-- Casino du diable (skin premium à 500 Robux). Clin d'œil à ANTONBLAST (Summitsphere)
+		-- par les COULEURS et l'ambiance : murs violets, touches magenta et rouges, fenêtres vert
+		-- fluo, ampoules jaunes, porte rouge, zigzag lumineux. Le dessin reste le nôtre (pas de
+		-- porte ronde à pois, pas de bande en zigzag au-dessus de la porte, pas de murs tordus
+		-- comme les leurs, pas de leur enseigne) et nos idées à nous : cornes de diable sur le
+		-- toit, « 7 » de machine à sous sur le fronton. Plaque de crédit sur le côté.
 		-- Décor ajouté par BaseSystem. L'id reste "inferno" : c'est lui qui est sauvegardé.
 		id = "inferno",
-		name = "Hell Made Casino",
+		name = "Devil Jackpot",
 		price = 0,
 		product = "skinInferno",
 		wall = rgb(115, 40, 150),
@@ -988,7 +989,7 @@ GameData.HouseSkins = table.freeze({
 		trim = rgb(235, 60, 165),
 		wallMaterial = Enum.Material.SmoothPlastic,
 		roofMaterial = Enum.Material.SmoothPlastic,
-		sign = "HELL MADE",
+		sign = "DEVIL JACKPOT",
 		signBoard = rgb(70, 15, 90),
 		signText = rgb(255, 50, 60),
 		signStroke = rgb(255, 215, 50),
