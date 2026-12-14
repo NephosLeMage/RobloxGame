@@ -178,13 +178,10 @@ Tout est dans `src/shared/Monetization.luau` (liste, descriptions, prix conseill
 | Coffre légendaire | 199 | Livré sur l'établi de ta base |
 | Boost x2 | 99 | Pièces doublées 30 min |
 
-**Tester dans Studio** : tant que les IDs valent `0`, cliquer sur un article dans Studio te le donne
-gratuitement (pour tester, rien n'est vendu). Dans le vrai jeu, il affiche « Bientôt disponible ».
-
-**Mettre en vente** :
-1. Publie le jeu, puis va sur [create.roblox.com](https://create.roblox.com/) > ton jeu > *Monetization*.
-2. Crée chaque **Pass** et chaque **Developer Product** avec son nom et son prix.
-3. Copie le numéro (ID) de chacun dans `src/shared/Monetization.luau`, à la place du `0`.
+**IDs** : tous les articles sont créés et leurs IDs sont dans `src/shared/Monetization.luau`.
+Dans Studio, acheter un article ouvre une fenêtre d'**achat de test** (aucun Robux dépensé).
+Les vrais achats ne marchent que dans le jeu publié. Pour changer un prix, va sur
+[create.roblox.com](https://create.roblox.com/) > ton jeu > *Monetization* (pas besoin de toucher au code).
 
 Les œufs Robux affichent leurs chances et sont cachés dans les pays qui interdisent les achats au hasard
 (règle de Roblox). Payer fait gagner du temps, mais rien n'est impossible à obtenir gratuitement.
