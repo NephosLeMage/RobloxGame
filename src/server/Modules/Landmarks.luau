@@ -643,8 +643,10 @@ local function volcano(position: Vector3, parent: Instance)
 		Color = rgb(255, 110, 30),
 		Material = Enum.Material.Neon,
 	}, m)
-	-- Le cratère crache des boules de lave (HazardSystem).
+	-- Le cratère crache des boules de lave (HazardSystem), et tomber dedans tue.
 	CollectionService:AddTag(crater, "Volcano")
+	crater:SetAttribute("Deadly", true)
+	CollectionService:AddTag(crater, "Lava")
 	Build.particles(crater, rgb(255, 140, 40), {
 		Rate = 25,
 		Speed = NumberRange.new(10, 20),
@@ -677,6 +679,8 @@ local function volcano(position: Vector3, parent: Instance)
 			Material = Enum.Material.Neon,
 			CanCollide = false,
 		}, m)
+		-- Les coulées du volcan tuent (les mares de lave du monde brûlent seulement).
+		flow:SetAttribute("Deadly", true)
 		CollectionService:AddTag(flow, "Lava")
 	end
 end
@@ -895,29 +899,43 @@ local function giantArch(
 	end
 end
 
--- Sucette géante plantée dans le sol.
-local function giantLollipop(position: Vector3, color: Color3, parent: Instance)
-	local m = model("SucetteGeante", parent)
-	Build.candyStick(position + Vector3.new(0, 14, 0), 28, 2, rgb(255, 255, 255), m)
-	local head = position + Vector3.new(0, 34, 0)
-	Build.gloss(
+-- Pile géante de jetons de casino (remplace les sucettes géantes), un peu de travers.
+local function giantChips(position: Vector3, color: Color3, parent: Instance)
+	local m = model("JetonsGeants", parent)
+	local white = rgb(255, 255, 255)
+	local count = random:NextInteger(5, 8)
+	for i = 0, count - 1 do
+		local chipColor = if i % 2 == 0 then color else color:Lerp(rgb(30, 25, 40), 0.55)
+		local center = position
+			+ Vector3.new(random:NextNumber(-0.8, 0.8), 1.5 + i * 3, random:NextNumber(-0.8, 0.8))
+		local turn = CFrame.Angles(0, random:NextNumber(0, math.pi), 0)
+		Build.gloss(
+			part({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(2.9, 18, 18),
+				CFrame = CFrame.new(center) * turn * CFrame.Angles(0, 0, math.rad(90)),
+				Color = chipColor,
+			}, m),
+			0.15
+		)
+		-- Bandes blanches sur le bord du jeton et rond clair au milieu.
+		for k = 0, 5 do
+			local a = k / 6 * math.pi * 2
+			part({
+				Size = Vector3.new(2.4, 3, 1.2),
+				CFrame = CFrame.new(center) * turn * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, 8.6),
+				Color = white,
+				CanCollide = false,
+			}, m)
+		end
 		part({
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(3, 18, 18),
-			CFrame = CFrame.new(head) * CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
-			Color = color,
-		}, m),
-		0.2
-	)
-	Build.gloss(
-		part({
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(3.2, 11, 11),
-			CFrame = CFrame.new(head) * CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
-			Color = rgb(255, 255, 255),
-		}, m),
-		0.2
-	)
+			Size = Vector3.new(3, 9, 9),
+			CFrame = CFrame.new(center) * turn * CFrame.Angles(0, 0, math.rad(90)),
+			Color = chipColor:Lerp(white, 0.5),
+			CanCollide = false,
+		}, m)
+	end
 end
 
 ------------------------------------------------------------------------
@@ -1060,9 +1078,9 @@ local function city(origin: Vector3, folder: Instance)
 	giantDie(origin + Vector3.new(-228, 0, 214), 22, rgb(240, 60, 70), rgb(255, 255, 255), folder)
 	giantDie(origin + Vector3.new(-214, 0, -208), 24, rgb(40, 40, 55), rgb(255, 255, 255), folder)
 	giantDie(origin + Vector3.new(228, 0, -78), 18, rgb(255, 255, 255), rgb(240, 60, 70), folder)
-	giantLollipop(origin + Vector3.new(-234, 0, 52), rgb(255, 110, 180), folder)
-	giantLollipop(origin + Vector3.new(234, 0, 78), rgb(110, 200, 255), folder)
-	giantLollipop(origin + Vector3.new(195, 0, -228), rgb(255, 200, 60), folder)
+	giantChips(origin + Vector3.new(-234, 0, 52), rgb(230, 50, 70), folder)
+	giantChips(origin + Vector3.new(234, 0, 78), rgb(60, 140, 255), folder)
+	giantChips(origin + Vector3.new(195, 0, -228), rgb(40, 180, 90), folder)
 	-- Arches géantes aux deux sorties de la ville (route des mondes et zone VIP).
 	giantArch(
 		origin + Vector3.new(0, 0, 228),

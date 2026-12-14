@@ -32,17 +32,17 @@ local function onSkinAction(player: Player, action: any, skinId: any)
 		return
 	end
 	local owned = table.find(data.skins, skin.id) ~= nil
-	if skin.adminOnly then
-		-- Skin admin : gratuit pour les admins, refusé pour les autres.
-		if player:GetAttribute("IsAdmin") ~= true then
-			return
-		end
+	if player:GetAttribute("IsAdmin") == true then
+		-- Les admins ont tous les skins gratuitement (Robux et admin compris).
 		if not owned then
 			table.insert(data.skins, skin.id)
 		end
 		data.houseSkin = skin.id
 		DataSystem.replicate(player)
 		return
+	end
+	if skin.adminOnly then
+		return -- skin réservé aux admins
 	end
 	if action == "buy" then
 		if owned or skin.product then

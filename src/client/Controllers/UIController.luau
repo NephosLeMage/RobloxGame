@@ -555,8 +555,9 @@ local function robuxEggOdds(key: string): string
 	return `{bestEgg.name} : ` .. table.concat(parts, ", ")
 end
 
-local function renderShop()
-	local list = panelLists.shop
+-- Fenêtre des skins de casino (bouton "Skins"). Les admins ont tous les skins gratuitement.
+local function renderSkins()
+	local list = panelLists.skins
 	if not list then
 		return
 	end
@@ -566,14 +567,12 @@ local function renderShop()
 		order += 1
 		return order
 	end
-
-	sectionTitle(list, nextOrder(), "Casino Skins")
 	local isAdmin = player:GetAttribute("IsAdmin") == true
 	for _, skin in GameData.HouseSkins do
 		if skin.adminOnly and not isAdmin then
 			continue -- skin admin : invisible pour les autres joueurs
 		end
-		local owned = table.find(state.skins, skin.id) ~= nil
+		local owned = isAdmin or table.find(state.skins, skin.id) ~= nil
 		local wearing = state.houseSkin == skin.id
 		local product = skin.product and Monetization.getProduct(skin.product)
 		local priceText = if skin.adminOnly
@@ -585,7 +584,7 @@ local function renderShop()
 			list,
 			nextOrder(),
 			"base",
-			"🏠",
+			"🎰",
 			skin.name,
 			if skin.adminOnly
 				then "Admin-only casino skin"
@@ -613,6 +612,19 @@ local function renderShop()
 				Remotes.SkinAction:FireServer("buy", skin.id)
 			end
 		end)
+	end
+end
+
+local function renderShop()
+	local list = panelLists.shop
+	if not list then
+		return
+	end
+	clearList(list)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
 	end
 
 	sectionTitle(list, nextOrder(), "Game Pass (forever)")
@@ -669,6 +681,8 @@ local function renderCurrent()
 		renderUpgrades()
 	elseif currentPanel == "shop" then
 		renderShop()
+	elseif currentPanel == "skins" then
+		renderSkins()
 	end
 end
 
@@ -917,13 +931,13 @@ local function build()
 	-- Boutons carrés avec leur nom en dessous.
 	local menu = create("Frame", {
 		Position = UDim2.fromOffset(4, 0),
-		Size = UDim2.fromOffset(260, 92),
+		Size = UDim2.fromOffset(290, 92),
 		BackgroundTransparency = 1,
 		Parent = leftColumn,
 	}, {
 		create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 14),
+			Padding = UDim.new(0, 8),
 		}),
 	})
 	for _, entry in
@@ -949,21 +963,28 @@ local function build()
 				text = "Shop",
 				color = Color3.fromRGB(120, 220, 140),
 			},
+			{
+				name = "skins",
+				iconName = "base",
+				emoji = "🎰",
+				text = "Skins",
+				color = Color3.fromRGB(170, 130, 255),
+			},
 		}
 	do
 		local cell = create(
 			"Frame",
-			{ Size = UDim2.fromOffset(70, 92), BackgroundTransparency = 1, Parent = menu }
+			{ Size = UDim2.fromOffset(64, 92), BackgroundTransparency = 1, Parent = menu }
 		)
 		local b = button({
 			Text = "",
 			BackgroundColor3 = entry.color,
-			Size = UDim2.fromOffset(70, 70),
+			Size = UDim2.fromOffset(64, 64),
 			Parent = cell,
 		})
 		icon(entry.iconName, entry.emoji, {
-			Size = UDim2.fromOffset(52, 52),
-			Position = UDim2.new(0.5, -26, 0.5, -26),
+			Size = UDim2.fromOffset(48, 48),
+			Position = UDim2.new(0.5, -24, 0.5, -24),
 			Parent = b,
 		})
 		label({
@@ -1224,6 +1245,16 @@ local function build()
 		Parent = shopPanel,
 	})
 
+	local skinsPanel = makePanel("skins", "🎰 Casino Skins")
+	label({
+		Text = "Change the look of your casino. Admins get every skin for free.",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 36),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = skinsPanel,
+	})
+
 	-- Petits messages, en bas au centre au-dessus du tutoriel (le chat occupe le haut à gauche).
 	toastLabel = label({
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -1285,6 +1316,8 @@ local function build()
 			and (string.sub(name, 1, 5) == "Pass_" or name == "RandomItemsRestricted")
 		then
 			renderShop()
+		elseif currentPanel == "skins" and name == "IsAdmin" then
+			renderSkins()
 		end
 	end)
 

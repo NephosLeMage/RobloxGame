@@ -10,7 +10,8 @@ local Workspace = game:GetService("Workspace")
 
 local LAVA_DAMAGE = 20 -- dégâts par brûlure
 local BURN_COOLDOWN = 0.8 -- secondes entre deux brûlures
-local BALL_DAMAGE = 35 -- dégâts d'une boule de lave
+local BALL_DAMAGE = math.huge -- une boule du volcan tue (demande de Nephos)
+local DEADLY_DAMAGE = math.huge -- lave du volcan (attribut "Deadly") : mort directe
 local BALL_INTERVAL = 2.5 -- secondes entre deux boules par volcan
 local PLAYER_RANGE = 260 -- le volcan ne tire que si un joueur est assez près
 local FEET_MARGIN = 1.5 -- tolérance (en studs) au-dessus de la lave pour les pieds
@@ -64,7 +65,7 @@ local function watchLava(part: Instance)
 		part.CanTouch = true
 		part.CanQuery = true
 		part.Touched:Connect(function(hit)
-			burn(hit, LAVA_DAMAGE)
+			burn(hit, if part:GetAttribute("Deadly") then DEADLY_DAMAGE else LAVA_DAMAGE)
 		end)
 		table.insert(lavaParts, part)
 		overlap.FilterDescendantsInstances = lavaParts
@@ -112,7 +113,10 @@ local function burnLoop()
 					Workspace:GetPartBoundsInBox(CFrame.new(feet), Vector3.new(3, 4, 3), overlap)
 				for _, lava in nearby do
 					if feetInLava(lava, feet) then
-						burn(root, LAVA_DAMAGE)
+						burn(
+							root,
+							if lava:GetAttribute("Deadly") then DEADLY_DAMAGE else LAVA_DAMAGE
+						)
 						break
 					end
 				end

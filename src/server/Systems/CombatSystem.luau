@@ -102,7 +102,9 @@ local function swing(tool: Tool, player: Player)
 	end
 
 	-- Petit mouvement du marteau (vu par tout le monde).
-	tool.Grip = CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(-80), 0, 0)
+	-- (Grip est l'inverse de la position du marteau : un angle positif le fait basculer
+	-- vers l'avant, comme un vrai coup.)
+	tool.Grip = CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(80), 0, 0)
 	task.delay(0.2, function()
 		tool.Grip = CFrame.new(0, -1, 0)
 	end)

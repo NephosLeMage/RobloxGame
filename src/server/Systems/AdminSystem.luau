@@ -104,7 +104,13 @@ local function onChatted(player: Player, message: string)
 	end
 	local words = string.split(message:sub(2), " ")
 	local command = (words[1] or ""):lower()
-	if command ~= "coins" and command ~= "pass" and command ~= "passes" and command ~= "tp" then
+	if
+		command ~= "coins"
+		and command ~= "pass"
+		and command ~= "passes"
+		and command ~= "tp"
+		and command ~= "skins"
+	then
 		return
 	end
 	if not AdminSystem.isAdmin(player) then
@@ -172,6 +178,26 @@ local function onChatted(player: Player, message: string)
 	local targets = findTargets(player, words[2])
 	if #targets == 0 then
 		Remotes.Notify:FireClient(player, `Player "{words[2]}" not found`)
+		return
+	end
+
+	if command == "skins" then
+		-- Tous les skins de casino payants (Robux) pour ce joueur, pour toujours.
+		for _, target in targets do
+			local data = DataSystem.get(target)
+			if data then
+				for _, skin in GameData.HouseSkins do
+					if skin.product and not table.find(data.skins, skin.id) then
+						table.insert(data.skins, skin.id)
+					end
+				end
+				DataSystem.replicate(target)
+				Remotes.Notify:FireClient(
+					target,
+					"🎰 An admin gave you all the Robux casino skins!"
+				)
+			end
+		end
 		return
 	end
 

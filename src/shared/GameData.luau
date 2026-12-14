@@ -443,7 +443,7 @@ local function nice(n: number): number
 end
 
 -- Les chiffres de chaque monde (k = numéro du monde, de 1 à 20).
-GameData.WORLD_SIZE = 400 -- chaque monde est un carré de 400 studs
+GameData.WORLD_SIZE = 350 -- chaque monde est un carré de 350 studs
 GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number
 	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
@@ -948,6 +948,18 @@ GameData.HouseSkins = table.freeze({
 		roof = rgb(0, 255, 220),
 		wallMaterial = Enum.Material.Concrete,
 		roofMaterial = Enum.Material.Neon,
+	},
+	{
+		-- Casino de feu (skin premium à 500 Robux, design original) : murs noirs, toit rouge feu,
+		-- flammes et néons orange (décor ajouté par BaseSystem).
+		id = "inferno",
+		name = "Inferno Casino",
+		price = 0,
+		product = "skinInferno",
+		wall = rgb(45, 30, 38),
+		roof = rgb(255, 80, 30),
+		wallMaterial = Enum.Material.SmoothPlastic,
+		roofMaterial = Enum.Material.SmoothPlastic,
 	},
 	{
 		-- Maison admin aux couleurs de Levy : murs couleur peau, toit en sweat rouge,
