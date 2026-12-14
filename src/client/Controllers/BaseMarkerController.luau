@@ -58,7 +58,7 @@ local function refresh()
 				label.TextColor3 = Color3.new(1, 1, 1)
 				label.Font = Enum.Font.FredokaOne
 				label.TextScaled = true
-				label.Text = "🏠 TA BASE"
+				label.Text = "🏠 YOUR BASE"
 				label.Parent = billboard
 				local round = Instance.new("UICorner")
 				round.CornerRadius = UDim.new(0, 10)

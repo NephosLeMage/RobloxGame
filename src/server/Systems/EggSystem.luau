@@ -48,14 +48,11 @@ local function hatch(player: Player, egg: GameData.EggInfo)
 		return
 	end
 	if data.coins < egg.price then
-		Remotes.Notify:FireClient(
-			player,
-			`Il te faut {Format.number(egg.price)} pièces pour cet œuf.`
-		)
+		Remotes.Notify:FireClient(player, `You need {Format.number(egg.price)} coins for this egg.`)
 		return
 	end
 	if #data.pets >= GameData.MAX_INVENTORY then
-		Remotes.Notify:FireClient(player, "Inventaire plein ! Vends des pets.")
+		Remotes.Notify:FireClient(player, "Inventory full! Sell some pets.")
 		return
 	end
 	data.coins -= egg.price
@@ -118,7 +115,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	Build.particles(shell, egg.color:Lerp(Color3.new(1, 1, 1), 0.3), { Rate = 4 })
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = `Ouvrir ({Format.number(egg.price)} pièces)`
+	prompt.ActionText = `Hatch ({Format.number(egg.price)} coins)`
 	prompt.ObjectText = egg.name
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false

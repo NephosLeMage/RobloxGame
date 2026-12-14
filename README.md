@@ -134,7 +134,9 @@ points de vie, objets achetés) est décidé et vérifié par le serveur.
 
 ## 4. Comment jouer
 
-1. Tu apparais sur **ta base**, dans la **Ville des bases** au milieu de la carte. Toutes les bases des joueurs sont là.
+Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent en français.
+
+1. Tu apparais sur **ta base**, dans la **Ville des bases** (Base Town) au milieu de la carte. Toutes les bases des joueurs sont là.
    Un marqueur vert « TA BASE » la montre de loin.
 2. Une grande **route** part de la ville et traverse **15 mondes** à la suite. Chaque monde a son œuf (3 pets),
    posé à son entrée. Avec tes 100 pièces de départ, ouvre l'Œuf Prairie (touche **E**) : un pet sort au hasard
@@ -155,22 +157,22 @@ points de vie, objets achetés) est décidé et vérifié par le serveur.
 
 | Monde | Ouvrir la barrière | Prix de l'œuf | Pets (Commun, Rare, Épique/Légendaire) |
 | --- | --- | --- | --- |
-| 1. Prairie | gratuit | 100 | Gloupi, Brindille, Pompon |
-| 2. Forêt | 1.8K | 600 | Feuillu, Noisette, Hiboulou |
-| 3. Plage | 11K | 3.6K | Crabou, Coquillou, Dauphy |
-| 4. Désert | 66K | 22K | Scarabée, Cactou, Mirage |
-| 5. Canyon rouge | 390K | 130K | Rocaille, Lézardo, Pharaon |
-| 6. Montagnes enneigées | 2.3M | 780K | Flocon, Pingou, Yétou |
-| 7. Glacier | 14M | 4.7M | Glaçon, Morsou, Aurore |
-| 8. Marais | 84M | 28M | Grenouz, Libellou, Crocodou |
-| 9. Vallée des champignons | 510M | 170M | Spora, Morille, Lumicelle |
-| 10. Grotte d'améthyste | 3B | 1B | Gemmy, Prisma, Cristallo |
-| 11. Pays des bonbons | 18B | 6B | Sucrette, Guimauvo, Chocoloup |
-| 12. Ruines oubliées | 110B | 36B | Totemi, Golemou, Sphinxou |
-| 13. Plaines de cendre | 660B | 220B | Braisou, Fumeron, Magmo |
-| 14. Cœur du volcan | 3.9T | 1.3T | Dracou, Pyros, Volcanou |
-| 15. Royaume des étoiles | 23T | 7.8T | Comètou, Nébula, Solaria |
-| Jardin céleste VIP (de l'autre côté de la ville) | Game Pass « Monde VIP » | 500K | Nuageon, Angelo, Astralis |
+| 1. Meadow | gratuit | 100 | Gloopy, Twiggy, Pompom |
+| 2. Forest | 1.8K | 600 | Leafy, Hazel, Hootsy |
+| 3. Beach | 11K | 3.6K | Crabby, Shelly, Dolphy |
+| 4. Desert | 66K | 22K | Scarab, Cactoo, Mirage |
+| 5. Red Canyon | 390K | 130K | Rocky, Lizardo, Pharaoh |
+| 6. Snowy Peaks | 2.3M | 780K | Flake, Penguo, Yetoo |
+| 7. Glacier | 14M | 4.7M | Icy, Walrusy, Aurora |
+| 8. Swamp | 84M | 28M | Froggo, Flitter, Crocco |
+| 9. Mushroom Valley | 510M | 170M | Spora, Morel, Glowcap |
+| 10. Amethyst Cave | 3B | 1B | Gemmy, Prisma, Cristallo |
+| 11. Sugar Fields | 18B | 6B | Sugarpop, Mallowby, Chocowolf |
+| 12. Lost Ruins | 110B | 36B | Totemi, Golemy, Sphinxy |
+| 13. Ash Plains | 660B | 220B | Embery, Puffsmoke, Magmo |
+| 14. Volcano Core | 3.9T | 1.3T | Draco, Pyros, Volcanix |
+| 15. Star Kingdom | 23T | 7.8T | Comety, Nebula, Solaria |
+| VIP Sky Garden (de l'autre côté de la ville) | Game Pass « Monde VIP » | 500K | Cloudy, Angelo, Astralis |
 
 ### Les achats Robux (Game Pass et Developer Products)
 

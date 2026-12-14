@@ -49,10 +49,7 @@ local function onSetEquipped(player: Player, uid: any, equipped: any)
 		return
 	end
 	if equipped and DataSystem.countEquipped(data) >= DataSystem.getMaxEquipped(player, data) then
-		Remotes.Notify:FireClient(
-			player,
-			"Plus de place ! Retire un pet ou achète l'amélioration « Place de pet »."
-		)
+		Remotes.Notify:FireClient(player, 'No room! Unequip a pet or buy the "Pet Slot" upgrade.')
 		return
 	end
 	owned.equipped = equipped

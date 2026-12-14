@@ -83,10 +83,10 @@ local function grantProduct(
 		Remotes.RewardGiven:FireClient(player, reward)
 	elseif key == "legendaryChest" then
 		data.pendingChests += 1
-		Remotes.Notify:FireClient(player, "Coffre légendaire livré sur l'établi de ta base !")
+		Remotes.Notify:FireClient(player, "Legendary chest delivered to your workbench!")
 	elseif key == "boost" then
 		addBoost(data)
-		Remotes.Notify:FireClient(player, "Boost x2 activé pour 30 minutes ⚡")
+		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes ⚡")
 	end
 end
 
@@ -104,7 +104,7 @@ local function claimStarter(player: Player)
 	Remotes.RewardGiven:FireClient(player, reward)
 	Remotes.Notify:FireClient(
 		player,
-		`Starter pack : +{Format.number(STARTER_COINS)} pièces et boost x2 !`
+		`Starter pack: +{Format.number(STARTER_COINS)} coins and boost x2!`
 	)
 end
 
@@ -121,7 +121,7 @@ local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
 		DataSystem.replicate(player)
 		Remotes.Notify:FireClient(
 			player,
-			`Pendant ton absence, tes pets ont gagné {Format.number(amount)} pièces !`
+			`While you were away, your pets earned {Format.number(amount)} coins!`
 		)
 	end
 end
@@ -168,17 +168,14 @@ local function onRequestPurchase(player: Player, kind: any, key: any)
 			return
 		end
 		if PassSystem.owns(player, key) then
-			Remotes.Notify:FireClient(player, "Tu as déjà ce pass !")
+			Remotes.Notify:FireClient(player, "You already own this pass!")
 		elseif pass.id ~= 0 then
 			MarketplaceService:PromptGamePassPurchase(player, pass.id)
 		elseif studioTest() then
 			PassSystem.grant(player, key)
-			Remotes.Notify:FireClient(
-				player,
-				`(Test Studio) Pass « {pass.name} » donné gratuitement.`
-			)
+			Remotes.Notify:FireClient(player, `(Studio test) Pass "{pass.name}" given for free.`)
 		else
-			Remotes.Notify:FireClient(player, "Bientôt disponible !")
+			Remotes.Notify:FireClient(player, "Coming soon!")
 		end
 	elseif kind == "product" then
 		local product = Monetization.getProduct(key)
@@ -187,7 +184,7 @@ local function onRequestPurchase(player: Player, kind: any, key: any)
 			return
 		end
 		if product.randomItem and restricted[player] ~= false then
-			Remotes.Notify:FireClient(player, "Cet achat n'est pas disponible dans ton pays.")
+			Remotes.Notify:FireClient(player, "This purchase is not available in your country.")
 			return
 		end
 		if product.id ~= 0 then
@@ -195,12 +192,9 @@ local function onRequestPurchase(player: Player, kind: any, key: any)
 		elseif studioTest() then
 			grantProduct(player, data, product)
 			DataSystem.replicate(player)
-			Remotes.Notify:FireClient(
-				player,
-				`(Test Studio) « {product.name} » donné gratuitement.`
-			)
+			Remotes.Notify:FireClient(player, `(Studio test) "{product.name}" given for free.`)
 		else
-			Remotes.Notify:FireClient(player, "Bientôt disponible !")
+			Remotes.Notify:FireClient(player, "Coming soon!")
 		end
 	end
 end
@@ -246,7 +240,7 @@ function ShopSystem.start()
 		DataSystem.applyWalkSpeed(player)
 		local pass = Monetization.getPass(key)
 		if pass and key ~= "vipWorld" then
-			Remotes.Notify:FireClient(player, `Merci ! « {pass.name} » est activé.`)
+			Remotes.Notify:FireClient(player, `Thank you! "{pass.name}" is now active.`)
 		end
 	end)
 

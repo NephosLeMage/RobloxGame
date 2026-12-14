@@ -91,7 +91,7 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 
 	local body = model.PrimaryPart :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Ramasser"
+	prompt.ActionText = "Pick up"
 	prompt.ObjectText = GameData.Chests[zone.chest].name
 	prompt.HoldDuration = 0.4
 	prompt.MaxActivationDistance = 10
@@ -133,7 +133,7 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 			if carrying[player] then
 				Remotes.Notify:FireClient(
 					player,
-					"Tu portes déjà un coffre ! Ramène-le à ta base."
+					"You are already carrying a chest! Bring it back to your base."
 				)
 			end
 			return
@@ -199,8 +199,8 @@ function ChestSystem.giveCarried(player: Player, chestId: string, stolenFrom: Pl
 	Remotes.Notify:FireClient(
 		player,
 		if stolenFrom
-			then "Coffre volé ! Cours jusqu'à ta base avant de te faire rattraper !"
-			else "Coffre ramassé ! Ramène-le à ta base pour craquer son code."
+			then "Chest stolen! Run to your base before you get caught!"
+			else "Chest picked up! Bring it back to your base to crack its code."
 	)
 end
 
@@ -229,11 +229,11 @@ local function checkThieves()
 					ChestSystem.giveCarried(owner, chestId)
 					Remotes.Notify:FireClient(
 						thief,
-						`{owner.DisplayName} t'a rattrapé et a repris son coffre !`
+						`{owner.DisplayName} caught you and took their chest back!`
 					)
 					Remotes.Notify:FireClient(
 						owner,
-						"Tu as repris ton coffre ! Remets-le sur ton établi."
+						"You got your chest back! Put it on your workbench."
 					)
 				end
 			end
@@ -263,7 +263,7 @@ local function onPlayerAdded(player: Player)
 				local carried = carrying[player]
 				if carried then
 					clearCarried(player)
-					Remotes.Notify:FireClient(player, "Oh non, tu as perdu ton coffre !")
+					Remotes.Notify:FireClient(player, "Oh no, you lost your chest!")
 					-- Un coffre volé retourne chez son propriétaire.
 					local owner = carried.stolenFrom
 					local giveBack = ChestSystem.returnToBase

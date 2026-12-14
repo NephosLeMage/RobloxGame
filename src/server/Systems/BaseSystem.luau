@@ -2,7 +2,7 @@
 -- Les bases des joueurs. Chaque joueur reçoit une base en arrivant (8 places autour du centre).
 -- Sur la base, l'établi sert à craquer le code des coffres :
 --   1. le joueur arrive avec un coffre sur la tête et appuie sur E -> le craquage commence ;
---   2. il attend (le temps dépend du coffre et de l'amélioration "Craquage rapide") ;
+--   2. il attend (le temps dépend du coffre et de l'amélioration "Fast Cracking") ;
 --   3. il appuie sur E pour récupérer : beaucoup de pièces OU un pet rare.
 -- Le craquage continue même si le joueur se déconnecte (c'est sauvegardé).
 --
@@ -301,8 +301,8 @@ local function buildBase(index: number, folder: Folder): Base
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Etabli"
-	prompt.ActionText = "Déposer le coffre"
-	prompt.ObjectText = "Établi"
+	prompt.ActionText = "Place chest"
+	prompt.ObjectText = "Workbench"
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = bench
@@ -310,8 +310,8 @@ local function buildBase(index: number, folder: Folder): Base
 	-- Invite pour les autres joueurs : voler le coffre (le client la cache sur sa propre base).
 	local stealPrompt = Instance.new("ProximityPrompt")
 	stealPrompt.Name = "Voler"
-	stealPrompt.ActionText = "Voler le coffre"
-	stealPrompt.ObjectText = "Établi"
+	stealPrompt.ActionText = "Steal chest"
+	stealPrompt.ObjectText = "Workbench"
 	stealPrompt.HoldDuration = 2
 	stealPrompt.MaxActivationDistance = 12
 	stealPrompt.RequiresLineOfSight = false
@@ -330,7 +330,7 @@ local function buildBase(index: number, folder: Folder): Base
 	})
 	post.Parent = model
 	local sign = makeBillboard(post, UDim2.fromOffset(300, 50), Vector3.new(0, 4, 0), 250)
-	sign.Text = "Base libre"
+	sign.Text = "Free base"
 
 	model.PrimaryPart = floor
 	-- Toujours chargée chez les joueurs, même de loin (pour le marqueur "TA BASE").
@@ -429,19 +429,19 @@ local function refreshBase(base: Base)
 		setDisplay(base, cracking.chest)
 		local remaining = cracking.finishAt - os.time()
 		if remaining > 0 then
-			base.status.Text = `Craquage du code... {remaining} s`
+			base.status.Text = `Cracking the code... {remaining}s`
 			base.status.TextColor3 = Color3.fromRGB(255, 230, 120)
-			base.prompt.ActionText = "Patiente..."
+			base.prompt.ActionText = "Please wait..."
 		else
-			base.status.Text = "Code craqué ! Appuie sur E"
+			base.status.Text = "Code cracked! Press E"
 			base.status.TextColor3 = Color3.fromRGB(120, 255, 140)
-			base.prompt.ActionText = "Ouvrir le coffre"
+			base.prompt.ActionText = "Open chest"
 		end
 	else
 		setDisplay(base, nil)
-		base.status.Text = "Dépose un coffre ici"
+		base.status.Text = "Place a chest here"
 		base.status.TextColor3 = Color3.new(1, 1, 1)
-		base.prompt.ActionText = "Déposer le coffre"
+		base.prompt.ActionText = "Place chest"
 	end
 end
 
@@ -474,7 +474,7 @@ end
 
 local function onPromptTriggered(base: Base, player: Player)
 	if base.owner ~= player then
-		Remotes.Notify:FireClient(player, "Ce n'est pas ta base !")
+		Remotes.Notify:FireClient(player, "This is not your base!")
 		return
 	end
 	local data = DataSystem.get(player)
@@ -486,7 +486,7 @@ local function onPromptTriggered(base: Base, player: Player)
 	if cracking then
 		local remaining = cracking.finishAt - os.time()
 		if remaining > 0 then
-			Remotes.Notify:FireClient(player, `Encore {remaining} secondes de craquage...`)
+			Remotes.Notify:FireClient(player, `{remaining} more seconds of cracking...`)
 			return
 		end
 		data.cracking = nil
@@ -502,10 +502,7 @@ local function onPromptTriggered(base: Base, player: Player)
 
 	local chestId = ChestSystem.takeCarried(player)
 	if not chestId then
-		Remotes.Notify:FireClient(
-			player,
-			"Va chercher un coffre dans le monde ! Plus loin = meilleur."
-		)
+		Remotes.Notify:FireClient(player, "Go find a chest out in the worlds! Farther = better.")
 		return
 	end
 	data.cracking = { chest = chestId, finishAt = os.time() + crackTimeFor(player, data, chestId) }
@@ -524,7 +521,7 @@ local function onStealTriggered(base: Base, thief: Player)
 		return
 	end
 	if ChestSystem.isCarrying(thief) then
-		Remotes.Notify:FireClient(thief, "Tu portes déjà un coffre !")
+		Remotes.Notify:FireClient(thief, "You are already carrying a chest!")
 		return
 	end
 	if not BaseSystem.getBase(thief) then
@@ -535,7 +532,7 @@ local function onStealTriggered(base: Base, thief: Player)
 	ChestSystem.giveCarried(thief, cracking.chest, owner)
 	Remotes.Notify:FireClient(
 		owner,
-		`🚨 {thief.DisplayName} a volé ton coffre ! Rattrape-le (touche-le) pour le reprendre !`
+		`🚨 {thief.DisplayName} stole your chest! Catch them (touch them) to get it back!`
 	)
 end
 
@@ -548,7 +545,7 @@ local function returnToBase(owner: Player, chestId: string): boolean
 	end
 	data.cracking = { chest = chestId, finishAt = os.time() + crackTimeFor(owner, data, chestId) }
 	refreshBase(base)
-	Remotes.Notify:FireClient(owner, "Ton coffre volé est revenu sur ton établi !")
+	Remotes.Notify:FireClient(owner, "Your stolen chest is back on your workbench!")
 	return true
 end
 
@@ -559,7 +556,7 @@ local function assignBase(player: Player)
 	for _, base in bases do
 		if base.owner == nil then
 			base.owner = player
-			base.sign.Text = `Base de {player.DisplayName}`
+			base.sign.Text = `{player.DisplayName}'s Base`
 			base.model:SetAttribute("OwnerUserId", player.UserId)
 			refreshBase(base)
 			teleportToBase(player)
@@ -573,7 +570,7 @@ local function releaseBase(player: Player)
 	local base = BaseSystem.getBase(player)
 	if base then
 		base.owner = nil
-		base.sign.Text = "Base libre"
+		base.sign.Text = "Free base"
 		base.model:SetAttribute("OwnerUserId", nil)
 		refreshBase(base)
 	end

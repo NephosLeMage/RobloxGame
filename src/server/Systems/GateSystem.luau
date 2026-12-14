@@ -72,12 +72,12 @@ end
 
 local function tryUnlock(player: Player, world: GameData.WorldInfo)
 	if GateSystem.canEnter(player, world) then
-		Remotes.Notify:FireClient(player, "Déjà ouvert : tu peux passer !")
+		Remotes.Notify:FireClient(player, "Already open: go ahead!")
 		return
 	end
 	if world.vip then
 		if VIP_PASS_ID == 0 then
-			Remotes.Notify:FireClient(player, "Le pass VIP n'est pas encore en vente.")
+			Remotes.Notify:FireClient(player, "The VIP pass is not on sale yet.")
 		else
 			MarketplaceService:PromptGamePassPurchase(player, VIP_PASS_ID)
 		end
@@ -85,7 +85,7 @@ local function tryUnlock(player: Player, world: GameData.WorldInfo)
 	end
 	local previous = GameData.getPrevious(world)
 	if previous and not GateSystem.canEnter(player, previous) then
-		Remotes.Notify:FireClient(player, `Ouvre d'abord {previous.name} !`)
+		Remotes.Notify:FireClient(player, `Unlock {previous.name} first!`)
 		return
 	end
 	local data = DataSystem.get(player)
@@ -93,13 +93,13 @@ local function tryUnlock(player: Player, world: GameData.WorldInfo)
 		return
 	end
 	if data.coins < world.unlockPrice then
-		Remotes.Notify:FireClient(player, `Il te faut {Format.number(world.unlockPrice)} pièces.`)
+		Remotes.Notify:FireClient(player, `You need {Format.number(world.unlockPrice)} coins.`)
 		return
 	end
 	data.coins -= world.unlockPrice
 	data.worlds[world.id] = true
 	DataSystem.replicate(player)
-	Remotes.Notify:FireClient(player, `{world.name} est ouvert ! Va chercher ses coffres.`)
+	Remotes.Notify:FireClient(player, `{world.name} is open! Go find its chests.`)
 end
 
 local function buildGate(world: GameData.WorldInfo, parent: Instance)
@@ -169,7 +169,7 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	title.TextScaled = true
 	title.TextColor3 = white
 	title.TextStrokeTransparency = 0.2
-	title.Text = if world.index > 0 then `Monde {world.index} : {world.name}` else world.name
+	title.Text = if world.index > 0 then `World {world.index}: {world.name}` else world.name
 	title.Parent = billboard
 	local status = Instance.new("TextLabel")
 	status.Name = "Etat"
@@ -180,7 +180,7 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	status.TextScaled = true
 	status.TextColor3 = color
 	status.TextStrokeTransparency = 0.2
-	status.Text = if world.vip then "⭐ VIP" else `🔒 {Format.number(world.unlockPrice)} pièces`
+	status.Text = if world.vip then "⭐ VIP" else `🔒 {Format.number(world.unlockPrice)} coins`
 	status.Parent = billboard
 
 	-- Touche E : débloquer (pièces) ou acheter le pass VIP. Une invite de chaque côté du mur
@@ -196,8 +196,8 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Debloquer"
 	prompt.ActionText = if world.vip
-		then "Obtenir le pass VIP"
-		else `Débloquer ({Format.number(world.unlockPrice)})`
+		then "Get the VIP pass"
+		else `Unlock ({Format.number(world.unlockPrice)})`
 	prompt.ObjectText = world.name
 	prompt.HoldDuration = if world.vip then 0 else 0.6
 	prompt.MaxActivationDistance = 16
@@ -236,10 +236,7 @@ local function checkPlayers()
 					target = previous
 				end
 				character:PivotTo(gateFront(target))
-				Remotes.Notify:FireClient(
-					player,
-					`{target.name} est fermé : débloque la barrière !`
-				)
+				Remotes.Notify:FireClient(player, `{target.name} is locked: unlock the barrier!`)
 			end
 		end
 	end
@@ -257,7 +254,7 @@ function GateSystem.start()
 
 	PassSystem.onGranted(function(player, key)
 		if key == "vipWorld" then
-			Remotes.Notify:FireClient(player, "Merci ! Le Jardin céleste VIP est ouvert ⭐")
+			Remotes.Notify:FireClient(player, "Thank you! The VIP Sky Garden is open ⭐")
 		end
 	end)
 

@@ -80,7 +80,7 @@ local GameData = {}
 
 -- Pièces au tout premier lancement (de quoi ouvrir un premier œuf).
 GameData.STARTING_COINS = 100
--- Nombre de pets équipés au départ (l'amélioration "Place de pet" en ajoute).
+-- Nombre de pets équipés au départ (l'amélioration "Pet Slot" en ajoute).
 GameData.BASE_EQUIPPED = 3
 -- Taille maximum de l'inventaire de pets.
 GameData.MAX_INVENTORY = 60
@@ -94,10 +94,10 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 GameData.Rarities = table.freeze({
-	["Commun"] = { order = 1, color = rgb(200, 200, 200) },
+	["Common"] = { order = 1, color = rgb(200, 200, 200) },
 	["Rare"] = { order = 2, color = rgb(80, 160, 255) },
-	["Épique"] = { order = 3, color = rgb(180, 90, 255) },
-	["Légendaire"] = { order = 4, color = rgb(255, 190, 40) },
+	["Epic"] = { order = 3, color = rgb(180, 90, 255) },
+	["Legendary"] = { order = 4, color = rgb(255, 190, 40) },
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
@@ -128,81 +128,81 @@ end
 local THEMES: { WorldTheme } = {
 	{
 		id = "prairie",
-		name = "Prairie",
+		name = "Meadow",
 		ground = rgb(125, 215, 95),
 		accent = rgb(120, 220, 120),
-		chestName = "Coffre en bois",
+		chestName = "Wooden Chest",
 		chestColor = rgb(170, 115, 65),
 		pets = {
-			p("gloupi", "Gloupi", rgb(90, 200, 255)),
-			p("brindille", "Brindille", rgb(140, 200, 90)),
-			p("pompon", "Pompon", rgb(255, 170, 200)),
+			p("gloupi", "Gloopy", rgb(90, 200, 255)),
+			p("brindille", "Twiggy", rgb(140, 200, 90)),
+			p("pompon", "Pompom", rgb(255, 170, 200)),
 		},
 	},
 	{
 		id = "foret",
-		name = "Forêt",
+		name = "Forest",
 		ground = rgb(80, 175, 80),
 		accent = rgb(60, 160, 70),
-		chestName = "Coffre de mousse",
+		chestName = "Mossy Chest",
 		chestColor = rgb(90, 150, 70),
 		pets = {
-			p("feuillu", "Feuillu", rgb(70, 150, 70)),
-			p("noisette", "Noisette", rgb(190, 130, 70)),
-			p("hibou", "Hiboulou", rgb(160, 120, 90)),
+			p("feuillu", "Leafy", rgb(70, 150, 70)),
+			p("noisette", "Hazel", rgb(190, 130, 70)),
+			p("hibou", "Hootsy", rgb(160, 120, 90)),
 		},
 	},
 	{
 		id = "plage",
-		name = "Plage",
+		name = "Beach",
 		ground = rgb(250, 230, 160),
 		accent = rgb(80, 200, 230),
-		chestName = "Coffre de corail",
+		chestName = "Coral Chest",
 		chestColor = rgb(255, 130, 110),
 		pets = {
-			p("crabou", "Crabou", rgb(240, 90, 70)),
-			p("coquillou", "Coquillou", rgb(255, 200, 210)),
-			p("dauphy", "Dauphy", rgb(90, 170, 240)),
+			p("crabou", "Crabby", rgb(240, 90, 70)),
+			p("coquillou", "Shelly", rgb(255, 200, 210)),
+			p("dauphy", "Dolphy", rgb(90, 170, 240)),
 		},
 	},
 	{
 		id = "desert",
-		name = "Désert",
+		name = "Desert",
 		ground = rgb(245, 215, 140),
 		accent = rgb(240, 180, 70),
-		chestName = "Coffre en or",
+		chestName = "Golden Chest",
 		chestColor = rgb(255, 200, 50),
 		pets = {
-			p("scarabee", "Scarabée", rgb(60, 180, 170)),
-			p("cactou", "Cactou", rgb(110, 190, 80)),
+			p("scarabee", "Scarab", rgb(60, 180, 170)),
+			p("cactou", "Cactoo", rgb(110, 190, 80)),
 			p("mirage", "Mirage", rgb(255, 210, 140)),
 		},
 	},
 	{
 		id = "canyon",
-		name = "Canyon rouge",
+		name = "Red Canyon",
 		ground = rgb(215, 120, 80),
 		accent = rgb(230, 110, 60),
-		chestName = "Coffre de pierre",
+		chestName = "Stone Chest",
 		chestColor = rgb(170, 110, 90),
 		legendary = true,
 		pets = {
-			p("rocaille", "Rocaille", rgb(150, 120, 110)),
-			p("lezardo", "Lézardo", rgb(120, 200, 90)),
-			p("pharaon", "Pharaon", rgb(250, 200, 60)),
+			p("rocaille", "Rocky", rgb(150, 120, 110)),
+			p("lezardo", "Lizardo", rgb(120, 200, 90)),
+			p("pharaon", "Pharaoh", rgb(250, 200, 60)),
 		},
 	},
 	{
 		id = "neige",
-		name = "Montagnes enneigées",
+		name = "Snowy Peaks",
 		ground = rgb(235, 245, 255),
 		accent = rgb(150, 210, 255),
-		chestName = "Coffre de givre",
+		chestName = "Frost Chest",
 		chestColor = rgb(170, 220, 255),
 		pets = {
-			p("flocon", "Flocon", rgb(210, 240, 255)),
-			p("pingou", "Pingou", rgb(70, 90, 140)),
-			p("yetou", "Yétou", rgb(235, 245, 255)),
+			p("flocon", "Flake", rgb(210, 240, 255)),
+			p("pingou", "Penguo", rgb(70, 90, 140)),
+			p("yetou", "Yetoo", rgb(235, 245, 255)),
 		},
 	},
 	{
@@ -210,46 +210,46 @@ local THEMES: { WorldTheme } = {
 		name = "Glacier",
 		ground = rgb(190, 230, 250),
 		accent = rgb(100, 200, 255),
-		chestName = "Coffre de cristal",
+		chestName = "Crystal Chest",
 		chestColor = rgb(150, 225, 255),
 		pets = {
-			p("glacon", "Glaçon", rgb(170, 230, 255)),
-			p("morsou", "Morsou", rgb(150, 110, 90)),
-			p("aurore", "Aurore", rgb(120, 255, 200)),
+			p("glacon", "Icy", rgb(170, 230, 255)),
+			p("morsou", "Walrusy", rgb(150, 110, 90)),
+			p("aurore", "Aurora", rgb(120, 255, 200)),
 		},
 	},
 	{
 		id = "marais",
-		name = "Marais",
+		name = "Swamp",
 		ground = rgb(100, 140, 80),
 		accent = rgb(110, 170, 60),
-		chestName = "Coffre du marais",
+		chestName = "Swamp Chest",
 		chestColor = rgb(90, 120, 60),
 		pets = {
-			p("grenouz", "Grenouz", rgb(100, 200, 80)),
-			p("libellou", "Libellou", rgb(110, 220, 220)),
-			p("crocodou", "Crocodou", rgb(70, 130, 60)),
+			p("grenouz", "Froggo", rgb(100, 200, 80)),
+			p("libellou", "Flitter", rgb(110, 220, 220)),
+			p("crocodou", "Crocco", rgb(70, 130, 60)),
 		},
 	},
 	{
 		id = "champignons",
-		name = "Vallée des champignons",
+		name = "Mushroom Valley",
 		ground = rgb(240, 160, 210),
 		accent = rgb(240, 110, 200),
-		chestName = "Coffre champignon",
+		chestName = "Mushroom Chest",
 		chestColor = rgb(235, 80, 110),
 		pets = {
 			p("spora", "Spora", rgb(240, 120, 160)),
-			p("morille", "Morille", rgb(190, 140, 90)),
-			p("lumicelle", "Lumicelle", rgb(150, 255, 230)),
+			p("morille", "Morel", rgb(190, 140, 90)),
+			p("lumicelle", "Glowcap", rgb(150, 255, 230)),
 		},
 	},
 	{
 		id = "cristaux",
-		name = "Grotte d'améthyste",
+		name = "Amethyst Cave",
 		ground = rgb(150, 110, 220),
 		accent = rgb(190, 120, 255),
-		chestName = "Coffre d'améthyste",
+		chestName = "Amethyst Chest",
 		chestColor = rgb(170, 100, 240),
 		legendary = true,
 		pets = {
@@ -260,67 +260,67 @@ local THEMES: { WorldTheme } = {
 	},
 	{
 		id = "bonbons",
-		name = "Pays des bonbons",
+		name = "Sugar Fields",
 		ground = rgb(255, 190, 220),
 		accent = rgb(255, 120, 180),
-		chestName = "Coffre en sucre",
+		chestName = "Sugar Chest",
 		chestColor = rgb(255, 150, 200),
 		pets = {
-			p("sucrette", "Sucrette", rgb(255, 170, 220)),
-			p("guimauvo", "Guimauvo", rgb(255, 240, 250)),
-			p("chocoloup", "Chocoloup", rgb(120, 70, 40)),
+			p("sucrette", "Sugarpop", rgb(255, 170, 220)),
+			p("guimauvo", "Mallowby", rgb(255, 240, 250)),
+			p("chocoloup", "Chocowolf", rgb(120, 70, 40)),
 		},
 	},
 	{
 		id = "ruines",
-		name = "Ruines oubliées",
+		name = "Lost Ruins",
 		ground = rgb(170, 180, 130),
 		accent = rgb(200, 170, 100),
-		chestName = "Coffre ancien",
+		chestName = "Ancient Chest",
 		chestColor = rgb(150, 130, 90),
 		pets = {
 			p("totemi", "Totemi", rgb(200, 140, 70)),
-			p("golemou", "Golemou", rgb(140, 140, 150)),
-			p("sphinxou", "Sphinxou", rgb(230, 190, 100)),
+			p("golemou", "Golemy", rgb(140, 140, 150)),
+			p("sphinxou", "Sphinxy", rgb(230, 190, 100)),
 		},
 	},
 	{
 		id = "cendres",
-		name = "Plaines de cendre",
+		name = "Ash Plains",
 		ground = rgb(95, 80, 80),
 		accent = rgb(255, 140, 60),
-		chestName = "Coffre de magma",
+		chestName = "Magma Chest",
 		chestColor = rgb(255, 100, 40),
 		pets = {
-			p("braisou", "Braisou", rgb(255, 120, 50)),
-			p("fumeron", "Fumeron", rgb(110, 100, 100)),
+			p("braisou", "Embery", rgb(255, 120, 50)),
+			p("fumeron", "Puffsmoke", rgb(110, 100, 100)),
 			p("magmo", "Magmo", rgb(200, 50, 30)),
 		},
 	},
 	{
 		id = "volcan",
-		name = "Cœur du volcan",
+		name = "Volcano Core",
 		ground = rgb(60, 45, 45),
 		accent = rgb(255, 80, 40),
-		chestName = "Coffre du dragon",
+		chestName = "Dragon Chest",
 		chestColor = rgb(110, 30, 40),
 		pets = {
-			p("dracou", "Dracou", rgb(120, 40, 40)),
+			p("dracou", "Draco", rgb(120, 40, 40)),
 			p("pyros", "Pyros", rgb(255, 170, 30)),
-			p("volcanou", "Volcanou", rgb(255, 80, 40)),
+			p("volcanou", "Volcanix", rgb(255, 80, 40)),
 		},
 	},
 	{
 		id = "etoiles",
-		name = "Royaume des étoiles",
+		name = "Star Kingdom",
 		ground = rgb(70, 60, 130),
 		accent = rgb(170, 140, 255),
-		chestName = "Coffre des étoiles",
+		chestName = "Star Chest",
 		chestColor = rgb(120, 100, 255),
 		legendary = true,
 		pets = {
-			p("cometou", "Comètou", rgb(180, 200, 255)),
-			p("nebula", "Nébula", rgb(200, 120, 255)),
+			p("cometou", "Comety", rgb(180, 200, 255)),
+			p("nebula", "Nebula", rgb(200, 120, 255)),
 			p("solaria", "Solaria", rgb(255, 230, 90)),
 		},
 	},
@@ -355,21 +355,21 @@ end
 
 local pets: { [string]: PetInfo } = {
 	-- Jardin céleste (zone VIP)
-	nuageon = pet("Nuageon", "Rare", 2000, rgb(250, 250, 255)),
-	angelo = pet("Angelo", "Épique", 6000, rgb(255, 240, 180)),
-	astralis = pet("Astralis", "Légendaire", 20000, rgb(110, 90, 230)),
+	nuageon = pet("Cloudy", "Rare", 2000, rgb(250, 250, 255)),
+	angelo = pet("Angelo", "Epic", 6000, rgb(255, 240, 180)),
+	astralis = pet("Astralis", "Legendary", 20000, rgb(110, 90, 230)),
 	-- Starter pack
-	etoilou = pet("Étoilou", "Épique", 50, rgb(255, 225, 90)),
+	etoilou = pet("Starry", "Epic", 50, rgb(255, 225, 90)),
 }
 for k, theme in THEMES do
 	-- Revenu : un pet Commun rembourse son œuf en environ 80 secondes.
 	local common = nice(eggPrice(k) / 80)
 	local third = theme.pets[3]
-	pets[theme.pets[1].id] = pet(theme.pets[1].name, "Commun", common, theme.pets[1].color)
+	pets[theme.pets[1].id] = pet(theme.pets[1].name, "Common", common, theme.pets[1].color)
 	pets[theme.pets[2].id] = pet(theme.pets[2].name, "Rare", nice(common * 3), theme.pets[2].color)
 	pets[third.id] = if theme.legendary
-		then pet(third.name, "Légendaire", nice(common * 15), third.color)
-		else pet(third.name, "Épique", nice(common * 8), third.color)
+		then pet(third.name, "Legendary", nice(common * 15), third.color)
+		else pet(third.name, "Epic", nice(common * 8), third.color)
 end
 GameData.Pets = table.freeze(pets)
 
@@ -381,7 +381,7 @@ local eggs: { EggInfo } = {}
 for k, theme in THEMES do
 	table.insert(eggs, {
 		id = theme.id,
-		name = `Œuf {theme.name}`,
+		name = `{theme.name} Egg`,
 		world = theme.id,
 		price = eggPrice(k),
 		color = theme.accent,
@@ -394,7 +394,7 @@ for k, theme in THEMES do
 end
 table.insert(eggs, {
 	id = "celeste",
-	name = "Œuf céleste",
+	name = "Sky Egg",
 	world = "vip",
 	price = 500000,
 	color = rgb(255, 245, 200),
@@ -451,7 +451,7 @@ end
 local chests: { [string]: ChestInfo } = {
 	celeste = {
 		id = "celeste",
-		name = "Coffre céleste",
+		name = "Sky Chest",
 		color = rgb(255, 235, 150),
 		crackTime = 60,
 		coinsMin = 50000,
@@ -462,7 +462,7 @@ local chests: { [string]: ChestInfo } = {
 	},
 	legendaire = {
 		id = "legendaire",
-		name = "Coffre légendaire",
+		name = "Legendary Chest",
 		color = rgb(255, 170, 40),
 		crackTime = 30,
 		coinsMin = 100000,
@@ -498,7 +498,7 @@ GameData.Chests = table.freeze(chests)
 local worlds: { WorldInfo } = {
 	{
 		id = "ville",
-		name = "Ville des bases",
+		name = "Base Town",
 		index = 0,
 		origin = Vector3.zero,
 		half = GameData.CITY_HALF,
@@ -508,7 +508,7 @@ local worlds: { WorldInfo } = {
 		zones = {
 			{
 				id = "ville",
-				name = "Ville des bases",
+				name = "Base Town",
 				minDistance = 0,
 				maxDistance = GameData.CITY_HALF,
 				chest = "",
@@ -544,7 +544,7 @@ for k, theme in THEMES do
 end
 table.insert(worlds, {
 	id = "vip",
-	name = "Jardin céleste VIP",
+	name = "VIP Sky Garden",
 	index = -1,
 	origin = Vector3.new(0, 0, -(GameData.CITY_HALF + half)),
 	half = half,
@@ -554,7 +554,7 @@ table.insert(worlds, {
 	zones = {
 		{
 			id = "vip",
-			name = "Jardin céleste VIP",
+			name = "VIP Sky Garden",
 			minDistance = 0,
 			maxDistance = half,
 			chest = "celeste",
@@ -672,32 +672,32 @@ end
 GameData.Upgrades = table.freeze({
 	{
 		id = "crack",
-		name = "Craquage rapide",
-		description = "-10 % de temps pour craquer un coffre",
+		name = "Fast Cracking",
+		description = "-10% time to crack a chest",
 		maxLevel = 5,
 		basePrice = 500,
 		priceGrowth = 4,
 	},
 	{
 		id = "speed",
-		name = "Bottes de course",
-		description = "+3 de vitesse de marche (pour rentrer plus vite à ta base)",
+		name = "Running Boots",
+		description = "+3 walk speed (get home faster)",
 		maxLevel = 10,
 		basePrice = 300,
 		priceGrowth = 4,
 	},
 	{
 		id = "slots",
-		name = "Place de pet",
-		description = "+1 pet équipé en même temps",
+		name = "Pet Slot",
+		description = "+1 equipped pet at once",
 		maxLevel = 3,
 		basePrice = 5000,
 		priceGrowth = 20,
 	},
 	{
 		id = "treasure",
-		name = "Trésor brillant",
-		description = "+25 % de pièces dans les coffres",
+		name = "Shiny Treasure",
+		description = "+25% coins from chests",
 		maxLevel = 5,
 		basePrice = 1000,
 		priceGrowth = 5,

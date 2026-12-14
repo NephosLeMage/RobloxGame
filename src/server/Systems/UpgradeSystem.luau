@@ -37,19 +37,19 @@ local function onBuyUpgrade(player: Player, upgradeId: any)
 	end
 	local level = DataSystem.getUpgradeLevel(data, upgrade.id)
 	if level >= upgrade.maxLevel then
-		Remotes.Notify:FireClient(player, "Niveau maximum atteint !")
+		Remotes.Notify:FireClient(player, "Max level reached!")
 		return
 	end
 	local price = GameData.getUpgradePrice(upgrade, level)
 	if data.coins < price then
-		Remotes.Notify:FireClient(player, "Pas assez de pièces !")
+		Remotes.Notify:FireClient(player, "Not enough coins!")
 		return
 	end
 	data.coins -= price
 	data.upgrades[upgrade.id] = level + 1
 	applyWalkSpeed(player)
 	DataSystem.replicate(player)
-	Remotes.Notify:FireClient(player, `{upgrade.name} niveau {level + 1} !`)
+	Remotes.Notify:FireClient(player, `{upgrade.name} level {level + 1}!`)
 end
 
 local function onPlayerAdded(player: Player)

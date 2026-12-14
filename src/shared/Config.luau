@@ -4,6 +4,6 @@
 -- Les chiffres d'équilibrage (coffres, créatures) sont dans GameData.luau.
 
 return table.freeze({
-	GAME_NAME = "Créatures & Coffres",
-	WELCOME_MESSAGE = "Ouvre des coffres pour trouver des créatures !",
+	GAME_NAME = "Steal a Chest",
+	WELCOME_MESSAGE = "Find chests, crack their codes, collect pets!",
 })

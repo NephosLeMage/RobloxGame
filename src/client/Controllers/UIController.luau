@@ -263,17 +263,17 @@ local function showReward(reward: Types.Reward)
 	if reward.pet then
 		local pet = GameData.Pets[reward.pet]
 		if reward.chest then
-			title = "Un objet rare !"
-		elseif reward.egg or string.find(string.lower(source), "œuf") then
-			title = "L'œuf éclot !"
+			title = "A rare item!"
+		elseif reward.egg or string.find(string.lower(source), "egg") then
+			title = "The egg hatched!"
 		else
-			title = "Cadeau !"
+			title = "Gift!"
 		end
 		detail = `{pet.name} ({pet.rarity}) +{Format.number(pet.income)}/s`
 		color = GameData.Rarities[pet.rarity].color
 	else
-		title = if reward.chest then "Code craqué !" else "Merci !"
-		detail = `+{Format.number(reward.coins or 0)} pièces`
+		title = if reward.chest then "Code cracked!" else "Thank you!"
+		detail = `+{Format.number(reward.coins or 0)} coins`
 		color = GOLD
 	end
 
@@ -369,7 +369,7 @@ local function renderPets()
 		end
 	end
 	petsHeader.Text =
-		`Équipés : {equipped}/{state.maxEquipped}   ·   Inventaire : {#state.pets}/{GameData.MAX_INVENTORY}`
+		`Equipped: {equipped}/{state.maxEquipped}   ·   Inventory: {#state.pets}/{GameData.MAX_INVENTORY}`
 
 	-- Les équipés d'abord, puis les meilleurs revenus.
 	local sorted = table.clone(state.pets)
@@ -382,7 +382,7 @@ local function renderPets()
 
 	if #sorted == 0 then
 		label({
-			Text = "Aucun pet. Ouvre un œuf sur la place ou trouve-en dans les coffres !",
+			Text = "No pets yet. Hatch an egg or find one in a chest!",
 			Size = UDim2.new(1, -8, 0, 50),
 			Parent = list,
 		})
@@ -407,7 +407,7 @@ local function renderPets()
 			Parent = card,
 		})
 		local equipButton = button({
-			Text = if owned.equipped then "Retirer" else "Équiper",
+			Text = if owned.equipped then "Unequip" else "Equip",
 			BackgroundColor3 = if owned.equipped then GREY else GREEN,
 			Size = UDim2.fromScale(0.2, 0.6),
 			Position = UDim2.fromScale(0.56, 0.2),
@@ -417,7 +417,7 @@ local function renderPets()
 			Remotes.SetEquipped:FireServer(owned.uid, not owned.equipped)
 		end)
 		local sellButton = button({
-			Text = `Vendre {Format.number(GameData.getSellPrice(owned.id))}`,
+			Text = `Sell {Format.number(GameData.getSellPrice(owned.id))}`,
 			BackgroundColor3 = RED,
 			Size = UDim2.fromScale(0.2, 0.6),
 			Position = UDim2.fromScale(0.78, 0.2),
@@ -441,7 +441,7 @@ local function renderUpgrades()
 		local price = GameData.getUpgradePrice(upgrade, level)
 		local card = row(list, index)
 		label({
-			Text = `{upgrade.name}  (niv. {level}/{upgrade.maxLevel})`,
+			Text = `{upgrade.name}  (lvl {level}/{upgrade.maxLevel})`,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.58, 0, 0.45, 0),
 			Position = UDim2.new(0, 12, 0.08, 0),
@@ -551,12 +551,12 @@ local function renderShop()
 		return order
 	end
 
-	sectionTitle(list, nextOrder(), "Game Pass (pour toujours)")
+	sectionTitle(list, nextOrder(), "Game Pass (forever)")
 	for _, pass in Monetization.GamePasses do
 		local card = shopRow(list, nextOrder(), pass.icon, "⭐", pass.name, pass.description)
 		local owned = player:GetAttribute(`Pass_{pass.key}`) == true
 		local buy = button({
-			Text = if owned then "✓ Possédé" else `R$ {pass.price}`,
+			Text = if owned then "✓ Owned" else `R$ {pass.price}`,
 			BackgroundColor3 = if owned then GREY else Color3.fromRGB(40, 180, 90),
 			Size = UDim2.new(0.26, 0, 0.56, 0),
 			Position = UDim2.new(0.72, 0, 0.22, 0),
@@ -569,7 +569,7 @@ local function renderShop()
 		end)
 	end
 
-	sectionTitle(list, nextOrder(), "Achats")
+	sectionTitle(list, nextOrder(), "Purchases")
 	local randomAllowed = player:GetAttribute("RandomItemsRestricted") == false
 	for _, product in Monetization.Products do
 		if product.randomItem and not randomAllowed then
@@ -579,7 +579,7 @@ local function renderShop()
 		if product.randomItem then
 			description ..= "\n" .. robuxEggOdds(product.key)
 		elseif product.key == "legendaryChest" and state.pendingChests > 0 then
-			description ..= ` ({state.pendingChests} en attente)`
+			description ..= ` ({state.pendingChests} waiting)`
 		end
 		local card = shopRow(list, nextOrder(), product.icon, "🛒", product.name, description)
 		local buy = button({
@@ -824,14 +824,14 @@ local function build()
 				name = "upgrades",
 				iconName = "upgrades",
 				emoji = "⬆️",
-				text = "Bonus",
+				text = "Upgrades",
 				color = Color3.fromRGB(255, 170, 50),
 			},
 			{
 				name = "shop",
 				iconName = "shop",
 				emoji = "🛒",
-				text = "Boutique",
+				text = "Shop",
 				color = Color3.fromRGB(80, 200, 110),
 			},
 		}
@@ -842,7 +842,7 @@ local function build()
 		end)
 	end
 
-	local petsPanel = makePanel("pets", "🐾 Mes pets")
+	local petsPanel = makePanel("pets", "🐾 My Pets")
 	petsHeader = label({
 		Text = "",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -851,9 +851,9 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = petsPanel,
 	})
-	local upgradesPanel = makePanel("upgrades", "⬆️ Améliorations")
+	local upgradesPanel = makePanel("upgrades", "⬆️ Upgrades")
 	label({
-		Text = "Deviens plus rapide et gagne plus avec chaque coffre.",
+		Text = "Get faster and earn more from every chest.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),
@@ -861,9 +861,9 @@ local function build()
 		Parent = upgradesPanel,
 	})
 
-	local shopPanel = makePanel("shop", "🛒 Boutique")
+	local shopPanel = makePanel("shop", "🛒 Shop")
 	label({
-		Text = "Achats en Robux. Tout reste possible sans payer : ça fait juste gagner du temps.",
+		Text = "Robux purchases. Everything can be earned for free: these just save time.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),
@@ -909,7 +909,7 @@ local function build()
 		local carried = player:GetAttribute("Carrying")
 		carryLabel.Visible = carried ~= nil
 		if typeof(carried) == "string" then
-			carryLabel.Text = `📦 {carried} : ramène-le à ta base !`
+			carryLabel.Text = `📦 {carried}: bring it back to your base!`
 		end
 	end
 	-- Le boost x2 : compte à rebours.
@@ -920,7 +920,7 @@ local function build()
 			boostLabel.Visible = remaining > 0
 			if remaining > 0 then
 				boostLabel.Text =
-					string.format("⚡ Boost x2 : %d:%02d", remaining // 60, remaining % 60)
+					string.format("⚡ Boost x2: %d:%02d", remaining // 60, remaining % 60)
 			end
 			task.wait(1)
 		end
@@ -950,7 +950,7 @@ local function build()
 			if root then
 				local world = GameData.getZoneAt(root.Position)
 				if world and world.index > 0 then
-					zoneLabel.Text = `📍 Monde {world.index} · {world.name}`
+					zoneLabel.Text = `📍 World {world.index} · {world.name}`
 				elseif world then
 					zoneLabel.Text = `📍 {world.name}`
 				else
@@ -985,9 +985,9 @@ local function refreshGates()
 			local status = panel and panel:FindFirstChild("Etat")
 			if status and status:IsA("TextLabel") then
 				status.Text = if unlocked
-					then "✅ Ouvert"
+					then "✅ Open"
 					elseif world.vip then "⭐ VIP"
-					else `🔒 {Format.number(world.unlockPrice)} pièces`
+					else `🔒 {Format.number(world.unlockPrice)} coins`
 			end
 			local prompt = gate:FindFirstChild("Debloquer", true)
 			if prompt and prompt:IsA("ProximityPrompt") then

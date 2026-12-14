@@ -172,7 +172,7 @@ local function createLeaderstats(player: Player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 	local coins = Instance.new("IntValue")
-	coins.Name = "Pièces"
+	coins.Name = "Coins"
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
 end
@@ -199,7 +199,7 @@ local function onPlayerAdded(player: Player)
 		canSave[player] = false
 	else
 		-- En vrai jeu : on préfère expulser plutôt que d'écraser la vraie sauvegarde par du vide.
-		player:Kick("Impossible de charger ta sauvegarde. Réessaie dans un instant !")
+		player:Kick("Could not load your save. Please try again in a moment!")
 		return
 	end
 
@@ -285,7 +285,7 @@ function DataSystem.saveNow(player: Player): boolean
 	return save(player)
 end
 
--- Vitesse de marche : amélioration "Bottes de course", ralenti en portant un coffre
+-- Vitesse de marche : amélioration "Running Boots", ralenti en portant un coffre
 -- (sauf avec le pass "Porteur VIP").
 function DataSystem.applyWalkSpeed(player: Player)
 	local data = profiles[player]
@@ -334,7 +334,7 @@ function DataSystem.replicateCoins(player: Player)
 	end
 	player:SetAttribute("Coins", data.coins)
 	local leaderstats = player:FindFirstChild("leaderstats")
-	local coinsValue = leaderstats and leaderstats:FindFirstChild("Pièces")
+	local coinsValue = leaderstats and leaderstats:FindFirstChild("Coins")
 	if coinsValue and coinsValue:IsA("IntValue") then
 		coinsValue.Value = math.floor(data.coins)
 	end

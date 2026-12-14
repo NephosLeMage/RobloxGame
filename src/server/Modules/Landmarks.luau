@@ -396,7 +396,7 @@ local function shopBuilding(
 	local sign = part({
 		Size = Vector3.new(9, 2.8, 0.4),
 		CFrame = signCenter * CFrame.new(0, 0.5, -0.9),
-		Transparency = 1,
+		Color = rgb(150, 40, 40), -- planche opaque derrière le texte
 		CanCollide = false,
 	}, m)
 	local gui = Instance.new("SurfaceGui")
@@ -464,7 +464,7 @@ local function shopBuilding(
 	label.Text = title
 	label.Parent = billboard
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Entrer"
+	prompt.ActionText = "Enter"
 	prompt.ObjectText = title
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -825,21 +825,21 @@ local function city(origin: Vector3, folder: Instance)
 		{
 			{
 				angle = 67.5,
-				title = "BOUTIQUE",
+				title = "SHOP",
 				panel = "shop",
 				wall = rgb(255, 225, 150),
 				roof = rgb(80, 200, 110),
 			},
 			{
 				angle = 247.5,
-				title = "BONUS",
+				title = "UPGRADES",
 				panel = "upgrades",
 				wall = rgb(190, 220, 255),
 				roof = rgb(255, 150, 50),
 			},
 			{
 				angle = 292.5,
-				title = "MES PETS",
+				title = "MY PETS",
 				panel = "pets",
 				wall = rgb(255, 210, 230),
 				roof = rgb(255, 110, 170),

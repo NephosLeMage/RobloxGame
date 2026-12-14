@@ -28,7 +28,7 @@ local function makePet(petId: string): PetVisual
 	body.Shape = Enum.PartType.Ball
 	body.Size = Vector3.one * size
 	body.Color = info.color
-	body.Material = if info.rarity == "Légendaire"
+	body.Material = if info.rarity == "Legendary"
 		then Enum.Material.Neon
 		else Enum.Material.SmoothPlastic
 	body.Anchored = true
