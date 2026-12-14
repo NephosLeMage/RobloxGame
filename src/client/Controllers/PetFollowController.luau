@@ -359,14 +359,21 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			local flames = Instance.new("ParticleEmitter")
 			flames.Color = ColorSequence.new(element:Lerp(WHITE, 0.3), element)
 			flames.Texture = "rbxasset://textures/particles/fire_main.dds"
-			flames.LightEmission = 0.3
+			flames.LightEmission = 0.5
+			flames.LightInfluence = 0
+			flames.Brightness = 3
+			flames.SpreadAngle = Vector2.new(12, 12)
 			flames.Rate = 30
 			flames.Lifetime = NumberRange.new(0.4, 0.8)
 			flames.Speed = NumberRange.new(1, 2)
 			flames.EmissionDirection = Enum.NormalId.Top
 			flames.Size = NumberSequence.new(1.6, 0.4)
 			flames.Transparency = NumberSequence.new(0.2, 1)
-			flames.Parent = head
+			-- Les flammes partent du dessus de la tête (entre les cornes), pas devant le visage.
+			local top = Instance.new("Attachment")
+			top.Position = Vector3.new(0, head.Size.Y / 2, 0)
+			top.Parent = head
+			flames.Parent = top
 		elseif kind == "heart" then
 			-- Cœur de cristal : un gros cœur brillant sur la tête.
 			local pink = Color3.fromRGB(255, 80, 170)
