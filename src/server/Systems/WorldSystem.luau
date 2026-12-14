@@ -542,6 +542,27 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 		{ builder = cloud, count = 12 },
 		{ builder = goldenTree, count = 8 },
 	},
+	jungle = {
+		{ builder = roundTree, count = 50 },
+		{ builder = bush, count = 40 },
+		{ builder = flower, count = 30 },
+	},
+	recif = {
+		{ builder = crystal, count = 18 },
+		{ builder = rock, count = 15 },
+		{ builder = flower, count = 30 },
+	},
+	arcenciel = {
+		{ builder = cloud, count = 14 },
+		{ builder = flower, count = 60 },
+		{ builder = roundTree, count = 12 },
+	},
+	neon = { { builder = crystal, count = 25 }, { builder = rock, count = 10 } },
+	galaxie = {
+		{ builder = crystal, count = 25 },
+		{ builder = cloud, count = 8 },
+		{ builder = volcanicRock, count = 15 },
+	},
 	vip = {
 		{ builder = cloud, count = 18 },
 		{ builder = goldenTree, count = 14 },
@@ -550,8 +571,17 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 }
 
 -- Collines en blocs selon le monde (couleur du sol un peu plus foncée).
-local HILLS: { [string]: number } =
-	{ neige = 10, desert = 8, canyon = 10, glacier = 8, cristaux = 6, volcan = 6, champignons = 5 }
+local HILLS: { [string]: number } = {
+	neige = 10,
+	desert = 8,
+	canyon = 10,
+	glacier = 8,
+	cristaux = 6,
+	volcan = 6,
+	champignons = 5,
+	jungle = 6,
+	arcenciel = 5,
+}
 
 -- Couleur du dessus des falaises.
 local BORDER_TOPS: { [string]: Color3 } = {
@@ -571,6 +601,11 @@ local BORDER_TOPS: { [string]: Color3 } = {
 	cendres = Color3.fromRGB(70, 60, 60),
 	volcan = Color3.fromRGB(255, 110, 40),
 	etoiles = Color3.fromRGB(200, 180, 255),
+	jungle = Color3.fromRGB(60, 150, 60),
+	recif = Color3.fromRGB(255, 160, 190),
+	arcenciel = Color3.fromRGB(255, 255, 255),
+	neon = Color3.fromRGB(0, 255, 220),
+	galaxie = Color3.fromRGB(150, 80, 255),
 	vip = Color3.fromRGB(255, 220, 110),
 }
 
@@ -592,6 +627,11 @@ local BORDER_COLORS: { [string]: Color3 } = {
 	cendres = Color3.fromRGB(50, 40, 45),
 	volcan = Color3.fromRGB(40, 30, 32),
 	etoiles = Color3.fromRGB(60, 50, 110),
+	jungle = Color3.fromRGB(100, 75, 50),
+	recif = Color3.fromRGB(230, 200, 170),
+	arcenciel = Color3.fromRGB(200, 160, 255),
+	neon = Color3.fromRGB(30, 25, 50),
+	galaxie = Color3.fromRGB(15, 10, 25),
 	vip = Color3.fromRGB(255, 255, 255),
 }
 
@@ -650,6 +690,11 @@ local GROUND_STYLES: { [string]: GroundStyle } = {
 	cendres = { cell = 25, pattern = "mosaique", contrast = 0.05 },
 	volcan = { cell = 25, pattern = "mosaique", contrast = 0.05 },
 	etoiles = { cell = 25, pattern = "losanges", second = Color3.fromRGB(55, 45, 110) },
+	jungle = { cell = 25, pattern = "mosaique", contrast = 0.07 },
+	recif = { cell = 15, pattern = "bandes", contrast = 0.05 },
+	arcenciel = { cell = 20, pattern = "damier", second = Color3.fromRGB(215, 240, 255) },
+	neon = { cell = 20, pattern = "damier", second = Color3.fromRGB(70, 30, 110) },
+	galaxie = { cell = 25, pattern = "losanges", second = Color3.fromRGB(45, 20, 80) },
 	vip = { cell = 20, pattern = "damier", second = Color3.fromRGB(255, 225, 150) },
 }
 
@@ -1049,7 +1094,7 @@ local function buildGroundDetails(world: GameData.WorldInfo, parent: Instance)
 			)
 		end
 	end
-	if id == "cristaux" or id == "etoiles" then
+	if id == "cristaux" or id == "etoiles" or id == "galaxie" or id == "neon" then
 		for _ = 1, 70 do
 			disc(
 				spot(),
@@ -1112,6 +1157,11 @@ local PATH_COLORS: { [string]: Color3 } = {
 	cendres = Color3.fromRGB(60, 50, 50),
 	volcan = Color3.fromRGB(45, 35, 35),
 	etoiles = Color3.fromRGB(230, 220, 255),
+	jungle = Color3.fromRGB(170, 130, 80),
+	recif = Color3.fromRGB(255, 240, 210),
+	arcenciel = Color3.fromRGB(255, 250, 200),
+	neon = Color3.fromRGB(0, 200, 200),
+	galaxie = Color3.fromRGB(110, 70, 200),
 	vip = Color3.fromRGB(255, 225, 150),
 }
 

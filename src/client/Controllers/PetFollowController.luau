@@ -103,6 +103,27 @@ local PET_LOOKS: { [string]: { string } } = {
 	cometou = { "cometTail", "star" },
 	nebula = { "nebulaSpots", "antennae" },
 	solaria = { "sunRays" },
+	-- Jungle
+	bananou = { "roundEars", "banana" },
+	toucana = { "bigBeak", "tuft" },
+	jagzy = { "catEars", "spots", "bigTail" },
+	-- Récif
+	bulle = { "sideFins", "bubbles" },
+	octo = { "tentacles" },
+	neptuno = { "trident", "topFin" },
+	-- Arc-en-ciel
+	nuagette = { "cloudPuffs", "rainbowHalo" },
+	prismo = { "crystals", "stripes" },
+	licorna = { "unicornHorn", "mane" },
+	-- Ville néon
+	glitchy = { "glitch", "antennae" },
+	bytebot = { "visor", "antennae" },
+	laserfox = { "wolfEars", "visor", "bigTail" },
+	-- Trou noir
+	orbit = { "orbitRing" },
+	quasar = { "sunRays", "nebulaSpots" },
+	singularis = { "orbitRing", "halo", "sparkle" },
+	titan = { "crownBig", "orbitRing", "nebulaSpots" },
 	-- Jardin céleste et starter pack
 	nuageon = { "cloudPuffs" },
 	angelo = { "halo", "wings" },
@@ -1088,6 +1109,122 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			do
 				ball(s * 0.5, WHITE, CFrame.new(offset[1] * s, offset[2] * s, s * 0.1))
 			end
+		elseif name == "banana" then
+			add(
+				{
+					Size = Vector3.new(s * 0.15, s * 0.5, s * 0.15),
+					Color = Color3.fromRGB(255, 225, 60),
+				},
+				CFrame.new(s * 0.2, top + s * 0.15, 0) * CFrame.Angles(0, 0, math.rad(-30))
+			)
+			add(
+				{
+					Size = Vector3.new(s * 0.15, s * 0.5, s * 0.15),
+					Color = Color3.fromRGB(255, 225, 60),
+				},
+				CFrame.new(s * 0.32, top + s * 0.4, 0) * CFrame.Angles(0, 0, math.rad(15))
+			)
+		elseif name == "bigBeak" then
+			add(
+				{
+					Size = Vector3.new(s * 0.5, s * 0.3, s * 0.45),
+					Color = Color3.fromRGB(255, 150, 30),
+				},
+				CFrame.new(0, -s * 0.1, front - s * 0.2)
+			)
+			add(
+				{
+					Size = Vector3.new(s * 0.5, s * 0.1, s * 0.45),
+					Color = Color3.fromRGB(255, 220, 60),
+				},
+				CFrame.new(0, s * 0.05, front - s * 0.2)
+			)
+		elseif name == "bubbles" then
+			for k = 1, 3 do
+				local b = ball(
+					s * (0.12 + k * 0.05),
+					Color3.fromRGB(220, 250, 255),
+					CFrame.new(s * 0.3, top + s * k * 0.22, 0)
+				)
+				b.Transparency = 0.4
+			end
+		elseif name == "tentacles" then
+			for k = 0, 5 do
+				local a = math.rad(k * 60)
+				add(
+					{ Size = Vector3.new(s * 0.16, s * 0.4, s * 0.16), Color = dark },
+					CFrame.new(math.cos(a) * s * 0.35, -top - s * 0.1, math.sin(a) * s * 0.35)
+						* CFrame.Angles(math.sin(a) * 0.4, 0, -math.cos(a) * 0.4)
+				)
+			end
+		elseif name == "trident" then
+			add(
+				{ Size = Vector3.new(0.08, s * 0.8, 0.08), Color = Color3.fromRGB(255, 205, 60) },
+				CFrame.new(s * 0.65, s * 0.1, 0)
+			)
+			for k = -1, 1 do
+				add(
+					{
+						Size = Vector3.new(0.08, s * 0.25, 0.08),
+						Color = Color3.fromRGB(255, 205, 60),
+					},
+					CFrame.new(s * 0.65 + k * s * 0.1, s * 0.55, 0)
+				)
+			end
+		elseif name == "unicornHorn" then
+			for k = 0, 2 do
+				add(
+					{
+						Size = Vector3.one * s * (0.2 - k * 0.05),
+						Color = Color3.fromRGB(255, 220, 90),
+					},
+					CFrame.new(0, top + s * (0.1 + k * 0.15), -s * 0.25)
+						* CFrame.Angles(0, math.rad(k * 30), 0)
+				)
+			end
+		elseif name == "mane" then
+			local colors = {
+				Color3.fromRGB(255, 120, 180),
+				Color3.fromRGB(150, 200, 255),
+				Color3.fromRGB(200, 150, 255),
+			}
+			for k, c in colors do
+				ball(s * 0.3, c, CFrame.new(0, top - s * 0.05, -s * 0.1 + k * s * 0.22))
+			end
+		elseif name == "glitch" then
+			for k, c in { Color3.fromRGB(255, 60, 200), Color3.fromRGB(0, 255, 220) } do
+				add(
+					{
+						Size = Vector3.new(s * 0.3, s * 0.08, 0.04),
+						Color = c,
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new((k - 1.5) * s * 0.5, s * (0.35 - k * 0.5), front - 0.03)
+				)
+			end
+		elseif name == "visor" then
+			add(
+				{
+					Size = Vector3.new(s * 0.85, s * 0.22, 0.08),
+					Color = Color3.fromRGB(0, 255, 220),
+					Material = Enum.Material.Neon,
+					Transparency = 0.2,
+				},
+				CFrame.new(0, s * 0.08, front - 0.1)
+			)
+		elseif name == "orbitRing" then
+			add(
+				{
+					Shape = Enum.PartType.Cylinder,
+					Size = Vector3.new(0.06, s * 1.7, s * 1.7),
+					Color = Color3.fromRGB(190, 130, 255),
+					Material = Enum.Material.Neon,
+					Transparency = 0.3,
+				},
+				CFrame.new(0, 0, 0)
+					* CFrame.Angles(0, 0, math.rad(90))
+					* CFrame.Angles(math.rad(20), 0, 0)
+			)
 		elseif name == "crownBig" then
 			crown()
 		end

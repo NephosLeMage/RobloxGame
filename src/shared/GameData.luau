@@ -59,7 +59,7 @@ export type ZoneInfo = {
 export type WorldInfo = {
 	id: string,
 	name: string,
-	index: number, -- 0 = ville des bases, 1 à 15 = mondes de la route, -1 = zone VIP
+	index: number, -- 0 = ville des bases, 1 à 20 = mondes de la route, -1 = zone VIP
 	origin: Vector3, -- centre du monde
 	half: number, -- le monde va de -half à +half autour du centre
 	unlockPrice: number, -- pièces pour ouvrir la barrière (0 = ouverte d'office)
@@ -103,10 +103,10 @@ GameData.Rarities = table.freeze({
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
--- Les 15 mondes de la route
+-- Les 20 mondes de la route
 ------------------------------------------------------------------------
 -- Toutes les bases sont au milieu (la Ville des bases). Une longue route part de la ville :
--- les 15 mondes sont à la suite, chacun derrière une barrière à débloquer avec des pièces.
+-- les 20 mondes sont à la suite, chacun derrière une barrière à débloquer avec des pièces.
 -- Plus le monde est loin, plus ses coffres rapportent... mais plus le retour à pied est long !
 -- Chaque monde a 3 pets (dans son œuf) et son type de coffre.
 -- Les prix et les revenus sont calculés à partir du numéro du monde (voir plus bas).
@@ -120,7 +120,7 @@ type WorldTheme = {
 	chestName: string,
 	chestColor: Color3,
 	legendary: boolean?, -- le 3e pet est Légendaire au lieu d'Épique
-	secret: PetTheme?, -- un 4e pet Secret, très rare (mondes 5, 10 et 15)
+	secret: PetTheme?, -- un 4e pet Secret, très rare (mondes 5, 10, 15 et 20)
 	pets: { PetTheme },
 	specials: { SpecialPet }?, -- pets spéciaux en plus (Légendaire ou Secret), chacun avec sa forme
 }
@@ -359,7 +359,76 @@ local THEMES: { WorldTheme } = {
 			p("solaria", "Solaria", rgb(255, 230, 90)),
 		},
 	},
+	{
+		id = "jungle",
+		name = "Wild Jungle",
+		ground = rgb(60, 170, 70),
+		accent = rgb(255, 200, 40),
+		chestName = "Vine Chest",
+		chestColor = rgb(150, 100, 50),
+		pets = {
+			p("bananou", "Bananu", rgb(170, 110, 60)),
+			p("toucana", "Toucana", rgb(40, 40, 50)),
+			p("jagzy", "Jagzy", rgb(250, 180, 60)),
+		},
+	},
+	{
+		id = "recif",
+		name = "Coral Reef",
+		ground = rgb(80, 200, 210),
+		accent = rgb(255, 120, 160),
+		chestName = "Pearl Chest",
+		chestColor = rgb(250, 240, 255),
+		pets = {
+			p("bulle", "Bubbles", rgb(255, 160, 60)),
+			p("octo", "Octo", rgb(200, 90, 200)),
+			p("neptuno", "Neptuno", rgb(60, 180, 255)),
+		},
+	},
+	{
+		id = "arcenciel",
+		name = "Rainbow Land",
+		ground = rgb(255, 225, 245),
+		accent = rgb(180, 120, 255),
+		chestName = "Rainbow Chest",
+		chestColor = rgb(255, 120, 200),
+		pets = {
+			p("nuagette", "Puffle", rgb(255, 255, 255)),
+			p("prismo", "Prismo", rgb(150, 230, 255)),
+			p("licorna", "Unicorny", rgb(255, 210, 240)),
+		},
+	},
+	{
+		id = "neon",
+		name = "Neon City",
+		ground = rgb(45, 35, 80),
+		accent = rgb(0, 255, 220),
+		chestName = "Neon Chest",
+		chestColor = rgb(40, 40, 60),
+		legendary = true,
+		pets = {
+			p("glitchy", "Glitchy", rgb(0, 255, 200)),
+			p("bytebot", "Bytebot", rgb(120, 130, 160)),
+			p("laserfox", "Laserfox", rgb(255, 60, 200)),
+		},
+	},
+	{
+		id = "galaxie",
+		name = "Black Hole",
+		ground = rgb(25, 15, 45),
+		accent = rgb(150, 80, 255),
+		chestName = "Cosmic Chest",
+		chestColor = rgb(60, 30, 120),
+		legendary = true,
+		secret = p("titan", "Galaxy Titan", rgb(30, 20, 80)),
+		pets = {
+			p("orbit", "Orbit", rgb(130, 160, 255)),
+			p("quasar", "Quasar", rgb(255, 120, 255)),
+			p("singularis", "Singularis", rgb(20, 10, 30)),
+		},
+	},
 }
+GameData.WORLD_COUNT = #THEMES
 
 -- Arrondit à 2 chiffres significatifs (1234567 -> 1200000) pour des prix lisibles.
 local function nice(n: number): number
@@ -370,7 +439,7 @@ local function nice(n: number): number
 	return math.floor(n / magnitude + 0.5) * magnitude
 end
 
--- Les chiffres de chaque monde (k = numéro du monde, de 1 à 15).
+-- Les chiffres de chaque monde (k = numéro du monde, de 1 à 20).
 GameData.WORLD_SIZE = 300 -- chaque monde est un carré de 300 studs
 GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number

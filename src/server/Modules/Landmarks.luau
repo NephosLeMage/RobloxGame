@@ -841,6 +841,99 @@ local function giantLollipop(position: Vector3, color: Color3, parent: Instance)
 	)
 end
 
+------------------------------------------------------------------------
+-- Mondes 16 à 20
+------------------------------------------------------------------------
+
+-- Jardin de corail géant : branches colorées et un gros coquillage.
+local function coralGarden(position: Vector3, parent: Instance)
+	local m = model("CorailGeant", parent)
+	local colors = { rgb(255, 110, 150), rgb(255, 160, 60), rgb(180, 110, 255), rgb(90, 220, 200) }
+	for i = 1, 7 do
+		local base = position
+			+ Vector3.new(random:NextNumber(-20, 20), 0, random:NextNumber(-20, 20))
+		local color = colors[(i - 1) % #colors + 1]
+		local height = random:NextNumber(12, 26)
+		Build.gloss(cylinder(base + Vector3.new(0, height / 2, 0), height, 3, color, m))
+		for k = 1, 3 do
+			local a = random:NextNumber(0, math.pi * 2)
+			local y = height * (0.4 + k * 0.15)
+			local arm = part({
+				Size = Vector3.new(2, 8, 2),
+				CFrame = CFrame.new(base + Vector3.new(math.cos(a) * 3, y, math.sin(a) * 3))
+					* CFrame.Angles(0, a, math.rad(40)),
+				Color = color,
+			}, m)
+			Build.gloss(arm)
+			Build.candy(
+				base + Vector3.new(math.cos(a) * 5, y + 4, math.sin(a) * 5),
+				Vector3.one * 3,
+				color,
+				m,
+				false
+			)
+		end
+	end
+	-- Gros coquillage avec une perle brillante.
+	local shellBase = position + Vector3.new(0, 0, 30)
+	oval(shellBase + Vector3.new(0, 3, 0), Vector3.new(18, 6, 14), rgb(255, 220, 230), m)
+	local pearl = ball(shellBase + Vector3.new(0, 6, 0), 5, rgb(255, 255, 255), m, false)
+	pearl.Material = Enum.Material.Neon
+	Build.light(pearl, rgb(255, 240, 255), 18, 1.5)
+	Build.particles(pearl, rgb(255, 255, 255), { Rate = 4 })
+end
+
+-- Tour de la ville néon : bloc sombre avec des bandes lumineuses.
+local function neonTower(position: Vector3, height: number, color: Color3, parent: Instance)
+	local m = model("TourNeon", parent)
+	part({
+		Size = Vector3.new(16, height, 16),
+		Position = position + Vector3.new(0, height / 2, 0),
+		Color = rgb(35, 30, 60),
+	}, m)
+	for y = 8, height - 4, 10 do
+		part({
+			Size = Vector3.new(16.4, 1.2, 16.4),
+			Position = position + Vector3.new(0, y, 0),
+			Color = color,
+			Material = Enum.Material.Neon,
+		}, m)
+	end
+	local top = ball(position + Vector3.new(0, height + 3, 0), 5, color, m, false)
+	top.Material = Enum.Material.Neon
+	Build.light(top, color, 30, 2)
+	Build.float(top, 1.5)
+end
+
+-- Trou noir : une grosse boule noire entourée d'un anneau qui tourne.
+local function blackHole(position: Vector3, parent: Instance)
+	local m = model("TrouNoir", parent)
+	local core = ball(position, 26, rgb(10, 5, 20), m, false)
+	core.Material = Enum.Material.SmoothPlastic
+	local ring = Instance.new("Model")
+	ring.Name = "Anneau"
+	local segments = 28
+	local first: BasePart? = nil
+	for i = 0, segments - 1 do
+		local a = i / segments * math.pi * 2
+		local piece = part({
+			Size = Vector3.new(4, 1.2, 2 * math.pi * 24 / segments + 0.5),
+			CFrame = CFrame.new(position)
+				* CFrame.Angles(math.rad(20), 0, 0)
+				* CFrame.Angles(0, a, 0)
+				* CFrame.new(24, 0, 0),
+			Color = if i % 2 == 0 then rgb(170, 90, 255) else rgb(255, 120, 230),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}, ring)
+		first = first or piece
+	end
+	ring.PrimaryPart = first
+	ring.Parent = m
+	Build.spin(ring, 0.3)
+	Build.particles(core, rgb(200, 140, 255), { Rate = 8, Speed = NumberRange.new(4, 8) })
+end
+
 local function city(origin: Vector3, folder: Instance)
 	for i = 0, 3 do
 		local angle = math.rad(45 + 90 * i)
@@ -1001,6 +1094,54 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 			floatingIsland(o + Vector3.new(side * 90, 40 + i * 8, -110 + i * 50), f)
 		end
 		rainbow(o + Vector3.new(-90, 0, 0), f)
+	end,
+	jungle = function(o, f)
+		ancientTree(o + Vector3.new(-90, 0, 60), f)
+		ancientTree(o + Vector3.new(95, 0, -70), f)
+		pond(o + Vector3.new(85, 0, 60), 36, f)
+		for i = 1, 6 do
+			palm(o + Vector3.new(if i % 2 == 0 then 45 else -45, 0, -120 + i * 38), f)
+		end
+	end,
+	recif = function(o, f)
+		coralGarden(o + Vector3.new(-85, 0, -40), f)
+		coralGarden(o + Vector3.new(90, 0, 50), f)
+		for i = 1, 6 do
+			local side = if i % 2 == 0 then 1 else -1
+			sporeOrb(
+				o
+					+ Vector3.new(
+						side * random:NextNumber(30, 120),
+						random:NextNumber(8, 30),
+						random:NextNumber(-130, 130)
+					),
+				f
+			)
+		end
+	end,
+	arcenciel = function(o, f)
+		rainbow(o + Vector3.new(-90, 0, -40), f)
+		rainbow(o + Vector3.new(90, 0, 60), f)
+		balloon(o + Vector3.new(70, 75, -60), Color3.fromRGB(255, 140, 220), f)
+		balloon(o + Vector3.new(-70, 85, 80), Color3.fromRGB(140, 220, 255), f)
+	end,
+	neon = function(o, f)
+		local colors = { rgb(0, 255, 220), rgb(255, 60, 200), rgb(255, 230, 60), rgb(120, 90, 255) }
+		for i = 1, 8 do
+			local side = if i % 2 == 0 then 1 else -1
+			neonTower(
+				o + Vector3.new(side * random:NextNumber(50, 120), 0, -130 + i * 30),
+				random:NextNumber(30, 70),
+				colors[(i - 1) % #colors + 1],
+				f
+			)
+		end
+	end,
+	galaxie = function(o, f)
+		blackHole(o + Vector3.new(95, 45, 0), f)
+		for i = 1, 3 do
+			floatingIsland(o + Vector3.new(-90, 40 + i * 10, -100 + i * 55), f)
+		end
 	end,
 	vip = function(o, f)
 		rainbow(o + Vector3.new(-90, 0, 0), f)

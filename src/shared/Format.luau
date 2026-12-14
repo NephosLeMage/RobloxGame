@@ -1,7 +1,7 @@
 --!strict
 -- Affichage des grands nombres : 1500 -> "1.5K", 2300000 -> "2.3M".
 
-local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi" }
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "De" }
 
 local Format = {}
 

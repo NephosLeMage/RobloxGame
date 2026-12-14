@@ -191,6 +191,24 @@ local WEATHER: { [string]: Weather } = {
 		lifetime = NumberRange.new(5, 8),
 		height = 15,
 	},
+	recif = {
+		color = Color3.fromRGB(220, 250, 255),
+		rate = 20,
+		speed = NumberRange.new(1, 2),
+		acceleration = Vector3.new(0, 0.6, 0),
+		size = 0.4,
+		lifetime = NumberRange.new(4, 6),
+		height = 2,
+	},
+	galaxie = {
+		color = Color3.fromRGB(200, 150, 255),
+		rate = 30,
+		speed = NumberRange.new(0.5, 1.5),
+		acceleration = Vector3.new(0, -0.3, 0),
+		size = 0.35,
+		lifetime = NumberRange.new(5, 8),
+		height = 15,
+	},
 }
 
 local function setupWeather()

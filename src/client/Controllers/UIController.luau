@@ -926,7 +926,7 @@ local function build()
 
 	-- Barre de progression de la route en bas : un rond par monde, et un repère qui avance
 	-- avec le joueur (distance depuis la ville en mètres).
-	local routeLength = GameData.WORLD_SIZE * 15
+	local routeLength = GameData.WORLD_SIZE * GameData.WORLD_COUNT
 	local function meters(n: number): string
 		if n >= 1000 then
 			return string.format("%.1fkm", math.floor(n / 100) / 10)
@@ -967,11 +967,11 @@ local function build()
 	local bubbles: { { frame: Frame, text: TextLabel, world: GameData.WorldInfo } } = {}
 	for _, world in GameData.Worlds do
 		if world.index > 0 then
-			local fraction = (world.index - 0.5) / 15
+			local fraction = (world.index - 0.5) / GameData.WORLD_COUNT
 			local bubble = create("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(fraction, 0, 0.5, 0),
-				Size = UDim2.fromOffset(30, 30),
+				Size = UDim2.fromOffset(26, 26),
 				BackgroundColor3 = world.portalColor,
 				ZIndex = 2,
 				Parent = progress,
@@ -985,13 +985,13 @@ local function build()
 				ZIndex = 3,
 				Parent = bubble,
 			})
-			if world.index % 3 == 1 or world.index == 15 then
+			if world.index % 4 == 1 or world.index == GameData.WORLD_COUNT then
 				-- Le repère et les distances comptent depuis le début du monde 1 (bord de la ville).
 				local startDistance = GameData.WORLD_SIZE * (world.index - 1)
 				label({
 					Text = meters(startDistance),
 					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new((world.index - 1) / 15, 0, 1, 6),
+					Position = UDim2.new((world.index - 1) / GameData.WORLD_COUNT, 0, 1, 6),
 					Size = UDim2.fromOffset(60, 16),
 					Parent = progress,
 				})

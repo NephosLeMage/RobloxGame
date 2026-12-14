@@ -45,6 +45,8 @@ local ROUND_LIDS: { [string]: boolean } = {
 	marais = true,
 	bonbons = true,
 	etoiles = true,
+	recif = true,
+	arcenciel = true,
 	celeste = true,
 	legendaire = true,
 }
@@ -357,6 +359,98 @@ function ChestSystem.buildChestModel(chestId: string): Model
 				CFrame.new(0, lidTop + 0.6, 0) * CFrame.Angles(0, 0, math.rad(k * 45))
 			)
 		end
+	elseif chestId == "jungle" then
+		-- Lianes et grandes feuilles.
+		for _, x in { -1.7, -0.3, 1.2 } do
+			add(
+				{ Size = Vector3.new(0.2, 2.4, 0.15), Color = rgb(60, 160, 60) },
+				CFrame.new(x, 0.2, -1.6)
+			)
+			add(
+				{ Size = Vector3.new(0.7, 0.1, 0.4), Color = rgb(80, 200, 80) },
+				CFrame.new(x + 0.3, -0.6, -1.65) * CFrame.Angles(0, 0, math.rad(25))
+			)
+		end
+		for _, side in { -1, 1 } do
+			add(
+				{ Size = Vector3.new(1.6, 0.12, 0.9), Color = rgb(70, 190, 70) },
+				CFrame.new(side * 1, lidTop + 0.05, 0)
+					* CFrame.Angles(0, math.rad(side * 30), math.rad(side * 10))
+			)
+		end
+	elseif chestId == "recif" then
+		-- Coffre nacré : perle sur le dessus et coquillage devant.
+		body.Reflectance = 0.25
+		ball(1, WHITE, Vector3.new(0, lidTop + 0.3, 0), true)
+		for k = -2, 2 do
+			add(
+				{ Size = Vector3.new(0.18, 0.9, 0.1), Color = rgb(255, 170, 190) },
+				CFrame.new(0, -0.4, -1.55)
+					* CFrame.Angles(0, 0, math.rad(k * 22))
+					* CFrame.new(0, 0.4, 0)
+			)
+		end
+		lockColor = rgb(255, 170, 190)
+	elseif chestId == "arcenciel" then
+		-- Bandes arc-en-ciel tout autour.
+		local rainbow = {
+			rgb(255, 90, 90),
+			rgb(255, 180, 60),
+			rgb(255, 235, 80),
+			rgb(110, 220, 110),
+			rgb(90, 170, 255),
+		}
+		for k, c in rainbow do
+			add(
+				{ Size = Vector3.new(4.04, 0.45, 3.04), Color = c },
+				CFrame.new(0, -1.1 + (k - 1) * 0.5, 0)
+			)
+		end
+		ball(0.8, rgb(255, 255, 255), Vector3.new(0, lidTop + 0.2, 0))
+	elseif chestId == "neon" then
+		-- Arêtes lumineuses.
+		local glow = rgb(0, 255, 220)
+		for _, x in { -2, 2 } do
+			for _, z in { -1.5, 1.5 } do
+				add(
+					{
+						Size = Vector3.new(0.15, 2.7, 0.15),
+						Color = glow,
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(x, 0, z)
+				)
+			end
+		end
+		for _, z in { -1.5, 1.5 } do
+			add(
+				{
+					Size = Vector3.new(4.1, 0.15, 0.15),
+					Color = rgb(255, 60, 200),
+					Material = Enum.Material.Neon,
+				},
+				CFrame.new(0, 1.3, z)
+			)
+		end
+		lockColor = glow
+	elseif chestId == "galaxie" then
+		-- Anneau cosmique et petites étoiles.
+		add(
+			{
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.15, 5.6, 5.6),
+				Color = rgb(190, 120, 255),
+				Material = Enum.Material.Neon,
+				Transparency = 0.3,
+			},
+			CFrame.new(0, 0.5, 0)
+				* CFrame.Angles(0, 0, math.rad(90))
+				* CFrame.Angles(math.rad(15), 0, 0)
+		)
+		for k = 0, 4 do
+			ball(0.22, WHITE, Vector3.new(-1.6 + k * 0.8, 0.3 - (k % 2) * 0.8, -1.52), true)
+		end
+		lockColor = rgb(190, 120, 255)
 	elseif chestId == "celeste" then
 		-- Coffre du ciel : petites ailes et auréole.
 		for _, side in { -1, 1 } do

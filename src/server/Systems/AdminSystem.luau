@@ -7,6 +7,7 @@
 --   !coins <joueur> <montant>   donne des pièces       ex. !coins me 1000000
 --   !pass <joueur> <pass|all>   donne un Game Pass     ex. !pass me coins2x
 --   !passes                     liste des noms de pass
+--   !tp <monde> [joueur]        téléporte dans un monde (numéro, town ou vip) et le débloque
 -- <joueur> : me, all, ou le début du pseudo.
 -- Les pass donnés par un admin sont sauvegardés (le joueur les garde).
 
@@ -18,12 +19,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Format = require(Shared:WaitForChild("Format"))
+local GameData = require(Shared:WaitForChild("GameData"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
-local MAX_COINS = 1e15
+local MAX_COINS = 1e24
 
 local AdminSystem = {}
 
@@ -102,7 +104,7 @@ local function onChatted(player: Player, message: string)
 	end
 	local words = string.split(message:sub(2), " ")
 	local command = (words[1] or ""):lower()
-	if command ~= "coins" and command ~= "pass" and command ~= "passes" then
+	if command ~= "coins" and command ~= "pass" and command ~= "passes" and command ~= "tp" then
 		return
 	end
 	if not isAdmin(player) then
@@ -116,6 +118,54 @@ local function onChatted(player: Player, message: string)
 			table.insert(keys, pass.key)
 		end
 		Remotes.Notify:FireClient(player, "Passes: " .. table.concat(keys, ", "))
+		return
+	end
+
+	if command == "tp" then
+		local which = (words[2] or ""):lower()
+		local index = if which == "town" or which == "ville"
+			then 0
+			elseif which == "vip" then -1
+			else tonumber(which)
+		local world: GameData.WorldInfo? = nil
+		for _, candidate in GameData.Worlds do
+			if candidate.index == index then
+				world = candidate
+			end
+		end
+		if not world then
+			Remotes.Notify:FireClient(
+				player,
+				`Usage: !tp 1..{#GameData.Worlds - 2}, !tp town, !tp vip`
+			)
+			return
+		end
+		for _, target in findTargets(player, words[3]) do
+			local data = DataSystem.get(target)
+			if world.vip then
+				givePass(target, "vipWorld")
+			elseif data then
+				-- Débloque ce monde et ceux d'avant (sinon la barrière le renverrait en arrière).
+				for _, other in GameData.Worlds do
+					if other.index > 0 and other.index <= world.index then
+						data.worlds[other.id] = true
+					end
+				end
+				DataSystem.replicate(target)
+			end
+			local character = target.Character
+			if character then
+				-- Entrée du monde, sur la route.
+				local entrance = if world.index == 0
+					then Vector3.new(0, 5, 30)
+					else world.origin + Vector3.new(
+						0,
+						5,
+						if world.vip then world.half - 20 else -(world.half - 20)
+					)
+				character:PivotTo(CFrame.new(entrance))
+			end
+		end
 		return
 	end
 
