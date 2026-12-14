@@ -278,7 +278,8 @@ function PortalSystem.start()
 		local angle = math.rad(22.5 + (index - 1) * 360 / #others)
 		local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
 		local position = main.origin + direction * 42 + Vector3.new(0, 1, 0)
-		local arrival = CFrame.new(world.origin + Vector3.new(0, 4, -6))
+		-- On arrive à côté de la fontaine centrale.
+		local arrival = CFrame.new(world.origin + Vector3.new(14, 4, 0))
 		buildPortal(folder, position, main.origin, world, arrival, false)
 
 		-- Portail retour, dans le monde visité : on revient devant le portail aller.

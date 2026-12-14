@@ -47,38 +47,6 @@ local function part(props: { [string]: any }, parent: Instance?): Part
 	return p
 end
 
-local function ball(
-	position: Vector3,
-	diameter: number,
-	color: Color3,
-	parent: Instance,
-	collide: boolean?
-): Part
-	return part({
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * diameter,
-		Position = position,
-		Color = color,
-		CanCollide = collide ~= false,
-	}, parent)
-end
-
--- Cylindre vertical (dans Roblox, les cylindres sont couchés : on les tourne).
-local function cylinder(
-	position: Vector3,
-	height: number,
-	diameter: number,
-	color: Color3,
-	parent: Instance
-): Part
-	return part({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(height, diameter, diameter),
-		CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = color,
-	}, parent)
-end
-
 -- Boule aplatie (chapeau de champignon, nuage...) grâce à un maillage "Sphere" intégré à Roblox.
 local function squashedBall(position: Vector3, size: Vector3, color: Color3, parent: Instance): Part
 	local p = part({ Size = size, Position = position, Color = color }, parent)
@@ -235,13 +203,20 @@ local function bush(position: Vector3, parent: Instance)
 end
 
 local function flower(position: Vector3, parent: Instance)
-	part({
-		Size = Vector3.new(0.3, 2, 0.3),
-		Position = position + Vector3.new(0, 1, 0),
-		Color = Color3.fromRGB(80, 170, 70),
-		CanCollide = false,
-	}, parent)
-	ball(position + Vector3.new(0, 2.2, 0), 1.3, pick(FLOWER_COLORS), parent, false)
+	block(
+		CFrame.new(position + Vector3.new(0, 1, 0)),
+		Vector3.new(0.4, 2, 0.4),
+		Color3.fromRGB(80, 170, 70),
+		parent,
+		false
+	)
+	block(
+		CFrame.new(position + Vector3.new(0, 2.3, 0)),
+		Vector3.new(1.4, 1, 1.4),
+		pick(FLOWER_COLORS),
+		parent,
+		false
+	)
 end
 
 local function cactus(position: Vector3, parent: Instance)
@@ -305,14 +280,21 @@ end
 
 local function snowman(position: Vector3, parent: Instance)
 	local white = Color3.fromRGB(250, 252, 255)
-	ball(position + Vector3.new(0, 2.5, 0), 5, white, parent)
-	ball(position + Vector3.new(0, 6, 0), 3.6, white, parent)
-	ball(position + Vector3.new(0, 8.6, 0), 2.6, white, parent)
-	part({
-		Size = Vector3.new(0.5, 0.5, 1.6),
-		Position = position + Vector3.new(0, 8.6, -1.6),
-		Color = Color3.fromRGB(255, 140, 40),
-	}, parent)
+	block(CFrame.new(position + Vector3.new(0, 2, 0)), Vector3.new(5, 4, 5), white, parent)
+	block(CFrame.new(position + Vector3.new(0, 5.5, 0)), Vector3.new(3.6, 3, 3.6), white, parent)
+	block(CFrame.new(position + Vector3.new(0, 8.2, 0)), Vector3.new(2.6, 2.4, 2.6), white, parent)
+	block(
+		CFrame.new(position + Vector3.new(0, 8.2, -1.8)),
+		Vector3.new(0.6, 0.6, 1.4),
+		Color3.fromRGB(255, 140, 40),
+		parent
+	)
+	block(
+		CFrame.new(position + Vector3.new(0, 9.8, 0)),
+		Vector3.new(3, 0.6, 3),
+		Color3.fromRGB(60, 60, 70),
+		parent
+	)
 end
 
 local function rock(position: Vector3, parent: Instance)
@@ -333,11 +315,11 @@ local function rock(position: Vector3, parent: Instance)
 end
 
 local function mushroom(position: Vector3, parent: Instance)
-	local height = random:NextNumber(8, 18)
-	cylinder(
-		position + Vector3.new(0, height / 2, 0),
-		height,
-		height * 0.22,
+	local height = random:NextInteger(8, 16)
+	local stem = height * 0.22
+	block(
+		CFrame.new(position + Vector3.new(0, height / 2, 0)),
+		Vector3.new(stem, height, stem),
 		Color3.fromRGB(255, 240, 220),
 		parent
 	)
@@ -346,19 +328,29 @@ local function mushroom(position: Vector3, parent: Instance)
 		Color3.fromRGB(180, 100, 255),
 		Color3.fromRGB(255, 130, 200),
 	})
+	-- Chapeau en marches (2 étages) avec des taches blanches carrées.
 	local capSize = height * 1.1
-	squashedBall(
-		position + Vector3.new(0, height, 0),
-		Vector3.new(capSize, capSize * 0.5, capSize),
+	block(
+		CFrame.new(position + Vector3.new(0, height, 0)),
+		Vector3.new(capSize, capSize * 0.22, capSize),
+		capColor,
+		parent
+	)
+	block(
+		CFrame.new(position + Vector3.new(0, height + capSize * 0.2, 0)),
+		Vector3.new(capSize * 0.65, capSize * 0.2, capSize * 0.65),
 		capColor,
 		parent
 	)
 	for _ = 1, 4 do
-		local angle = random:NextNumber(0, math.pi * 2)
-		local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * capSize * 0.28
-		ball(
-			position + Vector3.new(0, height + capSize * 0.18, 0) + offset,
-			capSize * 0.14,
+		local offset = Vector3.new(
+			random:NextNumber(-0.3, 0.3) * capSize,
+			height + capSize * 0.12,
+			random:NextNumber(-0.3, 0.3) * capSize
+		)
+		block(
+			CFrame.new(position + offset),
+			Vector3.new(capSize * 0.14, capSize * 0.08, capSize * 0.14),
 			Color3.new(1, 1, 1),
 			parent,
 			false
@@ -396,35 +388,47 @@ local function crystal(position: Vector3, parent: Instance)
 end
 
 local function volcanicRock(position: Vector3, parent: Instance)
-	local size = random:NextNumber(5, 12)
+	local size = random:NextInteger(5, 10)
 	local color = Color3.fromRGB(60, 50, 55)
-	ball(position + Vector3.new(0, size * 0.2, 0), size, vary(color, 0.05), parent)
-	-- Fissure lumineuse.
-	part({
-		Size = Vector3.new(size * 0.8, 0.4, 0.6),
-		CFrame = CFrame.new(position + Vector3.new(0, size * 0.55, 0))
-			* CFrame.Angles(0, random:NextNumber(0, 6.28), 0.3),
-		Color = Color3.fromRGB(255, 120, 40),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	}, parent)
+	block(
+		CFrame.new(position + Vector3.new(0, size / 2, 0))
+			* CFrame.Angles(0, random:NextNumber(0, 6), 0),
+		Vector3.new(size * 1.2, size, size),
+		vary(color, 0.05),
+		parent
+	)
+	block(
+		CFrame.new(position + Vector3.new(0, size + 0.3, 0)),
+		Vector3.new(size * 0.6, 0.6, size * 0.6),
+		Color3.fromRGB(255, 120, 40),
+		parent,
+		false
+	).Material =
+		Enum.Material.Neon
 end
 
 local function lavaPool(position: Vector3, parent: Instance)
-	local size = random:NextNumber(10, 22)
-	local pool = part({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.4, size, size),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 110, 30),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	}, parent)
+	local size = random:NextInteger(10, 20)
+	block(
+		CFrame.new(position + Vector3.new(0, 0.2, 0)),
+		Vector3.new(size + 3, 0.4, size + 3),
+		Color3.fromRGB(50, 40, 45),
+		parent,
+		false
+	)
+	local pool = block(
+		CFrame.new(position + Vector3.new(0, 0.35, 0)),
+		Vector3.new(size, 0.4, size),
+		Color3.fromRGB(255, 110, 30),
+		parent,
+		false
+	)
+	pool.Material = Enum.Material.Neon
 	-- Braises qui montent (une mare sur trois, pour rester léger).
 	if random:NextNumber() < 0.35 then
 		Build.particles(pool, Color3.fromRGB(255, 150, 50), {
 			Rate = 3,
-			EmissionDirection = Enum.NormalId.Right,
+			EmissionDirection = Enum.NormalId.Top,
 			Speed = NumberRange.new(3, 6),
 			SpreadAngle = Vector2.new(30, 30),
 		})
