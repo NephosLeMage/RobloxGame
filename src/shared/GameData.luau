@@ -443,7 +443,7 @@ local function nice(n: number): number
 end
 
 -- Les chiffres de chaque monde (k = numéro du monde, de 1 à 20).
-GameData.WORLD_SIZE = 300 -- chaque monde est un carré de 300 studs
+GameData.WORLD_SIZE = 400 -- chaque monde est un carré de 400 studs
 GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number
 	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
@@ -692,7 +692,7 @@ for k, theme in THEMES do
 				minDistance = 0,
 				maxDistance = half,
 				chest = theme.id,
-				chestCount = 10,
+				chestCount = 16,
 				groundColor = theme.ground,
 			},
 		},
@@ -714,7 +714,7 @@ table.insert(worlds, {
 			minDistance = 0,
 			maxDistance = half,
 			chest = "celeste",
-			chestCount = 12,
+			chestCount = 18,
 			groundColor = rgb(255, 245, 215),
 		},
 	},

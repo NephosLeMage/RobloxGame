@@ -251,7 +251,11 @@ local function flower(position: Vector3, parent: Instance)
 	)
 end
 
-local function cactus(position: Vector3, parent: Instance)
+local function cactus(position: Vector3, worldParent: Instance)
+	-- Un modèle par cactus, pour pouvoir retoucher seulement ses pièces à la fin.
+	local parent = Instance.new("Model")
+	parent.Name = "Cactus"
+	parent.Parent = worldParent
 	local color = Color3.fromRGB(90, 200, 105)
 	local height = random:NextInteger(7, 11)
 	stick(position + Vector3.new(0, height / 2, 0), height, 3, color, parent)
@@ -271,6 +275,34 @@ local function cactus(position: Vector3, parent: Instance)
 		parent,
 		false
 	)
+	-- Texture de cactus : matière herbe (côtelée) au lieu du plastique lisse, et petites
+	-- épines blanches sur le tronc.
+	for _, child in parent:GetChildren() do
+		if
+			child:IsA("BasePart")
+			and child.Color == color
+			and child.Material == Enum.Material.SmoothPlastic
+		then
+			child.Material = Enum.Material.Grass
+		end
+	end
+	for i = 1, 6 do
+		local angle = i * math.pi / 3
+		local spine = Instance.new("Part")
+		spine.Name = "Epine"
+		spine.Anchored = true
+		spine.CanCollide = false
+		spine.CanQuery = false
+		spine.CastShadow = false
+		spine.Size = Vector3.new(0.15, 0.15, 0.8)
+		spine.Color = Color3.fromRGB(255, 250, 230)
+		spine.Material = Enum.Material.SmoothPlastic
+		local y = height * (0.25 + (i % 3) * 0.2)
+		spine.CFrame = CFrame.new(
+			position + Vector3.new(math.cos(angle) * 1.6, y, math.sin(angle) * 1.6)
+		) * CFrame.Angles(0, -angle + math.pi / 2, 0)
+		spine.Parent = parent
+	end
 end
 
 local function pine(position: Vector3, parent: Instance)
@@ -750,8 +782,10 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 	local groundZone = world.zones[1]
 	local style: GroundStyle = GROUND_STYLES[groundZone.id]
 		or { cell = 50, pattern = "bandes", contrast = 0.03 } :: GroundStyle
-	local cell = style.cell
-	local count = math.ceil(world.half * 2 / cell)
+	-- La taille des dalles est ajustée pour tomber pile sur le bord du monde : sinon le sol
+	-- dépasse chez le voisin et les deux sols se chevauchent (bords en dents de scie).
+	local count = math.max(1, math.floor(world.half * 2 / style.cell + 0.5))
+	local cell = world.half * 2 / count
 	local base = groundZone.groundColor
 	local second = style.second or base
 	local contrast = style.contrast or 0.04
@@ -822,8 +856,17 @@ end
 local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
 	local topColor = BORDER_TOPS[world.id] or Color3.fromRGB(110, 200, 80)
-	local edge = world.half + 20
+	-- Les falaises mordent un peu sur le sol (pas de fente entre le sol et la falaise).
+	local edge = world.half + 14
 	local neighbors = GameData.getNeighbors(world)
+	-- Grande dalle sous tout le monde et ses falaises : plus aucun trou sur les côtés.
+	part({
+		Name = "SousSol",
+		Size = Vector3.new(world.half * 2 + 140, 4, world.half * 2 + 140),
+		Position = world.origin + Vector3.new(0, -GROUND_THICKNESS - 1.5, 0),
+		Color = color,
+		Material = CLIFF_MATERIALS[world.id] or M.Rock,
+	}, parent)
 
 	-- Demi-largeur du passage vers le voisin de ce côté (0 = pas de voisin, mur plein).
 	local function gapOn(direction: Vector3): number
@@ -874,7 +917,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 		if gap < world.half then
 			-- Falaises (sauf devant le passage vers le monde voisin).
 			for along = -world.half - step, world.half + step, step do
-				local width = random:NextNumber(34, 48)
+				local width = random:NextNumber(36, 48)
 				if math.abs(along) - width / 2 >= gap - 4 or gap == 0 then
 					cliff(
 						world.origin + direction * edge + side * along,
@@ -1012,8 +1055,10 @@ local function flat(
 	local p = part({
 		Name = "Detail",
 		Size = size,
-		CFrame = CFrame.new(position + Vector3.new(0, size.Y / 2 + 0.02, 0))
-			* CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
+		-- Hauteur un peu aléatoire : deux taches qui se chevauchent ne clignotent plus.
+		CFrame = CFrame.new(
+			position + Vector3.new(0, size.Y / 2 + random:NextNumber(0.1, 0.16), 0)
+		) * CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
 		Color = color,
 		CanCollide = false,
 		CanQuery = false,
@@ -1036,7 +1081,8 @@ local function disc(
 		Name = "Detail",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.12, diameter, diameter),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(position + Vector3.new(0, random:NextNumber(0.18, 0.24), 0))
+			* CFrame.Angles(0, 0, math.rad(90)),
 		Color = color,
 		CanCollide = false,
 		CanQuery = false,
@@ -1180,7 +1226,9 @@ local function buildDecor(world: GameData.WorldInfo, parent: Instance)
 	local list = DECOR[world.id]
 	if list then
 		for _, entry in list do
-			for _ = 1, entry.count do
+			-- Plus de décor dans les grands mondes (les nombres sont prévus pour 300 x 300).
+			local scale = if world.index == 0 then 1 else (world.half / 150) ^ 2
+			for _ = 1, math.floor(entry.count * scale) do
 				entry.builder(WorldSystem.randomOffRoad(world, 15), parent)
 			end
 		end
@@ -1213,6 +1261,8 @@ local PATH_COLORS: { [string]: Color3 } = {
 	vip = Color3.fromRGB(255, 225, 150),
 }
 
+local pathLayer = 0
+
 local function pathSegment(
 	world: GameData.WorldInfo,
 	a: Vector3,
@@ -1225,11 +1275,18 @@ local function pathSegment(
 	local length = (b - a).Magnitude
 	local color = PATH_COLORS[zone.id] or Color3.fromRGB(235, 215, 170)
 	local h, sat, v = color:ToHSV()
+	-- Chaque morceau est un poil plus haut que le précédent : là où deux morceaux se
+	-- croisent, l'un passe au-dessus au lieu de clignoter (bords en dents de scie).
+	pathLayer = (pathLayer + 1) % 8
+	local lift = pathLayer * 0.012
 	-- Bordure plus foncée, puis le dallage clair par-dessus.
 	part({
 		Name = "BordChemin",
 		Size = Vector3.new(width + 3, 0.3, length + 3),
-		CFrame = CFrame.lookAt(mid + Vector3.new(0, 0.1, 0), b + Vector3.new(0, 0.1, 0)),
+		CFrame = CFrame.lookAt(
+			mid + Vector3.new(0, 0.1 + lift, 0),
+			b + Vector3.new(0, 0.1 + lift, 0)
+		),
 		Color = Color3.fromHSV(h, sat, v * 0.8),
 		CanCollide = false,
 		CastShadow = false,
@@ -1237,7 +1294,10 @@ local function pathSegment(
 	part({
 		Name = "Chemin",
 		Size = Vector3.new(width, 0.3, length + 0.5),
-		CFrame = CFrame.lookAt(mid + Vector3.new(0, 0.2, 0), b + Vector3.new(0, 0.2, 0)),
+		CFrame = CFrame.lookAt(
+			mid + Vector3.new(0, 0.25 + lift, 0),
+			b + Vector3.new(0, 0.25 + lift, 0)
+		),
 		Color = color,
 		Material = if SMOOTH_PATHS[zone.id] then M.SmoothPlastic else M.Cobblestone,
 		CanCollide = false,

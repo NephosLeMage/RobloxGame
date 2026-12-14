@@ -125,6 +125,8 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 		Size = Vector3.new(8, 2.6, 5),
 		CFrame = cframe,
 		Color = Color3.fromRGB(90, 110, 160),
+		-- On passe au travers : un joueur qui campe devant ne bloque plus l'entrée.
+		CanCollide = false,
 	})
 	bench.Parent = parent
 	part({
@@ -303,8 +305,8 @@ local function buildBase(index: number, folder: Folder): Base
 			accent
 		)
 	end
-	-- Façade avec une grande porte ouverte au milieu (10 de large).
-	local doorHalf = 5
+	-- Façade avec une grande porte ouverte au milieu (12 de large).
+	local doorHalf = 6
 	local sideWidth = houseHalfWidth - doorHalf
 	for _, side in { -1, 1 } do
 		wallPart(
@@ -590,7 +592,7 @@ local function buildBase(index: number, folder: Folder): Base
 	-- Verrou de la base : un gros bouton près de la porte et un mur laser dans l'entrée.
 	local barrier = part({
 		Name = "MurLaser",
-		Size = Vector3.new(10, 9, 0.4),
+		Size = Vector3.new(12, 9, 0.4),
 		CFrame = center * CFrame.new(0, 5.5, houseFront),
 		Color = Color3.fromRGB(255, 60, 80),
 		Material = Enum.Material.ForceField,

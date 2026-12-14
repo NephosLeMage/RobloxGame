@@ -51,6 +51,28 @@ local ROUND_LIDS: { [string]: boolean } = {
 	legendaire = true,
 }
 
+-- Matière du corps et du couvercle de chaque coffre (bois par défaut) : le coffre a
+-- une vraie texture au lieu d'être tout lisse.
+local M = Enum.Material
+local CHEST_MATERIALS: { [string]: Enum.Material } = {
+	desert = M.Sandstone,
+	canyon = M.Sandstone,
+	neige = M.Ice,
+	glacier = M.Glacier,
+	cristaux = M.Glass,
+	bonbons = M.SmoothPlastic,
+	arcenciel = M.SmoothPlastic,
+	ruines = M.Slate,
+	cendres = M.Basalt,
+	volcan = M.Basalt,
+	etoiles = M.Foil,
+	galaxie = M.Foil,
+	neon = M.DiamondPlate,
+	recif = M.Pebble,
+	celeste = M.Marble,
+	legendaire = M.Foil,
+}
+
 function ChestSystem.buildChestModel(chestId: string): Model
 	local info = GameData.Chests[chestId]
 	local model = Instance.new("Model")
@@ -486,6 +508,17 @@ function ChestSystem.buildChestModel(chestId: string): Model
 		Color = lockColor,
 		Material = if lockNeon then Enum.Material.Neon else Enum.Material.SmoothPlastic,
 	}, CFrame.new(0, 0.9, -1.6))
+
+	local material = CHEST_MATERIALS[chestId] or M.WoodPlanks
+	for _, child in model:GetChildren() do
+		if
+			child:IsA("BasePart")
+			and (child.Name == "Corps" or child.Name == "Couvercle")
+			and child.Material == M.SmoothPlastic
+		then
+			child.Material = material
+		end
+	end
 
 	model.PrimaryPart = body
 	return model
