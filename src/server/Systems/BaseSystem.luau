@@ -43,6 +43,7 @@ local random = Random.new()
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
+	p.Material = Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	for key, value in props do
@@ -87,8 +88,7 @@ local function buildBase(index: number, folder: Folder): Base
 		Name = "Sol",
 		Size = Vector3.new(BASE_SIZE, 1, BASE_SIZE),
 		CFrame = center * CFrame.new(0, 0.5, 0),
-		Material = Enum.Material.WoodPlanks,
-		Color = Color3.fromRGB(200, 170, 120),
+		Color = Color3.fromRGB(245, 215, 160),
 	})
 	floor.Parent = model
 
@@ -104,8 +104,7 @@ local function buildBase(index: number, folder: Folder): Base
 			Name = "Barrière",
 			Size = wall.size,
 			CFrame = center * wall.offset,
-			Material = Enum.Material.Wood,
-			Color = Color3.fromRGB(130, 90, 55),
+			Color = Color3.fromRGB(255, 255, 255),
 		}).Parent =
 			model
 	end
@@ -115,8 +114,7 @@ local function buildBase(index: number, folder: Folder): Base
 		Name = "Etabli",
 		Size = Vector3.new(10, 3, 6),
 		CFrame = center * CFrame.new(0, 2.5, 12),
-		Material = Enum.Material.Metal,
-		Color = Color3.fromRGB(80, 85, 95),
+		Color = Color3.fromRGB(90, 110, 160),
 	})
 	bench.Parent = model
 	part({
@@ -142,8 +140,7 @@ local function buildBase(index: number, folder: Folder): Base
 		Name = "Panneau",
 		Size = Vector3.new(12, 4, 0.6),
 		CFrame = center * CFrame.new(0, 8, BASE_SIZE / 2) * CFrame.Angles(0, math.pi, 0),
-		Material = Enum.Material.WoodPlanks,
-		Color = Color3.fromRGB(150, 105, 65),
+		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model
 	local sign = makeBillboard(post, UDim2.fromOffset(300, 50), Vector3.new(0, 4, 0), 250)
@@ -234,27 +231,19 @@ local function refreshBase(base: Base)
 end
 
 -- Tire au sort la récompense d'un coffre et la donne au joueur.
-local function giveReward(player: Player, data: Types.PlayerData, chestId: string): Types.Reward
+local function giveReward(data: Types.PlayerData, chestId: string): Types.Reward
 	local chest = GameData.Chests[chestId]
 	if random:NextNumber() < chest.itemChance and #data.pets < GameData.MAX_INVENTORY then
-		local total = 0
-		for _, drop in chest.drops do
-			total += drop.weight
-		end
-		local roll = random:NextNumber() * total
-		local petId = chest.drops[#chest.drops].pet
-		for _, drop in chest.drops do
-			roll -= drop.weight
-			if roll <= 0 then
-				petId = drop.pet
-				break
-			end
-		end
+		local petId = GameData.roll(chest.drops, random)
 		DataSystem.addPet(data, petId)
 		return { chest = chestId, pet = petId }
 	end
-	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
-	local coins = math.floor(random:NextInteger(chest.coinsMin, chest.coinsMax) * multiplier)
+	local coins = random:NextInteger(chest.coinsMin, chest.coinsMax)
+	if chest.incomeSeconds then
+		coins = math.max(coins, DataSystem.getIncome(data) * chest.incomeSeconds)
+	end
+	coins =
+		math.floor(coins * GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure")))
 	data.coins += coins
 	data.totalEarned += coins
 	return { chest = chestId, coins = coins }
@@ -278,7 +267,7 @@ local function onPromptTriggered(base: Base, player: Player)
 			return
 		end
 		data.cracking = nil
-		local reward = giveReward(player, data, cracking.chest)
+		local reward = giveReward(data, cracking.chest)
 		DataSystem.replicate(player)
 		Remotes.RewardGiven:FireClient(player, reward)
 		if reward.coins then

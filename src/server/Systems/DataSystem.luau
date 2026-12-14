@@ -45,6 +45,7 @@ local function defaultData(): PlayerData
 		pets = {},
 		upgrades = {},
 		cracking = nil,
+		worlds = {},
 	}
 end
 
@@ -92,6 +93,13 @@ local function sanitize(raw: any): PlayerData
 				end
 				table.insert(data.pets, { uid = entry.uid, id = entry.id, equipped = equipped })
 				data.nextUid = math.max(data.nextUid, entry.uid + 1)
+			end
+		end
+	end
+	if typeof(raw.worlds) == "table" then
+		for _, world in GameData.Worlds do
+			if raw.worlds[world.id] == true then
+				data.worlds[world.id] = true
 			end
 		end
 	end
@@ -286,6 +294,7 @@ function DataSystem.replicate(player: Player)
 		pets = data.pets,
 		upgrades = data.upgrades,
 		maxEquipped = DataSystem.getMaxEquipped(data),
+		worlds = data.worlds,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

@@ -1,6 +1,6 @@
 # RobloxGame : Créatures & Coffres
 
-Un simulateur : explore un grand monde, trouve des coffres, ramène-les à ta base pour craquer
+Un simulateur : explore de grands mondes colorés, ouvre des œufs, trouve des coffres, ramène-les à ta base pour craquer
 leur code, gagne des pièces ou des pets rares, et améliore-toi.
 
 Le code du jeu est écrit dans des fichiers (dossier `src/`),
@@ -83,7 +83,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 3. **Dans Roblox Studio** : ouvre une place (par exemple *Baseplate*), clique sur **Rojo** dans
    l'onglet Plugins, puis sur **Connect**. Le code apparaît dans l'Explorer.
 4. **Tester** : clique sur **Play**. Dans la fenêtre **Output** (menu *View > Output*), tu dois voir
-   `[WorldSystem] Monde construit (4 zones)`, `[Serveur] démarré` puis `[Client] démarré`.
+   `[WorldSystem] 4 mondes construits`, `[Serveur] démarré` puis `[Client] démarré`.
    Le premier lancement peut prendre quelques secondes (le monde est construit par le code).
 
 > **Important** : les scripts sous `ServerScriptService/Server`, `StarterPlayerScripts/Client` et
@@ -104,17 +104,19 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 - Chaque **système serveur** est un fichier dans `src/server/Systems/`.
 - Chaque **contrôleur client** est un fichier dans `src/client/Controllers/`.
 - Ils sont chargés automatiquement au démarrage : on appelle d'abord `init()` sur tous, puis `start()`.
-- Tous les chiffres du jeu (prix, revenus, chances, temps de craquage) sont dans
-  `src/shared/GameData.luau`. C'est le fichier à modifier pour équilibrer le jeu.
+- Tous les chiffres du jeu (mondes, prix, revenus, chances, temps de craquage) sont dans
+  `src/shared/GameData.luau`. Les achats Robux sont dans `src/shared/Monetization.luau`. C'est le fichier à modifier pour équilibrer le jeu.
 
 | Fichier | Rôle |
 | --- | --- |
-| `server/Systems/WorldSystem` | Construit le monde : terrain, 4 zones, arbres, cactus, sapins, montagnes |
+| `server/Systems/WorldSystem` | Construit les 4 mondes en Parts, style cartoon : sol, zones, arbres, champignons, cristaux, lave, nuages, falaises |
+| `server/Systems/PortalSystem` | Les portails entre les mondes, le déblocage et le pass VIP |
+| `server/Systems/EggSystem` | Les œufs sur les places et le tirage des pets |
 | `server/Systems/BaseSystem` | Les 8 bases, l'établi qui craque le code des coffres, les récompenses |
 | `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête |
 | `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
 | `server/Systems/EconomySystem` | Les pièces par seconde des pets équipés |
-| `server/Systems/PetSystem` | Acheter, équiper, retirer, vendre des pets |
+| `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
 | `server/Systems/UpgradeSystem` | Les améliorations |
 | `client/Controllers/UIController` | Toute l'interface |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
@@ -128,16 +130,36 @@ points de vie, objets achetés) est décidé et vérifié par le serveur.
 ## 4. Comment jouer
 
 1. Tu apparais sur **ta base** (ton nom est sur le panneau). Un marqueur vert « TA BASE » la montre de loin.
-2. Avec tes 100 pièces de départ, ouvre la **🛒 Boutique** et achète un premier pet : il te rapporte des pièces chaque seconde.
-3. Pars explorer. Le monde a 4 zones, du centre vers l'extérieur :
+2. Sur la **place centrale**, il y a des **œufs**. Avec tes 100 pièces de départ, ouvre l'Œuf de prairie (touche **E**) :
+   un pet sort au hasard (les chances sont écrites au-dessus de l'œuf). Les pets équipés rapportent des pièces chaque seconde.
+3. Pars explorer. Le monde principal a 4 zones, du centre vers l'extérieur :
    **Prairie** (coffres en bois), **Forêt** (fer), **Désert** (or), **Montagnes enneigées** (cristal).
    Plus c'est loin, meilleur est le coffre.
 4. Approche-toi d'un coffre et maintiens **E** pour le ramasser. Il se met sur ta tête.
    Si tu meurs en route, tu le perds !
-5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque (10 s à 2 min).
-6. Quand c'est prêt, appuie encore sur **E** : tu gagnes **beaucoup de pièces** ou, parfois, **un pet rare**
-   introuvable en boutique.
-7. Dépense tes pièces en pets et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
+5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque (de 10 s à 4 min).
+6. Quand c'est prêt, appuie encore sur **E** : tu gagnes **beaucoup de pièces** ou, parfois, **un pet rare**.
+7. Dépense tes pièces en œufs et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
+8. Sur la place centrale, des **portails** mènent à d'autres mondes. On les débloque une fois avec des pièces (touche **E**
+   devant le portail), puis on marche dedans. Tu peux rapporter les coffres des autres mondes à ta base en repassant par le portail.
+
+| Monde | Débloquer | Coffres | Œufs |
+| --- | --- | --- | --- |
+| Monde des coffres | gratuit | bois, fer, or, cristal | prairie, forêt, sables, givre |
+| Vallée des champignons | 2M pièces | champignon, améthyste | spores, améthyste |
+| Terres de lave | 150M pièces | magma, dragon | braise, dragon |
+| Jardin céleste VIP | Game Pass « Monde VIP » | céleste (vaut au moins 10 min de revenu) | céleste |
+
+### Le Game Pass du monde VIP
+
+Tant que le Game Pass n'existe pas, le monde VIP est **ouvert à tout le monde dans Studio** (pour tester)
+et **fermé dans le vrai jeu**. Pour le mettre en vente :
+1. Publie le jeu, puis va sur [create.roblox.com](https://create.roblox.com/) > ton jeu > *Monetization > Passes*.
+2. Crée un pass « Monde VIP » (prix conseillé : 299 Robux) et copie son numéro (ID).
+3. Remplace le `0` dans `src/shared/Monetization.luau` par ce numéro.
+
+Les pets du monde VIP se trouvent aussi (plus rarement) dans les coffres de magma : payer fait gagner du temps,
+mais rien n'est impossible à obtenir gratuitement.
 
 ### Tester la sauvegarde dans Studio
 

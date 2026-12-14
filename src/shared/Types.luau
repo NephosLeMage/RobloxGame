@@ -26,6 +26,7 @@ export type PlayerData = {
 	pets: { OwnedPet },
 	upgrades: { [string]: number }, -- id de l'amélioration -> niveau
 	cracking: Cracking?,
+	worlds: { [string]: boolean }, -- mondes débloqués (id -> true)
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -33,11 +34,13 @@ export type ClientState = {
 	pets: { OwnedPet },
 	upgrades: { [string]: number },
 	maxEquipped: number,
+	worlds: { [string]: boolean },
 }
 
--- Récompense d'un coffre, pour l'animation côté client.
+-- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.
 export type Reward = {
-	chest: string,
+	chest: string?,
+	egg: string?,
 	coins: number?,
 	pet: string?,
 }

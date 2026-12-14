@@ -35,7 +35,7 @@ function ChestSystem.buildChestModel(chestId: string): Model
 	body.Name = "Corps"
 	body.Size = Vector3.new(4, 2.6, 3)
 	body.Color = info.color
-	body.Material = if chestId == "bois" then Enum.Material.WoodPlanks else Enum.Material.Metal
+	body.Material = Enum.Material.SmoothPlastic
 	body.Anchored = true
 	body.Parent = model
 
@@ -53,6 +53,18 @@ function ChestSystem.buildChestModel(chestId: string): Model
 	lock.Size = Vector3.new(0.9, 1.1, 0.4)
 	lock.Color = Color3.fromRGB(255, 215, 80)
 	lock.Material = Enum.Material.Neon
+
+	-- Bandes claires pour un look cartoon.
+	for _, x in { -1.4, 1.4 } do
+		local band = Instance.new("Part")
+		band.Name = "Bande"
+		band.Size = Vector3.new(0.5, 2.7, 3.1)
+		band.Color = info.color:Lerp(Color3.new(1, 1, 1), 0.45)
+		band.Material = Enum.Material.SmoothPlastic
+		band.CFrame = body.CFrame * CFrame.new(x, 0, 0)
+		band.Anchored = true
+		band.Parent = model
+	end
 	lock.CFrame = body.CFrame * CFrame.new(0, 0.9, -1.6)
 	lock.Anchored = true
 	lock.Parent = model
@@ -61,9 +73,10 @@ function ChestSystem.buildChestModel(chestId: string): Model
 	return model
 end
 
-local function spawnChest(zone: GameData.ZoneInfo)
-	local minDistance = math.max(zone.minDistance + 10, SAFE_RADIUS)
-	local position = WorldSystem.randomPointInZone(minDistance, zone.maxDistance - 10, random)
+local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
+	local safe = if world.id == "principal" then SAFE_RADIUS else 45
+	local minDistance = math.max(zone.minDistance + 10, safe)
+	local position = WorldSystem.randomPoint(world, minDistance, zone.maxDistance - 25, random)
 	local model = ChestSystem.buildChestModel(zone.chest)
 	model:PivotTo(
 		CFrame.new(position + Vector3.new(0, 1.3, 0))
@@ -125,7 +138,7 @@ local function spawnChest(zone: GameData.ZoneInfo)
 		taken = true
 		model:Destroy()
 		ChestSystem.giveCarried(player, zone.chest)
-		task.delay(RESPAWN_DELAY, spawnChest, zone)
+		task.delay(RESPAWN_DELAY, spawnChest, world, zone)
 	end)
 
 	model.Parent = chestFolder
@@ -207,9 +220,11 @@ function ChestSystem.start()
 	chestFolder.Name = "Coffres"
 	chestFolder.Parent = Workspace
 
-	for _, zone in GameData.Zones do
-		for _ = 1, zone.chestCount do
-			spawnChest(zone)
+	for _, world in GameData.Worlds do
+		for _, zone in world.zones do
+			for _ = 1, zone.chestCount do
+				spawnChest(world, zone)
+			end
 		end
 	end
 

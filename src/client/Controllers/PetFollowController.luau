@@ -100,7 +100,11 @@ local function update()
 				local bob = math.sin(t * 3 + index) * 0.4
 				local target = root.CFrame * CFrame.new(spread, 1 + bob, 5 + math.abs(spread) * 0.3)
 				local current = visual.root.CFrame
-				local nextPosition = current.Position:Lerp(target.Position, 0.15)
+				-- Après un portail, le pet se téléporte aussi au lieu de traverser la carte.
+				local alpha = if (current.Position - target.Position).Magnitude > 100
+					then 1
+					else 0.15
+				local nextPosition = current.Position:Lerp(target.Position, alpha)
 				local look = root.CFrame.LookVector
 				local cframe =
 					CFrame.lookAt(nextPosition, nextPosition + Vector3.new(look.X, 0, look.Z))

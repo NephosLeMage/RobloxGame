@@ -1,5 +1,6 @@
 --!strict
--- Pets : acheter en boutique, équiper, retirer et vendre. Le serveur vérifie tout.
+-- Pets : équiper, retirer et vendre. Le serveur vérifie tout.
+-- (On obtient les pets dans les œufs, voir EggSystem, et dans les coffres, voir BaseSystem.)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,30 +34,6 @@ local function findPet(data: Types.PlayerData, uid: number): (Types.OwnedPet?, n
 		end
 	end
 	return nil, nil
-end
-
-local function onBuyPet(player: Player, petId: any)
-	if typeof(petId) ~= "string" or not allowed(player) then
-		return
-	end
-	local info = GameData.Pets[petId]
-	local data = DataSystem.get(player)
-	if not info or not info.price or not data then
-		return
-	end
-	local price = info.price :: number
-	if data.coins < price then
-		Remotes.Notify:FireClient(player, "Pas assez de pièces !")
-		return
-	end
-	if #data.pets >= GameData.MAX_INVENTORY then
-		Remotes.Notify:FireClient(player, "Inventaire plein ! Vends des pets.")
-		return
-	end
-	data.coins -= price
-	DataSystem.addPet(data, petId)
-	DataSystem.replicate(player)
-	Remotes.Notify:FireClient(player, `Tu as acheté {info.name} !`)
 end
 
 local function onSetEquipped(player: Player, uid: any, equipped: any)
@@ -100,7 +77,6 @@ local function onSellPet(player: Player, uid: any)
 end
 
 function PetSystem.start()
-	Remotes.BuyPet.OnServerEvent:Connect(onBuyPet)
 	Remotes.SetEquipped.OnServerEvent:Connect(onSetEquipped)
 	Remotes.SellPet.OnServerEvent:Connect(onSellPet)
 	Players.PlayerRemoving:Connect(function(player)

@@ -1,52 +1,116 @@
 --!strict
--- Construit le grand monde au démarrage du serveur, uniquement avec du terrain et des Parts
--- (aucune image) : 4 zones en carrés emboîtés autour du centre, des décors, des montagnes
--- tout autour pour fermer la carte.
+-- Construit tous les mondes au démarrage du serveur, uniquement avec des Parts
+-- (aucune image, aucun modèle importé). Style cartoon : couleurs vives, formes rondes,
+-- matériau lisse (SmoothPlastic).
 --
---   Prairie (centre, bases des joueurs) -> Forêt -> Désert -> Montagnes enneigées
+-- Chaque monde est fait de carrés emboîtés autour de son centre (voir GameData.Worlds).
+-- Les mondes sont très loin les uns des autres ; on passe de l'un à l'autre par des portails
+-- (voir PortalSystem).
 --
 -- Le monde est le même à chaque partie (graine aléatoire fixe).
 
-local Workspace = game:GetService("Workspace")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 
 local SEED = 2026
-local WORLD_HALF = 1200 -- le monde va de -1200 à +1200 en X et en Z
-local GROUND_DEPTH = 8
+local TILE = 100 -- taille des dalles du sol
+local GROUND_THICKNESS = 4
 
 local WorldSystem = {}
 
--- Dossier qui contient tous les décors (pratique pour les ignorer dans les raycasts).
-WorldSystem.decorFolder = nil :: Folder?
-
 local random = Random.new(SEED)
-local terrain = Workspace.Terrain
+local groundFolder: Folder -- sol et collines : sert à trouver la hauteur du sol
 
-local function part(props: { [string]: any }): Part
+type Builder = (Vector3, Instance) -> ()
+
+------------------------------------------------------------------------
+-- Petits outils
+------------------------------------------------------------------------
+
+local function part(props: { [string]: any }, parent: Instance?): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
+	p.Material = Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	for key, value in props do
 		(p :: any)[key] = value
 	end
+	if parent then
+		p.Parent = parent
+	end
 	return p
 end
 
--- Hauteur du sol (terrain) à une position X/Z.
+local function ball(
+	position: Vector3,
+	diameter: number,
+	color: Color3,
+	parent: Instance,
+	collide: boolean?
+): Part
+	return part({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * diameter,
+		Position = position,
+		Color = color,
+		CanCollide = collide ~= false,
+	}, parent)
+end
+
+-- Cylindre vertical (dans Roblox, les cylindres sont couchés : on les tourne).
+local function cylinder(
+	position: Vector3,
+	height: number,
+	diameter: number,
+	color: Color3,
+	parent: Instance
+): Part
+	return part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, diameter, diameter),
+		CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+	}, parent)
+end
+
+-- Boule aplatie (chapeau de champignon, nuage...) grâce à un maillage "Sphere" intégré à Roblox.
+local function squashedBall(position: Vector3, size: Vector3, color: Color3, parent: Instance): Part
+	local p = part({ Size = size, Position = position, Color = color }, parent)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+local function vary(color: Color3, amount: number): Color3
+	local h, s, v = color:ToHSV()
+	return Color3.fromHSV(h, s, math.clamp(v + random:NextNumber(-amount, amount), 0, 1))
+end
+
+local function pick<T>(list: { T }): T
+	return list[random:NextInteger(1, #list)]
+end
+
+------------------------------------------------------------------------
+-- Hauteur du sol et positions au hasard
+------------------------------------------------------------------------
+
+-- Hauteur du sol à une position X/Z (sans compter les décors).
 function WorldSystem.groundHeight(x: number, z: number): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { terrain }
+	params.FilterDescendantsInstances = { groundFolder }
 	local result = Workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -400, 0), params)
 	return if result then result.Position.Y else 0
 end
 
--- Position au hasard dans une zone (entre minDistance et maxDistance du centre).
-function WorldSystem.randomPointInZone(
+-- Position au hasard dans un monde, entre minDistance et maxDistance de son centre.
+function WorldSystem.randomPoint(
+	world: GameData.WorldInfo,
 	minDistance: number,
 	maxDistance: number,
 	rng: Random?
@@ -57,244 +121,466 @@ function WorldSystem.randomPointInZone(
 		local z = r:NextNumber(-maxDistance, maxDistance)
 		local distance = math.max(math.abs(x), math.abs(z))
 		if distance >= minDistance and distance < maxDistance then
-			return Vector3.new(x, WorldSystem.groundHeight(x, z), z)
+			local gx, gz = world.origin.X + x, world.origin.Z + z
+			return Vector3.new(gx, WorldSystem.groundHeight(gx, gz), gz)
 		end
 	end
-	return Vector3.new(minDistance, 0, 0)
+	return world.origin + Vector3.new(minDistance, 0, 0)
 end
 
-local function buildGround()
-	-- Du plus grand au plus petit : chaque carré recouvre le centre du précédent.
-	local layers = {
-		{ size = WORLD_HALF * 2, material = Enum.Material.Snow },
-		{ size = 1800, material = Enum.Material.Sand },
-		{ size = 1200, material = Enum.Material.LeafyGrass },
-		{ size = 600, material = Enum.Material.Grass },
-	}
-	for _, layer in layers do
-		terrain:FillBlock(
-			CFrame.new(0, -GROUND_DEPTH / 2, 0),
-			Vector3.new(layer.size, GROUND_DEPTH, layer.size),
-			layer.material
-		)
-	end
+------------------------------------------------------------------------
+-- Décors (tous en Parts)
+------------------------------------------------------------------------
 
-	-- Collines de neige et dunes de sable (la moitié est sous le sol).
-	for _ = 1, 40 do
-		local p = WorldSystem.randomPointInZone(940, 1150)
-		terrain:FillBall(Vector3.new(p.X, -10, p.Z), random:NextNumber(25, 60), Enum.Material.Snow)
-	end
-	for _ = 1, 30 do
-		local p = WorldSystem.randomPointInZone(640, 860)
-		terrain:FillBall(Vector3.new(p.X, -18, p.Z), random:NextNumber(20, 35), Enum.Material.Sand)
-	end
+local LEAF_COLORS =
+	{ Color3.fromRGB(90, 200, 90), Color3.fromRGB(120, 215, 80), Color3.fromRGB(70, 180, 110) }
+local FLOWER_COLORS = {
+	Color3.fromRGB(255, 120, 150),
+	Color3.fromRGB(255, 220, 80),
+	Color3.fromRGB(150, 130, 255),
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(255, 150, 70),
+}
 
-	-- Montagnes de roche tout autour pour fermer la carte.
-	for _, side in { -1, 1 } do
-		local offset = side * (WORLD_HALF + 20)
-		terrain:FillBlock(
-			CFrame.new(offset, 40, 0),
-			Vector3.new(60, 100, WORLD_HALF * 2 + 120),
-			Enum.Material.Rock
-		)
-		terrain:FillBlock(
-			CFrame.new(0, 40, offset),
-			Vector3.new(WORLD_HALF * 2 + 120, 100, 60),
-			Enum.Material.Rock
-		)
-	end
-	for _ = 1, 60 do
-		local along = random:NextNumber(-WORLD_HALF, WORLD_HALF)
-		local edge = (if random:NextNumber() < 0.5 then -1 else 1) * (WORLD_HALF + 10)
-		local center = if random:NextNumber() < 0.5
-			then Vector3.new(edge, 60, along)
-			else Vector3.new(along, 60, edge)
-		terrain:FillBall(center, random:NextNumber(50, 90), Enum.Material.Rock)
-	end
-end
-
-local function makeTree(position: Vector3, parent: Instance)
-	local height = random:NextNumber(14, 22)
-	local trunk = part({
-		Name = "Tronc",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(height, 3, 3),
-		CFrame = CFrame.new(position + Vector3.new(0, height / 2, 0))
-			* CFrame.Angles(0, 0, math.rad(90)),
-		Material = Enum.Material.Wood,
-		Color = Color3.fromRGB(110, 75, 45),
-	})
-	trunk.Parent = parent
-	local leavesSize = random:NextNumber(12, 18)
-	local leaves = part({
-		Name = "Feuilles",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * leavesSize,
-		Position = position + Vector3.new(0, height + leavesSize * 0.3, 0),
-		Material = Enum.Material.Grass,
-		Color = Color3.fromRGB(60, random:NextInteger(130, 170), 60),
-	})
-	leaves.Parent = parent
-end
-
-local function makePine(position: Vector3, parent: Instance)
-	local trunk = part({
-		Name = "Tronc",
-		Size = Vector3.new(2, 8, 2),
-		Position = position + Vector3.new(0, 4, 0),
-		Material = Enum.Material.Wood,
-		Color = Color3.fromRGB(90, 60, 40),
-	})
-	trunk.Parent = parent
-	-- Trois étages de plus en plus petits, avec un peu de neige.
-	for level = 0, 2 do
-		local size = 12 - level * 3.5
-		local layer = part({
-			Name = "Branches",
-			Size = Vector3.new(size, 4, size),
-			CFrame = CFrame.new(position + Vector3.new(0, 8 + level * 4, 0))
-				* CFrame.Angles(0, math.rad(45 * level), 0),
-			Material = Enum.Material.Grass,
-			Color = Color3.fromRGB(40, 100, 60),
-		})
-		layer.Parent = parent
-	end
-	local snowTop = part({
-		Name = "Neige",
-		Size = Vector3.new(3, 2, 3),
-		Position = position + Vector3.new(0, 18, 0),
-		Material = Enum.Material.Snow,
-		Color = Color3.fromRGB(240, 245, 255),
-	})
-	snowTop.Parent = parent
-end
-
-local function makeCactus(position: Vector3, parent: Instance)
-	local color = Color3.fromRGB(70, 140, 70)
-	local height = random:NextNumber(8, 14)
-	part({
-		Name = "Cactus",
-		Size = Vector3.new(2.5, height, 2.5),
-		Position = position + Vector3.new(0, height / 2, 0),
-		Material = Enum.Material.Grass,
-		Color = color,
-	}).Parent =
+local function roundTree(position: Vector3, parent: Instance)
+	local height = random:NextNumber(10, 16)
+	cylinder(
+		position + Vector3.new(0, height / 2, 0),
+		height,
+		2.6,
+		Color3.fromRGB(140, 95, 60),
 		parent
+	)
+	local color = pick(LEAF_COLORS)
+	local size = random:NextNumber(10, 14)
+	ball(position + Vector3.new(0, height + 2, 0), size, color, parent)
+	ball(position + Vector3.new(size * 0.35, height - 1, 0), size * 0.7, vary(color, 0.08), parent)
+	ball(
+		position + Vector3.new(-size * 0.3, height, size * 0.25),
+		size * 0.65,
+		vary(color, 0.08),
+		parent
+	)
+end
+
+local function bush(position: Vector3, parent: Instance)
+	local color = pick(LEAF_COLORS)
+	ball(position + Vector3.new(0, 1.5, 0), 5, color, parent)
+	ball(position + Vector3.new(2, 1, 1), 3.5, vary(color, 0.1), parent)
+end
+
+local function flower(position: Vector3, parent: Instance)
+	part({
+		Size = Vector3.new(0.3, 2, 0.3),
+		Position = position + Vector3.new(0, 1, 0),
+		Color = Color3.fromRGB(80, 170, 70),
+		CanCollide = false,
+	}, parent)
+	ball(position + Vector3.new(0, 2.2, 0), 1.3, pick(FLOWER_COLORS), parent, false)
+end
+
+local function cactus(position: Vector3, parent: Instance)
+	local color = Color3.fromRGB(90, 185, 95)
+	local height = random:NextNumber(7, 11)
+	cylinder(position + Vector3.new(0, height / 2, 0), height, 3, color, parent)
+	ball(position + Vector3.new(0, height, 0), 3, color, parent)
 	for _, side in { -1, 1 } do
 		if random:NextNumber() < 0.7 then
-			local armY = random:NextNumber(height * 0.4, height * 0.7)
+			local y = random:NextNumber(height * 0.4, height * 0.65)
+			ball(position + Vector3.new(side * 2.2, y, 0), 2.2, color, parent)
+			cylinder(position + Vector3.new(side * 2.6, y + 1.5, 0), 3, 2, color, parent)
+			ball(position + Vector3.new(side * 2.6, y + 3, 0), 2, color, parent)
+		end
+	end
+	ball(
+		position + Vector3.new(0, height + 1.6, 0),
+		1.2,
+		Color3.fromRGB(255, 120, 170),
+		parent,
+		false
+	)
+end
+
+local function pine(position: Vector3, parent: Instance)
+	cylinder(position + Vector3.new(0, 3, 0), 6, 2, Color3.fromRGB(120, 80, 55), parent)
+	for level = 0, 2 do
+		local size = 11 - level * 3
+		part({
+			Size = Vector3.new(size, 3.5, size),
+			CFrame = CFrame.new(position + Vector3.new(0, 6 + level * 3.5, 0))
+				* CFrame.Angles(0, math.rad(30 * level), 0),
+			Color = Color3.fromRGB(60, 140, 100),
+		}, parent)
+		part({
+			Size = Vector3.new(size + 0.2, 0.8, size + 0.2),
+			CFrame = CFrame.new(position + Vector3.new(0, 7.6 + level * 3.5, 0))
+				* CFrame.Angles(0, math.rad(30 * level), 0),
+			Color = Color3.fromRGB(250, 252, 255),
+		}, parent)
+	end
+end
+
+local function snowman(position: Vector3, parent: Instance)
+	local white = Color3.fromRGB(250, 252, 255)
+	ball(position + Vector3.new(0, 2.5, 0), 5, white, parent)
+	ball(position + Vector3.new(0, 6, 0), 3.6, white, parent)
+	ball(position + Vector3.new(0, 8.6, 0), 2.6, white, parent)
+	part({
+		Size = Vector3.new(0.5, 0.5, 1.6),
+		Position = position + Vector3.new(0, 8.6, -1.6),
+		Color = Color3.fromRGB(255, 140, 40),
+	}, parent)
+end
+
+local function rock(position: Vector3, parent: Instance)
+	local color = Color3.fromRGB(150, 150, 160)
+	local size = random:NextNumber(4, 8)
+	ball(position + Vector3.new(0, size * 0.2, 0), size, vary(color, 0.06), parent)
+	ball(position + Vector3.new(size * 0.4, 0, size * 0.2), size * 0.6, vary(color, 0.06), parent)
+end
+
+local function mushroom(position: Vector3, parent: Instance)
+	local height = random:NextNumber(8, 18)
+	cylinder(
+		position + Vector3.new(0, height / 2, 0),
+		height,
+		height * 0.22,
+		Color3.fromRGB(255, 240, 220),
+		parent
+	)
+	local capColor = pick({
+		Color3.fromRGB(240, 70, 100),
+		Color3.fromRGB(180, 100, 255),
+		Color3.fromRGB(255, 130, 200),
+	})
+	local capSize = height * 1.1
+	squashedBall(
+		position + Vector3.new(0, height, 0),
+		Vector3.new(capSize, capSize * 0.5, capSize),
+		capColor,
+		parent
+	)
+	for _ = 1, 4 do
+		local angle = random:NextNumber(0, math.pi * 2)
+		local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * capSize * 0.28
+		ball(
+			position + Vector3.new(0, height + capSize * 0.18, 0) + offset,
+			capSize * 0.14,
+			Color3.new(1, 1, 1),
+			parent,
+			false
+		)
+	end
+end
+
+local function crystal(position: Vector3, parent: Instance)
+	local color = pick({
+		Color3.fromRGB(190, 120, 255),
+		Color3.fromRGB(130, 220, 255),
+		Color3.fromRGB(255, 140, 230),
+	})
+	for _ = 1, random:NextInteger(2, 4) do
+		local height = random:NextNumber(4, 10)
+		part({
+			Size = Vector3.new(1.6, height, 1.6),
+			CFrame = CFrame.new(
+				position
+					+ Vector3.new(
+						random:NextNumber(-2, 2),
+						height / 2 - 0.5,
+						random:NextNumber(-2, 2)
+					)
+			) * CFrame.Angles(
+				random:NextNumber(-0.4, 0.4),
+				random:NextNumber(0, 6.28),
+				random:NextNumber(-0.4, 0.4)
+			),
+			Color = color,
+			Material = Enum.Material.Neon,
+			Transparency = 0.15,
+		}, parent)
+	end
+end
+
+local function volcanicRock(position: Vector3, parent: Instance)
+	local size = random:NextNumber(5, 12)
+	local color = Color3.fromRGB(60, 50, 55)
+	ball(position + Vector3.new(0, size * 0.2, 0), size, vary(color, 0.05), parent)
+	-- Fissure lumineuse.
+	part({
+		Size = Vector3.new(size * 0.8, 0.4, 0.6),
+		CFrame = CFrame.new(position + Vector3.new(0, size * 0.55, 0))
+			* CFrame.Angles(0, random:NextNumber(0, 6.28), 0.3),
+		Color = Color3.fromRGB(255, 120, 40),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	}, parent)
+end
+
+local function lavaPool(position: Vector3, parent: Instance)
+	local size = random:NextNumber(10, 22)
+	part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, size, size),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 110, 30),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	}, parent)
+end
+
+local function cloud(position: Vector3, parent: Instance)
+	local white = Color3.fromRGB(255, 255, 255)
+	local y = random:NextNumber(2, 6)
+	for i = 0, 3 do
+		ball(
+			position
+				+ Vector3.new(
+					i * 3.5 - 5,
+					y + random:NextNumber(0, 2),
+					random:NextNumber(-1.5, 1.5)
+				),
+			random:NextNumber(5, 8),
+			white,
+			parent
+		)
+	end
+end
+
+local function goldenTree(position: Vector3, parent: Instance)
+	local height = random:NextNumber(10, 14)
+	cylinder(
+		position + Vector3.new(0, height / 2, 0),
+		height,
+		2.4,
+		Color3.fromRGB(255, 250, 240),
+		parent
+	)
+	local gold = Color3.fromRGB(255, 210, 80)
+	ball(position + Vector3.new(0, height + 2, 0), 11, gold, parent)
+	ball(position + Vector3.new(3.5, height, 1), 7, vary(gold, 0.08), parent)
+	ball(position + Vector3.new(-3, height + 0.5, -1.5), 7, vary(gold, 0.08), parent)
+end
+
+-- Quels décors dans quelle zone : { constructeur, nombre }.
+local DECOR: { [string]: { { builder: Builder, count: number } } } = {
+	prairie = {
+		{ builder = roundTree, count = 30 },
+		{ builder = flower, count = 150 },
+		{ builder = bush, count = 30 },
+	},
+	foret = {
+		{ builder = roundTree, count = 170 },
+		{ builder = bush, count = 80 },
+		{ builder = rock, count = 25 },
+	},
+	desert = { { builder = cactus, count = 70 }, { builder = rock, count = 40 } },
+	neige = {
+		{ builder = pine, count = 100 },
+		{ builder = snowman, count = 12 },
+		{ builder = rock, count = 25 },
+	},
+	clairiere = { { builder = mushroom, count = 60 }, { builder = flower, count = 120 } },
+	grotte = { { builder = crystal, count = 80 }, { builder = mushroom, count = 25 } },
+	cendres = { { builder = volcanicRock, count = 60 }, { builder = lavaPool, count = 25 } },
+	volcan = { { builder = volcanicRock, count = 80 }, { builder = lavaPool, count = 40 } },
+	nuages = {
+		{ builder = cloud, count = 45 },
+		{ builder = goldenTree, count = 30 },
+		{ builder = flower, count = 80 },
+	},
+}
+
+-- Collines arrondies selon la zone (couleur du sol un peu plus foncée).
+local HILLS: { [string]: number } =
+	{ neige = 35, desert = 25, grotte = 15, volcan = 20, clairiere = 10 }
+
+-- Couleur des bords du monde (falaises arrondies).
+local BORDER_COLORS: { [string]: Color3 } = {
+	principal = Color3.fromRGB(150, 150, 165),
+	champignons = Color3.fromRGB(170, 120, 200),
+	lave = Color3.fromRGB(50, 40, 45),
+	vip = Color3.fromRGB(255, 255, 255),
+}
+
+------------------------------------------------------------------------
+-- Construction d'un monde
+------------------------------------------------------------------------
+
+local function zoneAtDistance(world: GameData.WorldInfo, distance: number): GameData.ZoneInfo
+	for _, zone in world.zones do
+		if distance < zone.maxDistance then
+			return zone
+		end
+	end
+	return world.zones[#world.zones]
+end
+
+local function buildGround(world: GameData.WorldInfo, parent: Instance)
+	local count = math.ceil(world.half * 2 / TILE)
+	for ix = 0, count - 1 do
+		for iz = 0, count - 1 do
+			local x = -world.half + (ix + 0.5) * TILE
+			local z = -world.half + (iz + 0.5) * TILE
+			local zone = zoneAtDistance(world, math.max(math.abs(x), math.abs(z)))
+			-- Damier très léger pour un effet "dessin animé".
+			local h, s, v = zone.groundColor:ToHSV()
+			local shade = if (ix + iz) % 2 == 0 then 0.03 else -0.01
 			part({
-				Name = "Bras",
-				Size = Vector3.new(3, 1.6, 1.6),
-				Position = position + Vector3.new(side * 2.2, armY, 0),
-				Material = Enum.Material.Grass,
-				Color = color,
-			}).Parent =
-				parent
-			part({
-				Name = "Bras",
-				Size = Vector3.new(1.6, 4, 1.6),
-				Position = position + Vector3.new(side * 3, armY + 2, 0),
-				Material = Enum.Material.Grass,
-				Color = color,
-			}).Parent =
-				parent
+				Name = "Sol",
+				Size = Vector3.new(TILE, GROUND_THICKNESS, TILE),
+				Position = world.origin + Vector3.new(x, -GROUND_THICKNESS / 2, z),
+				Color = Color3.fromHSV(h, s, math.clamp(v + shade, 0, 1)),
+			}, parent)
+		end
+	end
+
+	for _, zone in world.zones do
+		local hills = HILLS[zone.id]
+		if hills then
+			local h, s, v = zone.groundColor:ToHSV()
+			for _ = 1, hills do
+				local p = WorldSystem.randomPoint(
+					world,
+					math.max(zone.minDistance + 40, 60),
+					zone.maxDistance - 30
+				)
+				local size = random:NextNumber(30, 70)
+				squashedBall(
+					Vector3.new(p.X, 0, p.Z),
+					Vector3.new(size, size * random:NextNumber(0.4, 0.7), size),
+					Color3.fromHSV(h, s, math.clamp(v - 0.06, 0, 1)),
+					parent
+				).Name =
+					"Colline"
+			end
 		end
 	end
 end
 
-local function makeRock(position: Vector3, parent: Instance)
-	local size = random:NextNumber(4, 10)
-	part({
-		Name = "Rocher",
-		Size = Vector3.new(size, size * 0.7, size * random:NextNumber(0.8, 1.3)),
-		CFrame = CFrame.new(position + Vector3.new(0, size * 0.25, 0)) * CFrame.Angles(
-			random:NextNumber(0, 0.4),
-			random:NextNumber(0, 6.28),
-			random:NextNumber(0, 0.4)
-		),
-		Material = Enum.Material.Slate,
-		Color = Color3.fromRGB(120, 120, 125),
-	}).Parent =
-		parent
-end
-
-local function scatter(
-	count: number,
-	minDistance: number,
-	maxDistance: number,
-	builder: (Vector3, Instance) -> (),
-	parent: Instance
-)
-	for _ = 1, count do
-		builder(WorldSystem.randomPointInZone(minDistance, maxDistance), parent)
+local function buildBorder(world: GameData.WorldInfo, parent: Instance)
+	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
+	local edge = world.half + 15
+	-- Falaises arrondies tout autour.
+	local step = 40
+	for along = -world.half, world.half, step do
+		for _, side in { -1, 1 } do
+			for _, onX in { true, false } do
+				local offset = if onX
+					then Vector3.new(side * edge, 0, along)
+					else Vector3.new(along, 0, side * edge)
+				local size = random:NextNumber(60, 95)
+				ball(
+					world.origin + offset + Vector3.new(0, size * 0.2, 0),
+					size,
+					vary(color, 0.05),
+					parent
+				).Name =
+					"Falaise"
+			end
+		end
+	end
+	-- Murs invisibles pour ne pas sortir.
+	for _, side in { -1, 1 } do
+		part({
+			Name = "MurInvisible",
+			Size = Vector3.new(4, 300, world.half * 2 + 100),
+			Position = world.origin + Vector3.new(side * (world.half + 5), 150, 0),
+			Transparency = 1,
+		}, parent)
+		part({
+			Name = "MurInvisible",
+			Size = Vector3.new(world.half * 2 + 100, 300, 4),
+			Position = world.origin + Vector3.new(0, 150, side * (world.half + 5)),
+			Transparency = 1,
+		}, parent)
 	end
 end
 
-local function buildDecor(folder: Folder)
-	-- La prairie garde un grand espace libre au centre pour les bases.
-	scatter(30, 190, 300, makeTree, folder)
-	scatter(160, 300, 600, makeTree, folder)
-	scatter(60, 600, 900, makeCactus, folder)
-	scatter(90, 900, 1180, makePine, folder)
-	scatter(25, 190, 300, makeRock, folder)
-	scatter(25, 300, 600, makeRock, folder)
-	scatter(40, 600, 900, makeRock, folder)
-	scatter(40, 900, 1180, makeRock, folder)
-end
-
-local function buildPlaza(folder: Folder)
-	local plaza = part({
+local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
+	local radius = if world.id == "principal" then 50 else 32
+	part({
 		Name = "Place",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1, 50, 50),
-		CFrame = CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Material = Enum.Material.Cobblestone,
-		Color = Color3.fromRGB(170, 165, 155),
-	})
-	plaza.Parent = folder
+		Size = Vector3.new(1, radius * 2, radius * 2),
+		CFrame = CFrame.new(world.origin + Vector3.new(0, 0.5, 0))
+			* CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(235, 225, 210),
+	}, parent)
+	part({
+		Name = "BordPlace",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.8, radius * 2 + 4, radius * 2 + 4),
+		CFrame = CFrame.new(world.origin + Vector3.new(0, 0.4, 0))
+			* CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(200, 185, 165),
+	}, parent)
 
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "SpawnCentre"
-	spawn.Anchored = true
-	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.Position = Vector3.new(0, 1.5, 0)
-	spawn.Material = Enum.Material.Marble
-	spawn.Duration = 0 -- pas de bouclier
-	spawn.Parent = folder
-
-	-- Panneaux qui indiquent les zones (dans les 4 directions).
-	for i = 0, 3 do
-		local angle = math.rad(90 * i)
-		local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
-		local post = part({
-			Name = "Panneau",
-			Size = Vector3.new(1, 8, 1),
-			Position = direction * 22 + Vector3.new(0, 4, 0),
-			Material = Enum.Material.Wood,
-			Color = Color3.fromRGB(110, 75, 45),
-		})
-		post.Parent = folder
-		local billboard = Instance.new("BillboardGui")
-		billboard.Size = UDim2.fromOffset(220, 60)
-		billboard.StudsOffset = Vector3.new(0, 5, 0)
-		billboard.MaxDistance = 80
-		billboard.Parent = post
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 0.3
-		label.BackgroundColor3 = Color3.fromRGB(60, 40, 25)
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.Text = "Plus loin = meilleurs coffres !"
-		label.Parent = billboard
+	if world.id == "principal" then
+		local spawn = Instance.new("SpawnLocation")
+		spawn.Name = "SpawnCentre"
+		spawn.Anchored = true
+		spawn.Size = Vector3.new(10, 1, 10)
+		spawn.Position = world.origin + Vector3.new(0, 1.5, 0)
+		spawn.Material = Enum.Material.SmoothPlastic
+		spawn.Color = Color3.fromRGB(120, 200, 255)
+		spawn.Duration = 0 -- pas de bouclier
+		spawn.Parent = parent
 	end
+end
+
+local function buildDecor(world: GameData.WorldInfo, parent: Instance)
+	local safe = if world.id == "principal" then 190 else 45 -- espace libre autour de la place
+	for _, zone in world.zones do
+		local list = DECOR[zone.id]
+		if list then
+			for _, entry in list do
+				for _ = 1, entry.count do
+					local position = WorldSystem.randomPoint(
+						world,
+						math.max(zone.minDistance, safe),
+						zone.maxDistance - 20
+					)
+					entry.builder(position, parent)
+				end
+			end
+		end
+	end
+end
+
+local function setupLighting()
+	-- Lumière douce et couleurs saturées pour un rendu "dessin animé".
+	Lighting.ClockTime = 14
+	Lighting.Brightness = 2.5
+	Lighting.Ambient = Color3.fromRGB(110, 110, 120)
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.2
+
+	local correction = Instance.new("ColorCorrectionEffect")
+	correction.Saturation = 0.2
+	correction.Contrast = 0.05
+	correction.Brightness = 0.02
+	correction.Parent = Lighting
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.4
+	bloom.Size = 20
+	bloom.Threshold = 1.5
+	bloom.Parent = Lighting
+
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.25
+	atmosphere.Color = Color3.fromRGB(200, 225, 255)
+	atmosphere.Decay = Color3.fromRGB(150, 190, 255)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 1
+	atmosphere.Parent = Lighting
 end
 
 function WorldSystem.init()
 	-- Le modèle "Baseplate" de Studio a une plaque grise et un spawn : on les enlève,
-	-- notre monde les remplace.
+	-- nos mondes les remplacent.
 	local baseplate = Workspace:FindFirstChild("Baseplate")
 	if baseplate then
 		baseplate:Destroy()
@@ -305,19 +591,29 @@ function WorldSystem.init()
 		end
 	end
 
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2
+	setupLighting()
 
-	buildGround()
+	local root = Instance.new("Folder")
+	root.Name = "Mondes"
+	groundFolder = Instance.new("Folder")
+	groundFolder.Name = "Sols"
+	groundFolder.Parent = root
+	root.Parent = Workspace
 
-	local folder = Instance.new("Folder")
-	folder.Name = "Monde"
-	buildPlaza(folder)
-	buildDecor(folder)
-	folder.Parent = Workspace
-	WorldSystem.decorFolder = folder
+	for _, world in GameData.Worlds do
+		local worldFolder = Instance.new("Folder")
+		worldFolder.Name = world.name
+		local ground = Instance.new("Folder")
+		ground.Name = world.id
+		ground.Parent = groundFolder
+		buildGround(world, ground)
+		buildPlaza(world, ground)
+		buildBorder(world, worldFolder)
+		buildDecor(world, worldFolder)
+		worldFolder.Parent = root
+	end
 
-	print(`[WorldSystem] Monde construit ({#GameData.Zones} zones)`)
+	print(`[WorldSystem] {#GameData.Worlds} mondes construits`)
 end
 
 return WorldSystem

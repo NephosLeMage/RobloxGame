@@ -38,7 +38,6 @@ end
 
 return {
 	-- Client -> serveur
-	BuyPet = event("BuyPet"), -- (petId)
 	SetEquipped = event("SetEquipped"), -- (uid, équiper ?)
 	SellPet = event("SellPet"), -- (uid)
 	BuyUpgrade = event("BuyUpgrade"), -- (upgradeId)
