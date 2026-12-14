@@ -352,11 +352,28 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
 		return false
 	end
-	table.insert(data.pets, {
-		uid = data.nextUid,
-		id = petId,
-		equipped = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(player, data),
-	})
+	-- Le nouveau pet est équipé s'il reste une place, ou s'il rapporte plus que le moins bon
+	-- pet équipé (qui est alors rangé). Un pet plus faible ne remplace jamais un meilleur.
+	local equip = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(player, data)
+	if not equip then
+		local weakest: Types.OwnedPet? = nil
+		for _, owned in data.pets do
+			if
+				owned.equipped
+				and (
+					not weakest
+					or GameData.Pets[owned.id].income < GameData.Pets[weakest.id].income
+				)
+			then
+				weakest = owned
+			end
+		end
+		if weakest and GameData.Pets[petId].income > GameData.Pets[weakest.id].income then
+			weakest.equipped = false
+			equip = true
+		end
+	end
+	table.insert(data.pets, { uid = data.nextUid, id = petId, equipped = equip })
 	data.nextUid += 1
 	return true
 end
