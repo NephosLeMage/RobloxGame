@@ -573,13 +573,10 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			head.Reflectance = 0.25
 		elseif name == "drip" then
 			for _, x in { -0.3, 0.1, 0.35 } do
-				add(
-					{
-						Size = Vector3.new(s * 0.14, s * (0.25 + math.abs(x) * 0.3), 0.06),
-						Color = light,
-					},
-					CFrame.new(x * s, top - s * 0.12, front - 0.03)
-				)
+				add({
+					Size = Vector3.new(s * 0.14, s * (0.25 + math.abs(x) * 0.3), 0.06),
+					Color = light,
+				}, CFrame.new(x * s, top - s * 0.12, front - 0.03))
 			end
 			add(
 				{ Size = Vector3.new(s * 1.02, s * 0.1, s * 1.02), Color = light },
@@ -647,13 +644,10 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			end
 		elseif name == "acorn" then
 			ball(s * 0.32, Color3.fromRGB(190, 130, 60), CFrame.new(s * 0.15, top + s * 0.2, 0))
-			add(
-				{
-					Size = Vector3.new(s * 0.36, s * 0.1, s * 0.36),
-					Color = Color3.fromRGB(110, 70, 40),
-				},
-				CFrame.new(s * 0.15, top + s * 0.33, 0)
-			)
+			add({
+				Size = Vector3.new(s * 0.36, s * 0.1, s * 0.36),
+				Color = Color3.fromRGB(110, 70, 40),
+			}, CFrame.new(s * 0.15, top + s * 0.33, 0))
 		elseif name == "owlTufts" then
 			for _, side in { -1, 1 } do
 				add(
@@ -806,22 +800,16 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			end
 		elseif name == "nemes" then
 			local blue = Color3.fromRGB(50, 90, 200)
-			add(
-				{
-					Size = Vector3.new(s * 1.08, s * 0.3, s * 1.08),
-					Color = Color3.fromRGB(255, 205, 60),
-				},
-				CFrame.new(0, top - s * 0.05, 0)
-			)
+			add({
+				Size = Vector3.new(s * 1.08, s * 0.3, s * 1.08),
+				Color = Color3.fromRGB(255, 205, 60),
+			}, CFrame.new(0, top - s * 0.05, 0))
 			for _, side in { -1, 1 } do
 				for k = 0, 2 do
-					add(
-						{
-							Size = Vector3.new(s * 0.1, s * 0.75, s * 0.32),
-							Color = if k % 2 == 0 then blue else Color3.fromRGB(255, 205, 60),
-						},
-						CFrame.new(side * s * 0.55, -s * 0.05, -s * 0.25 + k * s * 0.08)
-					)
+					add({
+						Size = Vector3.new(s * 0.1, s * 0.75, s * 0.32),
+						Color = if k % 2 == 0 then blue else Color3.fromRGB(255, 205, 60),
+					}, CFrame.new(side * s * 0.55, -s * 0.05, -s * 0.25 + k * s * 0.08))
 				end
 			end
 			ball(
@@ -832,14 +820,11 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			)
 		elseif name == "snowflake" then
 			for k = 0, 2 do
-				add(
-					{
-						Size = Vector3.new(s * 0.06, s * 0.5, s * 0.06),
-						Color = Color3.fromRGB(200, 240, 255),
-						Material = Enum.Material.Neon,
-					},
-					CFrame.new(0, top + s * 0.3, 0) * CFrame.Angles(0, 0, math.rad(k * 60))
-				)
+				add({
+					Size = Vector3.new(s * 0.06, s * 0.5, s * 0.06),
+					Color = Color3.fromRGB(200, 240, 255),
+					Material = Enum.Material.Neon,
+				}, CFrame.new(0, top + s * 0.3, 0) * CFrame.Angles(0, 0, math.rad(k * 60)))
 			end
 		elseif name == "faceMask" then
 			add(
@@ -862,13 +847,10 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			head.Transparency = 0.3
 		elseif name == "icicles" then
 			for k = -2, 2 do
-				add(
-					{
-						Size = Vector3.new(s * 0.1, s * (0.18 + (k % 2) * 0.12), s * 0.1),
-						Color = Color3.fromRGB(200, 240, 255),
-					},
-					CFrame.new(k * s * 0.2, -top - s * 0.08, front + s * 0.08)
-				)
+				add({
+					Size = Vector3.new(s * 0.1, s * (0.18 + (k % 2) * 0.12), s * 0.1),
+					Color = Color3.fromRGB(200, 240, 255),
+				}, CFrame.new(k * s * 0.2, -top - s * 0.08, front + s * 0.08))
 			end
 		elseif name == "tusks" then
 			for _, side in { -1, 1 } do
@@ -905,13 +887,10 @@ local function makePet(petId: string, outline: boolean): PetVisual
 				ball(s * 0.13, DARK, CFrame.new(side * s * 0.25, top + s * 0.08, -s * 0.36))
 			end
 		elseif name == "snoutTeeth" or name == "snout" then
-			add(
-				{
-					Size = Vector3.new(s * 0.6, s * 0.3, s * 0.35),
-					Color = if name == "snout" then light else dark,
-				},
-				CFrame.new(0, -s * 0.22, front - s * 0.15)
-			)
+			add({
+				Size = Vector3.new(s * 0.6, s * 0.3, s * 0.35),
+				Color = if name == "snout" then light else dark,
+			}, CFrame.new(0, -s * 0.22, front - s * 0.15))
 			ball(s * 0.12, DARK, CFrame.new(0, -s * 0.1, front - s * 0.32))
 			if name == "snoutTeeth" then
 				for k = -1, 1 do
@@ -956,14 +935,11 @@ local function makePet(petId: string, outline: boolean): PetVisual
 				)
 			end
 		elseif name == "foreheadGem" then
-			add(
-				{
-					Size = Vector3.one * s * 0.2,
-					Color = Color3.fromRGB(255, 80, 200),
-					Material = Enum.Material.Neon,
-				},
-				CFrame.new(0, s * 0.33, front - 0.04) * CFrame.Angles(0, 0, math.rad(45))
-			)
+			add({
+				Size = Vector3.one * s * 0.2,
+				Color = Color3.fromRGB(255, 80, 200),
+				Material = Enum.Material.Neon,
+			}, CFrame.new(0, s * 0.33, front - 0.04) * CFrame.Angles(0, 0, math.rad(45)))
 		elseif name == "crystals" or name == "crystalCrown" then
 			local n = if name == "crystalCrown" then 5 else 3
 			for k = 1, n do
@@ -984,52 +960,37 @@ local function makePet(petId: string, outline: boolean): PetVisual
 				{ Size = Vector3.new(0.08, s * 0.5, 0.08), Color = WHITE },
 				CFrame.new(0, top + s * 0.25, 0)
 			)
-			add(
-				{
-					Shape = Enum.PartType.Cylinder,
-					Size = Vector3.new(s * 0.1, s * 0.45, s * 0.45),
-					Color = Color3.fromRGB(255, 90, 160),
-				},
-				CFrame.new(0, top + s * 0.6, 0) * CFrame.Angles(0, math.rad(90), 0)
-			)
+			add({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(s * 0.1, s * 0.45, s * 0.45),
+				Color = Color3.fromRGB(255, 90, 160),
+			}, CFrame.new(0, top + s * 0.6, 0) * CFrame.Angles(0, math.rad(90), 0))
 		elseif name == "toasted" then
-			add(
-				{
-					Size = Vector3.new(s * 1.02, s * 0.15, s * 1.02),
-					Color = Color3.fromRGB(210, 150, 80),
-				},
-				CFrame.new(0, top - s * 0.05, 0)
-			)
+			add({
+				Size = Vector3.new(s * 1.02, s * 0.15, s * 1.02),
+				Color = Color3.fromRGB(210, 150, 80),
+			}, CFrame.new(0, top - s * 0.05, 0))
 		elseif name == "totemStripes" then
 			for k, y in { 0.3, 0 } do
-				add(
-					{
-						Size = Vector3.new(s * 1.03, s * 0.06, s * 1.03),
-						Color = if k == 1
-							then Color3.fromRGB(240, 60, 60)
-							else Color3.fromRGB(60, 150, 240),
-					},
-					CFrame.new(0, y * s - s * 0.42, 0)
-				)
+				add({
+					Size = Vector3.new(s * 1.03, s * 0.06, s * 1.03),
+					Color = if k == 1
+						then Color3.fromRGB(240, 60, 60)
+						else Color3.fromRGB(60, 150, 240),
+				}, CFrame.new(0, y * s - s * 0.42, 0))
 			end
 		elseif name == "feather" then
-			add(
-				{
-					Size = Vector3.new(s * 0.12, s * 0.55, s * 0.05),
-					Color = Color3.fromRGB(240, 70, 70),
-				},
-				CFrame.new(s * 0.3, top + s * 0.25, s * 0.2) * CFrame.Angles(0, 0, math.rad(-20))
-			)
+			add({
+				Size = Vector3.new(s * 0.12, s * 0.55, s * 0.05),
+				Color = Color3.fromRGB(240, 70, 70),
+			}, CFrame.new(s * 0.3, top + s * 0.25, s * 0.2) * CFrame.Angles(0, 0, math.rad(-20)))
 		elseif name == "runes" then
 			for _, x in { -0.3, 0.3 } do
-				add(
-					{
-						Size = Vector3.new(s * 0.12, s * 0.12, 0.04),
-						Color = Color3.fromRGB(90, 255, 200),
-						Material = Enum.Material.Neon,
-					},
-					CFrame.new(x * s, s * 0.35, front - 0.03) * CFrame.Angles(0, 0, math.rad(45))
-				)
+				add({
+					Size = Vector3.new(s * 0.12, s * 0.12, 0.04),
+					Color = Color3.fromRGB(90, 255, 200),
+					Material = Enum.Material.Neon,
+				}, CFrame.new(x * s, s * 0.35, front - 0.03) * CFrame.Angles(0, 0, math.rad(45)))
 			end
 		elseif name == "flame" or name == "fireMane" then
 			local fire = Instance.new("ParticleEmitter")
@@ -1068,14 +1029,11 @@ local function makePet(petId: string, outline: boolean): PetVisual
 						* CFrame.Angles(0, 0, math.rad(k * 25 + 10))
 				)
 			end
-			add(
-				{
-					Size = Vector3.new(s * 1.02, s * 0.06, s * 1.02),
-					Color = Color3.fromRGB(255, 120, 30),
-					Material = Enum.Material.Neon,
-				},
-				CFrame.new(0, -s * 0.45, 0)
-			)
+			add({
+				Size = Vector3.new(s * 1.02, s * 0.06, s * 1.02),
+				Color = Color3.fromRGB(255, 120, 30),
+				Material = Enum.Material.Neon,
+			}, CFrame.new(0, -s * 0.45, 0))
 		elseif name == "dragonHorns" then
 			for _, side in { -1, 1 } do
 				add(
@@ -1105,14 +1063,11 @@ local function makePet(petId: string, outline: boolean): PetVisual
 			end
 		elseif name == "star" then
 			for k = 0, 1 do
-				add(
-					{
-						Size = Vector3.new(s * 0.35, s * 0.35, s * 0.1),
-						Color = Color3.fromRGB(255, 225, 80),
-						Material = Enum.Material.Neon,
-					},
-					CFrame.new(0, top + s * 0.3, 0) * CFrame.Angles(0, 0, math.rad(k * 45))
-				)
+				add({
+					Size = Vector3.new(s * 0.35, s * 0.35, s * 0.1),
+					Color = Color3.fromRGB(255, 225, 80),
+					Material = Enum.Material.Neon,
+				}, CFrame.new(0, top + s * 0.3, 0) * CFrame.Angles(0, 0, math.rad(k * 45)))
 			end
 		elseif name == "sunRays" then
 			for k = 0, 7 do

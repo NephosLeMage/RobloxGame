@@ -634,7 +634,7 @@ type GroundStyle = {
 }
 
 local GROUND_STYLES: { [string]: GroundStyle } = {
-	ville = { cell = 50, pattern = "bandes", contrast = 0.03 },
+	ville = { cell = 50, pattern = "bandes", contrast = 0.06 },
 	prairie = { cell = 20, pattern = "damier", second = Color3.fromRGB(95, 190, 75) },
 	foret = { cell = 25, pattern = "mosaique", contrast = 0.06 },
 	plage = { cell = 15, pattern = "bandes", contrast = 0.04 },
@@ -846,14 +846,14 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 		block(
 			CFrame.new(world.origin + Vector3.new(0, 0.3, 0)) * rotation,
 			Vector3.new(radius * 1.7 + 4, 0.6, radius * 1.7 + 4),
-			Color3.fromRGB(200, 175, 140),
+			Color3.fromRGB(215, 150, 90),
 			parent
 		).Name =
 			"BordPlace"
 		block(
 			CFrame.new(world.origin + Vector3.new(0, 0.5, 0)) * rotation,
 			Vector3.new(radius * 1.7, 0.6, radius * 1.7),
-			Color3.fromRGB(240, 225, 195),
+			Color3.fromRGB(255, 215, 150),
 			parent
 		).Name =
 			"Place"
@@ -1097,7 +1097,7 @@ end
 -- La route : une grande allée pavée qui traverse tous les mondes, plus un anneau autour
 -- de la place de la ville. Couleur selon le monde.
 local PATH_COLORS: { [string]: Color3 } = {
-	ville = Color3.fromRGB(240, 225, 190),
+	ville = Color3.fromRGB(255, 225, 170),
 	foret = Color3.fromRGB(225, 200, 160),
 	plage = Color3.fromRGB(255, 245, 215),
 	desert = Color3.fromRGB(230, 195, 135),

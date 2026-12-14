@@ -580,7 +580,7 @@ local worlds: { WorldInfo } = {
 				maxDistance = GameData.CITY_HALF,
 				chest = "",
 				chestCount = 0,
-				groundColor = rgb(250, 215, 120), -- sable doré
+				groundColor = rgb(245, 185, 75), -- sable doré
 			},
 		},
 	},
