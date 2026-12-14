@@ -104,15 +104,12 @@ local function sanitize(raw: any): PlayerData
 				local tier = if typeof(entry.tier) == "number"
 					then math.clamp(math.floor(entry.tier), 0, GameData.MAX_TIER)
 					else 0
-				table.insert(
-					data.pets,
-					{
-						uid = entry.uid,
-						id = entry.id,
-						equipped = equipped,
-						tier = if tier > 0 then tier else nil,
-					}
-				)
+				table.insert(data.pets, {
+					uid = entry.uid,
+					id = entry.id,
+					equipped = equipped,
+					tier = if tier > 0 then tier else nil,
+				})
 				data.nextUid = math.max(data.nextUid, entry.uid + 1)
 			end
 		end
