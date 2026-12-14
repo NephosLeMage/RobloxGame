@@ -109,7 +109,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 
 | Fichier | Rôle |
 | --- | --- |
-| `server/Systems/WorldSystem` | Construit la ville, les 15 mondes de la route et la zone VIP en blocs : sol, route, décors, falaises |
+| `server/Systems/WorldSystem` | Construit la ville, les 20 mondes de la route et la zone VIP en blocs : sol, route, décors, falaises |
 | `server/Systems/GateSystem` | Les barrières entre les mondes, le déblocage et le pass VIP |
 | `server/Systems/EggSystem` | Les œufs sur les places et le tirage des pets |
 | `server/Systems/BaseSystem` | Les 10 bases (mini casinos) au milieu de la ville, l'établi qui craque le code des coffres, le vol de coffres, les récompenses |
@@ -138,7 +138,7 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
 
 1. Tu apparais sur **ta base**, dans la **Ville des bases** (Base Town) au milieu de la carte. Toutes les bases des joueurs sont là.
    Un marqueur vert « TA BASE » la montre de loin.
-2. Une grande **route** part de la ville et traverse **15 mondes** à la suite. Chaque monde a son œuf (3 pets),
+2. Une grande **route** part de la ville et traverse **20 mondes** à la suite. Chaque monde a son œuf (3 pets),
    posé à son entrée. Avec tes 100 pièces de départ, ouvre l'Œuf Prairie (touche **E**) : un pet sort au hasard
    (les chances sont écrites au-dessus de l'œuf). Les pets équipés rapportent des pièces chaque seconde.
 3. Entre deux mondes, il y a une **barrière**. Elle se débloque une fois pour toutes avec des pièces (touche **E** devant).
