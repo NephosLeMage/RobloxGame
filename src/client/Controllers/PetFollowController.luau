@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
 
 local PetFollowController = {}
 
@@ -183,10 +184,12 @@ local function makePet(petId: string, outline: boolean): PetVisual
 	local isSecret = info.rarity == "Secret"
 	local head = add({ Size = Vector3.one * s, Color = info.color }, CFrame.new())
 	-- Bords arrondis : une plaque un peu plus claire sur le dessus.
-	add(
-		{ Size = Vector3.new(s * 0.9, s * 0.08, s * 0.9), Color = info.color:Lerp(WHITE, 0.2) },
-		CFrame.new(0, s / 2, 0)
-	)
+	if not (info.style == "levy" and Icons.levyFace ~= 0) then
+		add(
+			{ Size = Vector3.new(s * 0.9, s * 0.08, s * 0.9), Color = info.color:Lerp(WHITE, 0.2) },
+			CFrame.new(0, s / 2, 0)
+		)
+	end
 
 	-- Forme spéciale (chien, télé, masque...) : certaines ont leur propre visage.
 	local style = info.style
@@ -555,6 +558,15 @@ local function makePet(petId: string, outline: boolean): PetVisual
 					CFrame.new(s * 0.42, s * (0.15 - i * 0.25), front - 0.02)
 				)
 			end
+		elseif kind == "levy" and Icons.levyFace ~= 0 then
+			-- Avec l'image envoyée sur Roblox : un simple cube avec l'image sur chaque face.
+			for _, face in Enum.NormalId:GetEnumItems() do
+				local decal = Instance.new("Decal")
+				decal.Texture = `rbxassetid://{Icons.levyFace}`
+				decal.Face = face
+				decal.Parent = head
+			end
+			head.Color = Color3.new(1, 1, 1)
 		elseif kind == "levy" then
 			-- Pet troll : cheveux noirs, lunettes, gros yeux ronds, moustache et barbichette.
 			local hair = Color3.fromRGB(30, 25, 25)
@@ -1349,7 +1361,8 @@ local function makePet(petId: string, outline: boolean): PetVisual
 
 	local bodyIndex: number? = nil
 	-- Petit corps avec ventre clair, 4 pattes et une queue (sauf le fantôme qui flotte).
-	if style ~= "ghost" then
+	local plainCube = style == "levy" and Icons.levyFace ~= 0
+	if style ~= "ghost" and not plainCube then
 		local bodyColor = if style == "levy"
 			then Color3.fromRGB(190, 20, 30) -- sweat rouge
 			else info.color:Lerp(DARK, 0.12)
@@ -1416,7 +1429,7 @@ local function makePet(petId: string, outline: boolean): PetVisual
 		yaw = 0,
 		last = Vector3.new(0, 1e6, 0),
 		-- Le fantôme flotte un peu plus haut ; les autres marchent sur le sol.
-		feet = if style == "ghost" then s * 0.7 - 1 else s * 1.1,
+		feet = if style == "ghost" then s * 0.7 - 1 elseif plainCube then s * 0.5 else s * 1.1,
 	}
 end
 

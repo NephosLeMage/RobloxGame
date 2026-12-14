@@ -15,6 +15,7 @@ return table.freeze({
 	crown = 0,
 	egg = 0,
 	gift = 0,
+	levyFace = 0, -- image du pet Levy (mise sur la face avant du cube)
 	offline = 0,
 	pets = 0,
 	shop = 0,
