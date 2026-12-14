@@ -200,8 +200,8 @@ Monetization.Products = table.freeze({
 	{
 		key = "skinInferno",
 		id = 3746004122,
-		name = "Inferno Casino skin",
-		description = "A blazing casino with flames on the roof (forever)",
+		name = "Hell Made Casino skin",
+		description = "A blazing purple and red casino with flames on the roof (forever)",
 		price = 500,
 		icon = "base",
 		randomItem = false,

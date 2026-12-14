@@ -916,6 +916,10 @@ export type HouseSkin = {
 	roofMaterial: Enum.Material?,
 	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
 	sign: string?, -- texte de la grande enseigne (sinon "★ CASINO ★")
+	trim: Color3?, -- couleur des coins de la maison et du cadre de la porte (sinon blanc)
+	signBoard: Color3?, -- couleur du panneau de l'enseigne
+	signText: Color3?, -- couleur des lettres de l'enseigne
+	signStroke: Color3?, -- couleur du contour des lettres
 }
 
 GameData.HouseSkins = table.freeze({
@@ -969,17 +973,25 @@ GameData.HouseSkins = table.freeze({
 		roofMaterial = Enum.Material.Neon,
 	},
 	{
-		-- Casino de feu (skin premium à 500 Robux, design original) : murs violets, toit rouge,
-		-- flammes, fissures de lave, néons orange et fenêtres vertes (décor ajouté par BaseSystem).
+		-- Casino de l'enfer (skin premium à 500 Robux). Clin d'œil assumé à ANTONBLAST
+		-- (Summitsphere) par les COULEURS seulement : murs violets, touches magenta et rouges,
+		-- fenêtres vert fluo, ampoules jaunes, lettres rouges bordées de jaune, porte rouge.
+		-- Le dessin reste le nôtre (pas d'enseigne en éclairs, pas de porte ronde à pois, pas de
+		-- bande en zigzag : ce dessin appartient à leurs créateurs). Plaque de crédit sur le côté.
+		-- Décor ajouté par BaseSystem. L'id reste "inferno" : c'est lui qui est sauvegardé.
 		id = "inferno",
-		name = "Inferno Casino",
+		name = "Hell Made Casino",
 		price = 0,
 		product = "skinInferno",
 		wall = rgb(115, 40, 150),
-		roof = rgb(230, 45, 60),
+		roof = rgb(215, 35, 60),
+		trim = rgb(235, 60, 165),
 		wallMaterial = Enum.Material.SmoothPlastic,
 		roofMaterial = Enum.Material.SmoothPlastic,
-		sign = "🔥 INFERNO 🔥",
+		sign = "HELL MADE",
+		signBoard = rgb(70, 15, 90),
+		signText = rgb(255, 50, 60),
+		signStroke = rgb(255, 215, 50),
 	},
 	{
 		-- Maison admin sur le thème des échecs (clin d'œil à un streamer d'échecs, sans son visage,

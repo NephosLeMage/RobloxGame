@@ -68,12 +68,19 @@ type Base = {
 	dome: BasePart, -- bulle lumineuse visible quand la base est verrouillée
 	lockBanner: TextLabel, -- gros panneau "LOCKED" au-dessus de la maison
 	marquee: TextLabel, -- texte de la grande enseigne (change avec le skin)
+	marqueeBoard: BasePart, -- panneau de l'enseigne (sa couleur change avec le skin)
+	marqueeStroke: UIStroke, -- contour des lettres de l'enseigne
 	protection: Model?, -- liseré de la zone protégée autour du terrain
 	protectionHalf: number,
 	appliedSkin: string, -- skin de maison affiché en ce moment
 }
 
 local bases: { Base } = {}
+
+-- Couleurs de départ de la grande enseigne (un skin peut les changer).
+local SIGN_BOARD = Color3.fromRGB(150, 20, 40)
+local SIGN_TEXT = Color3.fromRGB(255, 225, 90)
+local SIGN_STROKE = Color3.fromRGB(90, 10, 20)
 
 -- Couleur de chaque base.
 local BASE_COLORS = {
@@ -328,7 +335,7 @@ local function buildBase(index: number, folder: Folder): Base
 		round.Parent = model
 		-- Cadre de porte blanc.
 		wallPart(
-			"Cadre",
+			"CadrePorte",
 			Vector3.new(1, 9, 1.6),
 			CFrame.new(side * (doorHalf - 0.5), 5.5, houseFront),
 			trim
@@ -340,7 +347,12 @@ local function buildBase(index: number, folder: Folder): Base
 		CFrame.new(0, 1 + 8 + (wallHeight - 8) / 2, houseFront),
 		wallColor
 	)
-	wallPart("Cadre", Vector3.new(doorHalf * 2 + 1, 1, 1.6), CFrame.new(0, 9.5, houseFront), trim)
+	wallPart(
+		"CadrePorte",
+		Vector3.new(doorHalf * 2 + 1, 1, 1.6),
+		CFrame.new(0, 9.5, houseFront),
+		trim
+	)
 	-- Toit plat de casino, et grand fronton devant (là où sont le nom et l'enseigne).
 	local roofRise = 8 -- hauteur du fronton au-dessus des murs
 	local gold = Color3.fromRGB(255, 200, 60)
@@ -398,7 +410,7 @@ local function buildBase(index: number, folder: Folder): Base
 		Name = "Enseigne",
 		Size = Vector3.new(14, 2.6, 0.5),
 		CFrame = center * CFrame.new(0, 18.6, houseFront - 0.9),
-		Color = Color3.fromRGB(150, 20, 40),
+		Color = SIGN_BOARD,
 		CanCollide = false,
 	})
 	marquee.Parent = model
@@ -413,11 +425,11 @@ local function buildBase(index: number, folder: Folder): Base
 	marqueeText.BackgroundTransparency = 1
 	marqueeText.Font = Enum.Font.FredokaOne
 	marqueeText.TextScaled = true
-	marqueeText.TextColor3 = Color3.fromRGB(255, 225, 90)
+	marqueeText.TextColor3 = SIGN_TEXT
 	marqueeText.Text = "★ CASINO ★"
 	marqueeText.Parent = marqueeGui
 	local marqueeStroke = Instance.new("UIStroke")
-	marqueeStroke.Color = Color3.fromRGB(90, 10, 20)
+	marqueeStroke.Color = SIGN_STROKE
 	marqueeStroke.Thickness = 3
 	marqueeStroke.Parent = marqueeText
 
@@ -874,7 +886,7 @@ local function buildBase(index: number, folder: Folder): Base
 		CastShadow = false,
 	})
 	dome.Parent = model
-	local lockBanner = makeBillboard(dome, UDim2.fromOffset(260, 56), Vector3.new(0, 27, 0), 250)
+	local lockBanner = makeBillboard(dome, UDim2.fromOffset(260, 56), Vector3.new(0, 30, 0), 250)
 	lockBanner.TextColor3 = Color3.fromRGB(255, 120, 120)
 	local bannerGui = lockBanner.Parent
 	if bannerGui and bannerGui:IsA("BillboardGui") then
@@ -897,7 +909,9 @@ local function buildBase(index: number, folder: Folder): Base
 		Reflectance = 0.2,
 	}).Parent =
 		model
-	local sign = makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, 8, 0), 140)
+	-- Nom du propriétaire bien au-dessus du fronton (pour ne pas être caché par les flammes ou
+	-- les pièces d'échecs des skins).
+	local sign = makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, 11, 0), 140)
 	sign.Text = "" -- base libre : pas de panneau
 	-- Texte écrit directement sur le panneau jaune (face vers la place).
 	local plateGui = Instance.new("SurfaceGui")
@@ -946,6 +960,8 @@ local function buildBase(index: number, folder: Folder): Base
 		dome = dome,
 		lockBanner = lockBanner,
 		marquee = marqueeText,
+		marqueeBoard = marquee,
+		marqueeStroke = marqueeStroke,
 		protection = nil,
 		protectionHalf = 0,
 		appliedSkin = "cottage",
@@ -1149,7 +1165,7 @@ local function buildExtension(base: Base, level: number)
 	model.Parent = base.model
 end
 
--- Décor propre à certains skins : casino des échecs (Levy) et casino de feu (Inferno).
+-- Décor propre à certains skins : casino des échecs (Levy) et casino de l'enfer (Hell Made).
 local CHESS_BLACK = Color3.fromRGB(30, 30, 36)
 local CHESS_WHITE = Color3.fromRGB(245, 245, 240)
 
@@ -1328,12 +1344,26 @@ local function flame(position: Vector3, scale: number, parent: Instance): Part
 	return bottom
 end
 
-local function buildInfernoDeco(base: Base, deco: Model)
+-- Casino de l'enfer (skin "inferno", vendu sous le nom Hell Made Casino) : flammes sur le toit,
+-- néons magenta, fissures de lave, fenêtres vert fluo, grande porte rouge grande ouverte (on
+-- doit toujours pouvoir entrer) et plaque de crédit sur le côté. Clin d'œil à ANTONBLAST par
+-- les couleurs seulement : les formes sont les nôtres.
+local function buildHellMadeDeco(base: Base, deco: Model)
 	local center = base.center
 	local orange = Color3.fromRGB(255, 110, 30)
+	local magenta = Color3.fromRGB(255, 60, 180)
+	local red = Color3.fromRGB(205, 25, 50)
+	local gold = Color3.fromRGB(255, 205, 60)
 	local roofTop = 13.4
+	-- Ajoute une pièce de décor (jamais solide), placée par rapport au centre de la base.
+	local function add(props: { [string]: any }): Part
+		props.CanCollide = false
+		local p = part(props)
+		p.Parent = deco
+		return p
+	end
 	-- Grandes flammes aux quatre coins du toit (avec du vrai feu Roblox) et petites flammes
-	-- sur le haut du fronton.
+	-- sur le haut du fronton, sauf au milieu (là où s'affiche le nom du propriétaire).
 	for _, x in { -14, 14 } do
 		for _, z in { 0.5, 17.5 } do
 			local fire = Instance.new("Fire")
@@ -1344,37 +1374,33 @@ local function buildInfernoDeco(base: Base, deco: Model)
 			fire.Parent = flame((center * CFrame.new(x, roofTop, z)).Position, 1.2, deco)
 		end
 	end
-	for x = -12, 12, 4 do
+	for _, x in { -12, -8, -4, 4, 8, 12 } do
 		flame((center * CFrame.new(x, 21, -1)).Position, 0.6, deco)
 	end
-	-- Liseré néon orange en haut et en bas des murs.
+	-- Liseré néon magenta en haut et en bas des murs.
 	for _, y in { 1.5, 11.6 } do
 		for _, side in { -1, 1 } do
-			part({
+			add({
 				Name = "Lisere",
 				Size = Vector3.new(0.3, 0.4, 20.4),
 				CFrame = center * CFrame.new(side * 15.75, y, 9),
-				Color = orange,
+				Color = magenta,
 				Material = Enum.Material.Neon,
-				CanCollide = false,
-			}).Parent =
-				deco
+			})
 		end
-		part({
+		add({
 			Name = "Lisere",
 			Size = Vector3.new(30.4, 0.4, 0.3),
 			CFrame = center * CFrame.new(0, y, 19.75),
-			Color = orange,
+			Color = magenta,
 			Material = Enum.Material.Neon,
-			CanCollide = false,
-		}).Parent =
-			deco
+		})
 	end
 	-- Fissures de lave en zigzag sur la façade.
 	for _, side in { -1, 1 } do
 		local x = side * 10.5
 		for k, segment in { { 2.0, 25 }, { 3.7, -25 }, { 9.6, 25 }, { 11.1, -30 } } do
-			part({
+			add({
 				Name = "Fissure",
 				Size = Vector3.new(0.3, 2.2, 0.15),
 				CFrame = center
@@ -1382,37 +1408,93 @@ local function buildInfernoDeco(base: Base, deco: Model)
 					* CFrame.Angles(0, 0, math.rad(segment[2] * side)),
 				Color = orange,
 				Material = Enum.Material.Neon,
-				CanCollide = false,
-			}).Parent =
-				deco
+			})
 		end
 	end
-	-- Fenêtres rondes vert lumineux.
+	-- Fenêtres rondes vert fluo.
 	for _, child in base.model:GetChildren() do
 		if child:IsA("BasePart") and child.Name == "Hublot" then
-			part({
+			add({
 				Name = "VitreVerte",
 				Shape = Enum.PartType.Cylinder,
 				Size = Vector3.new(child.Size.X + 0.1, child.Size.Y - 0.4, child.Size.Z - 0.4),
 				CFrame = child.CFrame,
 				Color = Color3.fromRGB(110, 255, 120),
 				Material = Enum.Material.Neon,
-				CanCollide = false,
-			}).Parent =
-				deco
+			})
 		end
 	end
-	-- Torches de feu à l'entrée du terrain (sur les lanternes) et lueur orange sur le toit.
+	-- Grande porte rouge à deux battants, grands ouverts vers l'extérieur : bande dorée en haut,
+	-- en bas et sur le bord, losange doré (le carreau des cartes) et poignée.
 	for _, side in { -1, 1 } do
-		local torch = part({
+		local leaf = center * CFrame.new(side * 5.45, 5, -4.2)
+		add({
+			Name = "Porte",
+			Size = Vector3.new(0.5, 7.8, 4.8),
+			CFrame = leaf,
+			Color = red,
+			Reflectance = 0.1,
+		})
+		for _, y in { -3.6, 3.6 } do
+			add({
+				Name = "PorteOr",
+				Size = Vector3.new(0.7, 0.4, 4.8),
+				CFrame = leaf * CFrame.new(0, y, 0),
+				Color = gold,
+				Material = Enum.Material.Foil,
+			})
+		end
+		add({
+			Name = "PorteOr",
+			Size = Vector3.new(0.7, 7.8, 0.4),
+			CFrame = leaf * CFrame.new(0, 0, -2.2),
+			Color = gold,
+			Material = Enum.Material.Foil,
+		})
+		add({
+			Name = "Losange",
+			Size = Vector3.new(0.7, 1.8, 1.8),
+			CFrame = leaf * CFrame.new(0, 0.8, 0.2) * CFrame.Angles(math.rad(45), 0, 0),
+			Color = gold,
+			Material = Enum.Material.Neon,
+		})
+		add({
+			Name = "Poignee",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(1.1, 0.45, 0.45),
+			CFrame = leaf * CFrame.new(0, -0.4, -1.5),
+			Color = gold,
+			Material = Enum.Material.Foil,
+		})
+	end
+	-- Haut de porte rouge en demi-cercle (derrière l'arc d'ampoules), avec un losange doré.
+	for i = 0, 4 do
+		local y = 10.2 + i * 0.4
+		local rel = (y - 9.6) / 2.4
+		local half = 5 * math.sqrt(math.max(0, 1 - rel * rel))
+		add({
+			Name = "ImposteRouge",
+			Size = Vector3.new(half * 2, 0.42, 0.2),
+			CFrame = center * CFrame.new(0, y, -1.72),
+			Color = red,
+		})
+	end
+	add({
+		Name = "Losange",
+		Size = Vector3.new(1.2, 1.2, 0.3),
+		CFrame = center * CFrame.new(0, 10.9, -1.85) * CFrame.Angles(0, 0, math.rad(45)),
+		Color = gold,
+		Material = Enum.Material.Neon,
+	})
+	-- Torches de feu à l'entrée du terrain (sur les lanternes) et lueur rouge-rose sur le toit.
+	for _, side in { -1, 1 } do
+		local torch = add({
 			Name = "Torche",
 			Size = Vector3.one * 0.5,
 			CFrame = center * CFrame.new(side * 4, 7, -19),
 			Transparency = 1,
-			CanCollide = false,
 			CanQuery = false,
 		})
-		torch.Parent = deco
 		local fire = Instance.new("Fire")
 		fire.Size = 3
 		fire.Heat = 6
@@ -1420,16 +1502,14 @@ local function buildInfernoDeco(base: Base, deco: Model)
 		fire.SecondaryColor = Color3.fromRGB(255, 210, 80)
 		fire.Parent = torch
 	end
-	local glow = part({
+	local glow = add({
 		Name = "Lueur",
 		Size = Vector3.one * 0.5,
 		CFrame = center * CFrame.new(0, roofTop + 4, 9),
 		Transparency = 1,
-		CanCollide = false,
 		CanQuery = false,
 	})
-	glow.Parent = deco
-	Build.light(glow, orange, 32, 2)
+	Build.light(glow, Color3.fromRGB(255, 70, 120), 32, 2)
 	Build.particles(glow, Color3.fromRGB(255, 150, 50), {
 		Rate = 8,
 		EmissionDirection = Enum.NormalId.Top,
@@ -1437,6 +1517,27 @@ local function buildInfernoDeco(base: Base, deco: Model)
 		SpreadAngle = Vector2.new(60, 60),
 		Lifetime = NumberRange.new(1.5, 2.5),
 	})
+	-- Plaque de crédit sur le côté droit de la maison (cadre doré, texte blanc).
+	add({
+		Name = "PlaqueCadre",
+		Size = Vector3.new(0.15, 2.1, 6.3),
+		CFrame = center * CFrame.new(15.68, 2.9, 3.4),
+		Color = gold,
+		Material = Enum.Material.Foil,
+	})
+	local plaque = add({
+		Name = "PlaqueCredit",
+		Size = Vector3.new(0.2, 1.8, 6),
+		CFrame = center * CFrame.new(15.75, 2.9, 3.4),
+		Color = Color3.fromRGB(45, 15, 60),
+	})
+	Build.label(
+		plaque,
+		"Inspired by ANTONBLAST\nby Summitsphere",
+		{ Enum.NormalId.Right },
+		Color3.new(1, 1, 1),
+		Color3.fromRGB(20, 5, 30)
+	)
 end
 
 -- Zone protégée bien visible : un liseré lumineux autour du terrain (là, le propriétaire
@@ -1500,6 +1601,7 @@ end
 -- Repeint la maison selon le skin choisi (murs et toit). Les couleurs d'origine sont
 -- gardées dans des attributs pour pouvoir revenir au skin de départ.
 local SKIN_WALLS = { Mur = true, Facade = true, Linteau = true, Pignon = true }
+local SKIN_TRIM = { CadrePorte = true, Coin = true } -- blancs, sauf si le skin a "trim"
 local function applySkin(base: Base, skinId: string)
 	if base.appliedSkin == skinId then
 		return
@@ -1507,14 +1609,18 @@ local function applySkin(base: Base, skinId: string)
 	base.appliedSkin = skinId
 	local skin = GameData.getHouseSkin(skinId) or GameData.HouseSkins[1]
 	for _, child in base.model:GetChildren() do
-		if child:IsA("BasePart") and (SKIN_WALLS[child.Name] or child.Name == "Toit") then
+		local isRoof = child.Name == "Toit"
+		local isTrim = SKIN_TRIM[child.Name] == true
+		if child:IsA("BasePart") and (SKIN_WALLS[child.Name] or isRoof or isTrim) then
 			if child:GetAttribute("OrigColor") == nil then
 				child:SetAttribute("OrigColor", child.Color)
 				child:SetAttribute("OrigMaterial", child.Material.Name)
 			end
-			local isRoof = child.Name == "Toit"
-			local color = if isRoof then skin.roof else skin.wall
-			local material = if isRoof then skin.roofMaterial else skin.wallMaterial
+			local color = if isRoof then skin.roof elseif isTrim then skin.trim else skin.wall
+			local material = if isRoof
+				then skin.roofMaterial
+				elseif isTrim then nil
+				else skin.wallMaterial
 			local origColor = child:GetAttribute("OrigColor")
 			local origMaterial = child:GetAttribute("OrigMaterial")
 			child.Color = color
@@ -1527,8 +1633,11 @@ local function applySkin(base: Base, skinId: string)
 			end
 		end
 	end
-	-- Texte de la grande enseigne et décor propre au skin (échecs, feu).
+	-- Texte et couleurs de la grande enseigne, puis décor propre au skin (échecs, enfer).
 	base.marquee.Text = skin.sign or "★ CASINO ★"
+	base.marquee.TextColor3 = skin.signText or SIGN_TEXT
+	base.marqueeStroke.Color = skin.signStroke or SIGN_STROKE
+	base.marqueeBoard.Color = skin.signBoard or SIGN_BOARD
 	local oldDeco = base.model:FindFirstChild("DecoSkin")
 	if oldDeco then
 		oldDeco:Destroy()
@@ -1539,7 +1648,7 @@ local function applySkin(base: Base, skinId: string)
 		if skin.id == "levy" then
 			buildChessDeco(base, deco)
 		else
-			buildInfernoDeco(base, deco)
+			buildHellMadeDeco(base, deco)
 		end
 		deco.Parent = base.model
 	end
