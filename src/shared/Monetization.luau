@@ -4,9 +4,8 @@
 -- Les IDs viennent du Creator Dashboard (create.roblox.com > ton jeu > Monetization) :
 -- crée chaque Game Pass / Developer Product, copie son numéro, et remplace le 0 ici.
 -- Tant qu'un ID vaut 0, l'article affiche « Bientôt » dans le vrai jeu.
---
--- Pour tester dans Studio sans rien payer : laisse STUDIO_TEST à true. Dans Studio seulement,
--- cliquer sur un article avec l'ID 0 te le donne directement (rien n'est vendu pour de vrai).
+-- Tous les IDs sont remplis (jeu publié le 14/12/2026). Dans Studio, Roblox fait des
+-- « achats de test » : rien n'est payé. STUDIO_TEST ne sert plus que pour un ID à 0.
 
 export type PassInfo = {
 	key: string,
@@ -35,7 +34,7 @@ Monetization.STUDIO_TEST = true
 Monetization.GamePasses = table.freeze({
 	{
 		key = "starter",
-		id = 0,
+		id = 2122339054,
 		name = "Starter pack",
 		description = "Le pet exclusif Étoilou, 5 000 pièces et un boost x2 de 30 min",
 		price = 149,
@@ -43,7 +42,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "coins2x",
-		id = 0,
+		id = 2120407290,
 		name = "Pièces x2",
 		description = "Toutes les pièces gagnées sont doublées",
 		price = 399,
@@ -51,7 +50,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "slots",
-		id = 0,
+		id = 2121151071,
 		name = "Places de pets +3",
 		description = "Équipe 3 pets de plus en même temps",
 		price = 349,
@@ -59,7 +58,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "fastCrack",
-		id = 0,
+		id = 2121115255,
 		name = "Crack rapide",
 		description = "Le code des coffres se craque 2 fois plus vite",
 		price = 249,
@@ -67,7 +66,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "carrier",
-		id = 0,
+		id = 2121535024,
 		name = "Porteur VIP",
 		description = "Pas ralenti quand tu portes un coffre",
 		price = 199,
@@ -75,7 +74,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "offline",
-		id = 0,
+		id = 2120353211,
 		name = "Gains hors ligne",
 		description = "Gagne la moitié de ton revenu pendant que tu es déconnecté (12 h max)",
 		price = 299,
@@ -83,7 +82,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "vipWorld",
-		id = 0,
+		id = 2121144935,
 		name = "Monde VIP",
 		description = "Accès au Jardin céleste, ses coffres et son œuf",
 		price = 299,
@@ -95,7 +94,7 @@ Monetization.GamePasses = table.freeze({
 Monetization.Products = table.freeze({
 	{
 		key = "eggSmall",
-		id = 0,
+		id = 3745601437,
 		name = "Petit œuf Robux",
 		description = "Un pet Rare ou mieux de ton meilleur œuf",
 		price = 99,
@@ -104,7 +103,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "eggBig",
-		id = 0,
+		id = 3745601636,
 		name = "Gros œuf Robux",
 		description = "Un pet Épique ou Légendaire de ton meilleur œuf",
 		price = 299,
@@ -113,7 +112,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "coinsSmall",
-		id = 0,
+		id = 3745601795,
 		name = "Petit sac de pièces",
 		description = "15 minutes de ton revenu (5 000 minimum)",
 		price = 49,
@@ -122,7 +121,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "coinsMedium",
-		id = 0,
+		id = 3745601946,
 		name = "Coffre de pièces",
 		description = "1 heure de ton revenu (50 000 minimum)",
 		price = 199,
@@ -131,7 +130,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "coinsLarge",
-		id = 0,
+		id = 3745602112,
 		name = "Trésor de pièces",
 		description = "4 heures de ton revenu (300 000 minimum)",
 		price = 499,
@@ -140,7 +139,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "legendaryChest",
-		id = 0,
+		id = 3745602212,
 		name = "Coffre légendaire",
 		description = "Livré à ta base, prêt à craquer",
 		price = 199,
@@ -149,7 +148,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "boost",
-		id = 0,
+		id = 3745602292,
 		name = "Boost x2 (30 min)",
 		description = "Pièces doublées pendant 30 minutes",
 		price = 99,
