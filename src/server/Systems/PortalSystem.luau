@@ -2,6 +2,7 @@
 -- Les portails entre les mondes.
 --   - Sur la place du monde principal : un portail par autre monde.
 --   - Dans chaque autre monde : un portail de retour.
+--   - Au bout des passages dans les falaises au bord des mondes (voir GameData.getGates).
 -- Un monde se débloque une fois pour toutes avec des pièces (touche E devant le portail).
 -- Le Jardin céleste demande le Game Pass "Monde VIP" (voir shared/Monetization.luau).
 -- Ensuite, il suffit de marcher dans le portail.
@@ -289,6 +290,28 @@ function PortalSystem.start()
 			main.origin + Vector3.new(0, 3, 0)
 		)
 		buildPortal(folder, returnPosition, world.origin, main, back, true)
+	end
+	-- Portails au bout des passages dans les falaises : on marche jusqu'au bord du monde
+	-- et on arrive au passage d'en face, dans l'autre monde.
+	for _, world in GameData.Worlds do
+		for _, gate in GameData.getGates(world) do
+			local target = gate.target
+			local position = world.origin
+				+ gate.direction * (world.half + 45)
+				+ Vector3.new(0, 1, 0)
+			local arrival: CFrame? = nil
+			for _, back in GameData.getGates(target) do
+				if back.target == world then
+					local spot = target.origin
+						+ back.direction * (target.half - 25)
+						+ Vector3.new(0, 4, 0)
+					arrival = CFrame.lookAt(spot, target.origin + Vector3.new(0, 4, 0))
+				end
+			end
+			if arrival then
+				buildPortal(folder, position, world.origin, target, arrival, target == main)
+			end
+		end
 	end
 	folder.Parent = Workspace
 

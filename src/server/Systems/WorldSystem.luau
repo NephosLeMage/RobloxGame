@@ -580,49 +580,137 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance)
 	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
 	local topColor = BORDER_TOPS[world.id] or Color3.fromRGB(110, 200, 80)
 	local edge = world.half + 20
+	local gates = GameData.getGates(world)
+	local GAP = 30 -- demi-largeur du passage dans les falaises
+	local function isGateSide(direction: Vector3): boolean
+		for _, gate in gates do
+			if gate.direction == direction then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
+	local function cliff(base: Vector3, width: number, height: number)
+		block(
+			CFrame.new(base + Vector3.new(0, height / 2, 0)),
+			Vector3.new(width, height, width),
+			vary(color, 0.05),
+			parent
+		).Name =
+			"Falaise"
+		block(
+			CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
+			Vector3.new(width + 1, 3, width + 1),
+			vary(topColor, 0.05),
+			parent
+		).Name =
+			"Falaise"
+	end
 	local step = 34
 	for along = -world.half - step, world.half + step, step do
 		for _, side in { -1, 1 } do
 			for _, onX in { true, false } do
-				local offset = if onX
-					then Vector3.new(side * edge, 0, along)
-					else Vector3.new(along, 0, side * edge)
+				local direction = if onX then Vector3.new(side, 0, 0) else Vector3.new(0, 0, side)
 				local width = random:NextNumber(34, 48)
-				local height = random:NextNumber(30, 80)
-				local base = world.origin + offset
-				block(
-					CFrame.new(base + Vector3.new(0, height / 2, 0)),
-					Vector3.new(width, height, width),
-					vary(color, 0.05),
-					parent
-				).Name =
-					"Falaise"
-				block(
-					CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
-					Vector3.new(width + 1, 3, width + 1),
-					vary(topColor, 0.05),
-					parent
-				).Name =
-					"Falaise"
+				-- On laisse un trou au milieu du côté qui a un passage.
+				if not (isGateSide(direction) and math.abs(along) - width / 2 < GAP + 4) then
+					local offset = if onX
+						then Vector3.new(side * edge, 0, along)
+						else Vector3.new(along, 0, side * edge)
+					cliff(world.origin + offset, width, random:NextNumber(30, 80))
+				end
 			end
 		end
 	end
-	-- Murs invisibles pour ne pas sortir.
-	for _, side in { -1, 1 } do
+
+	-- Murs invisibles pour ne pas sortir (avec un trou devant chaque passage).
+	local wallHeight = 300
+	local function invisibleWall(center: Vector3, size: Vector3)
 		part({
 			Name = "MurInvisible",
-			Size = Vector3.new(4, 300, world.half * 2 + 100),
-			Position = world.origin + Vector3.new(side * (world.half + 5), 150, 0),
-			Transparency = 1,
-		}, parent)
-		part({
-			Name = "MurInvisible",
-			Size = Vector3.new(world.half * 2 + 100, 300, 4),
-			Position = world.origin + Vector3.new(0, 150, side * (world.half + 5)),
+			Size = size,
+			Position = center + Vector3.new(0, wallHeight / 2, 0),
 			Transparency = 1,
 		}, parent)
 	end
+	for _, direction in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local side = Vector3.new(direction.Z, 0, direction.X) -- axe le long du bord
+		local thick = Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 4
+		local center = world.origin + direction * (world.half + 5)
+		local fullLength = world.half * 2 + 100
+		if isGateSide(direction) then
+			local pieceLength = (fullLength / 2) - GAP
+			for _, sign in { -1, 1 } do
+				invisibleWall(
+					center + side * sign * (GAP + pieceLength / 2),
+					thick + side * pieceLength + Vector3.new(0, wallHeight, 0)
+				)
+			end
+		else
+			invisibleWall(center, thick + side * fullLength + Vector3.new(0, wallHeight, 0))
+		end
+	end
+
+	-- Chaque passage : un couloir pavé entre deux falaises, une grande arche, et le
+	-- portail au bout (construit par PortalSystem).
+	for _, gate in gates do
+		local direction = gate.direction
+		local side = Vector3.new(direction.Z, 0, direction.X)
+		local mouth = world.origin + direction * world.half
+		-- Sol du couloir.
+		part({
+			Name = "SolPassage",
+			Size = Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 70
+				+ Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * (GAP * 2 + 6)
+				+ Vector3.new(0, GROUND_THICKNESS, 0),
+			Position = mouth + direction * 35 - Vector3.new(0, GROUND_THICKNESS / 2, 0),
+			Color = vary(color, 0.02),
+			Material = Enum.Material.Plastic,
+		}, parent)
+		-- Falaises des deux côtés du couloir, et une au fond.
+		for _, sign in { -1, 1 } do
+			for _, depth in { 0, 34, 62 } do
+				cliff(
+					mouth + direction * (depth + 6) + side * sign * (GAP + 20),
+					40,
+					random:NextNumber(45, 70)
+				)
+			end
+			invisibleWall(
+				mouth + direction * 35 + side * sign * (GAP + 2),
+				Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 70
+					+ Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * 4
+					+ Vector3.new(0, wallHeight, 0)
+			)
+		end
+		cliff(mouth + direction * 110, GAP * 2 + 40, 90)
+		invisibleWall(
+			mouth + direction * 66,
+			Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 4
+				+ Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * (GAP * 2 + 10)
+				+ Vector3.new(0, wallHeight, 0)
+		)
+		-- Grande arche en blocs à l'entrée du passage.
+		for _, sign in { -1, 1 } do
+			block(
+				CFrame.new(mouth + side * sign * (GAP - 3) + Vector3.new(0, 14, 0)),
+				Vector3.new(6, 28, 6),
+				gate.target.portalColor,
+				parent
+			)
+		end
+		block(
+			CFrame.new(mouth + Vector3.new(0, 30, 0)),
+			Vector3.new(math.abs(side.X), 0, math.abs(side.Z)) * (GAP * 2 + 2)
+				+ Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 7
+				+ Vector3.new(0, 5, 0),
+			gate.target.portalColor,
+			parent
+		)
+	end
+
 	-- Nuages en blocs dans le ciel.
 	for _ = 1, math.floor(world.half / 40) do
 		local p = world.origin

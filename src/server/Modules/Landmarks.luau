@@ -615,14 +615,11 @@ local function floatingIsland(position: Vector3, parent: Instance)
 	-- Dessous de l'île en marches qui rétrécissent vers le bas.
 	for i = 1, 4 do
 		local d = 24 * (1 - (i - 1) / 4)
-		part(
-			{
-				Size = Vector3.new(d, 3, d),
-				Position = position - Vector3.new(0, 3 * i, 0),
-				Color = rgb(170, 130, 90),
-			},
-			m
-		)
+		part({
+			Size = Vector3.new(d, 3, d),
+			Position = position - Vector3.new(0, 3 * i, 0),
+			Color = rgb(170, 130, 90),
+		}, m)
 	end
 	part({
 		Size = Vector3.new(2, 9, 2),

@@ -590,6 +590,26 @@ end
 
 -- Le meilleur œuf auquel le joueur a accès (canEnter dit si un monde est accessible).
 -- Sert aux œufs Robux et au coffre légendaire : ils restent utiles à tous les niveaux.
+-- Passages dans les falaises au bord des mondes : le monde principal en a un vers chaque
+-- autre monde, et chaque autre monde en a un vers le monde principal. Le passage est
+-- sur le côté qui regarde vers le monde visé (direction = +X, -X, +Z ou -Z).
+export type GateInfo = { target: WorldInfo, direction: Vector3 }
+
+function GameData.getGates(world: WorldInfo): { GateInfo }
+	local main = GameData.Worlds[1]
+	local gates: { GateInfo } = {}
+	for _, other in GameData.Worlds do
+		if other ~= world and (world == main or other == main) then
+			local delta = other.origin - world.origin
+			local direction = if math.abs(delta.X) >= math.abs(delta.Z)
+				then Vector3.new(math.sign(delta.X), 0, 0)
+				else Vector3.new(0, 0, math.sign(delta.Z))
+			table.insert(gates, { target = other, direction = direction })
+		end
+	end
+	return gates
+end
+
 function GameData.getBestEgg(canEnter: (WorldInfo) -> boolean): EggInfo
 	local best = GameData.Eggs[1]
 	for _, egg in GameData.Eggs do
