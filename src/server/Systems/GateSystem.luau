@@ -145,7 +145,8 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Panneau"
 	billboard.Size = UDim2.fromOffset(260, 80)
-	billboard.StudsOffset = Vector3.new(0, 12, 0)
+	-- Au-dessus du panneau de l'arche (derrière lui, « Open » dépassait à moitié).
+	billboard.StudsOffset = Vector3.new(0, 19, 0)
 	billboard.MaxDistance = 140
 	billboard.Adornee = wall
 	billboard.Parent = wall

@@ -3004,6 +3004,12 @@ local function build()
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(190, 120, 60))
+	if UserInputService.TouchEnabled then
+		-- Sur téléphone, à droite (au milieu, il cachait le bouton « More »).
+		carryLabel.AnchorPoint = Vector2.new(1, 0)
+		carryLabel.Position = UDim2.new(1, -100, 0, 98)
+		carryLabel.Size = UDim2.fromOffset(300, 36)
+	end
 
 	-- Barre de niveau, en haut sous la barre de la route (demande de Nephos du 15/12 :
 	-- « un système de level up »). Le badge montre le niveau, la barre l'XP.
@@ -3588,8 +3594,9 @@ local function build()
 	toastLabel.BackgroundColor3 = Color3.fromRGB(70, 60, 120)
 	if UserInputService.TouchEnabled then
 		-- Comme le tutoriel : à droite, pour ne pas cacher les pièces sur téléphone.
-		toastLabel.AnchorPoint = Vector2.new(1, 1)
-		toastLabel.Position = UDim2.new(1, -100, 1, -190)
+		-- En haut à droite : en bas, il cachait les boutons des œufs.
+		toastLabel.AnchorPoint = Vector2.new(1, 0)
+		toastLabel.Position = UDim2.new(1, -100, 0, 150)
 		toastLabel.Size = UDim2.fromOffset(440, 40)
 	end
 	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = toastLabel })

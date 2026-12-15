@@ -177,6 +177,12 @@ local function render(parent: Instance)
 		if aMain ~= bMain then
 			return aMain
 		end
+		-- Hatch3 avant Hatch10 : on compare les nombres, pas le texte.
+		local aNumber = tonumber(string.match(a.Name, "%d+")) or 0
+		local bNumber = tonumber(string.match(b.Name, "%d+")) or 0
+		if aNumber ~= bNumber then
+			return aNumber < bNumber
+		end
 		return a.Name < b.Name
 	end)
 	local first = group.prompts[1]
