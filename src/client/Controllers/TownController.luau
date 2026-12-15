@@ -1,6 +1,6 @@
 --!strict
 -- Petits réglages, chez ce joueur seulement, sur les objets de la ville :
---   - les plaques de l'allée des Game Pass affichent « ✓ OWNED » pour les pass qu'il a déjà ;
+--   - les plaques de l'allée des Game Pass affichent « OWNED » pour les pass qu'il a déjà ;
 --   - le rond de la grande roue Robux est éteint si les achats au hasard sont interdits dans
 --     son pays (la roue reste un décor).
 -- Avec le StreamingEnabled, ces objets arrivent et repartent : on suit leurs étiquettes.
@@ -23,10 +23,7 @@ local function refreshPad(pad: Instance)
 		return
 	end
 	local owned = player:GetAttribute(`Pass_{key}`) == true
-	price.Text = if owned
-		then "✓ OWNED"
-		elseif typeof(priceText) == "string" then priceText
-		else ""
+	price.Text = if owned then "OWNED" elseif typeof(priceText) == "string" then priceText else ""
 	price.TextColor3 = if owned then OWNED_COLOR else PRICE_COLOR
 end
 

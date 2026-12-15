@@ -286,10 +286,10 @@ function InventoryController.start()
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
 	end
 
-	-- Au-dessus de la barre de la route (en bas au centre).
+	-- En bas au centre (la barre de la route est passée en haut de l'écran le 15/12).
 	bar = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -102),
+		Position = UDim2.new(0.5, 0, 1, -16),
 		Size = UDim2.fromOffset(600, SLOT_SIZE),
 		BackgroundTransparency = 1,
 		Parent = screen,

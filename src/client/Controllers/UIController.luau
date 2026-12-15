@@ -774,7 +774,7 @@ local function renderSkins()
 				else "Coin skin for your casino"
 		)
 		local buy = button({
-			Text = if wearing then "✓ Wearing" elseif owned then "Wear" else priceText,
+			Text = if wearing then "Wearing" elseif owned then "Wear" else priceText,
 			BackgroundColor3 = if wearing
 				then GREY
 				elseif owned then Color3.fromRGB(70, 150, 255)
@@ -970,7 +970,7 @@ local function renderShop()
 		local card = shopRow(list, nextOrder(), pass.icon, "", pass.name, pass.description)
 		local owned = player:GetAttribute(`Pass_{pass.key}`) == true
 		local buy = button({
-			Text = if owned then "✓ Owned" else `R$ {pass.price}`,
+			Text = if owned then "Owned" else `R$ {pass.price}`,
 			BackgroundColor3 = if owned then GREY else Color3.fromRGB(40, 180, 90),
 			Size = UDim2.new(0.26, 0, 0.56, 0),
 			Position = UDim2.new(0.72, 0, 0.22, 0),
@@ -1319,7 +1319,7 @@ local function refreshTimers()
 		if b.Parent and gift then
 			local left = gift.minutes * 60 - elapsed
 			if claimed[index] then
-				b.Text = "✓"
+				b.Text = "Done"
 				b.BackgroundColor3 = GREY
 			elseif left <= 0 then
 				b.Text = "Claim!"
@@ -1342,7 +1342,7 @@ local function renderDaily()
 	-- Jours déjà pris dans la semaine en cours.
 	local claimedUpTo = if ready then nextIndex - 1 else nextIndex
 	local grid = create("Frame", {
-		Size = UDim2.new(1, -8, 0, 128),
+		Size = UDim2.new(1, -8, 0, 150),
 		BackgroundTransparency = 1,
 		LayoutOrder = 1,
 		Parent = list,
@@ -1393,7 +1393,8 @@ local function renderDaily()
 				Text = "TAP!",
 				TextColor3 = RED,
 				Size = UDim2.new(1, -6, 0, 18),
-				Position = UDim2.fromOffset(3, 104),
+				-- Sous le texte du cadeau (il le cachait sur téléphone).
+				Position = UDim2.fromOffset(3, 126),
 				ZIndex = 3,
 				Parent = tile,
 			})
@@ -2773,29 +2774,43 @@ local function build()
 	local zoneLabel = pill({
 		Text = "",
 		Position = UDim2.fromOffset(8, 324),
-		Size = UDim2.fromOffset(186, 30),
+		Size = UDim2.fromOffset(166, 30),
 		Parent = leftColumn,
 	}, Color3.fromRGB(120, 100, 200))
 	-- Chance totale des pets équipés (meilleurs loots dans les coffres).
 	local luckLabel = pill({
-		Text = "x1",
-		Position = UDim2.fromOffset(206, 324),
-		Size = UDim2.fromOffset(102, 30),
+		Text = "Luck x1",
+		Position = UDim2.fromOffset(186, 324),
+		Size = UDim2.fromOffset(130, 30),
 		Parent = leftColumn,
 	}, Color3.fromRGB(60, 170, 90))
+	-- Trèfle devant le texte (test du 15/12 : « x1.2 » tout seul n'était pas clair).
+	icon("luck", "", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -12, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24),
+		ZIndex = 3,
+		Parent = luckLabel,
+	})
+	-- Sur téléphone, le joystick de Roblox (en bas à gauche) cachait les pièces et la zone :
+	-- la colonne se décale vers la droite.
+	if UserInputService.TouchEnabled then
+		leftColumn.Position = UDim2.new(0, 170, 1, -20)
+	end
 
-	-- Boost x2 en cours et coffre porté, en haut au centre.
+	-- Boost x2 en cours et coffre porté, en haut au centre, sous la barre de la route et la
+	-- barre de niveau (demande de Nephos du 15/12 : « ces 2 barres en haut »).
 	local boostLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -318),
-		Size = UDim2.fromOffset(200, 36),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 132),
+		Size = UDim2.fromOffset(200, 32),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(255, 150, 40))
 	local carryLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -272),
-		Size = UDim2.fromOffset(380, 38),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 172),
+		Size = UDim2.fromOffset(380, 36),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(190, 120, 60))
@@ -2809,9 +2824,10 @@ local function build()
 		end
 		return `{math.floor(n)}m`
 	end
+	-- En haut au centre (demande de Nephos du 15/12).
 	local progress = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -34),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 44),
 		Size = UDim2.fromOffset(600, 22),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = screen,
@@ -2828,14 +2844,14 @@ local function build()
 		}),
 	})
 	-- Sur téléphone, le HUD est grossi : on raccourcit la barre pour qu'elle ne touche pas
-	-- la colonne de gauche (qui prend environ 340 unités de chaque côté).
+	-- les boutons de Roblox en haut à gauche et en haut à droite.
 	local function fitRoadBar()
 		if not UserInputService.TouchEnabled then
 			return
 		end
 		-- Taille réelle du HUD (sans les encoches des téléphones), pas celle de la caméra.
 		local canvasWidth = screen.AbsoluteSize.X / uiScale.Scale
-		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 680, 220, 600), 22)
+		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 480, 220, 600), 22)
 	end
 	fitRoadBar()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
@@ -3234,7 +3250,7 @@ local function build()
 	local function updateLuck()
 		local luck = player:GetAttribute("Luck")
 		local value = if typeof(luck) == "number" then luck else 1
-		luckLabel.Text = `x{Format.multiplier(value)}`
+		luckLabel.Text = `Luck x{Format.multiplier(value)}`
 	end
 	local function updateCarry()
 		local carried = player:GetAttribute("Carrying")

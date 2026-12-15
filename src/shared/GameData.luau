@@ -513,6 +513,32 @@ local function pet(
 	}
 end
 
+-- Un pet Légendaire de plus dans l'œuf de chaque monde (demande de Nephos du 15/12 :
+-- « plus de pets »). Chance : 1.5 % dans l'œuf.
+local LEGENDS: { [string]: PetTheme } = {
+	prairie = p("bourdonor", "Buzzbee", rgb(255, 210, 60)),
+	foret = p("cerfaurore", "Dawn Stag", rgb(200, 140, 90)),
+	plage = p("dauphinou", "Splashy Dolphin", rgb(90, 170, 240)),
+	desert = p("scarabor", "Gold Scarab", rgb(240, 190, 60)),
+	canyon = p("bisonroc", "Rock Bison", rgb(150, 90, 60)),
+	neige = p("yetiou", "Fluffy Yeti", rgb(235, 245, 255)),
+	glacier = p("pinglace", "Ice Penguin", rgb(120, 190, 240)),
+	marais = p("salamousse", "Moss Newt", rgb(110, 170, 80)),
+	champignons = p("fongelin", "Funghost", rgb(240, 120, 200)),
+	cristaux = p("geodragon", "Geode Drake", rgb(170, 100, 240)),
+	bonbons = p("licorbon", "Candycorn", rgb(255, 170, 220)),
+	ruines = p("pharaochat", "Pharaoh Cat", rgb(220, 190, 120)),
+	cendres = p("phenixcendre", "Ash Phoenix", rgb(255, 140, 60)),
+	volcan = p("golemagma", "Magma Golem", rgb(200, 70, 40)),
+	etoiles = p("cometeon", "Cometeon", rgb(255, 240, 140)),
+	jungle = p("jaguarou", "Jade Jaguar", rgb(80, 190, 110)),
+	recif = p("hippocampo", "Sea Pony", rgb(255, 150, 180)),
+	arcenciel = p("prismouton", "Prism Sheep", rgb(200, 180, 255)),
+	neon = p("cyberchat", "Cyber Cat", rgb(0, 240, 220)),
+	galaxie = p("nebulion", "Nebula Lion", rgb(130, 80, 220)),
+}
+GameData.LEGEND_WEIGHT = 1.5
+
 -- Un pet exclusif par coffre de monde (on ne le trouve que dans ce coffre).
 local EXCLUSIVES: { [string]: PetTheme } = {
 	prairie = p("trefloup", "Clover Pup", rgb(90, 200, 90)),
@@ -598,6 +624,10 @@ for k, theme in THEMES do
 	if secret then
 		pets[secret.id] = make(secret, "Secret")
 	end
+	local legend = LEGENDS[theme.id]
+	if legend then
+		pets[legend.id] = make(legend, "Legendary")
+	end
 	for _, extra in theme.specials or {} do
 		pets[extra.pet.id] = make(extra.pet, extra.rarity, extra.style)
 	end
@@ -621,6 +651,10 @@ for k, theme in THEMES do
 		{ pet = theme.pets[2].id, weight = 26 },
 		{ pet = theme.pets[3].id, weight = if theme.legendary then 2 else 4 },
 	}
+	local legend = LEGENDS[theme.id]
+	if legend then
+		table.insert(drops, { pet = legend.id, weight = GameData.LEGEND_WEIGHT })
+	end
 	if theme.secret then
 		table.insert(drops, { pet = theme.secret.id, weight = 0.2 }) -- 1 chance sur 500
 	end
@@ -1236,7 +1270,7 @@ export type HouseSkin = {
 	wallMaterial: Enum.Material?,
 	roofMaterial: Enum.Material?,
 	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
-	sign: string?, -- texte de la grande enseigne (sinon "★ CASINO ★")
+	sign: string?, -- texte de la grande enseigne (sinon "CASINO")
 	trim: Color3?, -- couleur des coins de la maison et du cadre de la porte (sinon blanc)
 	signBoard: Color3?, -- couleur du panneau de l'enseigne
 	signText: Color3?, -- couleur des lettres de l'enseigne
@@ -1262,7 +1296,7 @@ GameData.HouseSkins = table.freeze({
 		roof = rgb(70, 140, 70),
 		wallMaterial = Enum.Material.WoodPlanks,
 		roofMaterial = Enum.Material.RoofShingles,
-		sign = "★ SALOON ★",
+		sign = "SALOON",
 	},
 	{
 		id = "ice",

@@ -23,6 +23,7 @@ local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild(
 
 local COOLDOWN = 2.2 -- secondes entre deux œufs (le temps de voir l'animation)
 local AUTO_RANGE = 16 -- distance max de l'œuf pour l'éclosion automatique
+local PROMPT_GAP = 80 -- pixels entre les boutons x1, x3 et x10 (un bouton fait 72 px de haut)
 
 local EggSystem = {}
 
@@ -223,6 +224,9 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	-- Sur téléphone, un seul bouton était montré (tous les choix utilisent le même « tap ») :
 	-- on ne pouvait pas choisir x3 ou x10. AlwaysShow montre les 3 boutons.
 	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	-- Les 3 boutons sont sur la même pièce : sans décalage, ils se cachaient l'un l'autre
+	-- sur téléphone. Chacun a sa ligne (x1 en haut, puis x3, puis x10).
+	prompt.UIOffset = Vector2.new(0, -PROMPT_GAP)
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
 		hatch(player, egg, 1)
@@ -244,6 +248,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 			multi.RequiresLineOfSight = false
 			multi:SetAttribute("EggId", egg.id)
 			multi.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+			multi.UIOffset = Vector2.new(0, if option.count == 3 then 0 else PROMPT_GAP)
 			multi.Parent = pedestal
 			multi.Triggered:Connect(function(player)
 				if

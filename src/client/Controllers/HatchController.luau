@@ -182,9 +182,10 @@ local function setupAutoButton()
 	local lastEgg: string? = nil
 	local buttonGui = Instance.new("TextButton")
 	buttonGui.Name = "AutoHatch"
-	buttonGui.AnchorPoint = Vector2.new(1, 1)
-	buttonGui.Position = UDim2.new(1, -16, 1, -90)
-	buttonGui.Size = UDim2.fromOffset(190, 46)
+	-- En bas au centre, au-dessus de la barre d'objets (à droite, il cachait « Passes »).
+	buttonGui.AnchorPoint = Vector2.new(0.5, 1)
+	buttonGui.Position = UDim2.new(0.5, 0, 1, -100)
+	buttonGui.Size = UDim2.fromOffset(170, 40)
 	buttonGui.Font = Enum.Font.FredokaOne
 	buttonGui.TextScaled = true
 	buttonGui.TextColor3 = Color3.new(1, 1, 1)

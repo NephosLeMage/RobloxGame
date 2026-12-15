@@ -1061,7 +1061,51 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
 	local cliffMaterial = CLIFF_MATERIALS[world.id] or M.Rock
 	local topMaterial = GROUND_MATERIALS[world.id] or M.Grass
-	local function cliff(base: Vector3, width: number, height: number)
+	-- Demande de Nephos du 15/12 : des textures comme les props en blocs de sa capture. Sur la
+	-- face tournée vers le monde : des carrés de terre plus clairs ou plus foncés, et l'herbe
+	-- (ou la neige...) qui coule un peu sur le bord.
+	local function cliffDetails(base: Vector3, width: number, height: number, inward: Vector3)
+		local face = CFrame.lookAt(base + inward * (width / 2), base + inward * (width / 2 + 1))
+		local folder = Instance.new("Model")
+		folder.Name = "DetailsFalaise"
+		for _ = 1, 5 do
+			local size = random:NextNumber(3, 6)
+			local patch = block(
+				face
+					* CFrame.new(
+						random:NextNumber(-0.4, 0.4) * width,
+						random:NextNumber(-0.45, 0.35) * height + height / 2,
+						-0.12
+					),
+				Vector3.new(size, size, 0.3),
+				if random:NextNumber() < 0.6 then darker(color, 0.18) else lighter(color, 0.12),
+				folder,
+				false
+			)
+			patch.CastShadow = false
+			patch.Material = TexturePack.material(cliffMaterial)
+		end
+		for _ = 1, 3 do
+			local drip = random:NextNumber(2, 5)
+			local piece = block(
+				face
+					* CFrame.new(
+						random:NextNumber(-0.42, 0.42) * width,
+						height - drip / 2 + 0.2,
+						-0.2
+					),
+				Vector3.new(random:NextNumber(2.5, 5), drip, 0.5),
+				vary(topColor, 0.04),
+				folder,
+				false
+			)
+			piece.CastShadow = false
+			piece.Material = TexturePack.material(topMaterial)
+		end
+		folder.Parent = parent
+	end
+
+	local function cliff(base: Vector3, width: number, height: number, inward: Vector3?)
 		local rockPart = block(
 			CFrame.new(base + Vector3.new(0, height / 2, 0)),
 			Vector3.new(width, height, width),
@@ -1078,6 +1122,9 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 		)
 		topPart.Name = "Falaise"
 		topPart.Material = TexturePack.material(topMaterial)
+		if inward then
+			cliffDetails(base, width, height, inward)
+		end
 	end
 
 	local wallHeight = 300
@@ -1102,7 +1149,8 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 					cliff(
 						world.origin + direction * edge + side * along,
 						width,
-						random:NextNumber(30, 80)
+						random:NextNumber(30, 80),
+						-direction
 					)
 				end
 			end

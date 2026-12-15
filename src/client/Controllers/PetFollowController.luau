@@ -58,6 +58,27 @@ end
 -- Chaque pet a ses propres signes distinctifs (oreilles, chapeau, motifs...),
 -- pour qu'aucun pet ne ressemble à un autre.
 local PET_LOOKS: { [string]: { string } } = {
+	-- Les 20 Légendaires ajoutés le 15/12 (un par monde).
+	bourdonor = { "antennae", "stripes", "wings" },
+	cerfaurore = { "smallHorns", "leafCrown", "spots" },
+	dauphinou = { "topFin", "sideFins", "bubbles" },
+	scarabor = { "shell", "antennae", "sparkle" },
+	bisonroc = { "tusks", "fluff", "rockChunks" },
+	yetiou = { "fluff", "snowflake", "roundEars" },
+	pinglace = { "beak", "iceBody", "icicles" },
+	salamousse = { "frogEyes", "spikeRow", "sprout" },
+	fongelin = { "mushroomCap", "glowCap", "sleepy" },
+	geodragon = { "dragonHorns", "crystals", "wings" },
+	licorbon = { "unicornHorn", "lollipop", "mane" },
+	pharaochat = { "nemes", "catEars", "foreheadGem" },
+	phenixcendre = { "fireMane", "wings", "smokePuff" },
+	golemagma = { "lavaCracks", "rockChunks", "volcanoTop" },
+	cometeon = { "cometTail", "star", "sparkle" },
+	jaguarou = { "spots", "whiskers", "roundEars" },
+	hippocampo = { "topFin", "snout", "bubbles" },
+	prismouton = { "fluff", "rainbowHalo", "smallHorns" },
+	cyberchat = { "visor", "catEars", "glitch" },
+	nebulion = { "mane", "nebulaSpots", "orbitRing" },
 	-- Prairie
 	gloupi = { "slime", "drip" },
 	brindille = { "leafEars", "sprout" },
@@ -294,12 +315,43 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	if not noMouth and not isSecret and (#petId % 2 == 0) then
 		disc(s * 0.42, info.color:Lerp(WHITE, 0.55), 0, -s * 0.17, 0.005)
 	end
-	-- La bouche.
+	-- La bouche : un petit sourire en U (demande de Nephos du 15/12 : « pets plus beaux »).
 	if not noMouth then
 		add(
-			{ Size = Vector3.new(s * 0.16, s * 0.05, 0.08), Color = DARK },
-			CFrame.new(0, -s * 0.16, -s / 2 - 0.02)
+			{ Size = Vector3.new(s * 0.1, s * 0.05, 0.08), Color = DARK },
+			CFrame.new(0, -s * 0.19, -s / 2 - 0.02)
 		)
+		for _, side in { -1, 1 } do
+			add(
+				{ Size = Vector3.new(s * 0.09, s * 0.05, 0.08), Color = DARK },
+				CFrame.new(side * s * 0.075, -s * 0.165, -s / 2 - 0.02)
+					* CFrame.Angles(0, 0, math.rad(side * 35))
+			)
+		end
+		-- Petite langue rose un pet sur trois.
+		if #petId % 3 == 0 then
+			add({
+				Size = Vector3.new(s * 0.07, s * 0.06, 0.06),
+				Color = Color3.fromRGB(255, 120, 140),
+			}, CFrame.new(0, -s * 0.225, -s / 2 - 0.02))
+		end
+	end
+	-- Reflet brillant en haut de la tête (effet cartoon).
+	if shape ~= "cube" then
+		local shine = add(
+			{
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(s * 0.22, s * 0.12, s * 0.22),
+				Color = WHITE,
+				Transparency = 0.35,
+			},
+			CFrame.new(
+				-s * 0.22,
+				s * (if shape == "egg" then 0.46 elseif shape == "bun" then 0.3 else 0.42),
+				-s * 0.3
+			)
+		)
+		shine.CastShadow = false
 	end
 
 	-- Les oreilles (forme selon le pet).
@@ -317,21 +369,37 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 				CFrame.new(side * s * 0.05, s * 0.55, 0) * CFrame.Angles(0, 0, math.rad(45))
 			)
 		elseif variant == 0 then
-			-- Oreilles de chat (cubes tournés, à moitié dans la tête).
+			-- Oreilles de chat (cubes tournés, à moitié dans la tête), intérieur rose.
 			add(
 				{ Size = Vector3.new(s * 0.3, s * 0.3, s * 0.15), Color = earColor },
 				CFrame.new(side * s * 0.3, s * 0.5, 0) * CFrame.Angles(0, 0, math.rad(45))
 			)
+			add({
+				Size = Vector3.new(s * 0.17, s * 0.17, 0.05),
+				Color = Color3.fromRGB(255, 160, 185),
+			}, CFrame.new(side * s * 0.3, s * 0.52, -s * 0.09) * CFrame.Angles(
+				0,
+				0,
+				math.rad(45)
+			))
 		elseif variant == 1 then
 			add(
 				{ Shape = Enum.PartType.Ball, Size = Vector3.one * s * 0.38, Color = earColor },
 				CFrame.new(side * s * 0.42, s * 0.45, 0)
 			)
 		elseif variant == 2 then
-			-- Grandes oreilles de lapin.
+			-- Grandes oreilles de lapin, intérieur rose.
 			add(
 				{ Size = Vector3.new(s * 0.18, s * 0.6, s * 0.12), Color = earColor },
 				CFrame.new(side * s * 0.22, s * 0.75, 0) * CFrame.Angles(0, 0, math.rad(side * -10))
+			)
+			add(
+				{
+					Size = Vector3.new(s * 0.09, s * 0.42, 0.05),
+					Color = Color3.fromRGB(255, 160, 185),
+				},
+				CFrame.new(side * s * 0.22, s * 0.75, -s * 0.07)
+					* CFrame.Angles(0, 0, math.rad(side * -10))
 			)
 		else
 			-- Antenne avec une boule.
