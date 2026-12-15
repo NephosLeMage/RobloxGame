@@ -79,7 +79,7 @@ local function giveSegment(
 		local pass = choices[random:NextInteger(1, #choices)]
 		DataSystem.grantSavedPass(player, data, pass.key)
 		announceLater(
-			`🎡 {player.DisplayName} won the {pass.name} Game Pass on the Lucky Wheel!`,
+			`{player.DisplayName} won the {pass.name} Game Pass on the Lucky Wheel!`,
 			segment.color
 		)
 		return `Game Pass: {pass.name}!`, nil
@@ -102,11 +102,11 @@ local function giveSegment(
 		local rarity = GameData.Rarities[info.rarity]
 		if rarity.order >= GameData.Rarities.Legendary.order then
 			announceLater(
-				`🎡 {player.DisplayName} won a {string.upper(info.rarity)} {info.name} on the Lucky Wheel!`,
+				`{player.DisplayName} won a {string.upper(info.rarity)} {info.name} on the Lucky Wheel!`,
 				rarity.color
 			)
 		end
-		return `{info.name} ({info.rarity}) 🍀 +{info.luck}% luck`, petId
+		return `{info.name} ({info.rarity}) +{info.luck}% luck`, petId
 	end
 	return "", nil
 end

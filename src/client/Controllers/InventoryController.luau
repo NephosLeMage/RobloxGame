@@ -11,7 +11,10 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local UIController = require(script.Parent:WaitForChild("UIController"))
+local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
 
 local player = Players.LocalPlayer
 
@@ -101,7 +104,7 @@ end
 -- Une case de la barre.
 local function slot(
 	order: number,
-	emoji: string,
+	iconName: string,
 	image: string,
 	name: string,
 	key: string
@@ -126,6 +129,11 @@ local function slot(
 			Rotation = 90,
 		}),
 	})
+	-- Image de l'outil, sinon son icône du pack (Icons.luau) : plus aucun emoji (15/12).
+	local id = Icons[iconName]
+	if image == "" and id and id ~= 0 then
+		image = `rbxassetid://{id}`
+	end
 	if image ~= "" then
 		make("ImageLabel", {
 			Image = image,
@@ -137,7 +145,7 @@ local function slot(
 		})
 	else
 		text({
-			Text = emoji,
+			Text = string.upper(string.sub(name, 1, 1)),
 			Size = UDim2.fromOffset(36, 36),
 			Position = UDim2.new(0.5, -18, 0, 5),
 			Parent = frame,
@@ -208,10 +216,10 @@ local function rebuild()
 		if index > MAX_SLOTS then
 			break
 		end
-		local emoji = tool:GetAttribute("Emoji")
+		local iconName = tool:GetAttribute("Icon")
 		local frame = slot(
 			index,
-			if typeof(emoji) == "string" then emoji else "🧰",
+			if typeof(iconName) == "string" then iconName else "",
 			tool.TextureId,
 			tool.Name,
 			tostring(index)
@@ -223,7 +231,7 @@ local function rebuild()
 		table.insert(slots, { frame = frame, tool = tool })
 	end
 	-- Case des pets (l'inventaire du jeu).
-	local pets = slot(100, "🎒", "", "Pets", "")
+	local pets = slot(100, "pets", "", "Pets", "")
 	pets.Activated:Connect(function()
 		pop(pets)
 		UIController.openPanel("pets")

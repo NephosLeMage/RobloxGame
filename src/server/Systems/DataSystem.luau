@@ -499,9 +499,8 @@ function DataSystem.addPet(
 	local rarity = GameData.Rarities[info.rarity]
 	if rarity.order >= GameData.Rarities.Legendary.order and not silent then
 		task.delay(2, function()
-			local emoji = if info.rarity == "Secret" then "🌌" else "🌟"
 			Remotes.Announce:FireAllClients(
-				`{emoji} {player.DisplayName} just got a {string.upper(info.rarity)} {info.name}!`,
+				`{player.DisplayName} just got a {string.upper(info.rarity)} {info.name}!`,
 				rarity.color
 			)
 		end)

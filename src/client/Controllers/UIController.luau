@@ -80,7 +80,7 @@ local WHEEL_ICON_RADIUS = WHEEL_RADIUS * 0.64 * (WHEEL_PIXELS / 2) / WHEEL_HALF_
 local wheelModel: Model? = nil
 local wheelBase = CFrame.new()
 local wheelAngle = 0 -- rotation actuelle, en degrés, dans le sens des aiguilles d'une montre
-local wheelIcons: { TextLabel } = {}
+local wheelIcons: { GuiObject } = {}
 local wheelBusy = false -- un tour est demandé ou la roue tourne
 local wheelSpinButton: TextButton? = nil
 local wheelSpinsLabel: TextLabel? = nil
@@ -225,11 +225,35 @@ local function icon(name: string, emoji: string, props: { [string]: any }): GuiO
 		end
 		return create("ImageLabel", base)
 	end
-	base = { Text = emoji }
+	-- Pas encore d'image pour cette icône : une pastille ronde colorée avec l'initiale
+	-- (demande de Nephos du 15/12 : plus aucun emoji dans le jeu).
+	local _ = emoji
+	local hue = 0
+	for i = 1, #name do
+		hue = (hue * 31 + string.byte(name, i)) % 360
+	end
+	base = {
+		BackgroundColor3 = Color3.fromHSV(hue / 360, 0.55, 0.95),
+		BackgroundTransparency = 0,
+	}
 	for key, value in props do
 		base[key] = value
 	end
-	return label(base)
+	local badge = create("Frame", base, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = DARK, Thickness = 2 }),
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 210)),
+			Rotation = 90,
+		}),
+	})
+	label({
+		Text = string.upper(string.sub(name, 1, 1)),
+		Size = UDim2.fromScale(0.7, 0.7),
+		Position = UDim2.fromScale(0.15, 0.15),
+		Parent = badge,
+	})
+	return badge
 end
 
 ------------------------------------------------------------------------
@@ -283,19 +307,19 @@ local function showReward(reward: Types.Reward)
 		else
 			title = "Gift!"
 		end
-		detail = `{pet.name} ({pet.rarity}) 🍀 +{pet.luck}% luck`
+		detail = `{pet.name} ({pet.rarity}) +{pet.luck}% luck`
 		if reward.coins and reward.coins > 0 then
 			detail ..= `\n+{Format.number(reward.coins)} coins`
 		end
 		local extra = reward.deco and GameData.Decos[reward.deco]
 		if extra then
-			detail ..= `\n+ {extra.emoji} {extra.name} decoration`
+			detail ..= `\n+ {extra.name} decoration`
 		end
 		color = GameData.Rarities[pet.rarity].color
 	elseif reward.deco and GameData.Decos[reward.deco] then
 		local deco = GameData.Decos[reward.deco]
 		title = "A decoration!"
-		detail = `{deco.emoji} {deco.name} ({deco.rarity}) +{deco.bonus}% coins`
+		detail = `{deco.name} ({deco.rarity}) +{deco.bonus}% coins`
 		if reward.coins and reward.coins > 0 then
 			detail ..= `\n+{Format.number(reward.coins)} coins`
 		end
@@ -308,7 +332,7 @@ local function showReward(reward: Types.Reward)
 	showPopup(source, title, detail, color)
 	if reward.deco then
 		task.delay(1.5, function()
-			showToast("🏨 New decoration! Open Casino to place it at your base.")
+			showToast("New decoration! Open Casino to place it at your base.")
 		end)
 	end
 end
@@ -416,7 +440,7 @@ local function renderPets()
 	local luck = player:GetAttribute("Luck")
 	local luckText = Format.multiplier(if typeof(luck) == "number" then luck else 1)
 	petsHeader.Text =
-		`Equipped: {equipped}/{state.maxEquipped}   ·   🍀 Luck x{luckText}   ·   Inventory: {#state.pets}/{GameData.MAX_INVENTORY}`
+		`Equipped: {equipped}/{state.maxEquipped}   ·   Luck x{luckText}   ·   Inventory: {#state.pets}/{GameData.MAX_INVENTORY}`
 
 	-- Les équipés d'abord, puis les meilleurs revenus.
 	local sorted = table.clone(state.pets)
@@ -464,7 +488,7 @@ local function renderPets()
 			-- On fusionne à la machine de fusion (place de la ville) : ici, juste un rappel.
 			fuseShown[groupKey] = true
 			label({
-				Text = "🧪 Fuse at the machine!",
+				Text = "Fuse at the machine!",
 				TextColor3 = GameData.PetTiers[tier + 1].color,
 				Size = UDim2.fromScale(0.2, 0.42),
 				Position = UDim2.fromScale(0.35, 0.06),
@@ -472,7 +496,7 @@ local function renderPets()
 			})
 		end
 		label({
-			Text = `{pet.rarity}  ·  🍀 +{GameData.getPetLuck(owned.id, owned.tier)}% luck`,
+			Text = `{pet.rarity}  ·  +{GameData.getPetLuck(owned.id, owned.tier)}% luck`,
 			TextColor3 = GameData.Rarities[pet.rarity].color,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.4, 0, 0.35, 0),
@@ -564,7 +588,7 @@ local function renderFuse()
 		})
 		local luck = GameData.getPetLuck(group.id, group.tier + 1)
 		label({
-			Text = `{group.count}/{GameData.FUSE_COUNT}  ·  {nextTier.name}: 🍀 +{luck}% luck`,
+			Text = `{group.count}/{GameData.FUSE_COUNT}  ·  {nextTier.name}: +{luck}% luck`,
 			TextColor3 = nextTier.color,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.55, 0, 0.35, 0),
@@ -613,7 +637,7 @@ local function renderUpgrades()
 			Parent = card,
 		})
 		local buy = button({
-			Text = if isMax then "MAX" else `💰 {Format.number(price)}`,
+			Text = if isMax then "MAX" else `{Format.number(price)}`,
 			BackgroundColor3 = if isMax then GOLD elseif coins() >= price then GREEN else GREY,
 			Size = UDim2.fromScale(0.32, 0.6),
 			Position = UDim2.fromScale(0.66, 0.2),
@@ -687,7 +711,7 @@ local openDonate: () -> ()
 local function wheelOddsText(): string
 	local parts = {}
 	for _, segment in LuckyWheel.Segments do
-		table.insert(parts, `{segment.emoji} {LuckyWheel.percent(segment)}`)
+		table.insert(parts, `{segment.name} {LuckyWheel.percent(segment)}`)
 	end
 	return table.concat(parts, "  ")
 end
@@ -733,13 +757,13 @@ local function renderSkins()
 		local priceText = if skin.adminOnly
 			then "Admin"
 			elseif product then `R$ {product.price}`
-			elseif skin.price > 0 then `💰 {Format.number(skin.price)}`
+			elseif skin.price > 0 then `{Format.number(skin.price)}`
 			else "Free"
 		local card = shopRow(
 			list,
 			nextOrder(),
 			"base",
-			"🎰",
+			"",
 			skin.name,
 			if skin.adminOnly
 				then "Admin-only casino skin"
@@ -807,12 +831,12 @@ local function renderCasino()
 			list,
 			nextOrder(),
 			"casino",
-			"🏨",
+			"",
 			`Casino level {level}/{upgrade.maxLevel}`,
 			`{#placed}/{spots} decorations placed · +{bonus}% coins from chests`
 		)
 		local buy = button({
-			Text = if isMax then "MAX" else `⬆️ 💰 {Format.number(price)}`,
+			Text = if isMax then "MAX" else `{Format.number(price)}`,
 			BackgroundColor3 = if isMax then GOLD elseif coins() >= price then GREEN else GREY,
 			Size = UDim2.new(0.3, 0, 0.56, 0),
 			Position = UDim2.new(0.68, 0, 0.22, 0),
@@ -840,7 +864,7 @@ local function renderCasino()
 
 	-- Décorations posées (dans l'ordre des places).
 	if #placed > 0 then
-		sectionTitle(list, nextOrder(), "🏨 At your casino")
+		sectionTitle(list, nextOrder(), "At your casino")
 		for index, decoId in placed do
 			local deco = GameData.Decos[decoId]
 			if deco then
@@ -872,10 +896,10 @@ local function renderCasino()
 	for _ in state.decos do
 		owned += 1
 	end
-	sectionTitle(list, nextOrder(), `🎁 Your decorations ({owned}/{#GameData.DecoOrder} found)`)
+	sectionTitle(list, nextOrder(), `Your decorations ({owned}/{#GameData.DecoOrder} found)`)
 	if owned == 0 then
 		label({
-			Text = "Crack chests to find decorations! Each world has its own. 🍀 Luck helps.",
+			Text = "Crack chests to find decorations! Each world has its own. Luck helps.",
 			TextColor3 = Color3.fromRGB(235, 245, 255),
 			TextWrapped = true,
 			TextScaled = false,
@@ -901,8 +925,8 @@ local function renderCasino()
 			local card = shopRow(
 				list,
 				nextOrder(),
+				"deco",
 				"",
-				deco.emoji,
 				deco.name,
 				`{deco.rarity} · +{deco.bonus}% coins · {available} to place (x{count})`
 			)
@@ -940,7 +964,7 @@ local function renderShop()
 
 	sectionTitle(list, nextOrder(), "Game Pass (forever)")
 	for _, pass in Monetization.GamePasses do
-		local card = shopRow(list, nextOrder(), pass.icon, "⭐", pass.name, pass.description)
+		local card = shopRow(list, nextOrder(), pass.icon, "", pass.name, pass.description)
 		local owned = player:GetAttribute(`Pass_{pass.key}`) == true
 		local buy = button({
 			Text = if owned then "✓ Owned" else `R$ {pass.price}`,
@@ -971,7 +995,7 @@ local function renderShop()
 		elseif product.key == "legendaryChest" and state.pendingChests > 0 then
 			description ..= ` ({state.pendingChests} waiting)`
 		end
-		local card = shopRow(list, nextOrder(), product.icon, "🛒", product.name, description)
+		local card = shopRow(list, nextOrder(), product.icon, "", product.name, description)
 		local buy = button({
 			Text = `R$ {product.price}`,
 			BackgroundColor3 = Color3.fromRGB(40, 180, 90),
@@ -986,7 +1010,7 @@ local function renderShop()
 
 	-- Roue Robux : un achat au hasard, donc chances affichées et cachée si c'est interdit.
 	if randomAllowed then
-		sectionTitle(list, nextOrder(), "🎡 Lucky Wheel")
+		sectionTitle(list, nextOrder(), "Lucky Wheel")
 		for _, key in { "spin1", "spin5" } do
 			local product = Monetization.getProduct(key)
 			if product then
@@ -994,7 +1018,7 @@ local function renderShop()
 					list,
 					nextOrder(),
 					product.icon,
-					"🎡",
+					"",
 					product.name,
 					`{product.description}\nOdds: {wheelOddsText()}`
 				)
@@ -1014,7 +1038,7 @@ local function renderShop()
 			list,
 			nextOrder(),
 			"wheel",
-			"🎡",
+			"",
 			"See the wheel",
 			"All the rewards and their odds"
 		)
@@ -1030,9 +1054,9 @@ local function renderShop()
 		end)
 	end
 
-	sectionTitle(list, nextOrder(), "💖 Support the game")
+	sectionTitle(list, nextOrder(), "Support the game")
 	local donate =
-		shopRow(list, nextOrder(), "gift", "💖", "Donations", "From 10 to 1000 Robux. Thank you!")
+		shopRow(list, nextOrder(), "gift", "", "Donations", "From 10 to 1000 Robux. Thank you!")
 	local donateButton = button({
 		Text = "Donate",
 		BackgroundColor3 = Color3.fromRGB(255, 110, 190),
@@ -1082,7 +1106,7 @@ local function renderDonate()
 	end
 	clearList(list)
 	label({
-		Text = "Donations give nothing in the game: they help us make it even better. Thank you! 💖",
+		Text = "Donations give nothing in the game: they help us make it even better. Thank you!",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		TextWrapped = true,
 		Size = UDim2.new(1, -8, 0, 52),
@@ -1106,7 +1130,7 @@ local function renderDonate()
 		local product = Monetization.getProduct(key)
 		if product then
 			local b = button({
-				Text = `💖 R$ {product.price}`,
+				Text = `R$ {product.price}`,
 				BackgroundColor3 = Color3.fromRGB(255, 110, 190),
 				LayoutOrder = index,
 				Parent = grid,
@@ -1182,7 +1206,7 @@ local function renderAdminPets()
 		}, { corner(10) })
 		petIcon(id, card, adminTier)
 		label({
-			Text = `{info.name}  ·  {info.rarity}  ·  🍀 +{GameData.getPetLuck(id, adminTier)}%`,
+			Text = `{info.name}  ·  {info.rarity}  ·  +{GameData.getPetLuck(id, adminTier)}%`,
 			TextColor3 = GameData.Rarities[info.rarity].color:Lerp(Color3.new(1, 1, 1), 0.3),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.74, -52, 0.62, 0),
@@ -1356,12 +1380,21 @@ local function renderDaily()
 				Remotes.ClaimDaily:FireServer()
 			end)
 		end
-		label({
-			Text = if taken then "✅" elseif today then `{emoji}\nTAP!` else emoji,
-			Size = UDim2.new(1, -6, 0, 40),
-			Position = UDim2.fromOffset(3, 30),
+		icon(if taken then "accept" else emoji, "", {
+			Size = UDim2.fromOffset(38, 38),
+			Position = UDim2.new(0.5, -19, 0, 28),
 			Parent = tile,
 		})
+		if today then
+			label({
+				Text = "TAP!",
+				TextColor3 = RED,
+				Size = UDim2.new(1, -6, 0, 18),
+				Position = UDim2.fromOffset(3, 104),
+				ZIndex = 3,
+				Parent = tile,
+			})
+		end
 		label({
 			Text = text,
 			TextWrapped = true,
@@ -1378,7 +1411,7 @@ local function renderDaily()
 		Parent = list,
 	})
 	local claim = button({
-		Text = if ready then "🎁 Claim!" else "Come back tomorrow",
+		Text = if ready then "Claim!" else "Come back tomorrow",
 		BackgroundColor3 = if ready then GREEN else GREY,
 		Size = UDim2.new(0.5, 0, 0, 52),
 		LayoutOrder = 3,
@@ -1408,8 +1441,7 @@ local function renderGifts()
 	table.clear(giftButtons)
 	for index, gift in Rewards.GIFTS do
 		local emoji, text = Rewards.describe(gift)
-		local card =
-			shopRow(list, index, "gift", emoji, text, `After {gift.minutes} minutes of play`)
+		local card = shopRow(list, index, emoji, "", text, `After {gift.minutes} minutes of play`)
 		local b = button({
 			Text = "",
 			BackgroundColor3 = GREY,
@@ -1482,7 +1514,7 @@ local function renderCodes()
 		end
 	end)
 	label({
-		Text = "Join the group and watch for new codes in updates! 🎁",
+		Text = "Join the group and watch for new codes in updates!",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -8, 0, 26),
 		LayoutOrder = 2,
@@ -1502,7 +1534,7 @@ local function renderSettings()
 		if info.id == "bestRun" and (Animations.RUN or 0) == 0 then
 			description ..= " (coming soon)"
 		end
-		local card = shopRow(list, index, "gear", "⚙️", info.name, description)
+		local card = shopRow(list, index, "gear", "", info.name, description)
 		local toggle = button({
 			Text = if on then "ON" else "OFF",
 			BackgroundColor3 = if on then GREEN else RED,
@@ -1834,7 +1866,7 @@ local function spinWheelTo(index: number, onDone: () -> ())
 end
 
 local function buildWheelPanel()
-	local panel = makePanel("wheel", "🎡 Lucky Wheel")
+	local panel = makePanel("wheel", "Lucky Wheel")
 	panelHint(panel, "Spin for rare rewards! Every reward and its odds are below.")
 	-- Test Studio du 15/12 : sur un écran de 1350 x 662, la roue était coupée et SPIN! caché.
 	-- La fenêtre de la roue monte plus haut que les autres, et les boutons sont à côté de la
@@ -1878,8 +1910,7 @@ local function buildWheelPanel()
 	view.CurrentCamera = camera
 	buildWheelScene(view)
 	for index, segment in LuckyWheel.Segments do
-		wheelIcons[index] = label({
-			Text = segment.emoji,
+		wheelIcons[index] = icon(segment.icon, "", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromOffset(38, 38),
 			ZIndex = 3,
@@ -2004,10 +2035,10 @@ local function buildWheelPanel()
 			local petId = if segment.id == "jackpot"
 				then LuckyWheel.JACKPOT_PET
 				else LuckyWheel.LUCKY_PET
-			detail ..= `, 🍀 +{GameData.Pets[petId].luck}% luck`
+			detail ..= `, +{GameData.Pets[petId].luck}% luck`
 		end
 		label({
-			Text = `{segment.emoji} {segment.name}: {detail}`,
+			Text = `{segment.name}: {detail}`,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.78, -30, 0.7, 0),
 			Position = UDim2.new(0, 30, 0.15, 0),
@@ -2056,12 +2087,12 @@ end
 ------------------------------------------------------------------------
 
 local function buildDonatePanel()
-	local panel = makePanel("donate", "💖 Donations")
+	local panel = makePanel("donate", "Donations")
 	panelHint(panel, "Support Steal a Chest and climb the Top Donators board!")
 end
 
 local function buildAdminPanel()
-	local panel = makePanel("admin", "🛠️ Admin")
+	local panel = makePanel("admin", "Admin")
 	panelHint(panel, "Same as the ! chat commands. Player: me, all, or a name.")
 	local list = panelLists.admin
 	local order = 0
@@ -2175,7 +2206,7 @@ local function buildAdminPanel()
 		Size = UDim2.new(0.48, 0, 1, 0),
 		Parent = coinsRow,
 	})
-	local giveCoins = commandButton(coinsRow, "💰 Give coins", GOLD, function()
+	local giveCoins = commandButton(coinsRow, "Give coins", GOLD, function()
 		local amount = (string.gsub(amountBox.Text, "[^%d]", ""))
 		return `!coins {adminTargetName()} {if amount == "" then "0" else amount}`
 	end)
@@ -2185,16 +2216,16 @@ local function buildAdminPanel()
 	-- Cadeaux rapides.
 	title("Quick gifts")
 	local quick = grid(150)
-	commandButton(quick, "🎡 5 spins", Color3.fromRGB(255, 120, 200), function()
+	commandButton(quick, "5 spins", Color3.fromRGB(255, 120, 200), function()
 		return `!spins {adminTargetName()} 5`
 	end, 1)
-	commandButton(quick, "🎰 All skins", Color3.fromRGB(170, 130, 255), function()
+	commandButton(quick, "All skins", Color3.fromRGB(170, 130, 255), function()
 		return `!skins {adminTargetName()}`
 	end, 2)
-	commandButton(quick, "⭐ All passes", Color3.fromRGB(90, 200, 120), function()
+	commandButton(quick, "All passes", Color3.fromRGB(90, 200, 120), function()
 		return `!pass {adminTargetName()} all`
 	end, 3)
-	commandButton(quick, "🏨 All decos", Color3.fromRGB(255, 150, 90), function()
+	commandButton(quick, "All decos", Color3.fromRGB(255, 150, 90), function()
 		return `!deco {adminTargetName()} all`
 	end, 4)
 
@@ -2438,70 +2469,70 @@ local function build()
 			{
 				name = "pets",
 				iconName = "pets",
-				emoji = "🐾",
+				emoji = "",
 				text = "Pets",
 				color = Color3.fromRGB(255, 150, 200),
 			},
 			{
 				name = "upgrades",
 				iconName = "upgrades",
-				emoji = "⬆️",
+				emoji = "",
 				text = "Upgrades",
 				color = Color3.fromRGB(255, 200, 90),
 			},
 			{
 				name = "shop",
 				iconName = "shop",
-				emoji = "🛒",
+				emoji = "",
 				text = "Shop",
 				color = Color3.fromRGB(120, 220, 140),
 			},
 			{
 				name = "casino",
 				iconName = "casino",
-				emoji = "🏨",
+				emoji = "",
 				text = "Casino",
 				color = Color3.fromRGB(255, 120, 120),
 			},
 			{
 				name = "skins",
 				iconName = "base",
-				emoji = "🎰",
+				emoji = "",
 				text = "Skins",
 				color = Color3.fromRGB(170, 130, 255),
 			},
 			{
 				name = "wheel",
 				iconName = "wheel",
-				emoji = "🎡",
+				emoji = "",
 				text = "Spin",
 				color = Color3.fromRGB(255, 120, 200),
 			},
 			{
 				name = "daily",
 				iconName = "calendar",
-				emoji = "📅",
+				emoji = "",
 				text = "Daily",
 				color = Color3.fromRGB(90, 190, 255),
 			},
 			{
 				name = "codes",
 				iconName = "codes",
-				emoji = "🐦",
+				emoji = "",
 				text = "Codes",
 				color = Color3.fromRGB(80, 210, 200),
 			},
 			{
 				name = "gifts",
 				iconName = "gift",
-				emoji = "🎁",
+				emoji = "",
 				text = "Rewards",
 				color = Color3.fromRGB(255, 170, 70),
 			},
 			{
 				name = "settings",
 				iconName = "gear",
-				emoji = "⚙️",
+				emoji = "",
 				text = "Settings",
 				color = Color3.fromRGB(160, 170, 190),
 			},
@@ -2586,8 +2617,7 @@ local function build()
 			Size = UDim2.fromOffset(57, 57),
 			Parent = cell,
 		})
-		local sign = label({
-			Text = "➕",
+		local sign = icon("more", "", {
 			Size = UDim2.fromOffset(42, 42),
 			Position = UDim2.new(0.5, -21, 0.5, -21),
 			Parent = b,
@@ -2612,7 +2642,7 @@ local function build()
 		moreBadge = badge
 		b.Activated:Connect(function()
 			menuExpanded = not menuExpanded
-			sign.Text = if menuExpanded then "➖" else "➕"
+			sign.Rotation = if menuExpanded then 90 else 0
 			applyMenu()
 		end)
 	end
@@ -2646,7 +2676,7 @@ local function build()
 
 	-- Pièces et revenu à gauche, sous les boutons.
 	local coinsLabel = statBar(
-		"💰",
+		"",
 		"coins",
 		Color3.fromRGB(60, 150, 245),
 		GOLD,
@@ -2654,7 +2684,7 @@ local function build()
 		leftColumn
 	)
 	local incomeLabel = statBar(
-		"⏱️",
+		"",
 		"income",
 		Color3.fromRGB(70, 200, 110),
 		Color3.fromRGB(255, 255, 255),
@@ -2671,7 +2701,7 @@ local function build()
 	}, Color3.fromRGB(120, 100, 200))
 	-- Chance totale des pets équipés (meilleurs loots dans les coffres).
 	local luckLabel = pill({
-		Text = "🍀 x1",
+		Text = "x1",
 		Position = UDim2.fromOffset(206, 324),
 		Size = UDim2.fromOffset(102, 30),
 		Parent = leftColumn,
@@ -2815,8 +2845,8 @@ local function build()
 		create("UICorner", { CornerRadius = UDim.new(0, 16) }),
 		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4 }),
 	})
-	local tutorialIcon = label({
-		Text = "🥚",
+	local tutorialIconName = "egg"
+	local tutorialIcon = icon("egg", "", {
 		Position = UDim2.fromOffset(12, 12),
 		Size = UDim2.fromOffset(60, 60),
 		Parent = tutorial,
@@ -2853,23 +2883,31 @@ local function build()
 			local done = chestOpened or unlockedAny or #state.pets >= 4
 			local step, text, emoji
 			if #state.pets == 0 then
-				step, text, emoji = 1, "Hatch an egg at the start of the Meadow!", "🥚"
+				step, text, emoji = 1, "Hatch an egg at the start of the Meadow!", "egg"
 			elseif carrying then
-				step, text, emoji = 3, "Bring the chest back to your base!", "🏠"
+				step, text, emoji = 3, "Bring the chest back to your base!", "base"
 			elseif hadChest then
-				step, text, emoji = 4, "Put it on your workbench and crack its code!", "🔓"
+				step, text, emoji = 4, "Put it on your workbench and crack its code!", "unlock"
 			else
-				step, text, emoji = 2, "Follow the road and grab a chest!", "📦"
+				step, text, emoji = 2, "Follow the road and grab a chest!", "chest"
 			end
 			tutorial.Visible = not done
 			tutorialStep.Text = `STEP {step}/4`
 			tutorialText.Text = text
-			tutorialIcon.Text = emoji
+			if tutorialIconName ~= emoji then
+				tutorialIconName = emoji
+				tutorialIcon:Destroy()
+				tutorialIcon = icon(emoji, "", {
+					Position = UDim2.fromOffset(12, 12),
+					Size = UDim2.fromOffset(60, 60),
+					Parent = tutorial,
+				})
+			end
 			task.wait(0.5)
 		end
 	end)
 
-	local petsPanel = makePanel("pets", "🐾 My Pets")
+	local petsPanel = makePanel("pets", "My Pets")
 	petsHeader = label({
 		Text = "",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -2878,7 +2916,7 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = petsPanel,
 	})
-	local upgradesPanel = makePanel("upgrades", "⬆️ Upgrades")
+	local upgradesPanel = makePanel("upgrades", "Upgrades")
 	label({
 		Text = "Get faster and earn more from every chest.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -2888,7 +2926,7 @@ local function build()
 		Parent = upgradesPanel,
 	})
 
-	local shopPanel = makePanel("shop", "🛒 Shop")
+	local shopPanel = makePanel("shop", "Shop")
 	label({
 		Text = "Robux purchases. Everything can be earned for free: these just save time.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -2898,7 +2936,7 @@ local function build()
 		Parent = shopPanel,
 	})
 
-	local fusePanel = makePanel("fuse", "🧪 Fusion Machine")
+	local fusePanel = makePanel("fuse", "Fusion Machine")
 	label({
 		Text = "10 identical pets = 1 better pet: Golden → Shiny → God-like → Best Friend!",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -2908,19 +2946,19 @@ local function build()
 		Parent = fusePanel,
 	})
 
-	local dailyPanel = makePanel("daily", "📅 Daily Gifts")
+	local dailyPanel = makePanel("daily", "Daily Gifts")
 	panelHint(dailyPanel, "A free gift every day. Day 7 is the best!")
-	local giftsPanel = makePanel("gifts", "🎁 Playtime Rewards")
+	local giftsPanel = makePanel("gifts", "Playtime Rewards")
 	panelHint(giftsPanel, "Free gifts while you play. They come back every time you join!")
-	local codesPanel = makePanel("codes", "🐦 Codes")
+	local codesPanel = makePanel("codes", "Codes")
 	panelHint(codesPanel, "Type a code to get a free reward.")
-	local settingsPanel = makePanel("settings", "⚙️ Settings")
+	local settingsPanel = makePanel("settings", "Settings")
 	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
 
-	local casinoPanel = makePanel("casino", "🏨 My Casino")
+	local casinoPanel = makePanel("casino", "My Casino")
 	panelHint(casinoPanel, "Place decorations at your casino: each one gives more coins!")
 
-	local skinsPanel = makePanel("skins", "🎰 Casino Skins")
+	local skinsPanel = makePanel("skins", "Casino Skins")
 	label({
 		Text = "Change the look of your casino. Admins get every skin for free.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -2983,13 +3021,11 @@ local function build()
 		return cell, b
 	end
 	-- (La roue est maintenant dans le menu de gauche, comme dans le kit.)
-	local adminCell, adminButton =
-		sideButton(2, "gear", "🛠️", "Admin", Color3.fromRGB(240, 80, 80))
+	local adminCell, adminButton = sideButton(2, "admin", "", "Admin", Color3.fromRGB(240, 80, 80))
 	adminButton.Activated:Connect(function()
 		openPanel("admin")
 	end)
-	local moreCell, moreButton =
-		sideButton(50, "vip", "⭐", "Passes", Color3.fromRGB(255, 200, 60))
+	local moreCell, moreButton = sideButton(50, "vip", "", "Passes", Color3.fromRGB(255, 200, 60))
 	moreButton.Activated:Connect(function()
 		openPanel("shop")
 	end)
@@ -3022,13 +3058,8 @@ local function build()
 			local pass = Monetization.getPass(key)
 			if pass and shown < 3 and player:GetAttribute(`Pass_{key}`) ~= true then
 				shown += 1
-				local cell, b = sideButton(
-					10 + shown,
-					pass.icon,
-					"⭐",
-					pass.name,
-					Color3.fromRGB(90, 200, 120)
-				)
+				local cell, b =
+					sideButton(10 + shown, pass.icon, "", pass.name, Color3.fromRGB(90, 200, 120))
 				-- Prix sur le bas du bouton.
 				local price = label({
 					Text = `R$ {pass.price}`,
@@ -3100,13 +3131,13 @@ local function build()
 	local function updateLuck()
 		local luck = player:GetAttribute("Luck")
 		local value = if typeof(luck) == "number" then luck else 1
-		luckLabel.Text = `🍀 x{Format.multiplier(value)}`
+		luckLabel.Text = `x{Format.multiplier(value)}`
 	end
 	local function updateCarry()
 		local carried = player:GetAttribute("Carrying")
 		carryLabel.Visible = carried ~= nil
 		if typeof(carried) == "string" then
-			carryLabel.Text = `📦 {carried}: bring it back to your base!`
+			carryLabel.Text = `{carried}: bring it back to your base!`
 		end
 	end
 	-- Le boost x2 : compte à rebours.
@@ -3117,7 +3148,7 @@ local function build()
 			boostLabel.Visible = remaining > 0
 			if remaining > 0 then
 				boostLabel.Text =
-					string.format("⚡ Boost x2: %d:%02d", remaining // 60, remaining % 60)
+					string.format("Boost x2: %d:%02d", remaining // 60, remaining % 60)
 			end
 			task.wait(1)
 		end
@@ -3151,9 +3182,9 @@ local function build()
 			if root then
 				local world = GameData.getZoneAt(root.Position)
 				if world and world.index > 0 then
-					zoneLabel.Text = `📍 World {world.index} · {world.name}`
+					zoneLabel.Text = `World {world.index} · {world.name}`
 				elseif world then
-					zoneLabel.Text = `📍 {world.name}`
+					zoneLabel.Text = `{world.name}`
 				else
 					zoneLabel.Text = ""
 				end
@@ -3186,9 +3217,9 @@ local function refreshGates()
 			local status = panel and panel:FindFirstChild("Etat")
 			if status and status:IsA("TextLabel") then
 				status.Text = if unlocked
-					then "✅ Open"
-					elseif world.vip then "⭐ VIP"
-					else `🔒 {Format.number(world.unlockPrice)} coins`
+					then "Open"
+					elseif world.vip then "VIP"
+					else `{Format.number(world.unlockPrice)} coins`
 			end
 			local prompt = gate:FindFirstChild("Debloquer", true)
 			if prompt and prompt:IsA("ProximityPrompt") then

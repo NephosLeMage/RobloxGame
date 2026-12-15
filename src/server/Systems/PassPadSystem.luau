@@ -45,17 +45,6 @@ local PASS_COLORS: { [string]: Color3 } = {
 	autoHatch = rgb(255, 170, 210),
 }
 
-local EMOJIS: { [string]: string } = {
-	gift = "🎁",
-	coins = "💰",
-	slots = "🐾",
-	chest = "🧰",
-	base = "🏠",
-	offline = "⏳",
-	vip = "👑",
-	egg = "🥚",
-}
-
 type Pad = { key: string, center: Vector3 }
 
 local pads: { Pad } = {}
@@ -154,7 +143,7 @@ local function buildPad(pass: Monetization.PassInfo, center: Vector3, parent: In
 		image.Parent = card
 	else
 		text({
-			Text = EMOJIS[pass.icon] or "⭐",
+			Text = string.upper(string.sub(pass.name, 1, 1)), -- pas d'image : l'initiale
 			Position = UDim2.fromScale(0.3, 0.04),
 			Size = UDim2.fromScale(0.4, 0.42),
 		}, card)

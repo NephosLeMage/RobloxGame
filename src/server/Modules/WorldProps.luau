@@ -864,14 +864,14 @@ function WorldProps.worldsGate(cframe: CFrame, colors: { Color3 }, parent: Insta
 		Vector3.new(opening - 4, 5, 0.3),
 		rgb(90, 60, 170)
 	)
-	Build.label(sign, "🌍 WORLDS", { Enum.NormalId.Front }, Color3.new(1, 1, 1))
+	Build.label(sign, "WORLDS", { Enum.NormalId.Front }, Color3.new(1, 1, 1))
 	local back = box(
 		m,
 		cframe * CFrame.new(0, lintelY + 0.2, 4.15),
 		Vector3.new(opening - 4, 5, 0.3),
 		rgb(90, 60, 170)
 	)
-	Build.label(back, "🏰 TOWN", { Enum.NormalId.Back }, Color3.new(1, 1, 1))
+	Build.label(back, "TOWN", { Enum.NormalId.Back }, Color3.new(1, 1, 1))
 	-- Fanions aux couleurs des mondes sous le linteau.
 	for i, color in colors do
 		local t = (i - 0.5) / #colors

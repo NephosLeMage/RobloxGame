@@ -67,7 +67,7 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 	end
 	-- L'œuf caché de la pyramide (Levy) est réservé aux admins.
 	if egg.hidden and player:GetAttribute("IsAdmin") ~= true then
-		Remotes.Notify:FireClient(player, "🔒 This egg is for admins only!")
+		Remotes.Notify:FireClient(player, "This egg is for admins only!")
 		return false
 	end
 	if data.coins < egg.price then
@@ -256,7 +256,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 				else
 					Remotes.Notify:FireClient(
 						player,
-						`🥚 Get the {if pass then pass.name else "hatch"} pass to open {option.count} eggs at once!`
+						`Get the {if pass then pass.name else "hatch"} pass to open {option.count} eggs at once!`
 					)
 				end
 			end)
@@ -293,7 +293,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 		label.Parent = frame
 	end
 	line(egg.name, Color3.new(1, 1, 1), 26)
-	line(`💰 {Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
+	line(`{Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
 		-- Chance en « 1 sur n » (demande de Nephos du 15/12).

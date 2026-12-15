@@ -61,18 +61,18 @@ function Rewards.nextDailyIndex(streak: number, lastDay: number, today: number):
 	return 1
 end
 
--- Emoji et texte courts d'une récompense, pour l'interface.
+-- Nom d'icône (Icons.luau) et texte court d'une récompense, pour l'interface.
 function Rewards.describe(info: RewardInfo): (string, string)
 	if info.kind == "coins" then
-		return "💰", `{info.amount} min of coins`
+		return "coinBag", `{info.amount} min of coins`
 	elseif info.kind == "boost" then
-		return "⚡", `Boost x2 {info.amount} min`
+		return "boost", `Boost x2 {info.amount} min`
 	elseif info.kind == "deco" then
-		return "🪴", if info.amount > 1 then `{info.amount} decorations` else "Decoration"
+		return "deco", if info.amount > 1 then `{info.amount} decorations` else "Decoration"
 	elseif info.kind == "spin" then
-		return "🎡", if info.amount > 1 then `{info.amount} Lucky Spins` else "Lucky Spin"
+		return "wheel", if info.amount > 1 then `{info.amount} Lucky Spins` else "Lucky Spin"
 	end
-	return "🎁", "Gift"
+	return "gift", "Gift"
 end
 
 return table.freeze(Rewards)

@@ -124,7 +124,7 @@ local function playOne(parent: Frame, index: number, total: number, eggColor: Co
 	rarityLabel.Position = UDim2.fromScale(0.5, 0.95)
 	rarityLabel.Size = UDim2.fromScale(1.2, 0.1)
 	rarityLabel.TextColor3 = rarityColor
-	rarityLabel.Text = `{pet.rarity}  ·  🍀 +{pet.luck}% luck`
+	rarityLabel.Text = `{pet.rarity}  ·  +{pet.luck}% luck`
 	rarityLabel.Parent = viewport
 end
 
@@ -202,7 +202,7 @@ local function setupAutoButton()
 	local function refresh()
 		local on = player:GetAttribute("AutoHatch") ~= nil
 		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true and (lastEgg ~= nil or on)
-		buttonGui.Text = if on then "🔁 Auto Hatch: ON" else "🔁 Auto Hatch: OFF"
+		buttonGui.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
 		buttonGui.BackgroundColor3 = if on
 			then Color3.fromRGB(60, 190, 90)
 			else Color3.fromRGB(120, 120, 140)

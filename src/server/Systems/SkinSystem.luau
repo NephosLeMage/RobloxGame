@@ -55,7 +55,7 @@ local function onSkinAction(player: Player, action: any, skinId: any)
 		data.coins -= skin.price
 		table.insert(data.skins, skin.id)
 		data.houseSkin = skin.id
-		Remotes.Notify:FireClient(player, `🏠 New house skin: {skin.name}!`)
+		Remotes.Notify:FireClient(player, `New house skin: {skin.name}!`)
 	elseif action == "equip" then
 		if not owned then
 			return

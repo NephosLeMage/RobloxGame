@@ -64,10 +64,7 @@ local function onDecoAction(player: Player, action: any, value: any)
 			return -- tous ses exemplaires sont déjà posés
 		end
 		table.insert(data.placedDecos, deco.id)
-		Remotes.Notify:FireClient(
-			player,
-			`{deco.emoji} {deco.name} placed at your casino! +{deco.bonus}% coins`
-		)
+		Remotes.Notify:FireClient(player, `{deco.name} placed at your casino! +{deco.bonus}% coins`)
 	elseif action == "remove" then
 		if typeof(value) ~= "number" or value ~= value then
 			return

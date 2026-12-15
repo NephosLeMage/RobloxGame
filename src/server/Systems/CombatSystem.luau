@@ -29,7 +29,7 @@ local function makeHammer(): Tool
 	tool.Name = "Bonk Hammer"
 	tool.ToolTip = "Click to bonk! 3 bonks = they drop their chest"
 	tool.CanBeDropped = false
-	tool:SetAttribute("Emoji", "🔨") -- icône dans la barre d'objets
+	tool:SetAttribute("Icon", "hammer") -- icône dans la barre d'objets (Icons.luau)
 	tool.Grip = CFrame.new(0, -1, 0)
 
 	local handle = Instance.new("Part")
@@ -154,11 +154,11 @@ local function swing(tool: Tool, player: Player)
 		if record.count >= HITS_TO_DROP then
 			hits[target] = nil
 			ChestSystem.dropCarried(target)
-			Remotes.Notify:FireClient(player, `💥 {target.DisplayName} dropped their chest!`)
+			Remotes.Notify:FireClient(player, `{target.DisplayName} dropped their chest!`)
 		else
 			Remotes.Notify:FireClient(
 				target,
-				`💥 Bonked! {HITS_TO_DROP - record.count} more and you drop your chest!`
+				`Bonked! {HITS_TO_DROP - record.count} more and you drop your chest!`
 			)
 		end
 	end

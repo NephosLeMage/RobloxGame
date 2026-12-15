@@ -104,13 +104,13 @@ local function grantProduct(
 		data.spins += count
 		Remotes.Notify:FireClient(
 			player,
-			`🎡 +{count} Lucky Spin{if count > 1 then "s" else ""}! Spin the wheel!`
+			`+{count} Lucky Spin{if count > 1 then "s" else ""}! Spin the wheel!`
 		)
 	elseif Monetization.kindOf(key) == "donate" then
-		Remotes.Notify:FireClient(player, "💖 Thank you so much for your donation!")
+		Remotes.Notify:FireClient(player, "Thank you so much for your donation!")
 		if product.price >= 100 then
 			Remotes.Announce:FireAllClients(
-				`💖 {player.DisplayName} donated {product.price} Robux! Thank you!`,
+				`{player.DisplayName} donated {product.price} Robux! Thank you!`,
 				Color3.fromRGB(255, 120, 200)
 			)
 		end
@@ -126,7 +126,7 @@ local function grantProduct(
 		Remotes.Notify:FireClient(player, "Legendary chest delivered to your workbench!")
 	elseif key == "boost" then
 		addBoost(data)
-		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes ⚡")
+		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes")
 	else
 		-- Skin de maison acheté en Robux : gardé pour toujours et mis tout de suite.
 		for _, skin in GameData.HouseSkins do
@@ -135,7 +135,7 @@ local function grantProduct(
 					table.insert(data.skins, skin.id)
 				end
 				data.houseSkin = skin.id
-				Remotes.Notify:FireClient(player, `🏠 New house skin: {skin.name}!`)
+				Remotes.Notify:FireClient(player, `New house skin: {skin.name}!`)
 			end
 		end
 	end

@@ -1774,7 +1774,7 @@ local function pushIntruders(base: Base)
 					and localPos.Y < 20
 				then
 					character:PivotTo(base.center * CFrame.new(0, 4, -12))
-					Remotes.Notify:FireClient(other, "🔒 This base is locked!")
+					Remotes.Notify:FireClient(other, "This base is locked!")
 				end
 			end
 		end
@@ -1854,7 +1854,7 @@ local function updateDecos(base: Base, data: Types.PlayerData?)
 			name.BackgroundTransparency = 1
 			name.Font = Enum.Font.FredokaOne
 			name.TextScaled = true
-			name.Text = `{deco.emoji} {deco.name}`
+			name.Text = deco.name
 			name.TextColor3 = GameData.Rarities[deco.rarity].color
 			name.TextStrokeTransparency = 0.2
 			name.Parent = billboard
@@ -1981,7 +1981,7 @@ local function refreshBase(base: Base)
 		if not usable then
 			bench.stealPrompt.Enabled = false
 			setDisplay(base, bench, nil)
-			bench.status.Text = "🔒 Buy a Workbench upgrade"
+			bench.status.Text = "Buy a Workbench upgrade"
 			bench.status.TextColor3 = Color3.fromRGB(200, 200, 210)
 			barBack.Visible = false
 			continue
@@ -2001,14 +2001,13 @@ local function refreshBase(base: Base)
 					cracking.chest,
 					DataSystem.getBestWorld(data)
 				) * DataSystem.getIncomeMultiplier(owner, data)
-				bench.status.Text =
-					`⏳ {Format.duration(remaining)}  ·  +{Format.number(income)}/s`
+				bench.status.Text = `{Format.duration(remaining)}  ·  +{Format.number(income)}/s`
 				bench.status.TextColor3 = Color3.fromRGB(255, 230, 120)
 				bench.prompt.ActionText = "Please wait..."
 				barBack.Visible = true
 				bench.bar.Size = UDim2.fromScale(1 - remaining / total, 1)
 			else
-				bench.status.Text = "✅ Cracked! Press E"
+				bench.status.Text = "Cracked! Press E"
 				bench.status.TextColor3 = Color3.fromRGB(120, 255, 140)
 				bench.prompt.ActionText = "Open chest"
 				barBack.Visible = false
@@ -2025,13 +2024,13 @@ local function refreshBase(base: Base)
 	-- Le verrou.
 	base.lockPrompt.Enabled = true
 	if locked then
-		base.lockLabel.Text = `🔒 Locked {math.ceil(base.lockUntil - now)}s`
+		base.lockLabel.Text = `Locked {math.ceil(base.lockUntil - now)}s`
 		base.lockLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
 		base.lockPrompt.ActionText = "Locked"
 		base.barrier.Transparency = 0.2
 		base.barrier.CanCollide = true
 		base.dome.Transparency = 0.35
-		base.lockBanner.Text = `🔒 LOCKED {math.ceil(base.lockUntil - now)}s`
+		base.lockBanner.Text = `LOCKED {math.ceil(base.lockUntil - now)}s`
 		setBannerVisible(base, true)
 		pushIntruders(base)
 	else
@@ -2044,7 +2043,7 @@ local function refreshBase(base: Base)
 			base.lockLabel.TextColor3 = Color3.fromRGB(200, 200, 210)
 			base.lockPrompt.ActionText = "Recharging..."
 		else
-			base.lockLabel.Text = "🔓 Lock ready!"
+			base.lockLabel.Text = "Lock ready!"
 			base.lockLabel.TextColor3 = Color3.fromRGB(120, 255, 140)
 			base.lockPrompt.ActionText = "Lock base"
 		end
@@ -2070,10 +2069,7 @@ local function onLockTriggered(base: Base, player: Player)
 	local seconds = 20 + 10 * DataSystem.getUpgradeLevel(data, "security")
 	base.lockUntil = now + seconds
 	base.lockReadyAt = base.lockUntil + LOCK_COOLDOWN
-	Remotes.Notify:FireClient(
-		player,
-		`🔒 Base locked for {seconds}s! Workbenches inside are safe.`
-	)
+	Remotes.Notify:FireClient(player, `Base locked for {seconds}s! Workbenches inside are safe.`)
 	refreshBase(base)
 end
 
@@ -2120,7 +2116,7 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 			if rarity.order >= GameData.Rarities.Legendary.order then
 				task.delay(2, function()
 					Remotes.Announce:FireAllClients(
-						`{deco.emoji} {player.DisplayName} found a {string.upper(deco.rarity)} {deco.name} decoration!`,
+						`{player.DisplayName} found a {string.upper(deco.rarity)} {deco.name} decoration!`,
 						rarity.color
 					)
 				end)
@@ -2172,7 +2168,7 @@ function onStealTriggered(base: Base, bench: Bench, thief: Player)
 		return
 	end
 	if isLocked(base) and bench.inside then
-		Remotes.Notify:FireClient(thief, "🔒 This base is locked!")
+		Remotes.Notify:FireClient(thief, "This base is locked!")
 		return
 	end
 	local data = DataSystem.get(owner)
@@ -2192,7 +2188,7 @@ function onStealTriggered(base: Base, bench: Bench, thief: Player)
 	ChestSystem.giveCarried(thief, cracking.chest, owner)
 	Remotes.Notify:FireClient(
 		owner,
-		`🚨 {thief.DisplayName} stole your chest! Catch them (touch them) to get it back!`
+		`{thief.DisplayName} stole your chest! Catch them (touch them) to get it back!`
 	)
 end
 

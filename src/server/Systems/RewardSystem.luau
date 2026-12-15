@@ -67,7 +67,7 @@ function RewardSystem.give(
 		Remotes.RewardGiven:FireClient(player, reward)
 	elseif kind == "boost" then
 		data.boostUntil = math.max(os.time(), data.boostUntil) + info.amount * 60
-		Remotes.Notify:FireClient(player, `⚡ {source}: Boost x2 for {info.amount} minutes!`)
+		Remotes.Notify:FireClient(player, `{source}: Boost x2 for {info.amount} minutes!`)
 	elseif kind == "deco" then
 		local chest = GameData.getWorldChest(DataSystem.getBestWorld(data))
 		local decoId = chest.deco
@@ -85,7 +85,7 @@ function RewardSystem.give(
 		data.spins += info.amount
 		Remotes.Notify:FireClient(
 			player,
-			`🎡 {source}: +{info.amount} Lucky Spin{if info.amount > 1 then "s" else ""}!`
+			`{source}: +{info.amount} Lucky Spin{if info.amount > 1 then "s" else ""}!`
 		)
 	end
 	DataSystem.replicate(player)
@@ -145,11 +145,11 @@ local function onRedeemCode(player: Player, text: any)
 	local code = string.upper((string.gsub(text, "%s", "")))
 	local info = Codes[code]
 	if not info then
-		Remotes.Notify:FireClient(player, "❌ This code does not exist.")
+		Remotes.Notify:FireClient(player, "This code does not exist.")
 		return
 	end
 	if info.expires and os.time() > info.expires then
-		Remotes.Notify:FireClient(player, "⌛ This code has expired.")
+		Remotes.Notify:FireClient(player, "This code has expired.")
 		return
 	end
 	if table.find(data.codes, code) then

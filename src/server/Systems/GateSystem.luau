@@ -165,7 +165,7 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	status.TextScaled = true
 	status.TextColor3 = color
 	status.TextStrokeTransparency = 0.2
-	status.Text = if world.vip then "⭐ VIP" else `🔒 {Format.number(world.unlockPrice)} coins`
+	status.Text = if world.vip then "VIP" else `{Format.number(world.unlockPrice)} coins`
 	status.Parent = billboard
 
 	-- Touche E : débloquer (pièces) ou acheter le pass VIP. Une invite de chaque côté du mur
@@ -239,7 +239,7 @@ function GateSystem.start()
 
 	PassSystem.onGranted(function(player, key)
 		if key == "vipWorld" then
-			Remotes.Notify:FireClient(player, "Thank you! The VIP Sky Garden is open ⭐")
+			Remotes.Notify:FireClient(player, "Thank you! The VIP Sky Garden is open")
 		end
 	end)
 

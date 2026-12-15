@@ -191,7 +191,7 @@ local function giveDecos(player: Player, targets: { Player }, words: { string })
 			local what = if #ids == 1 then GameData.Decos[ids[1]].name else "decorations"
 			Remotes.Notify:FireClient(
 				target,
-				`🎁 An admin gave you {count} x {what}! Open Casino to place them.`
+				`An admin gave you {count} x {what}! Open Casino to place them.`
 			)
 		end
 	end
@@ -261,7 +261,7 @@ local function givePets(player: Player, targets: { Player }, words: { string })
 			if given > 0 then
 				Remotes.Notify:FireClient(
 					target,
-					`🎁 An admin gave you {given} {tierName}{info.name}!`
+					`An admin gave you {given} {tierName}{info.name}!`
 				)
 			end
 			if given < count then
@@ -375,7 +375,7 @@ local function runCommand(player: Player, message: string)
 			if data then
 				data.spins += amount
 				DataSystem.replicate(target)
-				Remotes.Notify:FireClient(target, `🎡 An admin gave you {amount} Lucky Spins!`)
+				Remotes.Notify:FireClient(target, `An admin gave you {amount} Lucky Spins!`)
 			end
 		end
 		print(`[AdminSystem] {player.Name} : {message}`)
@@ -393,10 +393,7 @@ local function runCommand(player: Player, message: string)
 					end
 				end
 				DataSystem.replicate(target)
-				Remotes.Notify:FireClient(
-					target,
-					"🎰 An admin gave you all the Robux casino skins!"
-				)
+				Remotes.Notify:FireClient(target, "An admin gave you all the Robux casino skins!")
 			end
 		end
 		return
@@ -416,7 +413,7 @@ local function runCommand(player: Player, message: string)
 				DataSystem.replicate(target)
 				Remotes.Notify:FireClient(
 					target,
-					`🎁 An admin gave you {Format.number(amount)} coins!`
+					`An admin gave you {Format.number(amount)} coins!`
 				)
 			end
 		end
@@ -437,7 +434,7 @@ local function runCommand(player: Player, message: string)
 				givePass(target, passKey)
 			end
 			DataSystem.replicate(target)
-			Remotes.Notify:FireClient(target, `🎁 An admin gave you: {table.concat(keys, ", ")}`)
+			Remotes.Notify:FireClient(target, `An admin gave you: {table.concat(keys, ", ")}`)
 		end
 	end
 	print(`[AdminSystem] {player.Name} : {message}`)
