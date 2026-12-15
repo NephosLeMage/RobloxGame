@@ -130,6 +130,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Modules/DecoModels` | Les 21 décorations en blocs (sapin, caisses, cactus, planète...) |
 | `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
 | `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
+| `server/Modules/WorldProps` | Décors en blocs des mondes (sapins, champignons, bonbons, lave), eau plate, porte des mondes |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
 | `client/Controllers/UIController` | Toute l'interface |
 | `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9, case Pets) |

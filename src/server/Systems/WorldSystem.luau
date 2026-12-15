@@ -11,7 +11,6 @@
 -- collines, décors et détails du sol, chacun sur une place libre (rien ne se superpose).
 -- Le monde est le même à chaque partie (graine aléatoire fixe).
 
-local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -20,6 +19,7 @@ local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
 local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Landmarks"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local WorldProps = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("WorldProps"))
 
 local SEED = 2026
 local GROUND_THICKNESS = 4
@@ -491,42 +491,6 @@ local function rock(position: Vector3, parent: Instance)
 	end
 end
 
-local function mushroom(position: Vector3, parent: Instance)
-	local height = random:NextInteger(8, 16)
-	stick(
-		position + Vector3.new(0, height / 2, 0),
-		height,
-		height * 0.22,
-		Color3.fromRGB(255, 240, 220),
-		parent
-	)
-	local capColor = pick({
-		Color3.fromRGB(240, 70, 100),
-		Color3.fromRGB(180, 100, 255),
-		Color3.fromRGB(255, 130, 200),
-	})
-	-- Chapeau en demi-boule brillante, avec des pois blancs.
-	local capSize = height * 1.1
-	candy(
-		position + Vector3.new(0, height + capSize * 0.1, 0),
-		Vector3.new(capSize, capSize * 0.55, capSize),
-		capColor,
-		parent
-	)
-	for _ = 1, 5 do
-		local angle = random:NextNumber(0, math.pi * 2)
-		local r = random:NextNumber(0.1, 0.32) * capSize
-		candy(
-			position
-				+ Vector3.new(math.cos(angle) * r, height + capSize * 0.33, math.sin(angle) * r),
-			Vector3.new(capSize * 0.14, capSize * 0.06, capSize * 0.14),
-			Color3.new(1, 1, 1),
-			parent,
-			false
-		)
-	end
-end
-
 local function crystal(position: Vector3, parent: Instance)
 	local color = pick({
 		Color3.fromRGB(190, 120, 255),
@@ -575,40 +539,6 @@ local function volcanicRock(position: Vector3, parent: Instance)
 	glow.Material = Enum.Material.Neon
 end
 
-local function lavaPool(position: Vector3, parent: Instance)
-	local size = random:NextInteger(10, 20)
-	local rim = Build.gloss(
-		Build.cylinder(
-			position + Vector3.new(0, 0.2, 0),
-			0.5,
-			size + 3,
-			Color3.fromRGB(55, 45, 50),
-			parent
-		)
-	)
-	rim.CanCollide = false
-	local pool = Build.cylinder(
-		position + Vector3.new(0, 0.35, 0),
-		0.5,
-		size,
-		Color3.fromRGB(255, 110, 30),
-		parent
-	)
-	pool.CanCollide = false
-	pool.Material = Enum.Material.Neon
-	-- La lave brûle (voir HazardSystem).
-	CollectionService:AddTag(pool, "Lava")
-	-- Braises qui montent (une mare sur trois, pour rester léger).
-	if random:NextNumber() < 0.35 then
-		Build.particles(pool, Color3.fromRGB(255, 150, 50), {
-			Rate = 3,
-			EmissionDirection = Enum.NormalId.Top,
-			Speed = NumberRange.new(3, 6),
-			SpreadAngle = Vector2.new(30, 30),
-		})
-	end
-end
-
 local function cloud(position: Vector3, parent: Instance)
 	local white = Color3.fromRGB(255, 255, 255)
 	local y = random:NextNumber(2, 5)
@@ -645,16 +575,31 @@ local function goldenTree(position: Vector3, parent: Instance)
 	)
 end
 
+-- Décors en blocs (liste de Nephos du 15/12 : « remaster les thèmes », « mieux les déco »).
+local blockPine, blockTree, grassBlock =
+	WorldProps.blockPine, WorldProps.blockTree, WorldProps.grassBlock
+local mushroom, mushroomCluster = WorldProps.mushroom, WorldProps.mushroomCluster
+local lollipop: Builder = function(position, parent)
+	WorldProps.lollipop(position, parent)
+end
+local gumdrop, cupcake, donut, candyCane =
+	WorldProps.gumdrop, WorldProps.cupcake, WorldProps.donut, WorldProps.candyCane
+local lavaPool, magmaRock = WorldProps.lavaPool, WorldProps.magmaRock
+
 -- Quels décors dans quel monde : { constructeur, nombre }.
 local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 	ville = { { builder = roundTree, count = 22 }, { builder = flower, count = 60 } },
 	prairie = {
-		{ builder = roundTree, count = 14 },
+		{ builder = roundTree, count = 8 },
+		{ builder = blockTree, count = 8 },
+		{ builder = grassBlock, count = 5 },
 		{ builder = flower, count = 70 },
 		{ builder = bush, count = 14 },
 	},
 	foret = {
-		{ builder = roundTree, count = 45 },
+		{ builder = roundTree, count = 22 },
+		{ builder = blockPine, count = 22 },
+		{ builder = blockTree, count = 8 },
 		{ builder = bush, count = 30 },
 		{ builder = rock, count = 8 },
 	},
@@ -678,23 +623,38 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 	},
 	marais = {
 		{ builder = bush, count = 35 },
-		{ builder = mushroom, count = 12 },
+		{ builder = mushroomCluster, count = 10 },
 		{ builder = roundTree, count = 15 },
 	},
-	champignons = { { builder = mushroom, count = 30 }, { builder = flower, count = 50 } },
+	champignons = {
+		{ builder = mushroom, count = 22 },
+		{ builder = mushroomCluster, count = 16 },
+		{ builder = flower, count = 40 },
+	},
 	cristaux = { { builder = crystal, count = 35 }, { builder = rock, count = 10 } },
 	bonbons = {
-		{ builder = mushroom, count = 20 },
-		{ builder = flower, count = 60 },
-		{ builder = bush, count = 10 },
+		{ builder = lollipop, count = 14 },
+		{ builder = gumdrop, count = 14 },
+		{ builder = cupcake, count = 8 },
+		{ builder = donut, count = 6 },
+		{ builder = candyCane, count = 12 },
+		{ builder = flower, count = 25 },
 	},
 	ruines = {
 		{ builder = rock, count = 25 },
-		{ builder = pine, count = 15 },
+		{ builder = blockPine, count = 15 },
 		{ builder = bush, count = 15 },
 	},
-	cendres = { { builder = volcanicRock, count = 30 }, { builder = lavaPool, count = 10 } },
-	volcan = { { builder = volcanicRock, count = 30 }, { builder = lavaPool, count = 18 } },
+	cendres = {
+		{ builder = volcanicRock, count = 15 },
+		{ builder = magmaRock, count = 15 },
+		{ builder = lavaPool, count = 10 },
+	},
+	volcan = {
+		{ builder = volcanicRock, count = 15 },
+		{ builder = magmaRock, count = 15 },
+		{ builder = lavaPool, count = 18 },
+	},
 	etoiles = {
 		{ builder = crystal, count = 20 },
 		{ builder = cloud, count = 12 },
@@ -1278,17 +1238,20 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	end
 	local radius = 65
 	-- Place octogonale en dalles (deux carrés tournés de 45°), avec un bord plus foncé.
+	-- Le carré tourné est un poil plus haut : deux dessus au même niveau clignotent
+	-- (« texture buggée » de la liste de Nephos du 15/12).
 	for _, angle in { 0, 45 } do
 		local rotation = CFrame.Angles(0, math.rad(angle), 0)
+		local lift = angle * 0.0006
 		block(
-			CFrame.new(world.origin + Vector3.new(0, 0.3, 0)) * rotation,
+			CFrame.new(world.origin + Vector3.new(0, 0.3 + lift, 0)) * rotation,
 			Vector3.new(radius * 1.7 + 4, 0.6, radius * 1.7 + 4),
 			Color3.fromRGB(215, 150, 90),
 			parent
 		).Name =
 			"BordPlace"
 		block(
-			CFrame.new(world.origin + Vector3.new(0, 0.5, 0)) * rotation,
+			CFrame.new(world.origin + Vector3.new(0, 0.5 + lift, 0)) * rotation,
 			Vector3.new(radius * 1.7, 0.6, radius * 1.7),
 			Color3.fromRGB(255, 215, 150),
 			parent
@@ -1301,7 +1264,8 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	local o = world.origin
 	for _, angle in { 0, 45 } do
 		block(
-			CFrame.new(o + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, math.rad(angle), 0),
+			CFrame.new(o + Vector3.new(0, 1.6 + angle * 0.0006, 0))
+				* CFrame.Angles(0, math.rad(angle), 0),
 			Vector3.new(16, 2, 16),
 			stone,
 			parent
@@ -1309,7 +1273,8 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	end
 	for _, angle in { 0, 45 } do
 		local water = block(
-			CFrame.new(o + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, math.rad(angle), 0),
+			CFrame.new(o + Vector3.new(0, 2.2 + angle * 0.0006, 0))
+				* CFrame.Angles(0, math.rad(angle), 0),
 			Vector3.new(13, 1.2, 13),
 			Color3.fromRGB(90, 190, 255),
 			parent,
@@ -1545,10 +1510,20 @@ local DECOR_RADIUS: { [Builder]: number } = {
 	[snowyPine] = 7,
 	[snowman] = 3,
 	[rock] = 4.5,
-	[mushroom] = 9,
+	[mushroom] = 6,
+	[mushroomCluster] = 5,
+	[blockPine] = 5,
+	[blockTree] = 5.5,
+	[grassBlock] = 6.5,
+	[lollipop] = 4,
+	[gumdrop] = 2.5,
+	[cupcake] = 3.5,
+	[donut] = 5,
+	[candyCane] = 3,
+	[magmaRock] = 5,
 	[crystal] = 3.5,
 	[volcanicRock] = 6.5,
-	[lavaPool] = 11.5,
+	[lavaPool] = 11,
 	[cloud] = 9,
 	[goldenTree] = 6.5,
 	[Landmarks.palm] = 6,

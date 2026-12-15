@@ -5,9 +5,9 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Build = require(script.Parent:WaitForChild("Build"))
+local WorldProps = require(script.Parent:WaitForChild("WorldProps"))
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 
 local part, ball, cylinder, oval = Build.part, Build.ball, Build.cylinder, Build.oval
@@ -200,15 +200,11 @@ local function pond(position: Vector3, size: number, parent: Instance, shore: Co
 			* CFrame.Angles(0, 0, math.rad(90)),
 		Color = rgb(235, 215, 160),
 	}, m)
-	-- L'eau, du fond jusqu'à un peu sous le bord.
-	local top = -0.7
-	local bottom = -POND_DEPTH - 1
-	Workspace.Terrain:FillCylinder(
-		CFrame.new(position + Vector3.new(0, (top + bottom) / 2, 0)),
-		top - bottom,
-		r + POND_WALL * 0.5,
-		Enum.Material.Water
-	)
+	-- L'eau : une surface plate et solide, un peu sous le bord (liste de Nephos du 15/12 :
+	-- « l'eau doit être plate, bug de collision ». L'eau du terrain faisait des bosses et on
+	-- restait coincé dedans).
+	WorldProps.flatWater(position + Vector3.new(0, -0.7, 0), 2 * (r + POND_WALL) + 0.4, m)
+	local bottom = -POND_DEPTH - 1 -- fond du bassin (cailloux et algues, vus à travers l'eau)
 	-- Nénuphars sur l'eau, cailloux et algues au fond, rochers sur la plage.
 	for _ = 1, math.floor(size / 6) do
 		local angle = random:NextNumber(0, math.pi * 2)
@@ -989,7 +985,7 @@ local function shopBuilding(
 			part({
 				Size = Vector3.new(1.6, 1.6, 0.4),
 				CFrame = base
-					* CFrame.new(x * 1.9, 10.5, -8.7)
+					* CFrame.new(x * 1.9, 10.5, -8.7 - tilt * 0.0006)
 					* CFrame.Angles(0, 0, math.rad(tilt)),
 				Color = rgb(255, 230, 90),
 				Material = Enum.Material.Neon,
@@ -1156,31 +1152,6 @@ end
 ------------------------------------------------------------------------
 -- Vallée des champignons
 ------------------------------------------------------------------------
-
-local function giantMushroom(position: Vector3, parent: Instance)
-	local m = model("ChampignonGeant", parent)
-	Build.candyStick(position + Vector3.new(0, 25, 0), 50, 14, rgb(255, 240, 225), m)
-	local cap =
-		Build.candy(position + Vector3.new(0, 56, 0), Vector3.new(70, 30, 70), rgb(240, 70, 120), m)
-	for _ = 1, 10 do
-		local angle = random:NextNumber(0, math.pi * 2)
-		local r = random:NextNumber(6, 22)
-		Build.candy(
-			position + Vector3.new(math.cos(angle) * r, 69, math.sin(angle) * r),
-			Vector3.new(7, 3, 7),
-			rgb(255, 255, 255),
-			m,
-			false
-		)
-	end
-	Build.particles(cap, rgb(255, 180, 230), {
-		Rate = 15,
-		Lifetime = NumberRange.new(4, 7),
-		Speed = NumberRange.new(1, 2),
-		Acceleration = Vector3.new(0, -1, 0),
-	})
-	Build.light(cap, rgb(255, 120, 200), 50, 1.5)
-end
 
 local function crystalArch(position: Vector3, parent: Instance)
 	local m = model("ArcheDeCristal", parent)
@@ -1664,13 +1635,18 @@ local function city(origin: Vector3, folder: Instance)
 	giantChips(origin + Vector3.new(234, 0, 78), rgb(60, 140, 255), folder)
 	giantChips(origin + Vector3.new(195, 0, -228), rgb(40, 180, 90), folder)
 	-- Arches aux deux sorties de la ville (route des mondes et zone VIP).
-	Build.arch(
+	-- Entrée de la route des mondes (liste de Nephos du 15/12 : « entrée à refaire ») : une
+	-- grande porte en blocs avec un portail qui tourne et un fanion par monde.
+	local worldColors = {}
+	for _, world in GameData.Worlds do
+		if world.index > 0 and not world.vip then
+			table.insert(worldColors, world.portalColor)
+		end
+	end
+	WorldProps.worldsGate(
 		CFrame.lookAt(origin + Vector3.new(0, 0, 228), origin),
-		22,
-		rgb(255, 205, 50),
-		rgb(90, 170, 255),
-		folder,
-		"WORLDS"
+		worldColors,
+		folder
 	)
 	Build.arch(
 		CFrame.lookAt(origin + Vector3.new(0, 0, -228), origin),
@@ -1723,26 +1699,24 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		ancientTree(o + Vector3.new(-90, 0, 70), f)
 	end,
 	champignons = function(o, f)
-		giantMushroom(o + Vector3.new(90, 0, -50), f)
-		giantMushroom(o + Vector3.new(-90, 0, 60), f)
+		-- Maisons champignons en blocs (liste de Nephos du 15/12 : « champi pas cool »).
+		WorldProps.giantMushroom(o + Vector3.new(90, 0, -50), f, 8)
+		WorldProps.giantMushroom(o + Vector3.new(-90, 0, 60), f, 6.5)
+		WorldProps.giantMushroom(o + Vector3.new(-100, 0, -90), f, 4)
 	end,
 	cristaux = function(o, f)
 		crystalArch(o + Vector3.new(-80, 0, -30), f)
 		crystalArch(o + Vector3.new(80, 0, 60), f)
 	end,
 	bonbons = function(o, f)
-		for i = 1, 8 do
-			local side = if i % 2 == 0 then 1 else -1
-			sporeOrb(
-				o
-					+ Vector3.new(
-						side * random:NextNumber(40, 120),
-						random:NextNumber(12, 35),
-						random:NextNumber(-130, 130)
-					),
-				f
-			)
-		end
+		-- Liste de Nephos du 15/12 : « l'île des bonbons à fix ». Avant, il n'y avait que des
+		-- boules de spores et des champignons : maintenant une maison en pain d'épices, des
+		-- sucettes géantes et des beignets.
+		WorldProps.candyHouse(o + Vector3.new(-90, 0, -40), f)
+		WorldProps.lollipop(o + Vector3.new(90, 0, 60), f, 3)
+		WorldProps.lollipop(o + Vector3.new(85, 0, -80), f, 2.4)
+		WorldProps.lollipop(o + Vector3.new(-95, 0, 85), f, 2.8)
+		WorldProps.donut(o + Vector3.new(60, 0, -10), f)
 		balloon(o + Vector3.new(80, 70, 0), Color3.fromRGB(255, 120, 200), f)
 		balloon(o + Vector3.new(-80, 80, -60), Color3.fromRGB(130, 230, 255), f)
 	end,
