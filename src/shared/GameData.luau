@@ -1138,36 +1138,53 @@ end
 
 GameData.Upgrades = table.freeze({
 	{
+		-- Demande de Nephos du 15/12 : des niveaux beaucoup plus hauts et plus chers.
 		id = "crack",
 		name = "Fast Cracking",
-		description = "-10% time to crack a chest",
-		maxLevel = 5,
+		description = "Chests crack faster (-10% for the first 5 levels, then -6%)",
+		maxLevel = 25,
 		basePrice = 1500,
-		priceGrowth = 4,
+		priceGrowth = 3.2,
 	},
 	{
 		id = "speed",
 		name = "Running Boots",
-		description = "+3 walk speed (get home faster)",
-		maxLevel = 10,
+		description = "+3 walk speed (+1.5 after level 10)",
+		maxLevel = 20,
 		basePrice = 900,
-		priceGrowth = 4,
+		priceGrowth = 3,
 	},
 	{
 		id = "slots",
 		name = "Pet Slot",
 		description = "+1 equipped pet at once",
-		maxLevel = 3,
+		maxLevel = 6,
 		basePrice = 15000,
-		priceGrowth = 20,
+		priceGrowth = 25,
 	},
 	{
 		id = "treasure",
 		name = "Shiny Treasure",
 		description = "+25% coins from chests",
-		maxLevel = 5,
+		maxLevel = 40,
 		basePrice = 3000,
-		priceGrowth = 5,
+		priceGrowth = 2.9,
+	},
+	{
+		id = "luck",
+		name = "Lucky Charm",
+		description = "+5% luck (better pets and decorations in chests)",
+		maxLevel = 30,
+		basePrice = 20000,
+		priceGrowth = 3.5,
+	},
+	{
+		id = "doubleLoot",
+		name = "Double Loot",
+		description = "+2% chance to get x2 coins when a chest opens",
+		maxLevel = 25,
+		basePrice = 50000,
+		priceGrowth = 3.5,
 	},
 	{
 		id = "benches",
@@ -1181,9 +1198,9 @@ GameData.Upgrades = table.freeze({
 		id = "security",
 		name = "Base Lock",
 		description = "+10s lock time (press the red button at your door)",
-		maxLevel = 5,
+		maxLevel = 10,
 		basePrice = 8000,
-		priceGrowth = 6,
+		priceGrowth = 5,
 	},
 	{
 		id = "expand",
@@ -1339,11 +1356,20 @@ end
 
 -- Effets des améliorations, à partir du niveau.
 function GameData.getCrackTime(chestInfo: ChestInfo, crackLevel: number): number
-	return math.ceil(chestInfo.crackTime * (1 - 0.1 * crackLevel))
+	-- -10 % par niveau jusqu'au niveau 5, puis -6 % (multiplié) à chaque niveau suivant.
+	local factor = (1 - 0.1 * math.min(crackLevel, 5)) * 0.94 ^ math.max(0, crackLevel - 5)
+	return math.ceil(chestInfo.crackTime * factor)
 end
 
+-- Amélioration Lucky Charm : +5 % de chance par niveau.
+GameData.LUCK_PER_LEVEL = 5
+-- Amélioration Double Loot : +2 % de chance par niveau d'avoir les pièces du coffre x2.
+GameData.DOUBLE_LOOT_PER_LEVEL = 0.02
+
 function GameData.getWalkSpeed(speedLevel: number): number
-	return GameData.BASE_WALK_SPEED + 3 * speedLevel
+	return GameData.BASE_WALK_SPEED
+		+ 3 * math.min(speedLevel, 10)
+		+ 1.5 * math.max(0, speedLevel - 10)
 end
 
 -- Places de déco devant le casino : 4 au départ, +2 par niveau de "Casino Upgrade" (10 max).

@@ -191,6 +191,22 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	outline.DepthMode = Enum.HighlightDepthMode.Occluded
 	outline.Parent = eggVisual
 	eggVisual.PrimaryPart = shell
+	-- Test sur téléphone du 15/12 : « bug de collision sur les œufs ». L'œuf flotte et tourne
+	-- (bougé par le client) : s'il est solide, il pousse et coince les joueurs. Il ne touche
+	-- plus rien, et un bloc invisible qui ne bouge pas fait le mur à sa place.
+	for _, piece in eggVisual:GetDescendants() do
+		if piece:IsA("BasePart") then
+			piece.CanCollide = false
+			piece.CanTouch = false
+		end
+	end
+	part({
+		Name = "Collision",
+		Size = Vector3.new(a * 2, b * 2 + 1.2, a * 2),
+		CFrame = center,
+		Transparency = 1,
+		CastShadow = false,
+	}, model)
 	Build.float(eggVisual, 0.6)
 	Build.spin(eggVisual, 0.5)
 	Build.particles(shell, egg.color:Lerp(Color3.new(1, 1, 1), 0.3), { Rate = 4 })
@@ -201,6 +217,9 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("EggId", egg.id)
+	-- Sur téléphone, un seul bouton était montré (tous les choix utilisent le même « tap ») :
+	-- on ne pouvait pas choisir x3 ou x10. AlwaysShow montre les 3 boutons.
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
 		hatch(player, egg, 1)
@@ -221,6 +240,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 			multi.MaxActivationDistance = 10
 			multi.RequiresLineOfSight = false
 			multi:SetAttribute("EggId", egg.id)
+			multi.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 			multi.Parent = pedestal
 			multi.Triggered:Connect(function(player)
 				if
@@ -276,12 +296,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	line(`💰 {Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
-		-- Les poids font 100 au total : on affiche le chiffre exact (avec une décimale si besoin).
-		local rounded = math.floor(odd.percent * 10 + 0.5) / 10
-		local percent = if rounded % 1 == 0
-			then tostring(math.floor(rounded))
-			else string.format("%.1f", rounded)
-		line(`{info.name} : {percent} %`, GameData.Rarities[info.rarity].color, 22)
+		-- Chance en « 1 sur n » (demande de Nephos du 15/12).
+		line(`{info.name} : {Format.odds(odd.percent)}`, GameData.Rarities[info.rarity].color, 22)
 	end
 
 	model.PrimaryPart = pedestal

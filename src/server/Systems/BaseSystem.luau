@@ -2092,6 +2092,13 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 			* random:NextNumber(0.5, 1.5)
 			* multiplier
 	)
+	-- Amélioration Double Loot : parfois les pièces du coffre x2.
+	local doubleChance = GameData.DOUBLE_LOOT_PER_LEVEL
+		* DataSystem.getUpgradeLevel(data, "doubleLoot")
+	if random:NextNumber() < doubleChance then
+		coins *= 2
+		Remotes.Notify:FireClient(player, "DOUBLE LOOT! x2 coins from this chest!")
+	end
 	data.coins += coins
 	data.totalEarned += coins
 	local reward: Types.Reward = { chest = chestId, coins = coins }

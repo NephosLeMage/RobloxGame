@@ -705,7 +705,7 @@ local function robuxEggOdds(key: string): string
 		GameData.getBoostedDrops(bestEgg.drops, if key == "eggBig" then "big" else "small")
 	local parts = {}
 	for _, odd in GameData.getOdds(drops) do
-		table.insert(parts, `{GameData.Pets[odd.pet].name} {string.format("%.1f", odd.percent)} %`)
+		table.insert(parts, `{GameData.Pets[odd.pet].name} {Format.odds(odd.percent)}`)
 	end
 	return `{bestEgg.name} : ` .. table.concat(parts, ", ")
 end
@@ -1330,7 +1330,10 @@ local function renderDaily()
 		local emoji, text = Rewards.describe(info)
 		local taken = day <= claimedUpTo
 		local today = ready and day == nextIndex
-		local tile = create("Frame", {
+		-- Test sur téléphone du 15/12 : on touche directement le jour du cadeau pour le prendre.
+		local tile = create("TextButton", {
+			Text = "",
+			AutoButtonColor = today,
 			BackgroundColor3 = if today then GOLD elseif taken then GREEN else CARD,
 			LayoutOrder = day,
 			Parent = grid,
@@ -1347,8 +1350,14 @@ local function renderDaily()
 			Position = UDim2.fromOffset(3, 4),
 			Parent = tile,
 		})
+		if today then
+			tile.Activated:Connect(function()
+				bounce(tile)
+				Remotes.ClaimDaily:FireServer()
+			end)
+		end
 		label({
-			Text = if taken then "✅" else emoji,
+			Text = if taken then "✅" elseif today then `{emoji}\nTAP!` else emoji,
 			Size = UDim2.new(1, -6, 0, 40),
 			Position = UDim2.fromOffset(3, 30),
 			Parent = tile,
@@ -1570,8 +1579,10 @@ local function makePanel(name: string, title: string): Frame
 		-- et le bas au-dessus de la barre de la route.
 		-- Sur téléphone le chat est replié : on peut monter le panneau.
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 150 else 285),
-		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -250 else -365),
+		-- Test sur téléphone du 15/12 : la roue était coupée. Sur téléphone, les fenêtres
+		-- prennent presque toute la hauteur.
+		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 70 else 285),
+		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -140 else -365),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
@@ -2410,8 +2421,16 @@ local function build()
 			CellSize = UDim2.fromOffset(57, 84),
 			CellPadding = UDim2.fromOffset(6, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder,
+			-- Les rangées partent du bas : la 1re rangée est juste au-dessus des pièces.
+			StartCorner = Enum.StartCorner.BottomLeft,
 		}),
 	})
+	-- Test sur téléphone du 15/12 : les 10 boutons prenaient un quart de l'écran. Sur
+	-- téléphone, seuls les 4 principaux restent, les autres sont derrière « More ».
+	local compact = UserInputService.TouchEnabled
+	local SECONDARY =
+		{ skins = true, wheel = true, daily = true, codes = true, gifts = true, settings = true }
+	local menuExpanded = false
 	local menuCells: { [string]: Frame } = {}
 	local menuBadges: { [string]: TextLabel } = {}
 	for order, entry in
@@ -2542,9 +2561,62 @@ local function build()
 		end)
 		menuCells[entry.name] = cell
 		menuBadges[entry.name] = badge
+		if compact and SECONDARY[entry.name] then
+			cell.LayoutOrder = order + 10
+		end
 	end
-	local wheelCell = menuCells.wheel
 	local spinsBadge = menuBadges.wheel
+
+	-- Bouton « More » (téléphone seulement) : montre ou cache les boutons secondaires.
+	local moreBadge: TextLabel? = nil
+	local function applyMenu()
+		for name, cell in menuCells do
+			local shown = not compact or not SECONDARY[name] or menuExpanded
+			if name == "wheel" then
+				shown = shown and wheelAllowed()
+			end
+			cell.Visible = shown
+		end
+	end
+	if compact then
+		local cell = create("Frame", { BackgroundTransparency = 1, LayoutOrder = 5, Parent = menu })
+		local b = button({
+			Text = "",
+			BackgroundColor3 = Color3.fromRGB(120, 130, 160),
+			Size = UDim2.fromOffset(57, 57),
+			Parent = cell,
+		})
+		local sign = label({
+			Text = "➕",
+			Size = UDim2.fromOffset(42, 42),
+			Position = UDim2.new(0.5, -21, 0.5, -21),
+			Parent = b,
+		})
+		label({
+			Text = "More",
+			Size = UDim2.new(1, 4, 0, 20),
+			Position = UDim2.new(0, -2, 0, 59),
+			Parent = cell,
+		})
+		local badge = label({
+			Text = "!",
+			BackgroundTransparency = 0,
+			BackgroundColor3 = RED,
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.fromOffset(40, -6),
+			ZIndex = 5,
+			Visible = false,
+			Parent = cell,
+		})
+		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
+		moreBadge = badge
+		b.Activated:Connect(function()
+			menuExpanded = not menuExpanded
+			sign.Text = if menuExpanded then "➖" else "➕"
+			applyMenu()
+		end)
+	end
+	applyMenu()
 
 	-- Pastilles « ! » du Daily et des Rewards, et comptes à rebours des fenêtres ouvertes.
 	task.spawn(function()
@@ -2555,6 +2627,12 @@ local function build()
 				local gifts = readyGifts()
 				menuBadges.gifts.Visible = gifts > 0
 				menuBadges.gifts.Text = tostring(gifts)
+				-- Sur téléphone, « More » montre une pastille si un bouton caché en a une.
+				local more = moreBadge
+				if more then
+					more.Visible = not menuExpanded
+						and (dailyReady or gifts > 0 or (state.spins > 0 and wheelAllowed()))
+				end
 			end
 			refreshTimers()
 			task.wait(1)
@@ -2931,7 +3009,7 @@ local function build()
 	}
 	local passCells: { Frame } = {}
 	refreshSideBar = function()
-		wheelCell.Visible = wheelAllowed()
+		applyMenu()
 		spinsBadge.Visible = state.spins > 0
 		spinsBadge.Text = tostring(math.min(state.spins, 99))
 		adminCell.Visible = player:GetAttribute("IsAdmin") == true

@@ -114,12 +114,15 @@ function LuckyWheel.roll(random: Random): number
 	return 1
 end
 
--- Chance d'une case en texte ("32 %", "0.5 %").
+-- Chance d'une case en texte, en « 1 sur n » ("1/3", "1/200"). Les poids font 100 au total.
 function LuckyWheel.percent(segment: Segment): string
-	if segment.weight == math.floor(segment.weight) then
-		return `{segment.weight} %`
+	local n = 100 / segment.weight
+	if n < 10 then
+		local text = string.format("%.1f", math.floor(n * 10 + 0.5) / 10)
+		text = string.gsub(text, "%.0$", "")
+		return `1/{text}`
 	end
-	return `{string.format("%.1f", segment.weight)} %`
+	return `1/{math.floor(n + 0.5)}`
 end
 
 return table.freeze(LuckyWheel)

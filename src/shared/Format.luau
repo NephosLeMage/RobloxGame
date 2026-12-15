@@ -33,6 +33,23 @@ function Format.duration(seconds: number): string
 	return string.format("%dh %02dm", seconds // 3600, (seconds % 3600) // 60)
 end
 
+-- Chance en « 1 sur n » (demande de Nephos du 15/12 : « 1/n au lieu de X % »).
+-- percent = chance en pourcentage : 25 -> "1/4", 0.5 -> "1/200", 60 -> "1/1.7".
+function Format.odds(percent: number): string
+	if percent <= 0 then
+		return "-"
+	end
+	local n = 100 / percent
+	if n < 10 then
+		local text = string.format("%.1f", math.floor(n * 10 + 0.5) / 10)
+		text = string.gsub(text, "%.0$", "")
+		return `1/{text}`
+	elseif n < 10000 then
+		return `1/{math.floor(n + 0.5)}`
+	end
+	return `1/{Format.number(n + 0.5)}`
+end
+
 -- Multiplicateur court : 1.25 -> "1.25", 1.5 -> "1.5", 2 -> "2", 155.4 -> "155".
 function Format.multiplier(value: number): string
 	if value >= 100 then

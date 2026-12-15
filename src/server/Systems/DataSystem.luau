@@ -373,6 +373,8 @@ function DataSystem.getLuck(data: PlayerData): number
 			luck += GameData.getPetLuck(owned.id, owned.tier)
 		end
 	end
+	-- Amélioration Lucky Charm.
+	luck += GameData.LUCK_PER_LEVEL * DataSystem.getUpgradeLevel(data, "luck")
 	return luck
 end
 
