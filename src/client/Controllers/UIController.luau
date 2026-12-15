@@ -3657,17 +3657,26 @@ local function build()
 			Position = UDim2.new(0.5, -27, 0, 0),
 			Parent = cell,
 		})
+		-- Même style que les boutons du menu de gauche : reflet clair en haut.
+		create("Frame", {
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.7,
+			Size = UDim2.new(1, -10, 0.32, 0),
+			Position = UDim2.fromOffset(5, 3),
+			Parent = b,
+		}, { corner(8) })
 		icon(iconName, emoji, {
 			Size = UDim2.fromOffset(40, 40),
 			Position = UDim2.new(0.5, -20, 0.5, -20),
 			Parent = b,
 		})
-		label({
+		local name = label({
 			Text = text,
 			Size = UDim2.new(1, 0, 0, 18),
 			Position = UDim2.new(0, 0, 1, -18),
 			Parent = cell,
 		})
+		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
 		return cell, b
 	end
 	-- (La roue est maintenant dans le menu de gauche, comme dans le kit.)
@@ -3733,8 +3742,11 @@ local function build()
 	moreButton.Activated:Connect(function()
 		openPanel("shop")
 	end)
-	-- Les pass proposés en raccourci, du plus intéressant au moins intéressant.
-	local PASS_SHORTCUTS = {
+	-- Pub de Game Pass (demande de Nephos du 15/12 : « des pubs de pass sur le HUD ») : une
+	-- carte dorée dans la colonne de droite, qui montre tour à tour les pass que le joueur
+	-- n'a pas encore (toutes les 6 s), avec son prix. Un clic ouvre l'achat Roblox.
+	-- Elle remplace les anciens raccourcis (2 boutons verts) : moins de boutons, plus propre.
+	local PASS_ADS = {
 		"coins2x",
 		"vipWorld",
 		"autoHatch",
@@ -3747,42 +3759,126 @@ local function build()
 		"offline",
 		"starter",
 	}
-	local passCells: { Frame } = {}
+	local adCell = create("Frame", {
+		Size = UDim2.fromOffset(84, 112),
+		BackgroundTransparency = 1,
+		LayoutOrder = 10,
+		Parent = rightColumn,
+	})
+	local adCard = create("TextButton", {
+		Text = "",
+		AutoButtonColor = true,
+		BackgroundColor3 = Color3.fromRGB(255, 200, 60),
+		Size = UDim2.fromScale(1, 1),
+		Parent = adCell,
+	}, {
+		corner(14),
+		create("UIStroke", {
+			Color = DARK,
+			Thickness = 3,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}),
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 170, 60)),
+			Rotation = 90,
+		}),
+	})
+	local adTag = label({
+		Text = "PASS",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = RED,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(50, 18),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		ZIndex = 5,
+		Parent = adCell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = adTag })
+	create("UITextSizeConstraint", { MaxTextSize = 13, Parent = adTag })
+	local adIconHolder = create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.new(0.5, -22, 0, 12),
+		Parent = adCard,
+	})
+	local adName = label({
+		Text = "",
+		TextWrapped = true,
+		Size = UDim2.new(1, -6, 0, 28),
+		Position = UDim2.new(0, 3, 0, 56),
+		Parent = adCard,
+	})
+	create("UITextSizeConstraint", { MaxTextSize = 13, Parent = adName })
+	local adPrice = label({
+		Text = "",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(40, 170, 80),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(1, -12, 0, 20),
+		Position = UDim2.new(0.5, 0, 1, -5),
+		Parent = adCard,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = adPrice })
+	create("UITextSizeConstraint", { MaxTextSize = 14, Parent = adPrice })
+	local adScale = create("UIScale", { Parent = adCell })
+	local adKey: string? = nil
+	local adStep = 0
+	-- Montre le pass suivant que le joueur n'a pas (ou cache la carte s'il les a tous).
+	local function showNextAd(animate: boolean)
+		local missing: { string } = {}
+		for _, key in PASS_ADS do
+			local pass = Monetization.getPass(key)
+			if pass and player:GetAttribute(`Pass_{key}`) ~= true then
+				table.insert(missing, key)
+			end
+		end
+		adCell.Visible = #missing > 0
+		if #missing == 0 then
+			adKey = nil
+			return
+		end
+		adStep = adStep % #missing + 1
+		local key = missing[adStep]
+		local pass = Monetization.getPass(key)
+		if not pass then
+			return
+		end
+		adKey = key
+		for _, child in adIconHolder:GetChildren() do
+			child:Destroy()
+		end
+		icon(pass.icon, "", { Size = UDim2.fromScale(1, 1), Parent = adIconHolder })
+		adName.Text = pass.name
+		adPrice.Text = `R$ {pass.price}`
+		if animate then
+			adScale.Scale = 0.8
+			TweenService:Create(
+				adScale,
+				TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			):Play()
+		end
+	end
+	adCard.Activated:Connect(function()
+		if adKey then
+			Remotes.RequestPurchase:FireServer("pass", adKey)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(6)
+			showNextAd(true)
+		end
+	end)
 	refreshSideBar = function()
 		applyMenu()
 		spinsBadge.Visible = state.spins > 0
 		spinsBadge.Text = tostring(math.min(state.spins, 99))
 		adminCell.Visible = player:GetAttribute("IsAdmin") == true
-		for _, cell in passCells do
-			cell:Destroy()
-		end
-		table.clear(passCells)
-		local shown = 0
-		for _, key in PASS_SHORTCUTS do
-			local pass = Monetization.getPass(key)
-			-- 2 raccourcis (1 sur téléphone) : la colonne a aussi Quêtes et Pass.
-			local most = if UserInputService.TouchEnabled then 1 else 2
-			if pass and shown < most and player:GetAttribute(`Pass_{key}`) ~= true then
-				shown += 1
-				local cell, b =
-					sideButton(10 + shown, pass.icon, "", pass.name, Color3.fromRGB(90, 200, 120))
-				-- Prix sur le bas du bouton.
-				local price = label({
-					Text = `R$ {pass.price}`,
-					BackgroundTransparency = 0,
-					BackgroundColor3 = Color3.fromRGB(40, 170, 80),
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Size = UDim2.fromOffset(56, 18),
-					Position = UDim2.new(0.5, 0, 0, 47),
-					ZIndex = 5,
-					Parent = cell,
-				})
-				create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = price })
-				b.Activated:Connect(function()
-					Remotes.RequestPurchase:FireServer("pass", key)
-				end)
-				table.insert(passCells, cell)
-			end
+		-- Pass acheté : la pub passe tout de suite au suivant.
+		if adKey == nil or player:GetAttribute(`Pass_{adKey}`) == true then
+			adStep = math.max(0, adStep - 1)
+			showNextAd(false)
 		end
 		moreCell.Visible = true
 	end
