@@ -225,8 +225,9 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	-- on ne pouvait pas choisir x3 ou x10. AlwaysShow montre les 3 boutons.
 	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	-- Les 3 boutons sont sur la même pièce : sans décalage, ils se cachaient l'un l'autre
-	-- sur téléphone. Chacun a sa ligne (x1 en haut, puis x3, puis x10).
-	prompt.UIOffset = Vector2.new(0, -PROMPT_GAP)
+	-- sur téléphone. Chacun a sa ligne (x1 en haut, puis x3, puis x10). Test du 15/12 :
+	-- un décalage Y positif fait MONTER le bouton.
+	prompt.UIOffset = Vector2.new(0, PROMPT_GAP)
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
 		hatch(player, egg, 1)
@@ -248,7 +249,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 			multi.RequiresLineOfSight = false
 			multi:SetAttribute("EggId", egg.id)
 			multi.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
-			multi.UIOffset = Vector2.new(0, if option.count == 3 then 0 else PROMPT_GAP)
+			multi.UIOffset = Vector2.new(0, if option.count == 3 then 0 else -PROMPT_GAP)
 			multi.Parent = pedestal
 			multi.Triggered:Connect(function(player)
 				if

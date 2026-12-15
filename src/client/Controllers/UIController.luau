@@ -2963,6 +2963,22 @@ local function build()
 	-- la colonne se décale vers la droite.
 	if UserInputService.TouchEnabled then
 		leftColumn.Position = UDim2.new(0, 170, 1, -20)
+		-- Les boutons x1/x3/x10 d'un œuf passaient sous la colonne (test du 15/12) : on la
+		-- cache tant qu'ils sont affichés.
+		local eggPrompts: { [ProximityPrompt]: boolean } = {}
+		local function refreshColumn()
+			leftColumn.Visible = next(eggPrompts) == nil
+		end
+		ProximityPromptService.PromptShown:Connect(function(prompt)
+			if prompt:GetAttribute("EggId") ~= nil then
+				eggPrompts[prompt] = true
+				refreshColumn()
+			end
+		end)
+		ProximityPromptService.PromptHidden:Connect(function(prompt)
+			eggPrompts[prompt] = nil
+			refreshColumn()
+		end)
 	end
 
 	-- Boost x2 en cours et coffre porté, en haut au centre, sous la barre de la route et la
@@ -3046,9 +3062,12 @@ local function build()
 			-- Juste sous la barre de niveau (au milieu, il cachait les récompenses).
 			Text = `LEVEL UP! Level {level}`,
 			TextColor3 = GOLD,
+			-- Par-dessus la barre de niveau (en dessous, il cachait le Boost).
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 14, 0, 124),
-			Size = UDim2.fromOffset(300, 44),
+			Position = UDim2.new(0.5, 14, 0, 92),
+			Size = UDim2.fromOffset(300, 32),
 			ZIndex = 20,
 			Parent = screen,
 		})
@@ -3060,7 +3079,13 @@ local function build()
 		):Play()
 		bounce(levelBadge)
 		task.delay(2, function()
-			TweenService:Create(popup, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			TweenService
+				:Create(
+					popup,
+					TweenInfo.new(0.4),
+					{ TextTransparency = 1, BackgroundTransparency = 1 }
+				)
+				:Play()
 			task.wait(0.45)
 			popup:Destroy()
 		end)

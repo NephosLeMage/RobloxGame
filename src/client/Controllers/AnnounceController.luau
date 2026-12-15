@@ -15,7 +15,7 @@ local AnnounceController = {}
 local SHOW_TIME = 5 -- secondes à l'écran
 -- Hauteur de la bannière : sous la barre des mondes, la barre de niveau et le Boost
 -- (test du 15/12 : en haut, elle cachait la barre des mondes). Le HUD est plus petit sur tel.
-local SHOW_Y = if UserInputService.TouchEnabled then 135 else 215
+local SHOW_Y = if UserInputService.TouchEnabled then 108 else 215
 
 local banner: TextLabel
 local queue: { { text: string, color: Color3 } } = {}
@@ -33,7 +33,10 @@ local function build()
 	banner.Name = "Banniere"
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.Position = UDim2.new(0.5, 0, 0, -80)
-	banner.Size = UDim2.new(0.6, 0, 0, 54)
+	-- Plus étroite (test du 15/12 : elle touchait les boutons sur les côtés).
+	banner.Size = if UserInputService.TouchEnabled
+		then UDim2.new(0.45, 0, 0, 40)
+		else UDim2.new(0.45, 0, 0, 54)
 	banner.BackgroundColor3 = Color3.fromRGB(40, 25, 60)
 	banner.BackgroundTransparency = 0.1
 	banner.Font = Enum.Font.FredokaOne

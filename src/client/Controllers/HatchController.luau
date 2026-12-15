@@ -5,6 +5,7 @@
 -- Gère aussi le bouton "Auto Hatch" (pass Auto Hatch).
 
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -187,6 +188,13 @@ local function setupAutoButton()
 	buttonGui.AnchorPoint = Vector2.new(0.5, 1)
 	buttonGui.Position = UDim2.new(0.5, 0, 1, -100)
 	buttonGui.Size = UDim2.fromOffset(170, 40)
+	if UserInputService.TouchEnabled then
+		-- Sur téléphone, les boutons des œufs prennent le milieu : Auto Hatch va à droite,
+		-- à côté de la colonne des boutons (test du 15/12).
+		buttonGui.AnchorPoint = Vector2.new(1, 0.5)
+		buttonGui.Position = UDim2.new(1, -100, 0.62, 0)
+		buttonGui.Size = UDim2.fromOffset(150, 36)
+	end
 	buttonGui.Font = Enum.Font.FredokaOne
 	buttonGui.TextScaled = true
 	buttonGui.TextColor3 = Color3.new(1, 1, 1)
