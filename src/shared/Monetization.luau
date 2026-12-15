@@ -218,7 +218,84 @@ Monetization.Products = table.freeze({
 		randomItem = false,
 		oldIds = { 3746004122 }, -- ancien article « Inferno Casino skin », plus en vente
 	},
+	-- Roue Robux (prix choisis par Nephos le 15/12). Objet au hasard : chances affichées,
+	-- cachée dans les pays qui l'interdisent.
+	{
+		key = "spin1",
+		id = 3746176137,
+		name = "Lucky Spin",
+		description = "Spin the Lucky Wheel once",
+		price = 99,
+		icon = "wheel",
+		randomItem = true,
+	},
+	{
+		key = "spin5",
+		id = 3746176198,
+		name = "Lucky Spin x5",
+		description = "Spin the Lucky Wheel 5 times (1 free)",
+		price = 399,
+		icon = "wheel",
+		randomItem = true,
+	},
+	-- Dons (classement des donateurs) : ils ne donnent rien, à part un grand merci.
+	{
+		key = "donate10",
+		id = 3746176239,
+		name = "Donation 10",
+		description = "Support the game. Thank you!",
+		price = 10,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate50",
+		id = 3746176288,
+		name = "Donation 50",
+		description = "Support the game. Thank you!",
+		price = 50,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate100",
+		id = 3746176347,
+		name = "Donation 100",
+		description = "Support the game. Thank you!",
+		price = 100,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate500",
+		id = 3746176398,
+		name = "Donation 500",
+		description = "Support the game. Thank you!",
+		price = 500,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate1000",
+		id = 3746176479,
+		name = "Donation 1000",
+		description = "Support the game. Thank you!",
+		price = 1000,
+		icon = "gift",
+		randomItem = false,
+	},
 } :: { ProductInfo })
+
+-- Quelle famille d'article : "skin", "spin", "donate" ou "" (affichés dans des parties
+-- différentes de la boutique).
+function Monetization.kindOf(key: string): string
+	for _, prefix in { "skin", "spin", "donate" } do
+		if string.sub(key, 1, #prefix) == prefix then
+			return prefix
+		end
+	end
+	return ""
+end
 
 function Monetization.getPass(key: string): PassInfo?
 	for _, pass in Monetization.GamePasses do

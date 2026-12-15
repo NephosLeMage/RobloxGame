@@ -46,10 +46,13 @@ return {
 	RequestPurchase = event("RequestPurchase"), -- ("pass" | "product", clé) acheter en Robux
 	SkinAction = event("SkinAction"), -- ("buy" | "equip", skinId) skins de maison
 	SetAutoHatch = event("SetAutoHatch"), -- (eggId ou nil) éclosion automatique
+	Spin = event("Spin"), -- () utiliser un tour de la roue Robux
+	AdminCommand = event("AdminCommand"), -- (commande) depuis la fenêtre admin, ex. "!coins me 1000"
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	Notify = event("Notify"), -- (message)
 	RewardGiven = event("RewardGiven"), -- (Reward)
 	Knockback = event("Knockback"), -- (vitesse Vector3) le joueur a été frappé
 	Announce = event("Announce"), -- (message, couleur) annonce pour tout le serveur
+	SpinResult = event("SpinResult"), -- (case de la roue, texte du gain, pet ou nil)
 }

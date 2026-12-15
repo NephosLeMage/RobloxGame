@@ -181,6 +181,35 @@ local function measureWedge(): number
 	return if front > back then 1 else -1
 end
 
+-- Triangle plat fait d'un seul coin (WedgePart), avec l'angle droit en m : o et p sont les
+-- deux autres sommets. Sert aux parts de roue (Lucky Wheel).
+function Build.rightTriangle(
+	o: Vector3,
+	m: Vector3,
+	p: Vector3,
+	thickness: number,
+	color: Color3,
+	parent: Instance
+): WedgePart
+	local outward = wedgeOutward or measureWedge()
+	wedgeOutward = outward
+	-- outward = -1 : le haut du coin est en +Z (le cas habituel).
+	local up = (p - m).Unit
+	local back = if outward < 0 then (m - o).Unit else (o - m).Unit
+	local wedge = Instance.new("WedgePart")
+	wedge.Anchored = true
+	wedge.CanCollide = false
+	wedge.CastShadow = false
+	wedge.Material = Enum.Material.SmoothPlastic
+	wedge.TopSurface = Enum.SurfaceType.Smooth
+	wedge.BottomSurface = Enum.SurfaceType.Smooth
+	wedge.Color = color
+	wedge.Size = Vector3.new(thickness, (p - m).Magnitude, (m - o).Magnitude)
+	wedge.CFrame = CFrame.fromMatrix((p + o) / 2, up:Cross(back), up)
+	wedge.Parent = parent
+	return wedge
+end
+
 -- Cône fait de coins disposés en rond, la pente vers l'extérieur.
 -- base = centre du bas du cône. Renvoie les pièces (pour changer leur couleur, etc.).
 function Build.cone(

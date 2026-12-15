@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -20,6 +21,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
 local Icons = require(Shared:WaitForChild("Icons"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
+local LuckyWheel = require(Shared:WaitForChild("LuckyWheel"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -46,7 +48,10 @@ local state: Types.ClientState = {
 	pendingChests = 0,
 	skins = { "cottage" },
 	houseSkin = "cottage",
+	spins = 0,
+	robuxSpent = 0,
 }
+local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
 local panels: { [string]: Frame } = {}
 local panelLists: { [string]: ScrollingFrame } = {}
@@ -56,6 +61,32 @@ local toastLabel: TextLabel
 local toastToken = 0
 -- Boutons d'achat affichés, pour les recolorer quand l'argent change.
 local priceButtons: { { button: TextButton, price: number } } = {}
+-- Colonne de droite (roue, admin, raccourcis des Game Pass) : redessinée quand ça change.
+local refreshSideBar: () -> () = function() end
+
+-- Roue Robux (Lucky Wheel) : petite scène 3D dans la fenêtre, et ce qui change à l'écran.
+local WHEEL_PIXELS = 300 -- taille de la roue à l'écran
+local WHEEL_RADIUS = 5 -- rayon de la roue dans sa scène 3D (studs)
+local WHEEL_HALF_VIEW = 6.3 -- demi-hauteur de la scène vue par la caméra (studs)
+local WHEEL_FOV = 12 -- petit angle : presque pas de perspective, les icônes collent à la roue
+local WHEEL_ICON_RADIUS = WHEEL_RADIUS * 0.64 * (WHEEL_PIXELS / 2) / WHEEL_HALF_VIEW
+local wheelModel: Model? = nil
+local wheelBase = CFrame.new()
+local wheelAngle = 0 -- rotation actuelle, en degrés, dans le sens des aiguilles d'une montre
+local wheelIcons: { TextLabel } = {}
+local wheelBusy = false -- un tour est demandé ou la roue tourne
+local wheelSpinButton: TextButton? = nil
+local wheelSpinsLabel: TextLabel? = nil
+local wheelLockedLabel: TextLabel? = nil
+local wheelParts: { GuiObject } = {} -- caché si la roue est interdite dans le pays du joueur
+local wheelRandom = Random.new()
+
+-- Fenêtre admin.
+local adminTarget: TextBox? = nil
+local adminSearch: TextBox? = nil
+local adminCount: TextBox? = nil
+local adminTier = 0
+local adminPetList: Frame? = nil
 
 -- Petit utilitaire : crée une instance avec ses propriétés et ses enfants.
 local function create(className: string, props: { [string]: any }, children: { Instance }?): any
@@ -223,6 +254,8 @@ local function showToast(message: string)
 	end)
 end
 
+local showPopup: (source: string, title: string, detail: string, color: Color3) -> ()
+
 local function showReward(reward: Types.Reward)
 	local source = reward.source or ""
 	if reward.source then
@@ -253,7 +286,11 @@ local function showReward(reward: Types.Reward)
 		detail = `+{Format.number(reward.coins or 0)} coins`
 		color = GOLD
 	end
+	showPopup(source, title, detail, color)
+end
 
+-- Fenêtre de gain au milieu de l'écran : d'où ça vient, un titre et le détail.
+function showPopup(source: string, title: string, detail: string, color: Color3)
 	local popup = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.42),
@@ -617,6 +654,20 @@ local function sectionTitle(list: ScrollingFrame, order: number, text: string)
 	})
 end
 
+-- Définies plus bas (la boutique a des boutons qui ouvrent la roue et les dons).
+local renderWheel: () -> ()
+local openWheel: () -> ()
+local openDonate: () -> ()
+
+-- Chances de la roue en une ligne (affichées avant l'achat, comme Roblox le demande).
+local function wheelOddsText(): string
+	local parts = {}
+	for _, segment in LuckyWheel.Segments do
+		table.insert(parts, `{segment.emoji} {LuckyWheel.percent(segment)}`)
+	end
+	return table.concat(parts, "  ")
+end
+
 -- Chances affichées pour les œufs Robux (calculées comme sur le serveur).
 local function robuxEggOdds(key: string): string
 	local vip = player:GetAttribute("Pass_vipWorld") == true
@@ -728,8 +779,8 @@ local function renderShop()
 	sectionTitle(list, nextOrder(), "Purchases")
 	local randomAllowed = player:GetAttribute("RandomItemsRestricted") == false
 	for _, product in Monetization.Products do
-		if string.sub(product.key, 1, 4) == "skin" then
-			continue -- les skins sont dans la section "Casino Skins"
+		if Monetization.kindOf(product.key) ~= "" then
+			continue -- skins, roue et dons ont leur propre fenêtre ou partie
 		end
 		if product.randomItem and not randomAllowed then
 			continue -- interdit dans le pays du joueur : on n'affiche pas
@@ -752,6 +803,231 @@ local function renderShop()
 			Remotes.RequestPurchase:FireServer("product", product.key)
 		end)
 	end
+
+	-- Roue Robux : un achat au hasard, donc chances affichées et cachée si c'est interdit.
+	if randomAllowed then
+		sectionTitle(list, nextOrder(), "🎡 Lucky Wheel")
+		for _, key in { "spin1", "spin5" } do
+			local product = Monetization.getProduct(key)
+			if product then
+				local card = shopRow(
+					list,
+					nextOrder(),
+					product.icon,
+					"🎡",
+					product.name,
+					`{product.description}\nOdds: {wheelOddsText()}`
+				)
+				local buy = button({
+					Text = `R$ {product.price}`,
+					BackgroundColor3 = Color3.fromRGB(40, 180, 90),
+					Size = UDim2.new(0.26, 0, 0.56, 0),
+					Position = UDim2.new(0.72, 0, 0.22, 0),
+					Parent = card,
+				})
+				buy.Activated:Connect(function()
+					Remotes.RequestPurchase:FireServer("product", key)
+				end)
+			end
+		end
+		local open = shopRow(
+			list,
+			nextOrder(),
+			"wheel",
+			"🎡",
+			"See the wheel",
+			"All the rewards and their odds"
+		)
+		local openButton = button({
+			Text = "Open",
+			BackgroundColor3 = Color3.fromRGB(255, 120, 200),
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = open,
+		})
+		openButton.Activated:Connect(function()
+			openWheel()
+		end)
+	end
+
+	sectionTitle(list, nextOrder(), "💖 Support the game")
+	local donate =
+		shopRow(list, nextOrder(), "gift", "💖", "Donations", "From 10 to 1000 Robux. Thank you!")
+	local donateButton = button({
+		Text = "Donate",
+		BackgroundColor3 = Color3.fromRGB(255, 110, 190),
+		Size = UDim2.new(0.26, 0, 0.56, 0),
+		Position = UDim2.new(0.72, 0, 0.22, 0),
+		Parent = donate,
+	})
+	donateButton.Activated:Connect(function()
+		openDonate()
+	end)
+end
+
+------------------------------------------------------------------------
+-- Roue Robux, dons et admin : contenu qui change
+------------------------------------------------------------------------
+
+local function wheelAllowed(): boolean
+	return player:GetAttribute("RandomItemsRestricted") == false
+end
+
+-- Met à jour la fenêtre de la roue (tours restants, bouton, pays où c'est interdit).
+function renderWheel()
+	local allowed = wheelAllowed()
+	for _, item in wheelParts do
+		item.Visible = allowed
+	end
+	if wheelLockedLabel then
+		wheelLockedLabel.Visible = not allowed
+	end
+	if wheelSpinsLabel then
+		wheelSpinsLabel.Text = if state.spins == 1
+			then "You have 1 spin"
+			else `You have {state.spins} spins`
+	end
+	if wheelSpinButton then
+		wheelSpinButton.Text = if wheelBusy then "Spinning..." else "SPIN!"
+		wheelSpinButton.BackgroundColor3 = if state.spins > 0 and not wheelBusy then GREEN else GREY
+	end
+end
+
+local DONATIONS = { "donate10", "donate50", "donate100", "donate500", "donate1000" }
+
+local function renderDonate()
+	local list = panelLists.donate
+	if not list then
+		return
+	end
+	clearList(list)
+	label({
+		Text = "Donations give nothing in the game: they help us make it even better. Thank you! 💖",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 52),
+		LayoutOrder = 1,
+		Parent = list,
+	})
+	local grid = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 136),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = list,
+	}, {
+		create("UIGridLayout", {
+			CellSize = UDim2.new(0.3, 0, 0, 58),
+			CellPadding = UDim2.new(0.03, 0, 0, 12),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	for index, key in DONATIONS do
+		local product = Monetization.getProduct(key)
+		if product then
+			local b = button({
+				Text = `💖 R$ {product.price}`,
+				BackgroundColor3 = Color3.fromRGB(255, 110, 190),
+				LayoutOrder = index,
+				Parent = grid,
+			})
+			b.Activated:Connect(function()
+				Remotes.RequestPurchase:FireServer("product", key)
+			end)
+		end
+	end
+	label({
+		Text = `You have spent R$ {Format.number(state.robuxSpent)} in the game. The top donators are on the big board in town!`,
+		TextColor3 = GOLD,
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 52),
+		LayoutOrder = 3,
+		Parent = list,
+	})
+end
+
+local function adminSend(command: string)
+	Remotes.AdminCommand:FireServer(command)
+end
+
+-- Joueur visé par la fenêtre admin : "me" si la case est vide.
+local function adminTargetName(): string
+	local box = adminTarget
+	local name = if box then (string.gsub(box.Text, "%s", "")) else ""
+	return if name == "" then "me" else name
+end
+
+local function tierName(tier: number): string
+	return if tier > 0 then GameData.PetTiers[tier].name else "Normal"
+end
+
+-- Liste des pets de la fenêtre admin (filtrée par la recherche).
+local function renderAdminPets()
+	local holder = adminPetList
+	if not holder then
+		return
+	end
+	for _, child in holder:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local query = if adminSearch then string.lower(adminSearch.Text) else ""
+	local ids: { string } = {}
+	for id, info in GameData.Pets do
+		if
+			query == ""
+			or string.find(string.lower(info.name), query, 1, true)
+			or string.find(id, query, 1, true)
+		then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids, function(a: string, b: string): boolean
+		local orderA = GameData.Rarities[GameData.Pets[a].rarity].order
+		local orderB = GameData.Rarities[GameData.Pets[b].rarity].order
+		if orderA ~= orderB then
+			return orderA > orderB
+		end
+		return GameData.Pets[a].name < GameData.Pets[b].name
+	end)
+	for index = 1, math.min(#ids, 60) do
+		local id = ids[index]
+		local info = GameData.Pets[id]
+		local card = create("Frame", {
+			Size = UDim2.new(1, 0, 0, 46),
+			BackgroundColor3 = CARD,
+			LayoutOrder = index,
+			Parent = holder,
+		}, { corner(10) })
+		petIcon(id, card, adminTier)
+		label({
+			Text = `{info.name}  ·  {info.rarity}  ·  🍀 +{GameData.getPetLuck(id, adminTier)}%`,
+			TextColor3 = GameData.Rarities[info.rarity].color:Lerp(Color3.new(1, 1, 1), 0.3),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.74, -52, 0.62, 0),
+			Position = UDim2.new(0, 52, 0.19, 0),
+			Parent = card,
+		})
+		local give = button({
+			Text = "Give",
+			Size = UDim2.new(0.22, 0, 0.74, 0),
+			Position = UDim2.new(0.76, 0, 0.13, 0),
+			Parent = card,
+		})
+		give.Activated:Connect(function()
+			local count = tonumber(if adminCount then adminCount.Text else "1") or 1
+			count = math.clamp(math.floor(count), 1, 50)
+			adminSend(`!pet {adminTargetName()} {id} {count} {adminTier}`)
+		end)
+	end
+	if #ids == 0 then
+		label({
+			Text = "No pet found",
+			Size = UDim2.new(1, 0, 0, 30),
+			Parent = holder,
+		})
+	end
 end
 
 local function renderCurrent()
@@ -765,6 +1041,12 @@ local function renderCurrent()
 		renderSkins()
 	elseif currentPanel == "fuse" then
 		renderFuse()
+	elseif currentPanel == "wheel" then
+		renderWheel()
+	elseif currentPanel == "donate" then
+		renderDonate()
+	elseif currentPanel == "admin" then
+		renderAdminPets()
 	end
 end
 
@@ -865,6 +1147,598 @@ local function makePanel(name: string, title: string): Frame
 	panels[name] = panel
 	panelLists[name] = list
 	return panel
+end
+
+function openWheel()
+	if currentPanel ~= "wheel" then
+		openPanel("wheel")
+	end
+end
+
+function openDonate()
+	if currentPanel ~= "donate" then
+		openPanel("donate")
+	end
+end
+
+-- Petit texte d'explication sous le titre d'une fenêtre.
+local function panelHint(panel: Frame, text: string)
+	label({
+		Text = text,
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 36),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = panel,
+	})
+end
+
+------------------------------------------------------------------------
+-- Roue Robux : la roue en 3D (dans un ViewportFrame) et son animation
+------------------------------------------------------------------------
+
+-- Un WedgePart est un coin. On vérifie une fois de quel côté il est haut (un rayon sur un
+-- coin d'essai, comme Build.cone côté serveur), pour poser les parts de roue à l'endroit.
+local function wedgeHighAtBack(): boolean
+	local probe = Instance.new("WedgePart")
+	probe.Anchored = true
+	probe.Size = Vector3.new(4, 4, 4)
+	probe.CFrame = CFrame.new(0, 5000, 0)
+	probe.Parent = Workspace
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { probe }
+	local function top(z: number): number
+		local hit = Workspace:Raycast(Vector3.new(0, 5010, z), Vector3.new(0, -20, 0), params)
+		return if hit then hit.Position.Y else -math.huge
+	end
+	local back, front = top(1.5), top(-1.5)
+	probe:Destroy()
+	return back >= front
+end
+
+-- Point de la roue : angle en degrés depuis le haut, dans le sens des aiguilles d'une montre.
+local function wheelPoint(degrees: number, radius: number, depth: number): Vector3
+	local a = math.rad(degrees)
+	return Vector3.new(math.sin(a) * radius, math.cos(a) * radius, depth)
+end
+
+-- Triangle plat (un seul coin) avec l'angle droit en m.
+local function wheelTriangle(
+	o: Vector3,
+	m: Vector3,
+	p: Vector3,
+	color: Color3,
+	parent: Instance,
+	highAtBack: boolean
+)
+	local up = (p - m).Unit
+	local back = if highAtBack then (m - o).Unit else (o - m).Unit
+	local wedge = Instance.new("WedgePart")
+	wedge.Anchored = true
+	wedge.CanCollide = false
+	wedge.CastShadow = false
+	wedge.Material = Enum.Material.SmoothPlastic
+	wedge.Color = color
+	wedge.Size = Vector3.new(0.4, (p - m).Magnitude, (m - o).Magnitude)
+	wedge.CFrame = CFrame.fromMatrix((p + o) / 2, up:Cross(back), up)
+	wedge.Parent = parent
+end
+
+local function buildWheelScene(view: ViewportFrame)
+	local model = Instance.new("Model")
+	model.Name = "Roue"
+	local function piece(props: { [string]: any }): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CastShadow = false
+		p.Material = Enum.Material.SmoothPlastic
+		for key, value in props do
+			(p :: any)[key] = value
+		end
+		p.Parent = model
+		return p
+	end
+	-- Cylindre couché face à la caméra.
+	local flat = CFrame.Angles(0, math.rad(90), 0)
+	local hub = piece({
+		Name = "Moyeu",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, 1.5, 1.5),
+		CFrame = CFrame.new(0, 0, 0.32) * flat,
+		Color = GOLD,
+	})
+	piece({
+		Name = "Bord",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, WHEEL_RADIUS * 2 + 1, WHEEL_RADIUS * 2 + 1),
+		CFrame = CFrame.new(0, 0, -0.3) * flat,
+		Color = DARK,
+	})
+	local highAtBack = wedgeHighAtBack()
+	local count = #LuckyWheel.Segments
+	local step = 360 / count
+	local cuts = 3 -- chaque case en 3 morceaux : la roue paraît ronde
+	for index, segment in LuckyWheel.Segments do
+		local center = (index - 1) * step
+		for cut = 0, cuts - 1 do
+			local a1 = center - step / 2 + cut * step / cuts
+			local p1 = wheelPoint(a1, WHEEL_RADIUS, 0)
+			local p2 = wheelPoint(a1 + step / cuts, WHEEL_RADIUS, 0)
+			local m = (p1 + p2) / 2
+			wheelTriangle(Vector3.zero, m, p1, segment.color, model, highAtBack)
+			wheelTriangle(Vector3.zero, m, p2, segment.color, model, highAtBack)
+		end
+		-- Séparation blanche entre deux cases.
+		piece({
+			Size = Vector3.new(0.14, WHEEL_RADIUS, 0.06),
+			CFrame = CFrame.Angles(0, 0, -math.rad(center - step / 2))
+				* CFrame.new(0, WHEEL_RADIUS / 2, 0.24),
+			Color = Color3.new(1, 1, 1),
+		})
+	end
+	for k = 0, 15 do
+		piece({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 0.42,
+			CFrame = CFrame.new(wheelPoint(k * 22.5, WHEEL_RADIUS + 0.2, 0.25)),
+			Color = if k % 2 == 0 then GOLD else Color3.new(1, 1, 1),
+			Material = Enum.Material.Neon,
+		})
+	end
+	model.PrimaryPart = hub
+	model.Parent = view
+	wheelModel = model
+	wheelBase = model:GetPivot()
+end
+
+-- Place la roue et ses icônes selon wheelAngle.
+local function placeWheel()
+	local model = wheelModel
+	if model then
+		model:PivotTo(CFrame.Angles(0, 0, -math.rad(wheelAngle)) * wheelBase)
+	end
+	local step = 360 / #LuckyWheel.Segments
+	for index, icon in wheelIcons do
+		local angle = (index - 1) * step + wheelAngle
+		local a = math.rad(angle)
+		icon.Position =
+			UDim2.new(0.5, math.sin(a) * WHEEL_ICON_RADIUS, 0.5, -math.cos(a) * WHEEL_ICON_RADIUS)
+		icon.Rotation = angle
+	end
+end
+
+-- Fait tourner la roue (au moins 5 tours) pour s'arrêter sur la case "index", sous la flèche.
+local function spinWheelTo(index: number, onDone: () -> ())
+	local step = 360 / #LuckyWheel.Segments
+	local start = wheelAngle % 360
+	local target = (-(index - 1) * step + wheelRandom:NextNumber(-0.35, 0.35) * step) % 360
+	local finish = start + 360 * 5 + (target - start) % 360
+	local began = os.clock()
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.RenderStepped:Connect(function()
+		local t = math.min(1, (os.clock() - began) / LuckyWheel.SPIN_TIME)
+		wheelAngle = start + (finish - start) * (1 - (1 - t) ^ 4)
+		placeWheel()
+		if t >= 1 then
+			if connection then
+				connection:Disconnect()
+			end
+			wheelAngle = finish % 360
+			onDone()
+		end
+	end)
+end
+
+local function buildWheelPanel()
+	local panel = makePanel("wheel", "🎡 Lucky Wheel")
+	panelHint(panel, "Spin for rare rewards! Every reward and its odds are below.")
+	local list = panelLists.wheel
+	wheelLockedLabel = label({
+		Text = "The Lucky Wheel is not available in your country.",
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 60),
+		LayoutOrder = 0,
+		Visible = false,
+		Parent = list,
+	})
+	local holder = create("Frame", {
+		Size = UDim2.new(1, -8, 0, WHEEL_PIXELS + 16),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+		Parent = list,
+	})
+	local view = create("ViewportFrame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 14),
+		Size = UDim2.fromOffset(WHEEL_PIXELS, WHEEL_PIXELS),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(215, 215, 215),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(0, -0.3, -1),
+		Parent = holder,
+	})
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = WHEEL_FOV
+	camera.CFrame = CFrame.lookAt(
+		Vector3.new(0, 0, WHEEL_HALF_VIEW / math.tan(math.rad(WHEEL_FOV / 2))),
+		Vector3.zero
+	)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	buildWheelScene(view)
+	for index, segment in LuckyWheel.Segments do
+		wheelIcons[index] = label({
+			Text = segment.emoji,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(44, 44),
+			ZIndex = 3,
+			Parent = view,
+		})
+	end
+	-- Flèche fixe en haut.
+	label({
+		Text = "▼",
+		TextColor3 = RED,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -16),
+		Size = UDim2.fromOffset(46, 40),
+		ZIndex = 4,
+		Parent = view,
+	})
+	placeWheel()
+
+	local spinRow = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 62),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = list,
+	})
+	local spinButton = button({
+		Text = "SPIN!",
+		Size = UDim2.new(0.44, 0, 1, 0),
+		Position = UDim2.new(0.03, 0, 0, 0),
+		Parent = spinRow,
+	})
+	wheelSpinButton = spinButton
+	wheelSpinsLabel = label({
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.46, 0, 0.66, 0),
+		Position = UDim2.new(0.52, 0, 0.17, 0),
+		Parent = spinRow,
+	})
+	spinButton.Activated:Connect(function()
+		if wheelBusy then
+			return
+		end
+		if state.spins <= 0 then
+			showToast("No spins left: get more with the buttons below!")
+			return
+		end
+		wheelBusy = true
+		renderWheel()
+		Remotes.Spin:FireServer()
+		-- Si le serveur refuse (pas de réponse), on débloque le bouton.
+		task.delay(3, function()
+			if wheelBusy and not spinButton:GetAttribute("Spinning") then
+				wheelBusy = false
+				renderWheel()
+			end
+		end)
+	end)
+
+	local buyRow = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 54),
+		BackgroundTransparency = 1,
+		LayoutOrder = 3,
+		Parent = list,
+	})
+	for index, key in { "spin1", "spin5" } do
+		local product = Monetization.getProduct(key)
+		if product then
+			local buy = button({
+				Text = `{if key == "spin5" then "5 Spins" else "1 Spin"}  ·  R$ {product.price}`,
+				BackgroundColor3 = Color3.fromRGB(40, 180, 90),
+				Size = UDim2.new(0.46, 0, 1, 0),
+				Position = UDim2.new(if index == 1 then 0.03 else 0.51, 0, 0, 0),
+				Parent = buyRow,
+			})
+			buy.Activated:Connect(function()
+				Remotes.RequestPurchase:FireServer("product", key)
+			end)
+		end
+	end
+
+	local oddsTitle = label({
+		Text = "Rewards and odds",
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -8, 0, 30),
+		LayoutOrder = 4,
+		Parent = list,
+	})
+	wheelParts = { holder, spinRow, buyRow, oddsTitle }
+	-- Les cases de la plus fréquente à la plus rare.
+	local sorted = table.clone(LuckyWheel.Segments)
+	table.sort(sorted, function(a: LuckyWheel.Segment, b: LuckyWheel.Segment): boolean
+		return a.weight > b.weight
+	end)
+	for index, segment in sorted do
+		local line = create("Frame", {
+			Size = UDim2.new(1, -8, 0, 40),
+			BackgroundColor3 = CARD,
+			LayoutOrder = 4 + index,
+			Parent = list,
+		}, { corner(10) })
+		create("Frame", {
+			Size = UDim2.fromOffset(14, 28),
+			Position = UDim2.fromOffset(8, 6),
+			BackgroundColor3 = segment.color,
+			Parent = line,
+		}, { corner(6), create("UIStroke", { Color = DARK, Thickness = 2 }) })
+		local detail = segment.detail
+		if segment.id == "luckyCat" or segment.id == "jackpot" then
+			local petId = if segment.id == "jackpot"
+				then LuckyWheel.JACKPOT_PET
+				else LuckyWheel.LUCKY_PET
+			detail ..= `, 🍀 +{GameData.Pets[petId].luck}% luck`
+		end
+		label({
+			Text = `{segment.emoji} {segment.name}: {detail}`,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.78, -30, 0.7, 0),
+			Position = UDim2.new(0, 30, 0.15, 0),
+			Parent = line,
+		})
+		label({
+			Text = LuckyWheel.percent(segment),
+			TextColor3 = GOLD,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Size = UDim2.new(0.2, -8, 0.7, 0),
+			Position = UDim2.new(0.8, 0, 0.15, 0),
+			Parent = line,
+		})
+		table.insert(wheelParts, line)
+	end
+
+	-- Le serveur a tiré la case : la roue tourne jusqu'à elle, puis on montre le gain.
+	Remotes.SpinResult.OnClientEvent:Connect(function(index: any, text: any, petId: any)
+		if typeof(index) ~= "number" or not LuckyWheel.Segments[index] then
+			return
+		end
+		openWheel()
+		wheelBusy = true
+		spinButton:SetAttribute("Spinning", true)
+		renderWheel()
+		spinWheelTo(index, function()
+			spinButton:SetAttribute("Spinning", false)
+			wheelBusy = false
+			renderWheel()
+			local segment = LuckyWheel.Segments[index]
+			local title = if typeof(petId) == "string" then "New pet!" else "You won!"
+			showPopup(
+				"Lucky Wheel",
+				title,
+				if typeof(text) == "string" then text else segment.name,
+				segment.color
+			)
+			AmbientController.burst(segment.color)
+		end)
+	end)
+	renderWheel()
+end
+
+------------------------------------------------------------------------
+-- Fenêtres admin et dons
+------------------------------------------------------------------------
+
+local function buildDonatePanel()
+	local panel = makePanel("donate", "💖 Donations")
+	panelHint(panel, "Support Steal a Chest and climb the Top Donators board!")
+end
+
+local function buildAdminPanel()
+	local panel = makePanel("admin", "🛠️ Admin")
+	panelHint(panel, "Same as the ! chat commands. Player: me, all, or a name.")
+	local list = panelLists.admin
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	local function rowFrame(height: number): Frame
+		return create("Frame", {
+			Size = UDim2.new(1, -8, 0, height),
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		})
+	end
+	local function textBox(props: { [string]: any }): TextBox
+		local base: { [string]: any } = {
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			TextColor3 = DARK,
+			PlaceholderColor3 = GREY,
+			Font = FONT,
+			TextScaled = true,
+			ClearTextOnFocus = false,
+			Text = "",
+		}
+		for key, value in props do
+			base[key] = value
+		end
+		return create("TextBox", base, {
+			corner(10),
+			create("UIStroke", {
+				Color = DARK,
+				Thickness = 2,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			}),
+			create("UIPadding", {
+				PaddingLeft = UDim.new(0, 8),
+				PaddingRight = UDim.new(0, 8),
+				PaddingTop = UDim.new(0, 4),
+				PaddingBottom = UDim.new(0, 4),
+			}),
+		})
+	end
+	local function title(text: string)
+		label({
+			Text = text,
+			TextColor3 = GOLD,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -8, 0, 28),
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		})
+	end
+	local function grid(cellWidth: number): Frame
+		local frame = create("Frame", {
+			Size = UDim2.new(1, -8, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		}, {
+			create("UIGridLayout", {
+				CellSize = UDim2.fromOffset(cellWidth, 40),
+				CellPadding = UDim2.fromOffset(6, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+		return frame
+	end
+	local function commandButton(
+		parent: Instance,
+		text: string,
+		color: Color3,
+		command: () -> string,
+		layout: number?
+	): TextButton
+		local b = button({
+			Text = text,
+			BackgroundColor3 = color,
+			LayoutOrder = layout or 0,
+			Parent = parent,
+		})
+		b.Activated:Connect(function()
+			adminSend(command())
+		end)
+		return b
+	end
+
+	-- Joueur visé.
+	local targetRow = rowFrame(44)
+	label({
+		Text = "Player:",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.24, 0, 0.8, 0),
+		Position = UDim2.new(0, 0, 0.1, 0),
+		Parent = targetRow,
+	})
+	adminTarget = textBox({
+		Text = "me",
+		PlaceholderText = "me / all / name",
+		Size = UDim2.new(0.74, 0, 1, 0),
+		Position = UDim2.new(0.26, 0, 0, 0),
+		Parent = targetRow,
+	})
+
+	-- Pièces.
+	local coinsRow = rowFrame(44)
+	local amountBox = textBox({
+		Text = "1000000",
+		PlaceholderText = "amount",
+		Size = UDim2.new(0.48, 0, 1, 0),
+		Parent = coinsRow,
+	})
+	local giveCoins = commandButton(coinsRow, "💰 Give coins", GOLD, function()
+		local amount = (string.gsub(amountBox.Text, "[^%d]", ""))
+		return `!coins {adminTargetName()} {if amount == "" then "0" else amount}`
+	end)
+	giveCoins.Size = UDim2.new(0.5, 0, 1, 0)
+	giveCoins.Position = UDim2.new(0.5, 0, 0, 0)
+
+	-- Cadeaux rapides.
+	title("Quick gifts")
+	local quick = grid(150)
+	commandButton(quick, "🎡 5 spins", Color3.fromRGB(255, 120, 200), function()
+		return `!spins {adminTargetName()} 5`
+	end, 1)
+	commandButton(quick, "🎰 All skins", Color3.fromRGB(170, 130, 255), function()
+		return `!skins {adminTargetName()}`
+	end, 2)
+	commandButton(quick, "⭐ All passes", Color3.fromRGB(90, 200, 120), function()
+		return `!pass {adminTargetName()} all`
+	end, 3)
+
+	-- Téléportation.
+	title("Teleport")
+	local teleport = grid(62)
+	commandButton(teleport, "Town", Color3.fromRGB(120, 100, 200), function()
+		return `!tp town {adminTargetName()}`
+	end, 0)
+	commandButton(teleport, "VIP", Color3.fromRGB(255, 110, 200), function()
+		return `!tp vip {adminTargetName()}`
+	end, 1)
+	for index = 1, GameData.WORLD_COUNT do
+		commandButton(teleport, tostring(index), Color3.fromRGB(70, 150, 255), function()
+			return `!tp {index} {adminTargetName()}`
+		end, 1 + index)
+	end
+
+	-- Game Pass.
+	title("Give a Game Pass")
+	local passes = grid(150)
+	for index, pass in Monetization.GamePasses do
+		commandButton(passes, pass.name, Color3.fromRGB(90, 200, 120), function()
+			return `!pass {adminTargetName()} {pass.key}`
+		end, index)
+	end
+
+	-- Pets : recherche, nombre et niveau de fusion.
+	title("Give pets")
+	local petRow = rowFrame(44)
+	local search = textBox({
+		PlaceholderText = "Search a pet...",
+		Size = UDim2.new(0.44, 0, 1, 0),
+		Parent = petRow,
+	})
+	adminSearch = search
+	adminCount = textBox({
+		Text = "1",
+		PlaceholderText = "count",
+		Size = UDim2.new(0.16, 0, 1, 0),
+		Position = UDim2.new(0.46, 0, 0, 0),
+		Parent = petRow,
+	})
+	local tierButton = button({
+		Text = "Normal",
+		BackgroundColor3 = Color3.fromRGB(255, 200, 50),
+		Size = UDim2.new(0.36, 0, 1, 0),
+		Position = UDim2.new(0.64, 0, 0, 0),
+		Parent = petRow,
+	})
+	tierButton.Activated:Connect(function()
+		adminTier = (adminTier + 1) % (GameData.MAX_TIER + 1)
+		tierButton.Text = tierName(adminTier)
+		renderAdminPets()
+	end)
+	search:GetPropertyChangedSignal("Text"):Connect(renderAdminPets)
+	adminPetList = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = nextOrder(),
+		Parent = list,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
 end
 
 ------------------------------------------------------------------------
@@ -1353,6 +2227,153 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = skinsPanel,
 	})
+	buildWheelPanel()
+	buildDonatePanel()
+	buildAdminPanel()
+
+	-- Colonne de droite : roue Robux, admin, et raccourcis des Game Pass qu'on n'a pas encore
+	-- (liste de Nephos du 15/12 : « Game pass sur le HUD »).
+	local rightColumn = create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.48, 0),
+		Size = UDim2.fromOffset(84, 430),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	local function sideButton(
+		order: number,
+		iconName: string,
+		emoji: string,
+		text: string,
+		color: Color3
+	): (Frame, TextButton)
+		local cell = create("Frame", {
+			Size = UDim2.fromOffset(84, 74),
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = rightColumn,
+		})
+		local b = button({
+			Text = "",
+			BackgroundColor3 = color,
+			Size = UDim2.fromOffset(54, 54),
+			Position = UDim2.new(0.5, -27, 0, 0),
+			Parent = cell,
+		})
+		icon(iconName, emoji, {
+			Size = UDim2.fromOffset(40, 40),
+			Position = UDim2.new(0.5, -20, 0.5, -20),
+			Parent = b,
+		})
+		label({
+			Text = text,
+			Size = UDim2.new(1, 0, 0, 18),
+			Position = UDim2.new(0, 0, 1, -18),
+			Parent = cell,
+		})
+		return cell, b
+	end
+	local wheelCell, wheelButton =
+		sideButton(1, "wheel", "🎡", "Spin", Color3.fromRGB(255, 120, 200))
+	wheelButton.Activated:Connect(function()
+		openPanel("wheel")
+	end)
+	local spinsBadge = label({
+		Text = "0",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = RED,
+		Size = UDim2.fromOffset(26, 26),
+		Position = UDim2.new(0.5, 14, 0, -6),
+		ZIndex = 5,
+		Parent = wheelCell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = spinsBadge })
+	local adminCell, adminButton =
+		sideButton(2, "gear", "🛠️", "Admin", Color3.fromRGB(240, 80, 80))
+	adminButton.Activated:Connect(function()
+		openPanel("admin")
+	end)
+	local moreCell, moreButton =
+		sideButton(50, "vip", "⭐", "Passes", Color3.fromRGB(255, 200, 60))
+	moreButton.Activated:Connect(function()
+		openPanel("shop")
+	end)
+	-- Les pass proposés en raccourci, du plus intéressant au moins intéressant.
+	local PASS_SHORTCUTS = {
+		"coins2x",
+		"vipWorld",
+		"autoHatch",
+		"superOffline",
+		"tenHatch",
+		"tripleHatch",
+		"fastCrack",
+		"slots",
+		"carrier",
+		"offline",
+		"starter",
+	}
+	local passCells: { Frame } = {}
+	refreshSideBar = function()
+		wheelCell.Visible = wheelAllowed()
+		spinsBadge.Visible = state.spins > 0
+		spinsBadge.Text = tostring(math.min(state.spins, 99))
+		adminCell.Visible = player:GetAttribute("IsAdmin") == true
+		for _, cell in passCells do
+			cell:Destroy()
+		end
+		table.clear(passCells)
+		local shown = 0
+		for _, key in PASS_SHORTCUTS do
+			local pass = Monetization.getPass(key)
+			if pass and shown < 3 and player:GetAttribute(`Pass_{key}`) ~= true then
+				shown += 1
+				local cell, b = sideButton(
+					10 + shown,
+					pass.icon,
+					"⭐",
+					pass.name,
+					Color3.fromRGB(90, 200, 120)
+				)
+				-- Prix sur le bas du bouton.
+				local price = label({
+					Text = `R$ {pass.price}`,
+					BackgroundTransparency = 0,
+					BackgroundColor3 = Color3.fromRGB(40, 170, 80),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromOffset(56, 18),
+					Position = UDim2.new(0.5, 0, 0, 47),
+					ZIndex = 5,
+					Parent = cell,
+				})
+				create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = price })
+				b.Activated:Connect(function()
+					Remotes.RequestPurchase:FireServer("pass", key)
+				end)
+				table.insert(passCells, cell)
+			end
+		end
+		moreCell.Visible = true
+	end
+	refreshSideBar()
+	player.AttributeChanged:Connect(function(name)
+		if
+			string.sub(name, 1, 5) == "Pass_"
+			or name == "IsAdmin"
+			or name == "RandomItemsRestricted"
+		then
+			refreshSideBar()
+			if currentPanel == "wheel" then
+				renderWheel()
+			end
+		end
+	end)
 
 	-- Petits messages, en bas au centre au-dessus du tutoriel (le chat occupe le haut à gauche).
 	toastLabel = label({
@@ -1491,9 +2512,16 @@ end
 
 function UIController.init()
 	Remotes.StateUpdated.OnClientEvent:Connect(function(newState: Types.ClientState)
+		-- Des tours de roue en plus (achat ou cadeau) : on ouvre la roue.
+		local gainedSpins = synced and newState.spins > state.spins
 		state = newState
+		synced = true
 		renderCurrent()
 		refreshGates()
+		refreshSideBar()
+		if gainedSpins and screen then
+			openWheel()
+		end
 	end)
 	Remotes.Notify.OnClientEvent:Connect(function(message: string)
 		if toastLabel and typeof(message) == "string" then

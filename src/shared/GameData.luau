@@ -537,7 +537,28 @@ local EXCLUSIVES: { [string]: PetTheme } = {
 }
 GameData.EXCLUSIVE_PETS = EXCLUSIVES
 
+-- Valeur de revente d'un pet Commun du monde k (son œuf / 6 : un pet revendu rapporte un peu).
+local function commonValue(k: number): number
+	return nice(eggPrice(k) / 120) * GameData.SELL_MULTIPLIER
+end
+
 local pets: { [string]: PetInfo } = {
+	-- Roue Robux (Lucky Wheel) : aussi forts qu'un exclusif du monde 10 et qu'un secret du
+	-- monde 20, pour qu'ils servent longtemps.
+	chatchance = pet(
+		"Lucky Cat",
+		"Exclusive",
+		luckFor("Exclusive", 10),
+		nice(commonValue(10) * VALUE_PARTS.Exclusive),
+		rgb(255, 215, 90)
+	),
+	dragonjackpot = pet(
+		"Jackpot Dragon",
+		"Secret",
+		luckFor("Secret", 20),
+		nice(commonValue(20) * VALUE_PARTS.Secret),
+		rgb(255, 80, 190)
+	),
 	-- Jardin céleste (zone VIP) : comme au monde 8.
 	nuageon = pet("Cloudy", "Rare", luckFor("Rare", 8), 40000, rgb(250, 250, 255)),
 	angelo = pet("Angelo", "Epic", luckFor("Epic", 8), 120000, rgb(255, 240, 180)),
@@ -555,9 +576,9 @@ local pets: { [string]: PetInfo } = {
 	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185), "levy"),
 }
 pets.agneauhalo.exclusive = true
+pets.chatchance.exclusive = true
 for k, theme in THEMES do
-	-- Valeur d'un pet Commun : son œuf / 6 (un pet revendu rapporte un peu de pièces).
-	local common = nice(eggPrice(k) / 120) * GameData.SELL_MULTIPLIER
+	local common = commonValue(k)
 	local function make(petTheme: PetTheme, rarity: string, style: string?): PetInfo
 		return pet(
 			petTheme.name,

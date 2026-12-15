@@ -15,6 +15,7 @@ local PassSystem = {}
 local owned: { [Player]: { [string]: boolean } } = {}
 local ready: { [Player]: boolean } = {}
 local grantedCallbacks: { (Player, string) -> () } = {}
+local purchasedCallbacks: { (Player, string) -> () } = {}
 
 -- Vrai si le joueur a ce pass.
 function PassSystem.owns(player: Player, key: string): boolean
@@ -25,6 +26,12 @@ end
 -- Appelle callback(player, key) quand un joueur reçoit un pass (achat pendant la partie).
 function PassSystem.onGranted(callback: (Player, string) -> ())
 	table.insert(grantedCallbacks, callback)
+end
+
+-- Appelle callback(player, key) après un VRAI achat de pass en Robux (pas un cadeau) :
+-- sert au classement des donateurs.
+function PassSystem.onPurchased(callback: (Player, string) -> ())
+	table.insert(purchasedCallbacks, callback)
 end
 
 -- Attend que les pass du joueur soient vérifiés (quelques secondes max).
@@ -87,6 +94,9 @@ function PassSystem.start()
 		for _, pass in Monetization.GamePasses do
 			if pass.id ~= 0 and pass.id == passId then
 				PassSystem.grant(player, pass.key)
+				for _, callback in purchasedCallbacks do
+					task.spawn(callback, player, pass.key)
+				end
 			end
 		end
 	end)

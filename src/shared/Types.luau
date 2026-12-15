@@ -36,6 +36,9 @@ export type PlayerData = {
 	grantedPasses: { string }, -- Game Pass donnés par un admin (commande !pass)
 	skins: { string }, -- skins de maison achetés
 	houseSkin: string, -- skin de maison porté
+	spins: number, -- tours de la roue Robux (Lucky Wheel) pas encore utilisés
+	robuxSpent: number, -- Robux dépensés dans le jeu, dons compris (classement des donateurs)
+	timePlayed: number, -- secondes de jeu en tout (classement du temps de jeu)
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -47,6 +50,8 @@ export type ClientState = {
 	pendingChests: number,
 	skins: { string },
 	houseSkin: string,
+	spins: number,
+	robuxSpent: number,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.

@@ -56,6 +56,9 @@ local function defaultData(): PlayerData
 		grantedPasses = {},
 		skins = { "cottage" },
 		houseSkin = "cottage",
+		spins = 0,
+		robuxSpent = 0,
+		timePlayed = 0,
 	}
 end
 
@@ -151,6 +154,15 @@ local function sanitize(raw: any): PlayerData
 	end
 	if typeof(raw.houseSkin) == "string" and table.find(data.skins, raw.houseSkin) then
 		data.houseSkin = raw.houseSkin
+	end
+	if isValidNumber(raw.spins) then
+		data.spins = math.min(math.floor(raw.spins), 10000)
+	end
+	if isValidNumber(raw.robuxSpent) then
+		data.robuxSpent = math.floor(raw.robuxSpent)
+	end
+	if isValidNumber(raw.timePlayed) then
+		data.timePlayed = math.floor(raw.timePlayed)
 	end
 	if typeof(raw.grantedPasses) == "table" then
 		for _, key in raw.grantedPasses do
@@ -382,8 +394,14 @@ function DataSystem.countEquipped(data: PlayerData): number
 end
 
 -- Ajoute un pet à l'inventaire (équipé tout de suite s'il reste une place).
--- Renvoie false si l'inventaire est plein.
-function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boolean
+-- Renvoie false si l'inventaire est plein. silent = pas d'annonce pour tout le serveur
+-- (cadeaux d'un admin).
+function DataSystem.addPet(
+	player: Player,
+	data: PlayerData,
+	petId: string,
+	silent: boolean?
+): boolean
 	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
 		return false
 	end
@@ -418,7 +436,7 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 	-- (un peu après, pour ne pas gâcher l'animation de l'œuf).
 	local info = GameData.Pets[petId]
 	local rarity = GameData.Rarities[info.rarity]
-	if rarity.order >= GameData.Rarities.Legendary.order then
+	if rarity.order >= GameData.Rarities.Legendary.order and not silent then
 		task.delay(2, function()
 			local emoji = if info.rarity == "Secret" then "🌌" else "🌟"
 			Remotes.Announce:FireAllClients(
@@ -428,6 +446,15 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 		end)
 	end
 	return true
+end
+
+-- Donne un Game Pass pour toujours sans achat (cadeau d'un admin, roue Robux) : il est noté
+-- dans la sauvegarde et rendu à chaque connexion (voir AdminSystem).
+function DataSystem.grantSavedPass(player: Player, data: PlayerData, key: string)
+	if not table.find(data.grantedPasses, key) then
+		table.insert(data.grantedPasses, key)
+	end
+	PassSystem.grant(player, key)
 end
 
 -- Met à jour seulement l'affichage des pièces (appelé chaque seconde).
@@ -471,6 +498,8 @@ function DataSystem.replicate(player: Player)
 		pendingChests = data.pendingChests,
 		skins = data.skins,
 		houseSkin = data.houseSkin,
+		spins = data.spins,
+		robuxSpent = data.robuxSpent,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

@@ -169,6 +169,9 @@ local PET_LOOKS: { [string]: { string } } = {
 	lynxneon = { "catEars", "visor", "glitch" },
 	baleinebuleuse = { "topFin", "nebulaSpots", "orbitRing" },
 	agneauhalo = { "fluff", "halo", "wings" },
+	-- Pets de la roue Robux (Lucky Wheel).
+	chatchance = { "catEars", "whiskers", "foreheadGem", "sparkle" },
+	dragonjackpot = { "dragonHorns", "wings", "crownBig", "sparkle" },
 }
 
 -- Les pets sont des têtes carrées cartoon (aucune image) : gros yeux brillants, joues roses,

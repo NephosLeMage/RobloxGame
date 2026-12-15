@@ -115,17 +115,22 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/BaseSystem` | Les 10 bases (mini casinos) au milieu de la ville, l'établi qui craque le code des coffres, le vol de coffres, les récompenses |
 | `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête, voleurs rattrapés |
 | `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
-| `server/Systems/EconomySystem` | Les pièces par seconde des pets équipés |
+| `server/Systems/EconomySystem` | Les pièces par seconde des coffres qui craquent sur les établis |
 | `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
 | `server/Systems/UpgradeSystem` | Les améliorations |
 | `server/Systems/PassSystem` | Qui possède quel Game Pass |
 | `server/Systems/ShopSystem` | Achats Robux, starter pack, gains hors ligne |
+| `server/Systems/SpinSystem` | La roue Robux (Lucky Wheel) et la grande roue de la ville |
+| `server/Systems/LeaderboardSystem` | Les classements des donateurs et du temps de jeu (2 grands panneaux) |
+| `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
+| `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
 | `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
 | `client/Controllers/UIController` | Toute l'interface |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
 | `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
+| `client/Controllers/TownController` | « OWNED » sur les plaques des pass qu'on a déjà, rond de la roue éteint là où c'est interdit |
 
 Règle d'or : **le serveur ne fait jamais confiance au client**. Tout ce qui compte (pièces,
 points de vie, objets achetés) est décidé et vérifié par le serveur.
@@ -187,31 +192,68 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
 Tout est dans `src/shared/Monetization.luau` (liste, descriptions, prix conseillés) et codé dans
 `ShopSystem` et `PassSystem`. On les achète dans le menu **🛒 Boutique**.
 
-| Game Pass | Prix conseillé | Effet |
+| Game Pass | Prix | Effet |
 | --- | --- | --- |
-| Starter pack | 149 | Pet exclusif Étoilou + 5 000 pièces + boost x2 30 min |
-| Pièces x2 | 399 | Revenu et coffres doublés |
-| Places de pets +3 | 349 | 3 pets équipés en plus |
-| Crack rapide | 249 | Craquage 2 fois plus rapide |
-| Porteur VIP | 199 | Pas ralenti en portant un coffre |
-| Gains hors ligne | 299 | 50 % du revenu pendant l'absence (12 h max) |
-| Monde VIP | 299 | Accès au Jardin céleste |
+| Starter pack | 299 | Pet Starry + 5 000 pièces + boost x2 30 min |
+| Coins x2 | 799 | Toutes les pièces doublées |
+| Pet Slots +3 | 599 | 3 pets équipés en plus |
+| Fast Crack | 479 | Craquage 2 fois plus rapide |
+| VIP Carrier | 419 | Pas ralenti en portant un coffre |
+| Offline Earnings | 539 | Les coffres rapportent hors ligne pendant 24 h (6 h sans pass) |
+| Super Offline | 899 | Les coffres rapportent hors ligne pendant 72 h |
+| VIP World | 599 | Accès au Jardin céleste |
+| Triple Hatch | 350 | Ouvrir 3 œufs d'un coup |
+| Ten Hatch | 999 | Ouvrir 10 œufs d'un coup |
+| Auto Hatch | 359 | Les œufs s'ouvrent tout seuls quand on est à côté |
 
-| Developer Product | Prix conseillé | Effet |
+| Developer Product | Prix | Effet |
 | --- | --- | --- |
-| Petit œuf Robux | 99 | Pet Rare ou mieux de ton meilleur œuf |
-| Gros œuf Robux | 299 | Pet Épique ou Légendaire de ton meilleur œuf |
-| Paquets de pièces | 49 / 199 / 499 | 15 min / 1 h / 4 h de ton revenu |
-| Coffre légendaire | 199 | Livré sur l'établi de ta base |
-| Boost x2 | 99 | Pièces doublées 30 min |
+| Small / Big Robux Egg | 119 / 359 | Un pet de ton meilleur œuf, avec de meilleures chances |
+| Paquets de pièces | 59 / 239 / 599 | 15 min / 1 h / 4 h du revenu des coffres |
+| Legendary Chest | 239 | Livré sur l'établi de ta base |
+| Boost x2 | 119 | Pièces doublées 30 min |
+| Skins de casino | 179 / 299 / 500 | Golden Palace, Neon Vegas, Devil Jackpot |
+| Lucky Spin / x5 | 99 / 399 | 1 ou 5 tours de la roue Robux |
+| Dons | 10 / 50 / 100 / 500 / 1000 | Rien dans le jeu, juste un grand merci (classement des donateurs) |
 
 **IDs** : tous les articles sont créés et leurs IDs sont dans `src/shared/Monetization.luau`.
 Dans Studio, acheter un article ouvre une fenêtre d'**achat de test** (aucun Robux dépensé).
 Les vrais achats ne marchent que dans le jeu publié. Pour changer un prix, va sur
 [create.roblox.com](https://create.roblox.com/) > ton jeu > *Monetization* (pas besoin de toucher au code).
 
-Les œufs Robux affichent leurs chances et sont cachés dans les pays qui interdisent les achats au hasard
-(règle de Roblox). Payer fait gagner du temps, mais rien n'est impossible à obtenir gratuitement.
+Les œufs Robux et la roue affichent leurs chances et sont cachés dans les pays qui interdisent les
+achats au hasard (règle de Roblox). Payer fait gagner du temps, mais rien n'est impossible à obtenir
+gratuitement.
+
+### La roue Robux, les classements et l'allée des Game Pass
+
+- **Roue Robux (Lucky Wheel)** : bouton 🎡 à droite de l'écran, ou la grande roue de la ville (à gauche
+  de la route du Jardin VIP). Les tours s'achètent en Robux et restent dans la sauvegarde. 8 cases, avec
+  leurs chances écrites sous la roue : pièces, boost, coffre légendaire, pet d'œuf Robux, le pet
+  exclusif **Lucky Cat** (5,5 %), un **Game Pass au hasard** (2 %) et le pet secret **Jackpot Dragon**
+  (0,5 %). Les chances se règlent dans `src/shared/LuckyWheel.luau`.
+- **Classements** : deux grands panneaux à l'entrée de la route des mondes. *Top Donators* compte tous les
+  Robux dépensés dans le jeu (dons compris), *Top Playtime* le temps de jeu. Le rond rose devant le
+  panneau des donateurs ouvre la fenêtre des dons. Dans Studio, les achats de test ne comptent pas.
+- **Allée des Game Pass** : sous l'arche « GAME PASSES », sur la route du Jardin VIP, une plaque par
+  pass. Marcher dessus propose le pass. Les pass qu'on a déjà affichent « OWNED ».
+- **HUD** : à droite de l'écran, les 3 meilleurs pass qu'on n'a pas encore, avec leur prix.
+
+### Les commandes admin
+
+Pour les admins (rang Admin ou plus dans HD Admin, le propriétaire du groupe, et tout le monde dans
+Studio). Elles marchent dans le chat, et avec la fenêtre **🛠️ Admin** (bouton à droite de l'écran,
+visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseudo.
+
+| Commande | Exemple | Effet |
+| --- | --- | --- |
+| `!coins <joueur> <montant>` | `!coins me 1000000` | Donne des pièces |
+| `!pet <joueur> <pet> [nombre] [niveau]` | `!pet me clover pup 10 golden` | Donne des pets (niveau : 0 à 4, golden, shiny, godlike, bestfriend) |
+| `!spins <joueur> <nombre>` | `!spins me 5` | Donne des tours de roue |
+| `!pass <joueur> <pass ou all>` | `!pass me coins2x` | Donne un Game Pass (gardé pour toujours) |
+| `!passes` | | Liste des noms de pass |
+| `!skins <joueur>` | `!skins me` | Donne tous les skins de casino Robux |
+| `!tp <monde> [joueur]` | `!tp 5`, `!tp town`, `!tp vip` | Téléporte (et débloque le monde) |
 
 ### Les icônes de l'interface
 
