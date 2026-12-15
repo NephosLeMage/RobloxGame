@@ -910,6 +910,7 @@ function WorldProps.worldsGate(cframe: CFrame, colors: { Color3 }, parent: Insta
 		)
 		p.CastShadow = false
 	end
+	ring:SetAttribute("SpinAxis", "Z") -- tourne dans son plan, face à la route
 	Build.spin(ring, 0.4)
 	-- Tapis rouge sur la route, à travers la porte.
 	box(m, cframe * CFrame.new(0, 0.3, 0), Vector3.new(14, 0.2, 30), rgb(200, 40, 60))

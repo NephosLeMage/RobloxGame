@@ -236,7 +236,8 @@ local function buildTownWheel()
 		bulb.Material = Enum.Material.Neon
 	end
 	Build.light(hubPart, rgb(255, 140, 220), 22, 1.4)
-	wheel.PrimaryPart = hubPart
+	-- Pas de PrimaryPart : il remplacerait le pivot « frame » (axe Y = axe de la roue), et la
+	-- roue basculait comme une pièce au lieu de tourner sur elle-même (test Studio du 15/12).
 	wheel.WorldPivot = frame
 	wheel.Parent = folder
 	Build.spin(wheel, 0.35)

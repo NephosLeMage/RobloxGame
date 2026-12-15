@@ -2512,10 +2512,11 @@ local function build()
 			Position = UDim2.new(0.5, -21, 0.5, -21),
 			Parent = b,
 		})
+		-- Nom à peine plus large que le bouton : les noms voisins ne se touchent pas.
 		label({
 			Text = entry.text,
-			Size = UDim2.new(1, 16, 0, 22),
-			Position = UDim2.new(0, -8, 0, 58),
+			Size = UDim2.new(1, 4, 0, 20),
+			Position = UDim2.new(0, -2, 0, 59),
 			Parent = cell,
 		})
 		local badge = label({
@@ -3117,6 +3118,11 @@ local function refreshGates()
 			end
 		end
 	end
+end
+
+-- Une fenêtre est-elle ouverte ? (la barre d'objets se cache pour ne pas couvrir ses boutons)
+function UIController.isPanelOpen(): boolean
+	return currentPanel ~= nil
 end
 
 -- Pour les autres contrôleurs (ex. la case « Pets » de la barre d'objets).

@@ -322,8 +322,11 @@ function InventoryController.start()
 		end
 	end)
 	-- Les touches 1 à 9 et les clics changent l'outil tenu : on met la case en surbrillance.
+	-- La barre se cache quand une fenêtre est ouverte (test Studio du 15/12 : elle couvrait
+	-- des boutons, comme le don de 1000 R$).
 	task.spawn(function()
 		while true do
+			screen.Enabled = not UIController.isPanelOpen()
 			refreshSelection()
 			task.wait(0.15)
 		end
