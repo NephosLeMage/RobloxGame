@@ -2960,32 +2960,44 @@ local function build()
 	}, Color3.fromRGB(60, 170, 90))
 	-- Trèfle devant le texte (test du 15/12 : « x1.2 » tout seul n'était pas clair).
 	-- Trèfle à gauche de la pastille, en dehors (dedans, il cachait le « L » de « Luck »).
-	icon("luck", "", {
+	local luckClover = icon("luck", "", {
 		Position = UDim2.fromOffset(184, 325),
 		Size = UDim2.fromOffset(28, 28),
 		ZIndex = 3,
 		Parent = leftColumn,
 	})
-	-- Sur téléphone, le joystick de Roblox (en bas à gauche) cachait les pièces et la zone :
-	-- la colonne se décale vers la droite.
+	-- Téléphone (capture de Nephos du 15/12 : « le menu est horrible sur tel ») : tout en haut
+	-- à gauche, loin du joystick. Pièces et revenu en haut, la chance dessous, puis les
+	-- boutons du menu sur 3 colonnes. La zone est cachée (la barre des mondes la montre déjà).
 	if UserInputService.TouchEnabled then
-		leftColumn.Position = UDim2.new(0, 170, 1, -20)
-		-- Les boutons x1/x3/x10 d'un œuf passaient sous la colonne (test du 15/12) : on la
-		-- cache tant qu'ils sont affichés.
-		local eggPrompts: { [ProximityPrompt]: boolean } = {}
-		local function refreshColumn()
-			leftColumn.Visible = next(eggPrompts) == nil
-		end
-		ProximityPromptService.PromptShown:Connect(function(prompt)
-			if prompt:GetAttribute("EggId") ~= nil then
-				eggPrompts[prompt] = true
-				refreshColumn()
+		leftColumn.AnchorPoint = Vector2.new(0, 0)
+		leftColumn.Position = UDim2.fromOffset(8, 4)
+		-- Le cadre de chaque barre est l'enfant direct de la colonne.
+		local function holderOf(item: Instance): GuiObject?
+			local current: Instance? = item
+			while current and current.Parent ~= leftColumn do
+				current = current.Parent
 			end
-		end)
-		ProximityPromptService.PromptHidden:Connect(function(prompt)
-			eggPrompts[prompt] = nil
-			refreshColumn()
-		end)
+			return if current and current:IsA("GuiObject") then current else nil
+		end
+		local coinsHolder = holderOf(coinsLabel)
+		local incomeHolder = holderOf(incomeLabel)
+		if coinsHolder then
+			coinsHolder.Position = UDim2.fromOffset(0, 0)
+		end
+		if incomeHolder then
+			incomeHolder.Position = UDim2.fromOffset(0, 66)
+		end
+		zoneLabel.Visible = false
+		luckClover.Position = UDim2.fromOffset(10, 135)
+		luckLabel.Position = UDim2.fromOffset(46, 134)
+		menu.Position = UDim2.fromOffset(4, 176)
+		menu.Size = UDim2.fromOffset(200, 260)
+		local grid = menu:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			grid.StartCorner = Enum.StartCorner.TopLeft
+			grid.CellPadding = UDim2.fromOffset(8, 4)
+		end
 	end
 
 	-- Boost x2 en cours et coffre porté, en haut au centre, sous la barre de la route et la
@@ -3133,14 +3145,14 @@ local function build()
 		}),
 	})
 	-- Sur téléphone, le HUD est grossi : on raccourcit la barre pour qu'elle ne touche pas
-	-- les boutons de Roblox en haut à gauche et en haut à droite.
+	-- les pièces (en haut à gauche sur téléphone) ni les boutons de droite.
 	local function fitRoadBar()
 		if not UserInputService.TouchEnabled then
 			return
 		end
 		-- Taille réelle du HUD (sans les encoches des téléphones), pas celle de la caméra.
 		local canvasWidth = screen.AbsoluteSize.X / uiScale.Scale
-		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 480, 220, 600), 22)
+		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 700, 220, 600), 22)
 	end
 	fitRoadBar()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
