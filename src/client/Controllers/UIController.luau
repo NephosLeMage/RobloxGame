@@ -3222,14 +3222,34 @@ local function build()
 		end
 	end)
 
-	-- Bannière de tutoriel (étapes) au-dessus de la barre de progression.
+	-- Bannière de tutoriel (étapes) en bas de l'écran. Elle est dans un cadre qu'on cache sur
+	-- téléphone quand les boutons d'un œuf sont affichés (test du 15/12 : elle cachait le
+	-- bouton du tout premier œuf).
+	local tutorialHolder = create("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	})
+	if UserInputService.TouchEnabled then
+		local shownEggPrompts: { [ProximityPrompt]: boolean } = {}
+		ProximityPromptService.PromptShown:Connect(function(prompt)
+			if prompt:GetAttribute("EggId") ~= nil then
+				shownEggPrompts[prompt] = true
+				tutorialHolder.Visible = false
+			end
+		end)
+		ProximityPromptService.PromptHidden:Connect(function(prompt)
+			shownEggPrompts[prompt] = nil
+			tutorialHolder.Visible = next(shownEggPrompts) == nil
+		end)
+	end
 	local tutorial = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -174),
 		Size = UDim2.fromOffset(560, 84),
 		BackgroundColor3 = Color3.fromRGB(255, 150, 200),
 		Visible = false,
-		Parent = screen,
+		Parent = tutorialHolder,
 	}, {
 		create("UICorner", { CornerRadius = UDim.new(0, 16) }),
 		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4 }),
