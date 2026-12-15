@@ -1805,7 +1805,10 @@ local function applySkin(base: Base, skinId: string)
 					else Enum.Material.SmoothPlastic
 			else
 				plate.Color = if typeof(origColor) == "Color3" then origColor else plate.Color
-				if typeof(origMaterial) == "string" then
+				if plate.MaterialVariant ~= "" then
+					-- Texture du pack (picots ou bois) : elle ne marche que sur du Plastic.
+					plate.Material = Enum.Material.Plastic
+				elseif typeof(origMaterial) == "string" then
 					plate.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
 				end
 			end
