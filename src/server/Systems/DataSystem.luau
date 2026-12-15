@@ -281,15 +281,38 @@ function DataSystem.onLoaded(callback: (Player, PlayerData) -> ())
 	table.insert(loadedCallbacks, callback)
 end
 
--- Revenu par seconde = somme des pets équipés.
+-- Meilleur monde de la route ouvert par le joueur (1 à 20).
+function DataSystem.getBestWorld(data: PlayerData): number
+	return GameData.getBestWorldIndex(data.worlds)
+end
+
+-- Revenu par seconde = les coffres en train de craquer sur les établis (les pets ne
+-- rapportent plus de pièces : ils donnent de la chance).
 function DataSystem.getIncome(data: PlayerData): number
+	local now = os.time()
+	local best = DataSystem.getBestWorld(data)
 	local income = 0
-	for _, owned in data.pets do
-		if owned.equipped then
-			income += GameData.getPetIncome(owned.id, owned.tier)
+	for _, cracking in data.benches do
+		if cracking.finishAt > now then
+			income += GameData.getChestIncome(cracking.chest, best)
 		end
 	end
 	return income
+end
+
+-- Chance totale des pets équipés (en %), et le multiplicateur qui va avec (1 + total / 100).
+function DataSystem.getLuck(data: PlayerData): number
+	local luck = 0
+	for _, owned in data.pets do
+		if owned.equipped then
+			luck += GameData.getPetLuck(owned.id, owned.tier)
+		end
+	end
+	return luck
+end
+
+function DataSystem.getLuckMultiplier(data: PlayerData): number
+	return GameData.getLuckMultiplier(DataSystem.getLuck(data))
 end
 
 function DataSystem.getUpgradeLevel(data: PlayerData, upgradeId: string): number
@@ -315,9 +338,11 @@ function DataSystem.getCoinMultiplier(player: Player, data: PlayerData): number
 	return multiplier
 end
 
--- Revenu par seconde réel (avec les multiplicateurs).
+-- Revenu par seconde réel : avec l'amélioration "Shiny Treasure", le pass x2 et le boost.
 function DataSystem.getEffectiveIncome(player: Player, data: PlayerData): number
-	return DataSystem.getIncome(data) * DataSystem.getCoinMultiplier(player, data)
+	return DataSystem.getIncome(data)
+		* GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+		* DataSystem.getCoinMultiplier(player, data)
 end
 
 -- Sauvegarde tout de suite (après un achat Robux). Renvoie true si c'est réussi.
@@ -357,8 +382,8 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
 		return false
 	end
-	-- Le nouveau pet est équipé s'il reste une place, ou s'il rapporte plus que le moins bon
-	-- pet équipé (qui est alors rangé). Un pet plus faible ne remplace jamais un meilleur.
+	-- Le nouveau pet est équipé s'il reste une place, ou s'il donne plus de chance que le
+	-- moins bon pet équipé (qui est alors rangé). Un pet plus faible ne remplace jamais un meilleur.
 	local equip = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(player, data)
 	if not equip then
 		local weakest: Types.OwnedPet? = nil
@@ -367,8 +392,8 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 				owned.equipped
 				and (
 					not weakest
-					or GameData.getPetIncome(owned.id, owned.tier)
-						< GameData.getPetIncome(weakest.id, weakest.tier)
+					or GameData.getPetLuck(owned.id, owned.tier)
+						< GameData.getPetLuck(weakest.id, weakest.tier)
 				)
 			then
 				weakest = owned
@@ -376,7 +401,7 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 		end
 		if
 			weakest
-			and GameData.Pets[petId].income > GameData.getPetIncome(weakest.id, weakest.tier)
+			and GameData.getPetLuck(petId) > GameData.getPetLuck(weakest.id, weakest.tier)
 		then
 			weakest.equipped = false
 			equip = true
@@ -421,6 +446,7 @@ function DataSystem.replicate(player: Player)
 		return
 	end
 	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
+	player:SetAttribute("Luck", DataSystem.getLuckMultiplier(data))
 	player:SetAttribute("BoostUntil", data.boostUntil)
 	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
 	local equippedIds = {}

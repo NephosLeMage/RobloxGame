@@ -11,9 +11,13 @@ export type RarityInfo = {
 export type PetInfo = {
 	name: string,
 	rarity: string,
-	income: number, -- pièces par seconde quand le pet est équipé
+	-- Chance (en %) donnée quand le pet est équipé : de meilleurs loots dans les coffres
+	-- (pets exclusifs plus souvent). Les pets ne rapportent plus de pièces (liste du 15/12).
+	luck: number,
+	value: number, -- prix de revente (pièces)
 	color: Color3,
 	style: string?, -- forme spéciale (chien, télé, masque...) dessinée par PetFollowController
+	exclusive: boolean?, -- pet qu'on ne trouve que dans les coffres (jamais dans un œuf)
 }
 
 export type Drop = {
@@ -21,19 +25,21 @@ export type Drop = {
 	weight: number, -- plus le poids est grand, plus le pet tombe souvent
 }
 
+-- Un coffre posé sur un établi rapporte des pièces chaque seconde PENDANT qu'il craque
+-- (de quelques minutes au monde 1 à plusieurs heures au bout de la route). À l'ouverture :
+-- un bonus de pièces, et peut-être un pet exclusif (plus souvent avec la chance des pets).
 export type ChestInfo = {
 	id: string,
 	name: string,
 	color: Color3,
 	crackTime: number, -- secondes pour craquer le code à la base
-	coinsMin: number,
-	coinsMax: number,
-	-- Si présent : la récompense vaut au moins ce nombre de secondes de revenu du joueur.
-	-- Utile pour un coffre qui reste intéressant à tous les niveaux (monde VIP).
-	incomeSeconds: number?,
-	itemChance: number, -- chance (0 à 1) d'obtenir un pet au lieu des pièces
-	drops: { Drop },
-	-- true = le pet vient du meilleur œuf du joueur (coffre légendaire acheté en Robux).
+	income: number, -- pièces par seconde pendant le craquage
+	-- Bonus de pièces à l'ouverture : environ bonusShare x ce que le coffre a rapporté pendant
+	-- tout son craquage (0,3 = 30 % de plus).
+	bonusShare: number,
+	petChance: number, -- chance (0 à 1) d'un pet à l'ouverture, multipliée par la chance
+	drops: { Drop }, -- pets du coffre (surtout des pets exclusifs)
+	-- true = suit le meilleur monde ouvert du joueur (coffre légendaire acheté en Robux).
 	dynamic: boolean?,
 	-- Taille du coffre (1 = normale) : plus il est rare, plus il est gros.
 	scale: number?,
@@ -89,7 +95,7 @@ GameData.STARTING_COINS = 100
 GameData.BASE_EQUIPPED = 3
 -- Taille maximum de l'inventaire de pets.
 GameData.MAX_INVENTORY = 60
--- Un pet vendu rapporte son revenu par seconde multiplié par ce nombre.
+-- Valeur de revente d'un pet Commun : (prix de son œuf / 120) multiplié par ce nombre.
 GameData.SELL_MULTIPLIER = 20
 -- Vitesse de marche normale d'un personnage Roblox.
 GameData.BASE_WALK_SPEED = 16
@@ -104,6 +110,7 @@ GameData.Rarities = table.freeze({
 	["Rare"] = { order = 2, color = rgb(80, 160, 255) },
 	["Epic"] = { order = 3, color = rgb(180, 90, 255) },
 	["Legendary"] = { order = 4, color = rgb(255, 190, 40) },
+	["Exclusive"] = { order = 4, color = rgb(40, 230, 190) }, -- seulement dans les coffres
 	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
 } :: { [string]: RarityInfo })
 
@@ -458,43 +465,120 @@ end
 -- Pets
 ------------------------------------------------------------------------
 
+-- Chance (en %) d'un pet au monde 1 selon sa rareté : elle grandit de 15 % à chaque monde.
+local LUCK_BASE: { [string]: number } = {
+	Levy = 1,
+	Common = 4,
+	Rare = 8,
+	Epic = 16,
+	Legendary = 30,
+	Exclusive = 45,
+	Secret = 80,
+}
+-- Valeur de revente selon la rareté (en "parts" de la valeur d'un pet Commun du monde).
+local VALUE_PARTS: { [string]: number } = {
+	Levy = 1,
+	Common = 1,
+	Rare = 3,
+	Epic = 8,
+	Legendary = 15,
+	Exclusive = 25,
+	Secret = 50,
+}
+local function luckFor(rarity: string, k: number): number
+	return math.floor((LUCK_BASE[rarity] or 1) * (1 + 0.15 * (k - 1)) + 0.5)
+end
+
 local function pet(
 	name: string,
 	rarity: string,
-	income: number,
+	luck: number,
+	value: number,
 	color: Color3,
 	style: string?
 ): PetInfo
-	return { name = name, rarity = rarity, income = income, color = color, style = style }
+	return {
+		name = name,
+		rarity = rarity,
+		luck = luck,
+		value = value,
+		color = color,
+		style = style,
+	}
 end
 
-local pets: { [string]: PetInfo } = {
-	-- Jardin céleste (zone VIP)
-	nuageon = pet("Cloudy", "Rare", 2000, rgb(250, 250, 255)),
-	angelo = pet("Angelo", "Epic", 6000, rgb(255, 240, 180)),
-	astralis = pet("Astralis", "Legendary", 20000, rgb(110, 90, 230)),
-	-- Starter pack
-	etoilou = pet("Starry", "Epic", 50, rgb(255, 225, 90)),
-	-- Pet troll de la salle secrète de la pyramide (désert)
-	levy = pet("Levy", "Levy", 1, rgb(250, 210, 185), "levy"),
+-- Un pet exclusif par coffre de monde (on ne le trouve que dans ce coffre).
+local EXCLUSIVES: { [string]: PetTheme } = {
+	prairie = p("trefloup", "Clover Pup", rgb(90, 200, 90)),
+	foret = p("moussou", "Mossling", rgb(95, 150, 70)),
+	plage = p("coquelapin", "Shellbun", rgb(255, 190, 160)),
+	desert = p("renarddune", "Dune Fox", rgb(235, 185, 95)),
+	canyon = p("fauconmesa", "Mesa Hawk", rgb(195, 95, 55)),
+	neige = p("givrelapin", "Frostbun", rgb(215, 240, 255)),
+	glacier = p("phoqueglace", "Glacier Seal", rgb(150, 195, 225)),
+	marais = p("tritonmarais", "Bog Newt", rgb(120, 140, 60)),
+	champignons = p("sporechap", "Sporecap", rgb(175, 95, 205)),
+	cristaux = p("chauvegeode", "Geode Bat", rgb(150, 85, 225)),
+	bonbons = p("oursgomme", "Gumdrop Cub", rgb(255, 115, 175)),
+	ruines = p("hiboureliq", "Relic Owl", rgb(205, 175, 105)),
+	cendres = p("chatbraise", "Cinder Cat", rgb(110, 70, 60)),
+	volcan = p("wyrmmagma", "Magma Wyrm", rgb(255, 85, 35)),
+	etoiles = p("renardcomete", "Comet Fox", rgb(255, 230, 125)),
+	jungle = p("singeliane", "Vine Monkey", rgb(70, 175, 75)),
+	recif = p("raiecorail", "Coral Ray", rgb(255, 125, 125)),
+	arcenciel = p("poneyprisme", "Prism Pony", rgb(255, 200, 240)),
+	neon = p("lynxneon", "Neon Lynx", rgb(0, 245, 220)),
+	galaxie = p("baleinebuleuse", "Nebula Whale", rgb(95, 55, 175)),
 }
+GameData.EXCLUSIVE_PETS = EXCLUSIVES
+
+local pets: { [string]: PetInfo } = {
+	-- Jardin céleste (zone VIP) : comme au monde 8.
+	nuageon = pet("Cloudy", "Rare", luckFor("Rare", 8), 40000, rgb(250, 250, 255)),
+	angelo = pet("Angelo", "Epic", luckFor("Epic", 8), 120000, rgb(255, 240, 180)),
+	astralis = pet("Astralis", "Legendary", luckFor("Legendary", 8), 400000, rgb(110, 90, 230)),
+	agneauhalo = pet(
+		"Halo Lamb",
+		"Exclusive",
+		luckFor("Exclusive", 8),
+		1000000,
+		rgb(255, 250, 220)
+	),
+	-- Starter pack
+	etoilou = pet("Starry", "Epic", 20, 1000, rgb(255, 225, 90)),
+	-- Pet troll de la salle secrète de la pyramide (désert)
+	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185), "levy"),
+}
+pets.agneauhalo.exclusive = true
 for k, theme in THEMES do
-	-- Revenu : un pet Commun rembourse son œuf en environ 2 minutes.
-	local common = nice(eggPrice(k) / 120)
+	-- Valeur d'un pet Commun : son œuf / 6 (un pet revendu rapporte un peu de pièces).
+	local common = nice(eggPrice(k) / 120) * GameData.SELL_MULTIPLIER
+	local function make(petTheme: PetTheme, rarity: string, style: string?): PetInfo
+		return pet(
+			petTheme.name,
+			rarity,
+			luckFor(rarity, k),
+			nice(common * VALUE_PARTS[rarity]),
+			petTheme.color,
+			style
+		)
+	end
 	local third = theme.pets[3]
-	pets[theme.pets[1].id] = pet(theme.pets[1].name, "Common", common, theme.pets[1].color)
-	pets[theme.pets[2].id] = pet(theme.pets[2].name, "Rare", nice(common * 3), theme.pets[2].color)
-	pets[third.id] = if theme.legendary
-		then pet(third.name, "Legendary", nice(common * 15), third.color)
-		else pet(third.name, "Epic", nice(common * 8), third.color)
+	pets[theme.pets[1].id] = make(theme.pets[1], "Common")
+	pets[theme.pets[2].id] = make(theme.pets[2], "Rare")
+	pets[third.id] = make(third, if theme.legendary then "Legendary" else "Epic")
 	local secret = theme.secret
 	if secret then
-		pets[secret.id] = pet(secret.name, "Secret", nice(common * 50), secret.color)
+		pets[secret.id] = make(secret, "Secret")
 	end
 	for _, extra in theme.specials or {} do
-		local mult = if extra.rarity == "Secret" then 50 else 15
-		pets[extra.pet.id] =
-			pet(extra.pet.name, extra.rarity, nice(common * mult), extra.pet.color, extra.style)
+		pets[extra.pet.id] = make(extra.pet, extra.rarity, extra.style)
+	end
+	local exclusive = EXCLUSIVES[theme.id]
+	if exclusive then
+		local info = make(exclusive, "Exclusive")
+		info.exclusive = true
+		pets[exclusive.id] = info
 	end
 end
 GameData.Pets = table.freeze(pets)
@@ -606,49 +690,100 @@ end
 -- Coffres (un type par monde, à ramener à la base)
 ------------------------------------------------------------------------
 
+-- Temps de craquage d'un coffre du monde k : 3 minutes au monde 1, puis 30 % de plus à
+-- chaque monde (environ 30 min au monde 10, 2 h au monde 15, plus de 7 h au monde 20).
+local function crackTime(k: number): number
+	return math.floor(3 * 1.3 ^ (k - 1) + 0.5) * 60
+end
+
 local chests: { [string]: ChestInfo } = {
 	celeste = {
 		id = "celeste",
 		name = "Sky Chest",
 		color = rgb(255, 235, 150),
-		crackTime = 60,
-		coinsMin = 50000,
-		coinsMax = 100000,
-		incomeSeconds = 600, -- au moins 10 minutes de revenu
-		itemChance = 0.15,
-		drops = { { pet = "angelo", weight = 85 }, { pet = "astralis", weight = 15 } },
+		crackTime = 30 * 60,
+		income = 6000, -- au total, comme un coffre du monde 5 (mais 30 minutes de craquage)
+		bonusShare = 0.3,
+		petChance = 0.25,
+		drops = { { pet = "agneauhalo", weight = 85 }, { pet = "astralis", weight = 15 } },
 		scale = 1.85,
 	},
 	legendaire = {
 		id = "legendaire",
 		name = "Legendary Chest",
 		color = rgb(255, 170, 40),
-		crackTime = 30,
-		coinsMin = 100000,
-		coinsMax = 300000,
-		incomeSeconds = 1800, -- au moins 30 minutes de revenu
-		itemChance = 0.35,
-		drops = {},
+		crackTime = 30 * 60,
+		income = 0, -- dynamique : 2 fois le coffre du meilleur monde ouvert
+		bonusShare = 0.3,
+		petChance = 0.4,
+		drops = {}, -- dynamique : les pets du coffre du meilleur monde ouvert
 		dynamic = true,
 		scale = 2,
 	},
 }
 for k, theme in THEMES do
-	local price = eggPrice(k)
+	local exclusive = EXCLUSIVES[theme.id]
 	chests[theme.id] = {
 		id = theme.id,
 		name = theme.chestName,
 		color = theme.chestColor,
-		crackTime = math.min(15 + 12 * (k - 1), 180),
-		coinsMin = nice(price * 1),
-		coinsMax = nice(price * 2.5),
-		itemChance = 0.15,
-		-- Le pet Rare ou le meilleur pet du monde.
-		drops = { { pet = theme.pets[2].id, weight = 85 }, { pet = theme.pets[3].id, weight = 15 } },
+		crackTime = crackTime(k),
+		-- Pendant tout son craquage, un coffre rapporte environ la moitié du prix de la
+		-- barrière du monde suivant (28 œufs de son monde) : 2 coffres pour avancer.
+		income = nice(28 * eggPrice(k) / crackTime(k)),
+		bonusShare = 0.3,
+		petChance = 0.2,
+		-- Surtout le pet exclusif du monde, parfois le meilleur pet de son œuf.
+		drops = {
+			{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 85 },
+			{ pet = theme.pets[3].id, weight = 15 },
+		},
 		scale = 1 + 0.04 * (k - 1), -- de 1 (monde 1) à 1,76 (monde 20)
 	}
 end
 GameData.Chests = table.freeze(chests)
+
+-- Chance max d'avoir un pet en ouvrant un coffre, même avec énormément de chance.
+GameData.MAX_PET_CHANCE = 0.75
+
+-- Numéro du meilleur monde de la route que le joueur a ouvert (1 à 20).
+function GameData.getBestWorldIndex(unlocked: { [string]: boolean }): number
+	local best = 1
+	for k, theme in THEMES do
+		if unlocked[theme.id] == true then
+			best = math.max(best, k)
+		end
+	end
+	return best
+end
+
+-- Le coffre normal du monde k (1 à 20).
+function GameData.getWorldChest(k: number): ChestInfo
+	local theme = THEMES[math.clamp(k, 1, #THEMES)]
+	return GameData.Chests[theme.id]
+end
+
+-- Pièces par seconde d'un coffre qui craque (bestWorld : meilleur monde ouvert du joueur,
+-- utilisé par le coffre légendaire Robux qui suit la progression).
+function GameData.getChestIncome(chestId: string, bestWorld: number): number
+	local chest = GameData.Chests[chestId]
+	if not chest then
+		return 0
+	end
+	if chest.dynamic then
+		return 2 * GameData.getWorldChest(bestWorld).income
+	end
+	return chest.income
+end
+
+-- Pets qu'on peut trouver dans un coffre.
+function GameData.getChestDrops(chestId: string, bestWorld: number): { Drop }
+	local chest = GameData.Chests[chestId]
+	if chest.dynamic then
+		return GameData.getWorldChest(bestWorld).drops
+	end
+	return chest.drops
+end
 
 ------------------------------------------------------------------------
 -- Mondes
@@ -1058,14 +1193,14 @@ end
 
 -- Fusion (à la machine de fusion de la ville) : 10 pets identiques (même pet, même niveau)
 -- donnent 1 pet du niveau au-dessus : Golden, puis Shiny, puis God-like, puis Best Friend.
--- Chaque niveau rapporte un peu plus que les 10 pets qu'il a fallu.
+-- luck : chance du pet multipliée ; value : prix de revente multiplié (10 pets = un peu plus).
 GameData.FUSE_COUNT = 10
 GameData.PetTiers = table.freeze({
-	[0] = { name = "", multiplier = 1, color = rgb(255, 255, 255) },
-	[1] = { name = "Golden", multiplier = 12, color = rgb(255, 200, 50) },
-	[2] = { name = "Shiny", multiplier = 150, color = rgb(150, 240, 255) },
-	[3] = { name = "God-like", multiplier = 2000, color = rgb(255, 240, 190) },
-	[4] = { name = "Best Friend", multiplier = 25000, color = rgb(255, 120, 190) },
+	[0] = { name = "", luck = 1, value = 1, color = rgb(255, 255, 255) },
+	[1] = { name = "Golden", luck = 1.5, value = 12, color = rgb(255, 200, 50) },
+	[2] = { name = "Shiny", luck = 2.25, value = 150, color = rgb(150, 240, 255) },
+	[3] = { name = "God-like", luck = 3.5, value = 2000, color = rgb(255, 240, 190) },
+	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
 })
 GameData.MAX_TIER = 4
 
@@ -1074,16 +1209,23 @@ GameData.FUSION_MACHINE =
 	Vector3.new(math.sin(math.rad(112.5)) * 95, 0, math.cos(math.rad(112.5)) * 95)
 GameData.FUSION_RANGE = 35 -- distance max pour fusionner (vérifiée par le serveur)
 
--- Revenu d'un pet en tenant compte de son niveau (normal, Golden, Shiny).
-function GameData.getPetIncome(petId: string, tier: number?): number
+-- Chance (en %) d'un pet en tenant compte de son niveau de fusion.
+function GameData.getPetLuck(petId: string, tier: number?): number
 	local info = GameData.Pets[petId]
 	local tierInfo = GameData.PetTiers[tier or 0] or GameData.PetTiers[0]
-	return if info then info.income * tierInfo.multiplier else 0
+	return if info then math.floor(info.luck * tierInfo.luck + 0.5) else 0
 end
 
 -- Prix de revente d'un pet.
 function GameData.getSellPrice(petId: string, tier: number?): number
-	return GameData.getPetIncome(petId, tier) * GameData.SELL_MULTIPLIER
+	local info = GameData.Pets[petId]
+	local tierInfo = GameData.PetTiers[tier or 0] or GameData.PetTiers[0]
+	return if info then info.value * tierInfo.value else 0
+end
+
+-- Multiplicateur de chance total : 1 + la somme des chances (en %) des pets équipés / 100.
+function GameData.getLuckMultiplier(totalLuck: number): number
+	return 1 + totalLuck / 100
 end
 
 return GameData

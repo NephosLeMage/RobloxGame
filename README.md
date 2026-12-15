@@ -140,22 +140,28 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
    Un marqueur vert « TA BASE » la montre de loin.
 2. Une grande **route** part de la ville et traverse **20 mondes** à la suite. Chaque monde a son œuf (3 pets),
    posé à son entrée. Avec tes 100 pièces de départ, ouvre l'Œuf Prairie (touche **E**) : un pet sort au hasard
-   (les chances sont écrites au-dessus de l'œuf). Les pets équipés rapportent des pièces chaque seconde.
+   (les chances sont écrites au-dessus de l'œuf). Les pets équipés ne rapportent pas de pièces : ils donnent de la
+   **chance** (🍀). Plus tu as de chance, plus les coffres te donnent des **pets exclusifs**.
 3. Entre deux mondes, il y a une **barrière**. Elle se débloque une fois pour toutes avec des pièces (touche **E** devant).
    Une fois ouverte, tu passes à travers.
 4. Approche-toi d'un coffre et maintiens **E** pour le ramasser. Il se met sur ta tête.
    **Pas de téléportation : il faut le ramener à pied !** Plus le monde est loin, meilleur est le coffre,
    mais plus le retour est long. Achète les **Bottes de course** (Améliorations) pour courir plus vite.
    Si tu meurs en route, tu perds le coffre !
-5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque (de 10 s à 2 min 30).
-6. Quand c'est prêt, appuie encore sur **E** : tu gagnes **beaucoup de pièces** ou, parfois, **un pet rare**.
+5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque. Ça prend 3 minutes au monde 1,
+   et de plus en plus quand tu avances : plus de 7 heures au monde 20. **Pendant tout ce temps, le coffre te
+   rapporte des pièces chaque seconde**, même quand tu es déconnecté. Hors ligne, il rapporte pendant 6 h au plus,
+   24 h avec le pass Offline Earnings, ou 72 h avec le pass Super Offline.
+6. Quand c'est prêt, appuie encore sur **E** : tu gagnes un **bonus de pièces**. Avec un peu de chance, tu gagnes
+   aussi un **pet exclusif**, qu'on ne trouve dans aucun œuf.
 7. **Vol !** Pendant que ton coffre craque, les autres peuvent le voler (touche **F** maintenue sur ton établi)
    et l'emporter dans leur base. **Rattrape le voleur** (touche-le) pour reprendre ton coffre.
    Si le voleur meurt ou quitte le jeu, le coffre revient sur ton établi. Toi aussi, tu peux voler les autres !
    (Le coffre légendaire acheté en Robux ne peut pas être volé.)
 8. Dépense tes pièces en œufs et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
 9. **Fusion** : va à la **machine de fusion** (Fusion Machine) sur la place de la ville et appuie sur **E** sur le rond rose.
-   10 pets identiques donnent 1 pet meilleur : Golden (x12), puis Shiny (x150), puis God-like (x2 000), puis Best Friend (x25 000).
+   10 pets identiques donnent 1 pet qui donne plus de chance : Golden (x1,5), puis Shiny (x2,25), puis God-like (x3,5),
+   puis Best Friend (x5).
 
 | Monde | Ouvrir la barrière | Prix de l'œuf | Pets (Commun, Rare, Épique/Légendaire) |
 | --- | --- | --- | --- |

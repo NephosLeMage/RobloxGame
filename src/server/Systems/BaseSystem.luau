@@ -26,7 +26,6 @@ local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local ChestSystem = require(Systems:WaitForChild("ChestSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
-local GateSystem = require(Systems:WaitForChild("GateSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
@@ -1838,7 +1837,10 @@ local function refreshBase(base: Base)
 			local remaining = cracking.finishAt - os.time()
 			if remaining > 0 then
 				local total = math.max(remaining, crackTimeFor(owner, data, cracking.chest))
-				bench.status.Text = `⏳ {Format.duration(remaining)}`
+				local income =
+					GameData.getChestIncome(cracking.chest, DataSystem.getBestWorld(data))
+				bench.status.Text =
+					`⏳ {Format.duration(remaining)}  ·  +{Format.number(income)}/s`
 				bench.status.TextColor3 = Color3.fromRGB(255, 230, 120)
 				bench.prompt.ActionText = "Please wait..."
 				barBack.Visible = true
@@ -1913,31 +1915,33 @@ local function onLockTriggered(base: Base, player: Player)
 	refreshBase(base)
 end
 
--- Tire au sort la récompense d'un coffre et la donne au joueur.
+-- Tire au sort la récompense d'un coffre et la donne au joueur : toujours un bonus de
+-- pièces, et peut-être un pet (surtout le pet exclusif du coffre). La chance des pets
+-- équipés multiplie la chance d'avoir un pet.
 local function giveReward(player: Player, data: Types.PlayerData, chestId: string): Types.Reward
 	local chest = GameData.Chests[chestId]
-	if random:NextNumber() < chest.itemChance and #data.pets < GameData.MAX_INVENTORY then
-		local drops = chest.drops
-		if chest.dynamic then
-			local bestEgg = GameData.getBestEgg(function(world)
-				return GateSystem.canEnter(player, world)
-			end)
-			drops = GameData.getBoostedDrops(bestEgg.drops, "big")
-		end
-		local petId = GameData.roll(drops, random)
-		DataSystem.addPet(player, data, petId)
-		return { chest = chestId, pet = petId }
-	end
-	local coins = random:NextInteger(chest.coinsMin, chest.coinsMax)
-	if chest.incomeSeconds then
-		coins = math.max(coins, DataSystem.getIncome(data) * chest.incomeSeconds)
-	end
+	local best = DataSystem.getBestWorld(data)
 	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
 		* DataSystem.getCoinMultiplier(player, data)
-	coins = math.floor(coins * multiplier)
+	local coins = math.floor(
+		GameData.getChestIncome(chestId, best)
+			* chest.crackTime
+			* chest.bonusShare
+			* random:NextNumber(0.5, 1.5)
+			* multiplier
+	)
 	data.coins += coins
 	data.totalEarned += coins
-	return { chest = chestId, coins = coins }
+	local reward: Types.Reward = { chest = chestId, coins = coins }
+	local chance =
+		math.min(GameData.MAX_PET_CHANCE, chest.petChance * DataSystem.getLuckMultiplier(data))
+	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then
+		local petId = GameData.roll(GameData.getChestDrops(chestId, best), random)
+		if DataSystem.addPet(player, data, petId) then
+			reward.pet = petId
+		end
+	end
+	return reward
 end
 
 function onPromptTriggered(base: Base, bench: Bench, player: Player)

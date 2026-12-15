@@ -79,8 +79,16 @@ Monetization.GamePasses = table.freeze({
 		key = "offline",
 		id = 2120353211,
 		name = "Offline Earnings",
-		description = "Earn half your income while offline (12h max)",
+		description = "Your chests keep earning for 24h while you're away (6h without)",
 		price = 539,
+		icon = "offline",
+	},
+	{
+		key = "superOffline",
+		id = 0, -- à créer sur le Creator Dashboard (liste de Nephos du 15/12)
+		name = "Super Offline",
+		description = "Your chests keep earning for 72h while you're away",
+		price = 899,
 		icon = "offline",
 	},
 	{
@@ -96,7 +104,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2120431973,
 		name = "Triple Hatch",
 		description = "Open 3 eggs at once",
-		price = 479,
+		price = 350, -- choisi par Nephos le 15/12 (au lieu de 479)
 		icon = "egg",
 	},
 	{
@@ -141,7 +149,7 @@ Monetization.Products = table.freeze({
 		key = "coinsSmall",
 		id = 3745601795,
 		name = "Small Coin Bag",
-		description = "15 minutes of your income (5,000 minimum)",
+		description = "15 minutes of chest income (5,000 minimum)",
 		price = 59,
 		icon = "coins",
 		randomItem = false,
@@ -150,7 +158,7 @@ Monetization.Products = table.freeze({
 		key = "coinsMedium",
 		id = 3745601946,
 		name = "Coin Chest",
-		description = "1 hour of your income (50,000 minimum)",
+		description = "1 hour of chest income (50,000 minimum)",
 		price = 239,
 		icon = "coins",
 		randomItem = false,
@@ -159,7 +167,7 @@ Monetization.Products = table.freeze({
 		key = "coinsLarge",
 		id = 3745602112,
 		name = "Coin Treasure",
-		description = "4 hours of your income (300,000 minimum)",
+		description = "4 hours of chest income (300,000 minimum)",
 		price = 599,
 		icon = "coins",
 		randomItem = false,
@@ -242,7 +250,8 @@ function Monetization.getProductById(id: number): ProductInfo?
 	return nil
 end
 
--- Montants des paquets de pièces : ils grandissent avec le revenu du joueur.
+-- Montants des paquets de pièces : ils grandissent avec le revenu du joueur (ses coffres qui
+-- craquent, ou au moins un coffre de son meilleur monde).
 function Monetization.getCoinPackAmount(key: string, incomePerSecond: number): number
 	if key == "coinsSmall" then
 		return math.floor(math.max(5000, incomePerSecond * 15 * 60))

@@ -243,7 +243,10 @@ local function showReward(reward: Types.Reward)
 		else
 			title = "Gift!"
 		end
-		detail = `{pet.name} ({pet.rarity}) +{Format.number(pet.income)}/s`
+		detail = `{pet.name} ({pet.rarity}) 🍀 +{pet.luck}% luck`
+		if reward.coins and reward.coins > 0 then
+			detail ..= `\n+{Format.number(reward.coins)} coins`
+		end
 		color = GameData.Rarities[pet.rarity].color
 	else
 		title = if reward.chest then "Code cracked!" else "Thank you!"
@@ -349,8 +352,10 @@ local function renderPets()
 			equipped += 1
 		end
 	end
+	local luck = player:GetAttribute("Luck")
+	local luckText = Format.multiplier(if typeof(luck) == "number" then luck else 1)
 	petsHeader.Text =
-		`Equipped: {equipped}/{state.maxEquipped}   ·   Inventory: {#state.pets}/{GameData.MAX_INVENTORY}`
+		`Equipped: {equipped}/{state.maxEquipped}   ·   🍀 Luck x{luckText}   ·   Inventory: {#state.pets}/{GameData.MAX_INVENTORY}`
 
 	-- Les équipés d'abord, puis les meilleurs revenus.
 	local sorted = table.clone(state.pets)
@@ -358,7 +363,7 @@ local function renderPets()
 		if a.equipped ~= b.equipped then
 			return a.equipped
 		end
-		return GameData.getPetIncome(a.id, a.tier) > GameData.getPetIncome(b.id, b.tier)
+		return GameData.getPetLuck(a.id, a.tier) > GameData.getPetLuck(b.id, b.tier)
 	end)
 	-- Combien de pets identiques (même pet, même niveau) : à 10, on peut les fusionner.
 	local groupCount: { [string]: number } = {}
@@ -406,7 +411,7 @@ local function renderPets()
 			})
 		end
 		label({
-			Text = `{pet.rarity}  ·  +{Format.number(GameData.getPetIncome(owned.id, owned.tier))}/s`,
+			Text = `{pet.rarity}  ·  🍀 +{GameData.getPetLuck(owned.id, owned.tier)}% luck`,
 			TextColor3 = GameData.Rarities[pet.rarity].color,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.4, 0, 0.35, 0),
@@ -472,7 +477,7 @@ local function renderFuse()
 		if a.count ~= b.count then
 			return a.count > b.count
 		end
-		return GameData.getPetIncome(a.id, a.tier) > GameData.getPetIncome(b.id, b.tier)
+		return GameData.getPetLuck(a.id, a.tier) > GameData.getPetLuck(b.id, b.tier)
 	end)
 	if #order == 0 then
 		label({
@@ -496,9 +501,9 @@ local function renderFuse()
 			Position = UDim2.new(0, 70, 0.08, 0),
 			Parent = card,
 		})
-		local income = Format.number(GameData.getPetIncome(group.id, group.tier + 1))
+		local luck = GameData.getPetLuck(group.id, group.tier + 1)
 		label({
-			Text = `{group.count}/{GameData.FUSE_COUNT}  ·  {nextTier.name}: +{income}/s`,
+			Text = `{group.count}/{GameData.FUSE_COUNT}  ·  {nextTier.name}: 🍀 +{luck}% luck`,
 			TextColor3 = nextTier.color,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.55, 0, 0.35, 0),
@@ -1097,9 +1102,16 @@ local function build()
 	local zoneLabel = pill({
 		Text = "",
 		Position = UDim2.fromOffset(8, 244),
-		Size = UDim2.fromOffset(300, 30),
+		Size = UDim2.fromOffset(186, 30),
 		Parent = leftColumn,
 	}, Color3.fromRGB(120, 100, 200))
+	-- Chance totale des pets équipés (meilleurs loots dans les coffres).
+	local luckLabel = pill({
+		Text = "🍀 x1",
+		Position = UDim2.fromOffset(206, 244),
+		Size = UDim2.fromOffset(102, 30),
+		Parent = leftColumn,
+	}, Color3.fromRGB(60, 170, 90))
 
 	-- Boost x2 en cours et coffre porté, en haut au centre.
 	local boostLabel = pill({
@@ -1376,6 +1388,11 @@ local function build()
 		local income = player:GetAttribute("Income")
 		incomeLabel.Text = `+{Format.number(if typeof(income) == "number" then income else 0)} / s`
 	end
+	local function updateLuck()
+		local luck = player:GetAttribute("Luck")
+		local value = if typeof(luck) == "number" then luck else 1
+		luckLabel.Text = `🍀 x{Format.multiplier(value)}`
+	end
 	local function updateCarry()
 		local carried = player:GetAttribute("Carrying")
 		carryLabel.Visible = carried ~= nil
@@ -1410,6 +1427,8 @@ local function build()
 
 	player:GetAttributeChangedSignal("Coins"):Connect(updateCoins)
 	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
+	player:GetAttributeChangedSignal("Luck"):Connect(updateLuck)
+	updateLuck()
 	player:GetAttributeChangedSignal("Carrying"):Connect(updateCarry)
 	updateCoins()
 	updateIncome()

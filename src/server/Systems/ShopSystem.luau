@@ -27,8 +27,11 @@ local PassSystem = require(Systems:WaitForChild("PassSystem"))
 local GateSystem = require(Systems:WaitForChild("GateSystem"))
 
 local BOOST_DURATION = 30 * 60
-local OFFLINE_MAX = 12 * 3600
-local OFFLINE_RATE = 0.5
+-- Revenu hors ligne (les coffres continuent de craquer) : 6 h au plus, 24 h avec le pass
+-- "Offline Earnings", 72 h avec le pass "Super Offline" (liste de Nephos du 15/12).
+local OFFLINE_HOURS = 6
+local OFFLINE_PASS_HOURS = 24
+local SUPER_OFFLINE_HOURS = 72
 local STARTER_COINS = 5000
 local MAX_RECEIPTS = 50
 
@@ -75,8 +78,13 @@ local function grantProduct(
 		local reward: Types.Reward = { pet = petId, source = product.name }
 		Remotes.RewardGiven:FireClient(player, reward)
 	elseif key == "coinsSmall" or key == "coinsMedium" or key == "coinsLarge" then
-		local amount =
-			Monetization.getCoinPackAmount(key, DataSystem.getEffectiveIncome(player, data))
+		-- Au moins le revenu d'un coffre du meilleur monde ouvert (même sans coffre posé).
+		local best = DataSystem.getBestWorld(data)
+		local reference = math.max(
+			DataSystem.getEffectiveIncome(player, data),
+			GameData.getWorldChest(best).income
+		)
+		local amount = Monetization.getCoinPackAmount(key, reference)
 		data.coins += amount
 		data.totalEarned += amount
 		local reward: Types.Reward = { coins = amount, source = product.name }
@@ -119,20 +127,45 @@ local function claimStarter(player: Player)
 	)
 end
 
+local function offlineHours(player: Player): number
+	if PassSystem.owns(player, "superOffline") then
+		return SUPER_OFFLINE_HOURS
+	elseif PassSystem.owns(player, "offline") then
+		return OFFLINE_PASS_HOURS
+	end
+	return OFFLINE_HOURS
+end
+
+-- Pendant l'absence, chaque coffre posé a continué de craquer et de rapporter des pièces,
+-- jusqu'à la fin de son craquage, et pendant offlineHours() au plus.
 local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
-	if not PassSystem.owns(player, "offline") or data.lastOnline <= 0 then
+	if data.lastOnline <= 0 then
 		return
 	end
-	local seconds = math.clamp(os.time() - data.lastOnline, 0, OFFLINE_MAX)
-	local multiplier = if PassSystem.owns(player, "coins2x") then 2 else 1
-	local amount = math.floor(DataSystem.getIncome(data) * multiplier * seconds * OFFLINE_RATE)
+	local now = os.time()
+	local hours = offlineHours(player)
+	local limit = math.min(now, data.lastOnline + hours * 3600)
+	local best = DataSystem.getBestWorld(data)
+	local earned = 0
+	for _, cracking in data.benches do
+		local seconds = math.min(cracking.finishAt, limit) - data.lastOnline
+		if seconds > 0 then
+			earned += GameData.getChestIncome(cracking.chest, best) * seconds
+		end
+	end
+	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+		* (if PassSystem.owns(player, "coins2x") then 2 else 1)
+	local amount = math.floor(earned * multiplier)
 	if amount > 0 then
 		data.coins += amount
 		data.totalEarned += amount
 		DataSystem.replicate(player)
+		local tip = if hours < OFFLINE_PASS_HOURS
+			then " (6h max: get Offline Earnings for 24h!)"
+			else ""
 		Remotes.Notify:FireClient(
 			player,
-			`While you were away, your pets earned {Format.number(amount)} coins!`
+			`While you were away, your chests made {Format.number(amount)} coins!{tip}`
 		)
 	end
 end

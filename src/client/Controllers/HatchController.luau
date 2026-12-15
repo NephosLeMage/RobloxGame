@@ -13,7 +13,6 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
@@ -125,7 +124,7 @@ local function playOne(parent: Frame, index: number, total: number, eggColor: Co
 	rarityLabel.Position = UDim2.fromScale(0.5, 0.95)
 	rarityLabel.Size = UDim2.fromScale(1.2, 0.1)
 	rarityLabel.TextColor3 = rarityColor
-	rarityLabel.Text = `{pet.rarity}  +{Format.number(pet.income)}/s`
+	rarityLabel.Text = `{pet.rarity}  ·  🍀 +{pet.luck}% luck`
 	rarityLabel.Parent = viewport
 end
 

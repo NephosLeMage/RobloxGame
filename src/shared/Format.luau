@@ -22,13 +22,26 @@ function Format.number(n: number): string
 	return text .. SUFFIXES[index]
 end
 
--- Durée lisible : 75 -> "1:15", 42 -> "42s".
+-- Durée lisible : 42 -> "42s", 75 -> "1:15", 7980 -> "2h 13m".
 function Format.duration(seconds: number): string
 	seconds = math.max(0, math.ceil(seconds))
 	if seconds < 60 then
 		return `{seconds}s`
+	elseif seconds < 3600 then
+		return string.format("%d:%02d", seconds // 60, seconds % 60)
 	end
-	return string.format("%d:%02d", seconds // 60, seconds % 60)
+	return string.format("%dh %02dm", seconds // 3600, (seconds % 3600) // 60)
+end
+
+-- Multiplicateur court : 1.25 -> "1.25", 1.5 -> "1.5", 2 -> "2", 155.4 -> "155".
+function Format.multiplier(value: number): string
+	if value >= 100 then
+		return Format.number(value)
+	end
+	local text = string.format("%.2f", value)
+	text = string.gsub(text, "0+$", "")
+	text = string.gsub(text, "%.$", "")
+	return text
 end
 
 return Format
