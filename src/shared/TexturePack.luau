@@ -95,7 +95,7 @@ local DEFAULT_VARIANT = "Studs"
 -- Applique le pack à une pièce. smooth = true : garder lisse (pets).
 function TexturePack.applyPart(part: BasePart, smooth: boolean?)
 	-- Pièce déjà au style du pack : on n'y touche pas.
-	if part.MaterialVariant ~= "" then
+	if part.MaterialVariant ~= "" or part:GetAttribute("Lisse") == true then
 		return
 	end
 	local current = part.Material

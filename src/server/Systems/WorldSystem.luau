@@ -1021,7 +1021,8 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 	local cell = world.half * 2 / count
 	local base = groundZone.groundColor
 	local second = style.second or base
-	local contrast = style.contrast or 0.04
+	-- Un peu plus de contraste entre les dalles : le sol ne fait plus une grande plaque unie.
+	local contrast = (style.contrast or 0.04) * 1.6
 	for ix = 0, count - 1 do
 		for iz = 0, count - 1 do
 			local x = -world.half + (ix + 0.5) * cell
@@ -1190,31 +1191,6 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 		end
 	end
 
-	-- Nuages en blocs dans le ciel.
-	for _ = 1, math.floor(world.half / 40) do
-		local p = world.origin
-			+ Vector3.new(
-				random:NextNumber(-world.half, world.half),
-				random:NextNumber(110, 170),
-				random:NextNumber(-world.half, world.half)
-			)
-		local m = Instance.new("Model")
-		m.Name = "NuageCiel"
-		for i = 0, random:NextInteger(3, 5) do
-			local size = random:NextNumber(10, 18)
-			block(
-				CFrame.new(
-					p + Vector3.new(i * 9, random:NextNumber(-2, 3), random:NextNumber(-4, 4))
-				),
-				Vector3.new(size * 1.4, size * 0.7, size),
-				Color3.new(1, 1, 1),
-				m,
-				false
-			)
-		end
-		m.Parent = parent
-		Build.float(m, 4)
-	end
 	return underground
 end
 
@@ -1644,7 +1620,7 @@ local function skyClouds(world: GameData.WorldInfo, parent: Instance)
 			{ 0.3, 0.1, 0.7, 0.8 },
 		}
 		for _, puff in puffs do
-			part({
+			local ball = part({
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.one * size * puff[4],
 				Position = center + Vector3.new(puff[1], puff[2], puff[3]) * size,
@@ -1654,17 +1630,9 @@ local function skyClouds(world: GameData.WorldInfo, parent: Instance)
 				CanTouch = false,
 				CastShadow = false,
 			}, model)
+			-- Nuage tout lisse : pas de picots du pack (ça faisait des plaques grises).
+			ball:SetAttribute("Lisse", true)
 		end
-		-- Dessous plat et un peu bleuté, comme dans les dessins animés.
-		part({
-			Size = Vector3.new(size * 4, size * 0.3, size * 1.3),
-			Position = center - Vector3.new(0, size * 0.32, 0),
-			Color = Color3.fromRGB(225, 238, 255),
-			CanCollide = false,
-			CanQuery = false,
-			CanTouch = false,
-			CastShadow = false,
-		}, model)
 		model.Parent = parent
 		Build.float(model, random:NextNumber(1.5, 3))
 	end
@@ -1791,26 +1759,28 @@ local function buildPaths(world: GameData.WorldInfo, parent: Instance)
 end
 
 local function setupLighting()
-	-- Lumière chaude et douce, ombres légères, couleurs vives : rendu cartoon ensoleillé.
+	-- Demande de Nephos du 15/12 (18 h 46) : « C TROP LUMINEUX ». Lumière plus douce, moins
+	-- de saturation et de halo, ombres plus marquées pour que les blocs se lisent bien.
 	Lighting.ClockTime = 13.5
-	Lighting.Brightness = 2.2 -- moins lumineux (demande de Nephos)
-	Lighting.Ambient = Color3.fromRGB(140, 135, 130)
-	Lighting.OutdoorAmbient = Color3.fromRGB(175, 170, 165)
-	Lighting.ShadowSoftness = 0.75 -- ombres plus douces, plus « dessin animé »
-	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.Brightness = 1.6
+	Lighting.ExposureCompensation = -0.25
+	Lighting.Ambient = Color3.fromRGB(105, 105, 110)
+	Lighting.OutdoorAmbient = Color3.fromRGB(125, 125, 130)
+	Lighting.ShadowSoftness = 0.45
+	Lighting.EnvironmentDiffuseScale = 0.3
 	Lighting.EnvironmentSpecularScale = 0.1
 
 	local correction = Instance.new("ColorCorrectionEffect")
-	correction.Saturation = 0.38 -- un peu plus vif (liste du 15/12 : « jeu plus cartoon »)
-	correction.Contrast = 0.1
-	correction.Brightness = 0
+	correction.Saturation = 0.12
+	correction.Contrast = 0.12
+	correction.Brightness = -0.02
 	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.4
-	bloom.Size = 24
-	bloom.Threshold = 1.1
+	bloom.Intensity = 0.25
+	bloom.Size = 16
+	bloom.Threshold = 1.6
 	bloom.Parent = Lighting
 
 	-- Eau des étangs (eau du terrain Roblox) : bleu vif, petites vagues.
@@ -1826,7 +1796,7 @@ local function setupLighting()
 	atmosphere.Color = Color3.fromRGB(210, 235, 255)
 	atmosphere.Decay = Color3.fromRGB(170, 210, 255)
 	atmosphere.Glare = 0
-	atmosphere.Haze = 0.5
+	atmosphere.Haze = 0.2
 	atmosphere.Parent = Lighting
 end
 
