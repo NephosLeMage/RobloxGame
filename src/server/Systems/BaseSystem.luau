@@ -1191,156 +1191,7 @@ local function buildExtension(base: Base, level: number)
 	model.Parent = base.model
 end
 
--- Décor propre à certains skins : casino des échecs (Levy) et casino de l'enfer (Hell Made).
-local CHESS_BLACK = Color3.fromRGB(30, 30, 36)
-local CHESS_WHITE = Color3.fromRGB(245, 245, 240)
-
--- Cylindre debout (pour les pièces d'échecs) : bas à la hauteur y.
-local function standing(
-	origin: CFrame,
-	y: number,
-	height: number,
-	diameter: number,
-	color: Color3
-): Part
-	return Build.gloss(
-		part({
-			Name = "Piece",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(height, diameter, diameter),
-			CFrame = origin * CFrame.new(0, y + height / 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = color,
-		}),
-		0.25
-	)
-end
-
--- Roi d'échecs géant (avec sa croix).
-local function chessKing(origin: CFrame, color: Color3, parent: Instance)
-	standing(origin, 0, 1, 4.4, color).Parent = parent
-	standing(origin, 1, 0.6, 3.6, color).Parent = parent
-	standing(origin, 1.6, 5, 2.6, color).Parent = parent
-	standing(origin, 6.6, 0.6, 3.6, color).Parent = parent
-	standing(origin, 7.2, 1.8, 3, color).Parent = parent
-	for _, size in { Vector3.new(0.8, 2.6, 0.8), Vector3.new(2.2, 0.8, 0.8) } do
-		Build.gloss(
-			part({
-				Name = "Croix",
-				Size = size,
-				CFrame = origin * CFrame.new(0, if size.Y > 1 then 10.3 else 10.5, 0),
-				Color = color,
-			}),
-			0.25
-		).Parent =
-			parent
-	end
-end
-
--- Tour d'échecs géante (avec ses créneaux).
-local function chessRook(origin: CFrame, color: Color3, parent: Instance)
-	standing(origin, 0, 1, 4.4, color).Parent = parent
-	standing(origin, 1, 5.2, 3, color).Parent = parent
-	standing(origin, 6.2, 1.2, 3.8, color).Parent = parent
-	for k = 0, 3 do
-		Build.gloss(
-			part({
-				Name = "Creneau",
-				Size = Vector3.new(1, 1.2, 1),
-				CFrame = origin
-					* CFrame.Angles(0, math.rad(45 + k * 90), 0)
-					* CFrame.new(0, 8, -1.4),
-				Color = color,
-			}),
-			0.25
-		).Parent =
-			parent
-	end
-end
-
-local function buildChessDeco(base: Base, deco: Model)
-	local center = base.center
-	-- Sol du terrain en échiquier (8 x 8).
-	local size = BASE_SIZE - 3
-	local cell = size / 8
-	for ix = 0, 7 do
-		for iz = 0, 7 do
-			part({
-				Name = "Case",
-				Size = Vector3.new(cell, 0.05, cell),
-				CFrame = center * CFrame.new(
-					-size / 2 + (ix + 0.5) * cell,
-					1.075,
-					-size / 2 + (iz + 0.5) * cell
-				),
-				Color = if (ix + iz) % 2 == 0 then CHESS_BLACK else CHESS_WHITE,
-				CanCollide = false,
-			}).Parent =
-				deco
-		end
-	end
-	-- Damier sur le fronton, de chaque côté de l'enseigne.
-	for _, side in { -1, 1 } do
-		for col = 0, 3 do
-			for row = 0, 3 do
-				if (col + row) % 2 == 0 then
-					part({
-						Name = "Damier",
-						Size = Vector3.new(2, 2, 0.2),
-						CFrame = center * CFrame.new(side * (8.5 + col * 2), 13 + row * 2, -1.7),
-						Color = CHESS_BLACK,
-						CanCollide = false,
-					}).Parent =
-						deco
-				end
-			end
-		end
-	end
-	-- Pièces géantes sur le toit : un roi noir et une tour blanche.
-	local roofTop = 13.4
-	chessKing(center * CFrame.new(11, roofTop, 16.5), CHESS_BLACK, deco)
-	chessRook(center * CFrame.new(-11, roofTop, 16.5), CHESS_WHITE, deco)
-	-- Pendule d'échecs sur un petit socle dans le jardin.
-	local clock = center * CFrame.new(12, 1.05, -3.6)
-	Build.gloss(part({
-		Name = "Socle",
-		Size = Vector3.new(1.8, 2.4, 1.8),
-		CFrame = clock * CFrame.new(0, 1.2, 0),
-		Color = CHESS_WHITE,
-	})).Parent =
-		deco
-	Build.gloss(
-		part({
-			Name = "Pendule",
-			Size = Vector3.new(3.2, 1.7, 1.4),
-			CFrame = clock * CFrame.new(0, 4.3, 0),
-			Color = CHESS_BLACK,
-		}),
-		0.3
-	).Parent =
-		deco
-	for _, x in { -0.75, 0.75 } do
-		part({
-			Name = "Cadran",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.2, 1.2, 1.2),
-			CFrame = clock * CFrame.new(x, 4.3, -0.72) * CFrame.Angles(0, math.rad(90), 0),
-			Color = Color3.new(1, 1, 1),
-			CanCollide = false,
-		}).Parent =
-			deco
-		part({
-			Name = "Aiguille",
-			Size = Vector3.new(0.1, 0.5, 0.05),
-			CFrame = clock * CFrame.new(x, 4.45, -0.84) * CFrame.Angles(0, 0, math.rad(x * 40)),
-			Color = CHESS_BLACK,
-			CanCollide = false,
-		}).Parent =
-			deco
-		standing(clock * CFrame.new(x, 0, 0), 5.15, 0.4, 0.5, Color3.fromRGB(230, 60, 60)).Parent =
-			deco
-	end
-end
-
+-- Décor du skin Devil Jackpot.
 -- Petite flamme : trois boules néon de plus en plus petites et claires.
 local function flame(position: Vector3, scale: number, parent: Instance): Part
 	local bottom = Build.oval(
@@ -1740,7 +1591,34 @@ local function applySkin(base: Base, skinId: string)
 			end
 		end
 	end
-	-- Texte et couleurs de la grande enseigne, puis décor propre au skin (échecs, enfer).
+	-- Le skin change aussi le sol du terrain (demande de Nephos du 15/12 : « que les skins
+	-- affectent les plaques aussi ») : bord aux couleurs du toit, dessus aux couleurs des murs.
+	for _, name in { "Sol", "Dessus" } do
+		local plate = base.model:FindFirstChild(name)
+		if plate and plate:IsA("BasePart") then
+			if plate:GetAttribute("OrigColor") == nil then
+				plate:SetAttribute("OrigColor", plate.Color)
+				plate:SetAttribute("OrigMaterial", plate.Material.Name)
+			end
+			local skinColor = if name == "Sol"
+				then (if skin.roof then skin.roof:Lerp(Color3.new(0, 0, 0), 0.25) else nil)
+				else (if skin.wall then skin.wall:Lerp(Color3.new(1, 1, 1), 0.3) else nil)
+			local origColor = plate:GetAttribute("OrigColor")
+			local origMaterial = plate:GetAttribute("OrigMaterial")
+			if skinColor then
+				plate.Color = skinColor
+				plate.Material = Enum.Material.SmoothPlastic
+			else
+				plate.Color = if typeof(origColor) == "Color3" then origColor else plate.Color
+				if typeof(origMaterial) == "string" then
+					plate.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
+				end
+			end
+		end
+	end
+	-- Texte et couleurs de la grande enseigne, puis décor propre au skin. Depuis le 15/12
+	-- (demande de Nephos), seul Devil Jackpot garde un décor en plus : les autres skins
+	-- changent seulement les couleurs.
 	base.marquee.Text = skin.sign or "CASINO"
 	base.marquee.TextColor3 = skin.signText or SIGN_TEXT
 	base.marqueeStroke.Color = skin.signStroke or SIGN_STROKE
@@ -1749,14 +1627,10 @@ local function applySkin(base: Base, skinId: string)
 	if oldDeco then
 		oldDeco:Destroy()
 	end
-	if skin.id == "levy" or skin.id == "inferno" then
+	if skin.id == "inferno" then
 		local deco = Instance.new("Model")
 		deco.Name = "DecoSkin"
-		if skin.id == "levy" then
-			buildChessDeco(base, deco)
-		else
-			buildDevilJackpotDeco(base, deco)
-		end
+		buildDevilJackpotDeco(base, deco)
 		deco.Parent = base.model
 	end
 end

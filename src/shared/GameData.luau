@@ -1368,8 +1368,8 @@ GameData.HouseSkins = table.freeze({
 	},
 	{
 		-- Maison admin sur le thème des échecs (clin d'œil à un streamer d'échecs, sans son visage,
-		-- son nom ni son logo) : murs blancs, toit noir, sol en échiquier, pièces géantes sur le
-		-- toit et pendule d'échecs (décor ajouté par BaseSystem).
+		-- son nom ni son logo) : murs blancs, toit noir. Depuis le 15/12, plus de décor en plus
+		-- (demande de Nephos : les skins redeviennent simples, sauf Devil Jackpot).
 		id = "levy",
 		name = "Levy's Casino",
 		price = 0,
