@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
@@ -12,6 +13,9 @@ local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local AnnounceController = {}
 
 local SHOW_TIME = 5 -- secondes à l'écran
+-- Hauteur de la bannière : sous la barre des mondes, la barre de niveau et le Boost
+-- (test du 15/12 : en haut, elle cachait la barre des mondes). Le HUD est plus petit sur tel.
+local SHOW_Y = if UserInputService.TouchEnabled then 135 else 215
 
 local banner: TextLabel
 local queue: { { text: string, color: Color3 } } = {}
@@ -71,7 +75,7 @@ local function showNext()
 	TweenService:Create(
 		banner,
 		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Position = UDim2.new(0.5, 0, 0, 12) }
+		{ Position = UDim2.new(0.5, 0, 0, SHOW_Y) }
 	):Play()
 	task.delay(SHOW_TIME, function()
 		local out = TweenService:Create(

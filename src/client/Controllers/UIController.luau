@@ -1592,6 +1592,19 @@ local function renderQuests()
 				Quests.describe(quest, questState.goal),
 				`Reward: {rewardText}`
 			)
+			-- Carte plus haute : la barre de progression cachait le texte de la récompense.
+			card.Size = UDim2.new(1, -8, 0, 100)
+			for _, child in card:GetChildren() do
+				if child:IsA("TextLabel") then
+					if string.sub(child.Text, 1, 7) == "Reward:" then
+						child.Position = UDim2.new(0, 74, 0.38, 0)
+						child.Size = UDim2.new(0.66, -70, 0.28, 0)
+					else
+						child.Position = UDim2.new(0, 74, 0.06, 0)
+						child.Size = UDim2.new(0.66, -70, 0.3, 0)
+					end
+				end
+			end
 			-- Barre de progression sous le texte.
 			local bar = create("Frame", {
 				BackgroundColor3 = Color3.fromRGB(40, 60, 110),
@@ -1614,8 +1627,8 @@ local function renderQuests()
 			local claim = button({
 				Text = if done then "Claim!" else "In progress",
 				BackgroundColor3 = if done then GREEN else GREY,
-				Size = UDim2.new(0.24, 0, 0.56, 0),
-				Position = UDim2.new(0.74, 0, 0.22, 0),
+				Size = UDim2.new(0.24, 0, 0.5, 0),
+				Position = UDim2.new(0.74, 0, 0.25, 0),
 				Parent = card,
 			})
 			claim.Activated:Connect(function()
@@ -2929,9 +2942,19 @@ local function build()
 		Parent = leftColumn,
 	}, Color3.fromRGB(60, 170, 90))
 	-- Trèfle devant le texte (test du 15/12 : « x1.2 » tout seul n'était pas clair).
+	-- Plus de marge à gauche pour le trèfle (il cachait le « L » de « Luck »).
+	local luckPadding = luckLabel:FindFirstChildOfClass("UIPadding")
+	if luckPadding then
+		luckPadding.PaddingLeft = UDim.new(0, 32)
+	end
+	local luckHolder = luckLabel:FindFirstChildOfClass("Frame")
+	if luckHolder then
+		luckHolder.Position = UDim2.fromOffset(-32, -3)
+		luckHolder.Size = UDim2.new(1, 46, 1, 6)
+	end
 	icon("luck", "", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, -12, 0.5, 0),
+		Position = UDim2.new(0, -28, 0.5, 0),
 		Size = UDim2.fromOffset(24, 24),
 		ZIndex = 3,
 		Parent = luckLabel,
@@ -3020,11 +3043,12 @@ local function build()
 	-- Grand « LEVEL UP! » au milieu de l'écran.
 	Remotes.LevelUp.OnClientEvent:Connect(function(level: number)
 		local popup = label({
-			Text = `LEVEL UP!\nLevel {level}`,
+			-- Juste sous la barre de niveau (au milieu, il cachait les récompenses).
+			Text = `LEVEL UP! Level {level}`,
 			TextColor3 = GOLD,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.35),
-			Size = UDim2.fromOffset(360, 110),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 14, 0, 124),
+			Size = UDim2.fromOffset(300, 44),
 			ZIndex = 20,
 			Parent = screen,
 		})
@@ -3165,6 +3189,13 @@ local function build()
 		create("UICorner", { CornerRadius = UDim.new(0, 16) }),
 		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4 }),
 	})
+	-- Sur téléphone, la colonne de gauche est plus large (HUD grossi) : la bannière se met
+	-- à droite, contre la colonne des boutons, pour ne pas cacher les pièces.
+	if UserInputService.TouchEnabled then
+		tutorial.AnchorPoint = Vector2.new(1, 1)
+		tutorial.Position = UDim2.new(1, -100, 1, -174)
+		tutorial.Size = UDim2.fromOffset(450, 84)
+	end
 	local tutorialIconName = "egg"
 	local tutorialIcon = icon("egg", "", {
 		Position = UDim2.fromOffset(12, 12),
@@ -3486,6 +3517,12 @@ local function build()
 		Parent = screen,
 	})
 	toastLabel.BackgroundColor3 = Color3.fromRGB(70, 60, 120)
+	if UserInputService.TouchEnabled then
+		-- Comme le tutoriel : à droite, pour ne pas cacher les pièces sur téléphone.
+		toastLabel.AnchorPoint = Vector2.new(1, 1)
+		toastLabel.Position = UDim2.new(1, -100, 1, -190)
+		toastLabel.Size = UDim2.fromOffset(440, 40)
+	end
 	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = toastLabel })
 	create("UIPadding", {
 		PaddingLeft = UDim.new(0, 16),

@@ -16,6 +16,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
+local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local player = Players.LocalPlayer
 local DARK = Color3.fromRGB(35, 25, 45)
@@ -202,7 +203,10 @@ local function setupAutoButton()
 
 	local function refresh()
 		local on = player:GetAttribute("AutoHatch") ~= nil
-		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true and (lastEgg ~= nil or on)
+		-- Caché quand une fenêtre est ouverte (test du 15/12 : il cachait des boutons).
+		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true
+			and (lastEgg ~= nil or on)
+			and not UIController.isPanelOpen()
 		buttonGui.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
 		buttonGui.BackgroundColor3 = if on
 			then Color3.fromRGB(60, 190, 90)
@@ -225,6 +229,12 @@ local function setupAutoButton()
 	player:GetAttributeChangedSignal("AutoHatch"):Connect(refresh)
 	player:GetAttributeChangedSignal("Pass_autoHatch"):Connect(refresh)
 	refresh()
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			refresh()
+		end
+	end)
 end
 
 function HatchController.start()
