@@ -123,6 +123,16 @@ Monetization.GamePasses = table.freeze({
 		price = 359,
 		icon = "egg",
 	},
+	{
+		-- Récompenses Premium du battle pass (15/12). ID à créer sur le Dashboard, prix à
+		-- valider par Nephos. Vendu dans la fenêtre du battle pass (pas de plaque en ville).
+		key = "battlePass",
+		id = 0,
+		name = "Premium Pass",
+		description = "Unlock the Premium rewards of the Battle Pass (Royal Lion at tier 30)",
+		price = 499,
+		icon = "crown",
+	},
 } :: { PassInfo })
 
 -- Developer Products : achetables plusieurs fois. Dans l'ordre d'affichage.

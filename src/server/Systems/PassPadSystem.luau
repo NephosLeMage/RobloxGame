@@ -177,10 +177,15 @@ local function buildAvenue()
 		folder,
 		"GAME PASSES"
 	)
-	for index, pass in Monetization.GamePasses do
-		local side = if index % 2 == 1 then -1 else 1
-		local z = FIRST_Z - math.floor((index - 1) / 2) * STEP_Z
-		buildPad(pass, Vector3.new(side * PAD_X, 0, z), folder)
+	local index = 0
+	for _, pass in Monetization.GamePasses do
+		-- Le Premium Pass se vend dans la fenêtre du battle pass.
+		if pass.key ~= "battlePass" then
+			index += 1
+			local side = if index % 2 == 1 then -1 else 1
+			local z = FIRST_Z - math.floor((index - 1) / 2) * STEP_Z
+			buildPad(pass, Vector3.new(side * PAD_X, 0, z), folder)
+		end
 	end
 	folder.Parent = Workspace
 end

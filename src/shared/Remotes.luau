@@ -54,8 +54,10 @@ return {
 	RedeemCode = event("RedeemCode"), -- (code) utiliser un code
 	SetSetting = event("SetSetting"), -- (id, valeur) changer un réglage
 	ClaimQuest = event("ClaimQuest"), -- (numéro) prendre la récompense d'une quête finie
+	ClaimPassTier = event("ClaimPassTier"), -- (palier, premium) récompense du battle pass
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
+	LevelUp = event("LevelUp"), -- (niveau) le joueur vient de monter de niveau
 	Notify = event("Notify"), -- (message)
 	RewardGiven = event("RewardGiven"), -- (Reward)
 	Knockback = event("Knockback"), -- (vitesse Vector3) le joueur a été frappé

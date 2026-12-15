@@ -58,6 +58,8 @@ end
 -- Chaque pet a ses propres signes distinctifs (oreilles, chapeau, motifs...),
 -- pour qu'aucun pet ne ressemble à un autre.
 local PET_LOOKS: { [string]: { string } } = {
+	chiotpass = { "roundEars", "star" },
+	lionroyal = { "mane", "star", "sparkle" },
 	-- Les 20 Légendaires ajoutés le 15/12 (un par monde).
 	bourdonor = { "antennae", "stripes", "wings" },
 	cerfaurore = { "smallHorns", "leafCrown", "spots" },

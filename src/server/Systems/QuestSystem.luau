@@ -123,6 +123,7 @@ local function onClaim(player: Player, index: any)
 		table.insert(data.quests, index, nextQuest)
 	end
 	RewardSystem.give(player, data, quest.reward, "Quest reward")
+	QuestEvents.fire(player, "quest", 1)
 end
 
 function QuestSystem.init()
@@ -144,7 +145,8 @@ function QuestSystem.start()
 		while true do
 			task.wait(60)
 			for _, player in Players:GetPlayers() do
-				onEvent(player, "minute", 1)
+				-- Par QuestEvents : les niveaux (LevelSystem) comptent aussi les minutes.
+				QuestEvents.fire(player, "minute", 1)
 			end
 		end
 	end)

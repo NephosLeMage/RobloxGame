@@ -9,10 +9,12 @@
 --   "boost" : amount = minutes de boost x2
 --   "deco"  : amount = nombre de décorations du meilleur monde ouvert
 --   "spin"  : amount = tours de la roue (des pièces à la place là où la roue est interdite)
+--   "pet"   : pet = le pet donné (battle pass)
 
 export type RewardInfo = {
 	kind: string,
 	amount: number,
+	pet: string?, -- kind "pet" : quel pet (clé dans GameData.Pets)
 }
 
 export type GiftInfo = RewardInfo & {
@@ -71,6 +73,8 @@ function Rewards.describe(info: RewardInfo): (string, string)
 		return "deco", if info.amount > 1 then `{info.amount} decorations` else "Decoration"
 	elseif info.kind == "spin" then
 		return "wheel", if info.amount > 1 then `{info.amount} Lucky Spins` else "Lucky Spin"
+	elseif info.kind == "pet" then
+		return "pets", "Exclusive pet"
 	end
 	return "gift", "Gift"
 end

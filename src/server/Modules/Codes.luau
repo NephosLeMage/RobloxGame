@@ -9,6 +9,7 @@
 export type CodeInfo = {
 	kind: string,
 	amount: number,
+	pet: string?,
 	expires: number?,
 }
 

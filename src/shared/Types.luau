@@ -54,6 +54,11 @@ export type PlayerData = {
 	settings: { [string]: boolean }, -- réglages (shared/Settings.luau)
 	quests: { QuestState }, -- les 3 quêtes en cours (shared/Quests.luau)
 	questsDone: number, -- quêtes finies en tout
+	level: number, -- niveau du joueur (shared/Levels.luau), 1 au départ
+	xp: number, -- XP dans le niveau en cours
+	passSeason: number, -- saison du battle pass de passXp et passClaimed
+	passXp: number, -- XP du battle pass dans cette saison
+	passClaimed: { string }, -- récompenses du pass déjà prises ("f12", "p12")
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -73,6 +78,10 @@ export type ClientState = {
 	lastDailyDay: number,
 	quests: { QuestState },
 	questsDone: number,
+	level: number,
+	xp: number,
+	passXp: number,
+	passClaimed: { string },
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.

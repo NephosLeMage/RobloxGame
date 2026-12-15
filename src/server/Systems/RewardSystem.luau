@@ -16,6 +16,7 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local Modules = script.Parent.Parent:WaitForChild("Modules")
 local Codes = require(Modules:WaitForChild("Codes"))
+local QuestEvents = require(Modules:WaitForChild("QuestEvents"))
 
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
@@ -52,12 +53,12 @@ function RewardSystem.give(
 	data: Types.PlayerData,
 	info: Rewards.RewardInfo,
 	source: string
-)
+): boolean
 	local kind = info.kind
 	if kind == "spin" and player:GetAttribute("RandomItemsRestricted") ~= false then
 		-- La roue est cachée dans ce pays : des pièces à la place.
 		kind = "coins"
-		info = { kind = "coins", amount = Rewards.SPIN_COINS_MINUTES }
+		info = { kind = "coins", amount = Rewards.SPIN_COINS_MINUTES, pet = nil }
 	end
 	if kind == "coins" then
 		local amount = coinsFor(player, data, info.amount)
@@ -81,6 +82,16 @@ function RewardSystem.give(
 			data.totalEarned += amount
 			Remotes.Notify:FireClient(player, `{source}: +{Format.number(amount)} coins!`)
 		end
+	elseif kind == "pet" then
+		local petId = info.pet
+		if petId and DataSystem.addPet(player, data, petId, true) then
+			local reward: Types.Reward = { pet = petId, source = source }
+			Remotes.RewardGiven:FireClient(player, reward)
+		else
+			-- Inventaire plein : on ne perd pas le pet, le joueur peut réessayer.
+			Remotes.Notify:FireClient(player, "Your pet inventory is full! Sell a pet first.")
+			return false
+		end
 	elseif kind == "spin" then
 		data.spins += info.amount
 		Remotes.Notify:FireClient(
@@ -89,6 +100,7 @@ function RewardSystem.give(
 		)
 	end
 	DataSystem.replicate(player)
+	return true
 end
 
 local function onClaimDaily(player: Player)
@@ -108,6 +120,7 @@ local function onClaimDaily(player: Player)
 	data.dailyStreak = if data.lastDailyDay == today - 1 then data.dailyStreak + 1 else 1
 	data.lastDailyDay = today
 	RewardSystem.give(player, data, Rewards.DAILY[index], `Daily gift (day {index})`)
+	QuestEvents.fire(player, "daily", 1)
 end
 
 local function onClaimGift(player: Player, index: any)

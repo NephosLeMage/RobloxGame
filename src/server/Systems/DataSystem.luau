@@ -18,6 +18,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Quests = require(Shared:WaitForChild("Quests"))
+local Levels = require(Shared:WaitForChild("Levels"))
+local BattlePass = require(Shared:WaitForChild("BattlePass"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -69,6 +71,11 @@ local function defaultData(): PlayerData
 		settings = {},
 		quests = {},
 		questsDone = 0,
+		level = 1,
+		xp = 0,
+		passSeason = BattlePass.SEASON,
+		passXp = 0,
+		passClaimed = {},
 	}
 end
 
@@ -262,6 +269,25 @@ local function sanitize(raw: any): PlayerData
 	if isValidNumber(raw.questsDone) then
 		data.questsDone = math.floor(raw.questsDone)
 	end
+	if isValidNumber(raw.level) and raw.level >= 1 then
+		data.level = math.min(math.floor(raw.level), Levels.MAX_LEVEL)
+	end
+	if isValidNumber(raw.xp) then
+		data.xp = math.floor(raw.xp)
+	end
+	-- Battle pass : une nouvelle saison repart de zéro.
+	if raw.passSeason == BattlePass.SEASON then
+		if isValidNumber(raw.passXp) then
+			data.passXp = math.floor(raw.passXp)
+		end
+		if typeof(raw.passClaimed) == "table" then
+			for _, key in raw.passClaimed do
+				if typeof(key) == "string" and #key <= 4 and #data.passClaimed < 100 then
+					table.insert(data.passClaimed, key)
+				end
+			end
+		end
+	end
 	if typeof(raw.settings) == "table" then
 		for id, value in raw.settings do
 			if typeof(id) == "string" and typeof(value) == "boolean" and Settings.exists(id) then
@@ -400,6 +426,8 @@ function DataSystem.getLuck(data: PlayerData): number
 	end
 	-- Amélioration Lucky Charm.
 	luck += GameData.LUCK_PER_LEVEL * DataSystem.getUpgradeLevel(data, "luck")
+	-- Niveau du joueur (+1 % par niveau).
+	luck += Levels.LUCK_PER_LEVEL * (data.level - 1)
 	return luck
 end
 
@@ -601,6 +629,10 @@ function DataSystem.replicate(player: Player)
 		lastDailyDay = data.lastDailyDay,
 		quests = data.quests,
 		questsDone = data.questsDone,
+		level = data.level,
+		xp = data.xp,
+		passXp = data.passXp,
+		passClaimed = data.passClaimed,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

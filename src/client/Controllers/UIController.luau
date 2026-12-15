@@ -26,6 +26,8 @@ local Rewards = require(Shared:WaitForChild("Rewards"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Animations = require(Shared:WaitForChild("Animations"))
 local Quests = require(Shared:WaitForChild("Quests"))
+local Levels = require(Shared:WaitForChild("Levels"))
+local BattlePass = require(Shared:WaitForChild("BattlePass"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -60,6 +62,10 @@ local state: Types.ClientState = {
 	lastDailyDay = 0,
 	quests = {},
 	questsDone = 0,
+	level = 1,
+	xp = 0,
+	passXp = 0,
+	passClaimed = {},
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -1628,6 +1634,142 @@ local function renderQuests()
 	})
 end
 
+-- Nombre de récompenses du battle pass prêtes à prendre (pastille du bouton).
+local function passReady(): number
+	local reached = BattlePass.tierFor(state.passXp)
+	local premium = player:GetAttribute(`Pass_{BattlePass.PASS_KEY}`) == true
+	local count = 0
+	for tier = 1, reached do
+		if not table.find(state.passClaimed, BattlePass.key(tier, false)) then
+			count += 1
+		end
+		if premium and not table.find(state.passClaimed, BattlePass.key(tier, true)) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Fenêtre du battle pass : un palier par ligne, gratuit à gauche, Premium à droite.
+local function renderBattlePass()
+	local list = panelLists.battlepass
+	if not list then
+		return
+	end
+	clearList(list)
+	local reached = BattlePass.tierFor(state.passXp)
+	local premium = player:GetAttribute(`Pass_{BattlePass.PASS_KEY}`) == true
+	local pass = Monetization.getPass(BattlePass.PASS_KEY)
+
+	-- En-tête : palier atteint, barre d'XP vers le prochain palier, bouton Premium.
+	local header = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 74),
+		BackgroundColor3 = Color3.fromRGB(80, 60, 170),
+		LayoutOrder = 0,
+		Parent = list,
+	}, { corner(10) })
+	local tiers = #BattlePass.Tiers
+	label({
+		Text = `{BattlePass.NAME}: tier {reached}/{tiers}`,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.6, -12, 0, 30),
+		Position = UDim2.fromOffset(12, 6),
+		Parent = header,
+	})
+	local into = if reached >= tiers
+		then BattlePass.XP_PER_TIER
+		else state.passXp - reached * BattlePass.XP_PER_TIER
+	local bar = create("Frame", {
+		BackgroundColor3 = Color3.fromRGB(40, 30, 90),
+		Size = UDim2.new(0.6, -12, 0, 16),
+		Position = UDim2.fromOffset(12, 44),
+		Parent = header,
+	}, { corner(8) })
+	create("Frame", {
+		BackgroundColor3 = GOLD,
+		Size = UDim2.fromScale(math.clamp(into / BattlePass.XP_PER_TIER, 0, 1), 1),
+		Parent = bar,
+	}, { corner(8) })
+	label({
+		Text = if reached >= tiers
+			then "MAX"
+			else `{Format.number(into)}/{Format.number(BattlePass.XP_PER_TIER)} XP`,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
+		Parent = bar,
+	})
+	local buy = button({
+		Text = if premium then "Premium" elseif pass then `Premium R$ {pass.price}` else "Premium",
+		BackgroundColor3 = if premium then GREY else GOLD,
+		Size = UDim2.new(0.36, 0, 0, 50),
+		Position = UDim2.new(0.62, 0, 0, 12),
+		Parent = header,
+	})
+	buy.Activated:Connect(function()
+		if not premium then
+			Remotes.RequestPurchase:FireServer("pass", BattlePass.PASS_KEY)
+		end
+	end)
+
+	for tier, info in BattlePass.Tiers do
+		local row = create("Frame", {
+			Size = UDim2.new(1, -8, 0, 66),
+			BackgroundColor3 = if tier <= reached then CARD else Color3.fromRGB(95, 120, 170),
+			LayoutOrder = tier,
+			Parent = list,
+		}, { corner(10) })
+		label({
+			Text = tostring(tier),
+			Size = UDim2.new(0.1, 0, 1, 0),
+			Parent = row,
+		})
+		for index, isPremium in { false, true } do
+			local reward = if isPremium then info.premium else info.free
+			local cell = create("Frame", {
+				BackgroundColor3 = if isPremium
+					then Color3.fromRGB(255, 190, 70)
+					else Color3.fromRGB(90, 200, 120),
+				BackgroundTransparency = 0.25,
+				Size = UDim2.new(0.44, -4, 1, -10),
+				Position = UDim2.new(0.1 + 0.45 * (index - 1), 0, 0, 5),
+				Parent = row,
+			}, { corner(8) })
+			local iconName, text = Rewards.describe(reward)
+			local petInfo = if reward.pet then GameData.Pets[reward.pet] else nil
+			if petInfo then
+				text = petInfo.name
+			end
+			icon(iconName, "", {
+				Size = UDim2.fromOffset(38, 38),
+				Position = UDim2.new(0, 6, 0.5, -19),
+				Parent = cell,
+			})
+			label({
+				Text = text,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.new(0.6, -48, 1, -6),
+				Position = UDim2.new(0, 48, 0, 3),
+				Parent = cell,
+			})
+			local taken = table.find(state.passClaimed, BattlePass.key(tier, isPremium)) ~= nil
+			local locked = tier > reached or (isPremium and not premium)
+			local claim = button({
+				Text = if taken then "Done" elseif locked then "Locked" else "Claim!",
+				BackgroundColor3 = if taken or locked then GREY else GREEN,
+				Size = UDim2.new(0.38, -6, 0.7, 0),
+				Position = UDim2.new(0.62, 0, 0.15, 0),
+				Parent = cell,
+			})
+			claim.Activated:Connect(function()
+				if not taken and not locked then
+					Remotes.ClaimPassTier:FireServer(tier, isPremium)
+				end
+			end)
+		end
+	end
+end
+
 local function renderCurrent()
 	if currentPanel == "pets" then
 		renderPets()
@@ -1657,6 +1799,8 @@ local function renderCurrent()
 		renderSettings()
 	elseif currentPanel == "quests" then
 		renderQuests()
+	elseif currentPanel == "battlepass" then
+		renderBattlePass()
 	end
 end
 
@@ -2815,7 +2959,90 @@ local function build()
 		Parent = screen,
 	}, Color3.fromRGB(190, 120, 60))
 
-	-- Barre de progression de la route en bas : un rond par monde, et un repère qui avance
+	-- Barre de niveau, en haut sous la barre de la route (demande de Nephos du 15/12 :
+	-- « un système de level up »). Le badge montre le niveau, la barre l'XP.
+	local levelBar = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 14, 0, 96),
+		Size = UDim2.fromOffset(280, 24),
+		BackgroundColor3 = Color3.fromRGB(60, 40, 110),
+		Parent = screen,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
+	})
+	local levelFill = create("Frame", {
+		BackgroundColor3 = Color3.fromRGB(120, 230, 255),
+		Size = UDim2.fromScale(0, 1),
+		Parent = levelBar,
+	}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	local levelText = label({
+		Text = "0/0 XP",
+		Size = UDim2.new(1, -40, 1, -4),
+		Position = UDim2.fromOffset(34, 2),
+		ZIndex = 3,
+		Parent = levelBar,
+	})
+	local levelBadge = label({
+		Text = "1",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(170, 120, 255),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(40, 40),
+		ZIndex = 4,
+		Parent = levelBar,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = levelBadge })
+	create("UIStroke", {
+		Color = DARK,
+		Thickness = 3,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = levelBadge,
+	})
+	local function refreshLevel()
+		levelBadge.Text = tostring(state.level)
+		if state.level >= Levels.MAX_LEVEL then
+			levelFill.Size = UDim2.fromScale(1, 1)
+			levelText.Text = "MAX LEVEL"
+			return
+		end
+		local need = Levels.xpToNext(state.level)
+		TweenService:Create(levelFill, TweenInfo.new(0.3), {
+			Size = UDim2.fromScale(math.clamp(state.xp / need, 0.04, 1), 1),
+		}):Play()
+		levelText.Text = `Level {state.level}  {Format.number(state.xp)}/{Format.number(need)} XP`
+	end
+	refreshLevel()
+	Remotes.StateUpdated.OnClientEvent:Connect(function()
+		task.defer(refreshLevel)
+	end)
+	-- Grand « LEVEL UP! » au milieu de l'écran.
+	Remotes.LevelUp.OnClientEvent:Connect(function(level: number)
+		local popup = label({
+			Text = `LEVEL UP!\nLevel {level}`,
+			TextColor3 = GOLD,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.35),
+			Size = UDim2.fromOffset(360, 110),
+			ZIndex = 20,
+			Parent = screen,
+		})
+		local scale = create("UIScale", { Scale = 0.3, Parent = popup })
+		TweenService:Create(
+			scale,
+			TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		):Play()
+		bounce(levelBadge)
+		task.delay(2, function()
+			TweenService:Create(popup, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			task.wait(0.45)
+			popup:Destroy()
+		end)
+	end)
+
+	-- Barre de progression de la route (en haut) : un rond par monde, et un repère qui avance
 	-- avec le joueur (distance depuis la ville en mètres).
 	local routeLength = GameData.WORLD_SIZE * GameData.WORLD_COUNT
 	local function meters(n: number): string
@@ -3047,6 +3274,8 @@ local function build()
 	panelHint(codesPanel, "Type a code to get a free reward.")
 	local questsPanel = makePanel("quests", "Quests")
 	panelHint(questsPanel, "Finish quests for free rewards. A new quest comes after each one!")
+	local passPanel = makePanel("battlepass", "Battle Pass")
+	panelHint(passPanel, "Earn XP by playing to reach new tiers. Premium gets the Royal Lion!")
 	local settingsPanel = makePanel("settings", "Settings")
 	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
 
@@ -3140,7 +3369,37 @@ local function build()
 			questBadge.Text = tostring(ready)
 		end)
 	end)
-	local adminCell, adminButton = sideButton(2, "admin", "", "Admin", Color3.fromRGB(240, 80, 80))
+	-- Battle pass, sous les quêtes (demande de Nephos du 15/12).
+	local passCell, passButton = sideButton(2, "trophy", "", "Pass", Color3.fromRGB(170, 120, 255))
+	passButton.Activated:Connect(function()
+		openPanel("battlepass")
+	end)
+	local passBadge = label({
+		Text = "!",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = RED,
+		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(0.5, 14, 0, -6),
+		ZIndex = 5,
+		Visible = false,
+		Parent = passCell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = passBadge })
+	local function refreshPassBadge()
+		local ready = passReady()
+		passBadge.Visible = ready > 0
+		passBadge.Text = tostring(ready)
+	end
+	Remotes.StateUpdated.OnClientEvent:Connect(function()
+		task.defer(refreshPassBadge)
+	end)
+	player:GetAttributeChangedSignal(`Pass_{BattlePass.PASS_KEY}`):Connect(function()
+		refreshPassBadge()
+		if currentPanel == "battlepass" then
+			renderBattlePass()
+		end
+	end)
+	local adminCell, adminButton = sideButton(3, "admin", "", "Admin", Color3.fromRGB(240, 80, 80))
 	adminButton.Activated:Connect(function()
 		openPanel("admin")
 	end)
@@ -3175,7 +3434,9 @@ local function build()
 		local shown = 0
 		for _, key in PASS_SHORTCUTS do
 			local pass = Monetization.getPass(key)
-			if pass and shown < 3 and player:GetAttribute(`Pass_{key}`) ~= true then
+			-- 2 raccourcis (1 sur téléphone) : la colonne a aussi Quêtes et Pass.
+			local most = if UserInputService.TouchEnabled then 1 else 2
+			if pass and shown < most and player:GetAttribute(`Pass_{key}`) ~= true then
 				shown += 1
 				local cell, b =
 					sideButton(10 + shown, pass.icon, "", pass.name, Color3.fromRGB(90, 200, 120))

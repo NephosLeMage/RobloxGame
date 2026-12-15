@@ -599,11 +599,28 @@ local pets: { [string]: PetInfo } = {
 	),
 	-- Starter pack
 	etoilou = pet("Starry", "Epic", 20, 1000, rgb(255, 225, 90)),
+	-- Battle pass, saison 1 (shared/BattlePass.luau) : palier 15 gratuit et palier 30 Premium.
+	chiotpass = pet(
+		"Pass Pup",
+		"Exclusive",
+		luckFor("Exclusive", 6),
+		nice(commonValue(6) * VALUE_PARTS.Exclusive),
+		rgb(120, 200, 255)
+	),
+	lionroyal = pet(
+		"Royal Lion",
+		"Secret",
+		luckFor("Secret", 12),
+		nice(commonValue(12) * VALUE_PARTS.Secret),
+		rgb(255, 190, 60)
+	),
 	-- Pet troll de la salle secrète de la pyramide (désert)
 	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185), "levy"),
 }
 pets.agneauhalo.exclusive = true
 pets.chatchance.exclusive = true
+pets.chiotpass.exclusive = true
+pets.lionroyal.exclusive = true
 for k, theme in THEMES do
 	local common = commonValue(k)
 	local function make(petTheme: PetTheme, rarity: string, style: string?): PetInfo
