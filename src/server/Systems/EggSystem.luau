@@ -23,7 +23,7 @@ local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild(
 
 local COOLDOWN = 2.2 -- secondes entre deux œufs (le temps de voir l'animation)
 local AUTO_RANGE = 16 -- distance max de l'œuf pour l'éclosion automatique
-local PROMPT_GAP = 80 -- pixels entre les boutons x1, x3 et x10 (un bouton fait 72 px de haut)
+local PROMPT_GAP = 74 -- pixels entre les boutons x1, x3 et x10 (un bouton fait 72 px de haut)
 
 local EggSystem = {}
 

@@ -192,7 +192,7 @@ local function setupAutoButton()
 		-- Sur téléphone, les boutons des œufs prennent le milieu : Auto Hatch va à droite,
 		-- à côté de la colonne des boutons (test du 15/12).
 		buttonGui.AnchorPoint = Vector2.new(1, 0.5)
-		buttonGui.Position = UDim2.new(1, -100, 0.62, 0)
+		buttonGui.Position = UDim2.new(1, -100, 0.5, 0)
 		buttonGui.Size = UDim2.fromOffset(150, 36)
 	end
 	buttonGui.Font = Enum.Font.FredokaOne
