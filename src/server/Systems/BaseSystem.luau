@@ -1837,8 +1837,12 @@ local function refreshBase(base: Base)
 			local remaining = cracking.finishAt - os.time()
 			if remaining > 0 then
 				local total = math.max(remaining, crackTimeFor(owner, data, cracking.chest))
-				local income =
-					GameData.getChestIncome(cracking.chest, DataSystem.getBestWorld(data))
+				-- Revenu réel de ce coffre (avec le pass x2, le boost et "Shiny Treasure"),
+				-- le même que celui du HUD.
+				local income = GameData.getChestIncome(
+					cracking.chest,
+					DataSystem.getBestWorld(data)
+				) * DataSystem.getIncomeMultiplier(owner, data)
 				bench.status.Text =
 					`⏳ {Format.duration(remaining)}  ·  +{Format.number(income)}/s`
 				bench.status.TextColor3 = Color3.fromRGB(255, 230, 120)
@@ -1917,12 +1921,11 @@ end
 
 -- Tire au sort la récompense d'un coffre et la donne au joueur : toujours un bonus de
 -- pièces, et peut-être un pet (surtout le pet exclusif du coffre). La chance des pets
--- équipés multiplie la chance d'avoir un pet.
+-- équipés augmente la chance d'avoir un pet (voir GameData.getPetChance).
 local function giveReward(player: Player, data: Types.PlayerData, chestId: string): Types.Reward
 	local chest = GameData.Chests[chestId]
 	local best = DataSystem.getBestWorld(data)
-	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
-		* DataSystem.getCoinMultiplier(player, data)
+	local multiplier = DataSystem.getIncomeMultiplier(player, data)
 	local coins = math.floor(
 		GameData.getChestIncome(chestId, best)
 			* chest.crackTime
@@ -1933,8 +1936,7 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 	data.coins += coins
 	data.totalEarned += coins
 	local reward: Types.Reward = { chest = chestId, coins = coins }
-	local chance =
-		math.min(GameData.MAX_PET_CHANCE, chest.petChance * DataSystem.getLuckMultiplier(data))
+	local chance = GameData.getPetChance(chestId, best, DataSystem.getLuckMultiplier(data))
 	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then
 		local petId = GameData.roll(GameData.getChestDrops(chestId, best), random)
 		if DataSystem.addPet(player, data, petId) then

@@ -338,11 +338,16 @@ function DataSystem.getCoinMultiplier(player: Player, data: PlayerData): number
 	return multiplier
 end
 
--- Revenu par seconde réel : avec l'amélioration "Shiny Treasure", le pass x2 et le boost.
-function DataSystem.getEffectiveIncome(player: Player, data: PlayerData): number
-	return DataSystem.getIncome(data)
-		* GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+-- Tout ce qui multiplie les pièces des coffres : l'amélioration "Shiny Treasure", le pass x2
+-- et le boost.
+function DataSystem.getIncomeMultiplier(player: Player, data: PlayerData): number
+	return GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
 		* DataSystem.getCoinMultiplier(player, data)
+end
+
+-- Revenu par seconde réel (celui du HUD).
+function DataSystem.getEffectiveIncome(player: Player, data: PlayerData): number
+	return DataSystem.getIncome(data) * DataSystem.getIncomeMultiplier(player, data)
 end
 
 -- Sauvegarde tout de suite (après un achat Robux). Renvoie true si c'est réussi.

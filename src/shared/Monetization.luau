@@ -85,7 +85,7 @@ Monetization.GamePasses = table.freeze({
 	},
 	{
 		key = "superOffline",
-		id = 0, -- à créer sur le Creator Dashboard (liste de Nephos du 15/12)
+		id = 2123840339, -- créé le 15/12 (899 R$, choisi par Nephos)
 		name = "Super Offline",
 		description = "Your chests keep earning for 72h while you're away",
 		price = 899,

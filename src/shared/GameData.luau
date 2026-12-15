@@ -37,7 +37,7 @@ export type ChestInfo = {
 	-- Bonus de pièces à l'ouverture : environ bonusShare x ce que le coffre a rapporté pendant
 	-- tout son craquage (0,3 = 30 % de plus).
 	bonusShare: number,
-	petChance: number, -- chance (0 à 1) d'un pet à l'ouverture, multipliée par la chance
+	petChance: number, -- chance de base (0 à 1) d'un pet à l'ouverture (voir getPetChance)
 	drops: { Drop }, -- pets du coffre (surtout des pets exclusifs)
 	-- true = suit le meilleur monde ouvert du joueur (coffre légendaire acheté en Robux).
 	dynamic: boolean?,
@@ -485,8 +485,13 @@ local VALUE_PARTS: { [string]: number } = {
 	Exclusive = 25,
 	Secret = 50,
 }
+-- Croissance par monde : +15 % de chance pour les pets du monde k, et des coffres du monde k
+-- d'autant plus durs (leur chance de base de donner un pet est divisée d'autant).
+local function growth(k: number): number
+	return 1 + 0.15 * (k - 1)
+end
 local function luckFor(rarity: string, k: number): number
-	return math.floor((LUCK_BASE[rarity] or 1) * (1 + 0.15 * (k - 1)) + 0.5)
+	return math.floor((LUCK_BASE[rarity] or 1) * growth(k) + 0.5)
 end
 
 local function pet(
@@ -704,7 +709,7 @@ local chests: { [string]: ChestInfo } = {
 		crackTime = 30 * 60,
 		income = 6000, -- au total, comme un coffre du monde 5 (mais 30 minutes de craquage)
 		bonusShare = 0.3,
-		petChance = 0.25,
+		petChance = 0.25 / growth(8), -- difficile comme un coffre du monde 8
 		drops = { { pet = "agneauhalo", weight = 85 }, { pet = "astralis", weight = 15 } },
 		scale = 1.85,
 	},
@@ -715,7 +720,7 @@ local chests: { [string]: ChestInfo } = {
 		crackTime = 30 * 60,
 		income = 0, -- dynamique : 2 fois le coffre du meilleur monde ouvert
 		bonusShare = 0.3,
-		petChance = 0.4,
+		petChance = 0.4, -- dynamique : 2 fois la chance du coffre du meilleur monde ouvert
 		drops = {}, -- dynamique : les pets du coffre du meilleur monde ouvert
 		dynamic = true,
 		scale = 2,
@@ -732,7 +737,9 @@ for k, theme in THEMES do
 		-- barrière du monde suivant (28 œufs de son monde) : 2 coffres pour avancer.
 		income = nice(28 * eggPrice(k) / crackTime(k)),
 		bonusShare = 0.3,
-		petChance = 0.2,
+		-- 20 % au monde 1, puis de moins en moins (5 % au monde 20) : la chance des pets des
+		-- mondes suivants reste utile jusqu'au bout.
+		petChance = 0.2 / growth(k),
 		-- Surtout le pet exclusif du monde, parfois le meilleur pet de son œuf.
 		drops = {
 			{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 85 },
@@ -744,7 +751,7 @@ end
 GameData.Chests = table.freeze(chests)
 
 -- Chance max d'avoir un pet en ouvrant un coffre, même avec énormément de chance.
-GameData.MAX_PET_CHANCE = 0.75
+GameData.MAX_PET_CHANCE = 0.9
 
 -- Numéro du meilleur monde de la route que le joueur a ouvert (1 à 20).
 function GameData.getBestWorldIndex(unlocked: { [string]: boolean }): number
@@ -774,6 +781,22 @@ function GameData.getChestIncome(chestId: string, bestWorld: number): number
 		return 2 * GameData.getWorldChest(bestWorld).income
 	end
 	return chest.income
+end
+
+-- Chance d'avoir un pet en ouvrant un coffre. La chance des pets équipés (luck x2, x3...)
+-- compte comme autant d'essais : 1 - (1 - base)^luck. Elle aide toujours un peu plus,
+-- sans jamais tout rendre sûr d'un coup (20 % de base : 36 % avec x2, 56 % avec x3,7).
+function GameData.getPetChance(chestId: string, bestWorld: number, luckMultiplier: number): number
+	local chest = GameData.Chests[chestId]
+	if not chest then
+		return 0
+	end
+	local base = if chest.dynamic
+		then 2 * GameData.getWorldChest(bestWorld).petChance
+		else chest.petChance
+	base = math.clamp(base, 0, 1)
+	local chance = 1 - (1 - base) ^ math.max(1, luckMultiplier)
+	return math.min(GameData.MAX_PET_CHANCE, chance)
 end
 
 -- Pets qu'on peut trouver dans un coffre.
