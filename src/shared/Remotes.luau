@@ -55,6 +55,7 @@ return {
 	SetSetting = event("SetSetting"), -- (id, valeur) changer un réglage
 	ClaimQuest = event("ClaimQuest"), -- (numéro) prendre la récompense d'une quête finie
 	ClaimPassTier = event("ClaimPassTier"), -- (palier, premium) récompense du battle pass
+	ClaimIndexReward = event("ClaimIndexReward"), -- (numéro) récompense d'un palier de l'Index
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	LevelUp = event("LevelUp"), -- (niveau) le joueur vient de monter de niveau

@@ -60,6 +60,7 @@ function ShopSystem.forceAddPet(
 	if not DataSystem.addPet(player, data, petId, silent) then
 		table.insert(data.pets, { uid = data.nextUid, id = petId, equipped = false })
 		data.nextUid += 1
+		data.index[petId] = true
 	end
 end
 local forceAddPet = ShopSystem.forceAddPet

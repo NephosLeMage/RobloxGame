@@ -28,6 +28,7 @@ local Animations = require(Shared:WaitForChild("Animations"))
 local Quests = require(Shared:WaitForChild("Quests"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
+local PetIndex = require(Shared:WaitForChild("PetIndex"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -66,6 +67,8 @@ local state: Types.ClientState = {
 	xp = 0,
 	passXp = 0,
 	passClaimed = {},
+	index = {},
+	indexClaimed = {},
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -1787,6 +1790,170 @@ local function renderBattlePass()
 	end
 end
 
+-- Paliers de l'Index prêts à prendre (pastille du bouton).
+local function indexReady(): number
+	local found = PetIndex.count(state.index)
+	local count = 0
+	for number, milestone in PetIndex.Milestones do
+		if found >= milestone.count and not table.find(state.indexClaimed, number) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Fenêtre de l'Index : combien de pets découverts, les paliers, puis tous les pets par
+-- rareté (les pets pas encore trouvés sont des ronds gris avec « ? »).
+local function renderIndex()
+	local list = panelLists.index
+	if not list then
+		return
+	end
+	clearList(list)
+	local found = PetIndex.count(state.index)
+	local total = #PetIndex.Order
+
+	local header = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 74),
+		BackgroundColor3 = Color3.fromRGB(80, 60, 170),
+		LayoutOrder = 0,
+		Parent = list,
+	}, { corner(10) })
+	label({
+		Text = `Discovered {found}/{total}   ·   +{PetIndex.luck(state.index)}% luck`,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -24, 0, 30),
+		Position = UDim2.fromOffset(12, 6),
+		Parent = header,
+	})
+	local bar = create("Frame", {
+		BackgroundColor3 = Color3.fromRGB(40, 30, 90),
+		Size = UDim2.new(1, -24, 0, 16),
+		Position = UDim2.fromOffset(12, 44),
+		Parent = header,
+	}, { corner(8) })
+	create("Frame", {
+		BackgroundColor3 = GOLD,
+		Size = UDim2.fromScale(math.clamp(found / math.max(1, PetIndex.FREE_TOTAL), 0, 1), 1),
+		Parent = bar,
+	}, { corner(8) })
+
+	-- Paliers : ceux qu'on peut prendre, puis le prochain (verrouillé).
+	local order = 1
+	local nextShown = false
+	for number, milestone in PetIndex.Milestones do
+		local taken = table.find(state.indexClaimed, number) ~= nil
+		local ready = found >= milestone.count
+		if taken or (not ready and nextShown) then
+			continue
+		end
+		if not ready then
+			nextShown = true
+		end
+		local card = row(list, order)
+		order += 1
+		local iconName, text = Rewards.describe(milestone.reward)
+		icon(iconName, "", {
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.new(0, 10, 0.5, -22),
+			Parent = card,
+		})
+		label({
+			Text = `Discover {milestone.count} pets: {text}`,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.68, -64, 1, -8),
+			Position = UDim2.new(0, 62, 0, 4),
+			Parent = card,
+		})
+		local claim = button({
+			Text = if ready then "Claim!" else `{found}/{milestone.count}`,
+			BackgroundColor3 = if ready then GREEN else GREY,
+			Size = UDim2.fromScale(0.28, 0.66),
+			Position = UDim2.fromScale(0.7, 0.17),
+			Parent = card,
+		})
+		claim.Activated:Connect(function()
+			if ready then
+				Remotes.ClaimIndexReward:FireServer(number)
+			end
+		end)
+	end
+
+	-- Tous les pets, partie par partie.
+	local sections: { [string]: Frame } = {}
+	for rank, name in PetIndex.SECTIONS do
+		local color = if name == "Bonus"
+			then GOLD
+			else (GameData.Rarities[name] and GameData.Rarities[name].color or Color3.new(
+				1,
+				1,
+				1
+			))
+		label({
+			Text = if name == "Bonus" then "Bonus (Robux, not needed for rewards)" else name,
+			TextColor3 = color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -8, 0, 28),
+			LayoutOrder = 100 + rank * 2,
+			Parent = list,
+		})
+		sections[name] = create("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -8, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 101 + rank * 2,
+			Parent = list,
+		}, {
+			create("UIGridLayout", {
+				CellSize = UDim2.fromOffset(84, 100),
+				CellPadding = UDim2.fromOffset(6, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+	end
+	for position, petId in PetIndex.Order do
+		local pet = GameData.Pets[petId]
+		local known = state.index[petId] == true
+		local cell = create("Frame", {
+			BackgroundColor3 = if known then CARD else Color3.fromRGB(95, 120, 170),
+			LayoutOrder = position,
+			Parent = sections[PetIndex.sectionOf(petId)],
+		}, { corner(10), create("UIStroke", { Color = DARK, Thickness = 2 }) })
+		local disc = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 8),
+			Size = UDim2.fromOffset(54, 54),
+			BackgroundColor3 = if known then pet.color else Color3.fromRGB(60, 65, 90),
+			Parent = cell,
+		}, {
+			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			create("UIStroke", {
+				Color = if known
+					then GameData.Rarities[pet.rarity].color
+					else Color3.fromRGB(40, 40, 60),
+				Thickness = 3,
+			}),
+		})
+		if not known then
+			label({
+				Text = "?",
+				TextColor3 = Color3.fromRGB(150, 155, 185),
+				Size = UDim2.fromScale(1, 1),
+				Parent = disc,
+			})
+		end
+		local name = label({
+			Text = if known then pet.name else "???",
+			TextWrapped = true,
+			Size = UDim2.new(1, -6, 0, 30),
+			Position = UDim2.new(0, 3, 0, 66),
+			Parent = cell,
+		})
+		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
+	end
+end
+
 local function renderCurrent()
 	if currentPanel == "pets" then
 		renderPets()
@@ -1818,6 +1985,8 @@ local function renderCurrent()
 		renderQuests()
 	elseif currentPanel == "battlepass" then
 		renderBattlePass()
+	elseif currentPanel == "index" then
+		renderIndex()
 	end
 end
 
@@ -2709,8 +2878,15 @@ local function build()
 	-- Test sur téléphone du 15/12 : les 10 boutons prenaient un quart de l'écran. Sur
 	-- téléphone, seuls les 4 principaux restent, les autres sont derrière « More ».
 	local compact = UserInputService.TouchEnabled
-	local SECONDARY =
-		{ skins = true, wheel = true, daily = true, codes = true, gifts = true, settings = true }
+	local SECONDARY = {
+		index = true,
+		skins = true,
+		wheel = true,
+		daily = true,
+		codes = true,
+		gifts = true,
+		settings = true,
+	}
 	local menuExpanded = false
 	local menuCells: { [string]: Frame } = {}
 	local menuBadges: { [string]: TextLabel } = {}
@@ -2743,6 +2919,13 @@ local function build()
 				emoji = "",
 				text = "Casino",
 				color = Color3.fromRGB(255, 120, 120),
+			},
+			{
+				name = "index",
+				iconName = "star",
+				emoji = "",
+				text = "Index",
+				color = Color3.fromRGB(255, 215, 80),
 			},
 			{
 				name = "skins",
@@ -2916,11 +3099,19 @@ local function build()
 				local gifts = readyGifts()
 				menuBadges.gifts.Visible = gifts > 0
 				menuBadges.gifts.Text = tostring(gifts)
+				local indexCount = indexReady()
+				menuBadges.index.Visible = indexCount > 0
+				menuBadges.index.Text = tostring(indexCount)
 				-- Sur téléphone, « More » montre une pastille si un bouton caché en a une.
 				local more = moreBadge
 				if more then
 					more.Visible = not menuExpanded
-						and (dailyReady or gifts > 0 or (state.spins > 0 and wheelAllowed()))
+						and (
+							dailyReady
+							or gifts > 0
+							or indexCount > 0
+							or (state.spins > 0 and wheelAllowed())
+						)
 				end
 			end
 			refreshTimers()
@@ -3410,6 +3601,8 @@ local function build()
 	local passPanel = makePanel("battlepass", "Battle Pass")
 	panelHint(passPanel, "Earn XP by playing to reach new tiers. Premium gets the Royal Lion!")
 	local settingsPanel = makePanel("settings", "Settings")
+	local indexPanel = makePanel("index", "Pet Index")
+	panelHint(indexPanel, "Every new pet you find gives +1% luck forever. Collect them all!")
 	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
 
 	local casinoPanel = makePanel("casino", "My Casino")

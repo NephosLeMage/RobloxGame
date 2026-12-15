@@ -20,6 +20,7 @@ local Settings = require(Shared:WaitForChild("Settings"))
 local Quests = require(Shared:WaitForChild("Quests"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
+local PetIndex = require(Shared:WaitForChild("PetIndex"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -76,6 +77,8 @@ local function defaultData(): PlayerData
 		passSeason = BattlePass.SEASON,
 		passXp = 0,
 		passClaimed = {},
+		index = {},
+		indexClaimed = {},
 	}
 end
 
@@ -288,6 +291,28 @@ local function sanitize(raw: any): PlayerData
 			end
 		end
 	end
+	-- Index : pets déjà découverts. Les pets qu'on a déjà comptent aussi (anciennes sauvegardes).
+	if typeof(raw.index) == "table" then
+		for petId, found in raw.index do
+			if typeof(petId) == "string" and found == true and GameData.Pets[petId] then
+				data.index[petId] = true
+			end
+		end
+	end
+	for _, owned in data.pets do
+		data.index[owned.id] = true
+	end
+	if typeof(raw.indexClaimed) == "table" then
+		for _, number in raw.indexClaimed do
+			if
+				isValidNumber(number)
+				and PetIndex.Milestones[number] ~= nil
+				and not table.find(data.indexClaimed, number)
+			then
+				table.insert(data.indexClaimed, math.floor(number))
+			end
+		end
+	end
 	if typeof(raw.settings) == "table" then
 		for id, value in raw.settings do
 			if typeof(id) == "string" and typeof(value) == "boolean" and Settings.exists(id) then
@@ -428,6 +453,8 @@ function DataSystem.getLuck(data: PlayerData): number
 	luck += GameData.LUCK_PER_LEVEL * DataSystem.getUpgradeLevel(data, "luck")
 	-- Niveau du joueur (+1 % par niveau).
 	luck += Levels.LUCK_PER_LEVEL * (data.level - 1)
+	-- Index : +1 % par pet découvert.
+	luck += PetIndex.luck(data.index)
 	return luck
 end
 
@@ -546,6 +573,7 @@ function DataSystem.addPet(
 	end
 	table.insert(data.pets, { uid = data.nextUid, id = petId, equipped = equip })
 	data.nextUid += 1
+	data.index[petId] = true
 	-- Annonce pour tout le serveur quand quelqu'un obtient un pet Légendaire ou Secret
 	-- (un peu après, pour ne pas gâcher l'animation de l'œuf).
 	local info = GameData.Pets[petId]
@@ -633,6 +661,8 @@ function DataSystem.replicate(player: Player)
 		xp = data.xp,
 		passXp = data.passXp,
 		passClaimed = data.passClaimed,
+		index = data.index,
+		indexClaimed = data.indexClaimed,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end
