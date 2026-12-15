@@ -43,6 +43,7 @@ export type ChestInfo = {
 	dynamic: boolean?,
 	-- Taille du coffre (1 = normale) : plus il est rare, plus il est gros.
 	scale: number?,
+	deco: string?, -- décoration qu'on peut trouver dedans (clé dans GameData.Decos)
 }
 
 export type EggInfo = {
@@ -713,6 +714,101 @@ function GameData.roll(drops: { Drop }, rng: Random): string
 end
 
 ------------------------------------------------------------------------
+-- Décorations (liste de Nephos du 15/12)
+------------------------------------------------------------------------
+-- On les gagne parfois en ouvrant un coffre (plus souvent avec la chance des pets) et on les
+-- pose devant son casino (fenêtre Casino). Chaque déco posée donne un bonus de pièces sur les
+-- coffres. Une déco par monde, et une pour le Jardin VIP. Les modèles 3D sont faits en Parts
+-- (aucune image) par le module serveur DecoModels.
+
+export type DecoInfo = {
+	id: string,
+	name: string,
+	emoji: string, -- icône dans les fenêtres
+	rarity: string, -- mêmes raretés que les pets (couleur du nom)
+	bonus: number, -- % de pièces en plus sur les coffres, quand elle est posée
+	color: Color3, -- couleur principale (rappel dans les fenêtres)
+	chest: string, -- coffre qui la donne
+}
+
+type DecoTheme = { id: string, name: string, emoji: string, color: Color3 }
+
+-- Dans l'ordre des mondes (1 à 20). Style « blocs » (voxel) comme les props gratuits de la
+-- Toolbox montrés par Nephos : bloc d'herbe, sapin, stand de marché rayé, caisses, tableau...
+local DECO_THEMES: { DecoTheme } = {
+	{ id = "herbe", name = "Grass Block", emoji = "🟩", color = rgb(110, 200, 70) },
+	{ id = "sapin", name = "Pine Tree", emoji = "🌲", color = rgb(60, 150, 70) },
+	{ id = "stand", name = "Beach Stand", emoji = "⛱️", color = rgb(255, 80, 80) },
+	{ id = "cactus", name = "Cactus Pot", emoji = "🌵", color = rgb(90, 180, 90) },
+	{ id = "caisses", name = "Wooden Crates", emoji = "📦", color = rgb(200, 140, 80) },
+	{ id = "bonhomme", name = "Snowman", emoji = "⛄", color = rgb(245, 250, 255) },
+	{ id = "glacon", name = "Ice Crystal", emoji = "🧊", color = rgb(150, 220, 255) },
+	{ id = "mare", name = "Frog Pond", emoji = "🐸", color = rgb(80, 170, 90) },
+	{ id = "champignon", name = "Glow Mushroom", emoji = "🍄", color = rgb(255, 80, 120) },
+	{ id = "amethyste", name = "Amethyst Cluster", emoji = "🔮", color = rgb(170, 90, 230) },
+	{ id = "sucres", name = "Candy Canes", emoji = "🍬", color = rgb(255, 80, 110) },
+	{ id = "colonne", name = "Ancient Column", emoji = "🏛️", color = rgb(225, 215, 190) },
+	{ id = "magma", name = "Magma Rock", emoji = "🔥", color = rgb(255, 110, 30) },
+	{ id = "lampelave", name = "Lava Lamp", emoji = "🌋", color = rgb(255, 70, 40) },
+	{ id = "etoile", name = "Star Statue", emoji = "⭐", color = rgb(255, 220, 60) },
+	{ id = "palmier", name = "Jungle Tree", emoji = "🌴", color = rgb(70, 170, 60) },
+	{ id = "perle", name = "Pearl Clam", emoji = "🐚", color = rgb(255, 190, 200) },
+	{ id = "arcenciel", name = "Rainbow Arch", emoji = "🌈", color = rgb(255, 120, 200) },
+	{ id = "tableau", name = "Neon Painting", emoji = "🖼️", color = rgb(0, 230, 230) },
+	{ id = "planete", name = "Mini Planet", emoji = "🪐", color = rgb(130, 90, 240) },
+}
+
+-- Rareté d'une déco selon son monde : Commune au début, Secrète au bout de la route.
+local function decoRarity(k: number): string
+	if k <= 5 then
+		return "Common"
+	elseif k <= 10 then
+		return "Rare"
+	elseif k <= 15 then
+		return "Epic"
+	elseif k <= 19 then
+		return "Legendary"
+	end
+	return "Secret"
+end
+
+local decos: { [string]: DecoInfo } = {
+	fontaine = {
+		id = "fontaine",
+		name = "Sky Fountain",
+		emoji = "⛲",
+		rarity = "Epic",
+		bonus = 6,
+		color = rgb(255, 235, 150),
+		chest = "celeste",
+	},
+}
+-- Ordre d'affichage dans la fenêtre Casino.
+local decoOrder: { string } = {}
+for k, theme in DECO_THEMES do
+	decos[theme.id] = {
+		id = theme.id,
+		name = theme.name,
+		emoji = theme.emoji,
+		rarity = decoRarity(k),
+		bonus = 2 + math.floor((k - 1) / 2), -- +2 % au monde 1, +11 % au monde 20
+		color = theme.color,
+		chest = THEMES[k].id,
+	}
+	table.insert(decoOrder, theme.id)
+end
+table.insert(decoOrder, "fontaine")
+GameData.Decos = table.freeze(decos)
+GameData.DecoOrder = table.freeze(decoOrder)
+
+-- Nombre maximum d'exemplaires d'une même déco.
+GameData.MAX_DECO_COUNT = 999
+-- Chance de base d'une déco à l'ouverture = 0,75 x celle d'un pet (15 % au monde 1, 4 % au
+-- monde 20). La chance des pets compte comme pour les pets, avec un plafond.
+GameData.DECO_CHANCE_RATIO = 0.75
+GameData.MAX_DECO_CHANCE = 0.6
+
+------------------------------------------------------------------------
 -- Coffres (un type par monde, à ramener à la base)
 ------------------------------------------------------------------------
 
@@ -733,6 +829,7 @@ local chests: { [string]: ChestInfo } = {
 		petChance = 0.25 / growth(8), -- difficile comme un coffre du monde 8
 		drops = { { pet = "agneauhalo", weight = 85 }, { pet = "astralis", weight = 15 } },
 		scale = 1.85,
+		deco = "fontaine",
 	},
 	legendaire = {
 		id = "legendaire",
@@ -767,6 +864,7 @@ for k, theme in THEMES do
 			{ pet = theme.pets[3].id, weight = 15 },
 		},
 		scale = 1 + 0.04 * (k - 1), -- de 1 (monde 1) à 1,76 (monde 20)
+		deco = DECO_THEMES[k].id,
 	}
 end
 GameData.Chests = table.freeze(chests)
@@ -827,6 +925,18 @@ function GameData.getChestDrops(chestId: string, bestWorld: number): { Drop }
 		return GameData.getWorldChest(bestWorld).drops
 	end
 	return chest.drops
+end
+
+-- Chance d'avoir une décoration en ouvrant un coffre (0 si le coffre n'en donne pas, comme le
+-- coffre légendaire acheté en Robux). La chance des pets compte comme pour les pets.
+function GameData.getDecoChance(chestId: string, luckMultiplier: number): number
+	local chest = GameData.Chests[chestId]
+	if not chest or not chest.deco then
+		return 0
+	end
+	local base = math.clamp(chest.petChance * GameData.DECO_CHANCE_RATIO, 0, 1)
+	local chance = 1 - (1 - base) ^ math.max(1, luckMultiplier)
+	return math.min(GameData.MAX_DECO_CHANCE, chance)
 end
 
 ------------------------------------------------------------------------
@@ -1083,6 +1193,16 @@ GameData.Upgrades = table.freeze({
 		basePrice = 1000000,
 		priceGrowth = 200,
 	},
+	{
+		-- Liste de Nephos du 15/12 : « Upgrade casino, plus grand, plus d'options ». Chaque
+		-- niveau fait monter une tour d'hôtel derrière le casino et ajoute 2 places de déco.
+		id = "casino",
+		name = "Casino Upgrade",
+		description = "Bigger casino (hotel tower) and +2 decoration spots",
+		maxLevel = 3,
+		basePrice = 100000,
+		priceGrowth = 50,
+	},
 } :: { UpgradeInfo })
 
 ------------------------------------------------------------------------
@@ -1224,6 +1344,30 @@ end
 
 function GameData.getWalkSpeed(speedLevel: number): number
 	return GameData.BASE_WALK_SPEED + 3 * speedLevel
+end
+
+-- Places de déco devant le casino : 4 au départ, +2 par niveau de "Casino Upgrade" (10 max).
+GameData.BASE_DECO_SPOTS = 4
+GameData.DECO_SPOTS_PER_LEVEL = 2
+GameData.MAX_DECO_SPOTS = 10
+
+function GameData.getDecoSpots(casinoLevel: number): number
+	return math.min(
+		GameData.MAX_DECO_SPOTS,
+		GameData.BASE_DECO_SPOTS + GameData.DECO_SPOTS_PER_LEVEL * casinoLevel
+	)
+end
+
+-- Bonus total (en %) des décos posées.
+function GameData.getDecoBonus(placed: { string }): number
+	local total = 0
+	for _, decoId in placed do
+		local deco = GameData.Decos[decoId]
+		if deco then
+			total += deco.bonus
+		end
+	end
+	return total
 end
 
 -- slotsPass : le joueur a le Game Pass "Places de pets +3".

@@ -186,6 +186,7 @@ local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
 		end
 	end
 	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+		* DataSystem.getDecoMultiplier(data)
 		* (if PassSystem.owns(player, "coins2x") then 2 else 1)
 	local amount = math.floor(earned * multiplier)
 	if amount > 0 then

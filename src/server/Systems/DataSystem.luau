@@ -59,6 +59,8 @@ local function defaultData(): PlayerData
 		spins = 0,
 		robuxSpent = 0,
 		timePlayed = 0,
+		decos = {},
+		placedDecos = {},
 	}
 end
 
@@ -168,6 +170,32 @@ local function sanitize(raw: any): PlayerData
 		for _, key in raw.grantedPasses do
 			if typeof(key) == "string" and #data.grantedPasses < 20 then
 				table.insert(data.grantedPasses, key)
+			end
+		end
+	end
+	-- Décorations : seulement des décos connues, et jamais plus de décos posées que de places
+	-- ou d'exemplaires possédés.
+	if typeof(raw.decos) == "table" then
+		for decoId, count in raw.decos do
+			if typeof(decoId) == "string" and GameData.Decos[decoId] and isValidNumber(count) then
+				local amount = math.min(math.floor(count), GameData.MAX_DECO_COUNT)
+				if amount > 0 then
+					data.decos[decoId] = amount
+				end
+			end
+		end
+	end
+	if typeof(raw.placedDecos) == "table" then
+		local spots = GameData.getDecoSpots(data.upgrades.casino or 0)
+		local used: { [string]: number } = {}
+		for _, decoId in raw.placedDecos do
+			if
+				typeof(decoId) == "string"
+				and #data.placedDecos < spots
+				and (data.decos[decoId] or 0) > (used[decoId] or 0)
+			then
+				used[decoId] = (used[decoId] or 0) + 1
+				table.insert(data.placedDecos, decoId)
 			end
 		end
 	end
@@ -350,10 +378,16 @@ function DataSystem.getCoinMultiplier(player: Player, data: PlayerData): number
 	return multiplier
 end
 
--- Tout ce qui multiplie les pièces des coffres : l'amélioration "Shiny Treasure", le pass x2
--- et le boost.
+-- Bonus des décorations posées devant le casino (+2 % à +11 % chacune).
+function DataSystem.getDecoMultiplier(data: PlayerData): number
+	return 1 + GameData.getDecoBonus(data.placedDecos) / 100
+end
+
+-- Tout ce qui multiplie les pièces des coffres : l'amélioration "Shiny Treasure", les décos
+-- du casino, le pass x2 et le boost.
 function DataSystem.getIncomeMultiplier(player: Player, data: PlayerData): number
 	return GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+		* DataSystem.getDecoMultiplier(data)
 		* DataSystem.getCoinMultiplier(player, data)
 end
 
@@ -448,6 +482,16 @@ function DataSystem.addPet(
 	return true
 end
 
+-- Ajoute des exemplaires d'une décoration (coffre ou cadeau d'un admin). Renvoie false si
+-- la déco n'existe pas.
+function DataSystem.addDeco(data: PlayerData, decoId: string, count: number?): boolean
+	if not GameData.Decos[decoId] then
+		return false
+	end
+	data.decos[decoId] = math.min((data.decos[decoId] or 0) + (count or 1), GameData.MAX_DECO_COUNT)
+	return true
+end
+
 -- Donne un Game Pass pour toujours sans achat (cadeau d'un admin, roue Robux) : il est noté
 -- dans la sauvegarde et rendu à chaque connexion (voir AdminSystem).
 function DataSystem.grantSavedPass(player: Player, data: PlayerData, key: string)
@@ -500,6 +544,8 @@ function DataSystem.replicate(player: Player)
 		houseSkin = data.houseSkin,
 		spins = data.spins,
 		robuxSpent = data.robuxSpent,
+		decos = data.decos,
+		placedDecos = data.placedDecos,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

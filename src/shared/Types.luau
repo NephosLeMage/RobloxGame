@@ -39,6 +39,8 @@ export type PlayerData = {
 	spins: number, -- tours de la roue Robux (Lucky Wheel) pas encore utilisés
 	robuxSpent: number, -- Robux dépensés dans le jeu, dons compris (classement des donateurs)
 	timePlayed: number, -- secondes de jeu en tout (classement du temps de jeu)
+	decos: { [string]: number }, -- décorations possédées (id -> nombre d'exemplaires)
+	placedDecos: { string }, -- décorations posées devant le casino, dans l'ordre des places
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -52,6 +54,8 @@ export type ClientState = {
 	houseSkin: string,
 	spins: number,
 	robuxSpent: number,
+	decos: { [string]: number },
+	placedDecos: { string },
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.
@@ -62,6 +66,7 @@ export type Reward = {
 	coins: number?,
 	pet: string?,
 	pets: { string }?, -- plusieurs pets d'un coup (pass Triple Hatch)
+	deco: string?, -- décoration trouvée dans le coffre
 }
 
 return nil

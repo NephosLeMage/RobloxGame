@@ -48,6 +48,7 @@ return {
 	SetAutoHatch = event("SetAutoHatch"), -- (eggId ou nil) éclosion automatique
 	Spin = event("Spin"), -- () utiliser un tour de la roue Robux
 	AdminCommand = event("AdminCommand"), -- (commande) depuis la fenêtre admin, ex. "!coins me 1000"
+	DecoAction = event("DecoAction"), -- ("place", decoId) ou ("remove", numéro de place)
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	Notify = event("Notify"), -- (message)

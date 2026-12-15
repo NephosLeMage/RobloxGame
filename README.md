@@ -123,8 +123,11 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/SpinSystem` | La roue Robux (Lucky Wheel) et la grande roue de la ville |
 | `server/Systems/LeaderboardSystem` | Les classements des donateurs et du temps de jeu (2 grands panneaux) |
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
+| `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
 | `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
+| `server/Modules/DecoModels` | Les 21 décorations en blocs (sapin, caisses, cactus, planète...) |
+| `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
 | `client/Controllers/UIController` | Toute l'interface |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
@@ -239,6 +242,18 @@ gratuitement.
   pass. Marcher dessus propose le pass. Les pass qu'on a déjà affichent « OWNED ».
 - **HUD** : à droite de l'écran, les 3 meilleurs pass qu'on n'a pas encore, avec leur prix.
 
+### Les décorations et le Casino Upgrade
+
+- **Décorations** : chaque monde a sa décoration (Grass Block, Pine Tree, Cactus Pot, Snowman, Mini
+  Planet...), et le Sky Chest du Jardin VIP donne la Sky Fountain. Elle sort parfois quand un coffre de
+  ce monde finit de craquer. La chance des pets (🍀 luck) aide aussi pour les décos.
+- Bouton **🏨 Casino** à gauche de l'écran : on pose ses décos sur les socles devant son casino. Chaque
+  déco posée donne **+2 % à +11 % de pièces** (selon le monde). On peut la retirer pour en mettre une autre.
+- **Casino Upgrade** (3 niveaux, dans la fenêtre Casino ou Upgrades) : une tour d'hôtel pousse derrière
+  le casino (3, 5 puis 7 étages, enseigne HOTEL, couronne et projecteurs au niveau 3) et donne **2 places
+  de déco** en plus par niveau (4 au départ, 10 au maximum).
+- Les chiffres sont dans `GameData.luau` (`DECO_THEMES`, `getDecoChance`, `getDecoSpots`).
+
 ### Les commandes admin
 
 Pour les admins (rang Admin ou plus dans HD Admin, le propriétaire du groupe, et tout le monde dans
@@ -250,6 +265,7 @@ visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseu
 | `!coins <joueur> <montant>` | `!coins me 1000000` | Donne des pièces |
 | `!pet <joueur> <pet> [nombre] [niveau]` | `!pet me clover pup 10 golden` | Donne des pets (niveau : 0 à 4, golden, shiny, godlike, bestfriend) |
 | `!spins <joueur> <nombre>` | `!spins me 5` | Donne des tours de roue |
+| `!deco <joueur> <deco ou all> [nombre]` | `!deco me pine tree 2` | Donne des décorations |
 | `!pass <joueur> <pass ou all>` | `!pass me coins2x` | Donne un Game Pass (gardé pour toujours) |
 | `!passes` | | Liste des noms de pass |
 | `!skins <joueur>` | `!skins me` | Donne tous les skins de casino Robux |

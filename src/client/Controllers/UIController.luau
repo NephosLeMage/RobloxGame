@@ -50,6 +50,8 @@ local state: Types.ClientState = {
 	houseSkin = "cottage",
 	spins = 0,
 	robuxSpent = 0,
+	decos = {},
+	placedDecos = {},
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -280,13 +282,30 @@ local function showReward(reward: Types.Reward)
 		if reward.coins and reward.coins > 0 then
 			detail ..= `\n+{Format.number(reward.coins)} coins`
 		end
+		local extra = reward.deco and GameData.Decos[reward.deco]
+		if extra then
+			detail ..= `\n+ {extra.emoji} {extra.name} decoration`
+		end
 		color = GameData.Rarities[pet.rarity].color
+	elseif reward.deco and GameData.Decos[reward.deco] then
+		local deco = GameData.Decos[reward.deco]
+		title = "A decoration!"
+		detail = `{deco.emoji} {deco.name} ({deco.rarity}) +{deco.bonus}% coins`
+		if reward.coins and reward.coins > 0 then
+			detail ..= `\n+{Format.number(reward.coins)} coins`
+		end
+		color = GameData.Rarities[deco.rarity].color
 	else
 		title = if reward.chest then "Code cracked!" else "Thank you!"
 		detail = `+{Format.number(reward.coins or 0)} coins`
 		color = GOLD
 	end
 	showPopup(source, title, detail, color)
+	if reward.deco then
+		task.delay(1.5, function()
+			showToast("🏨 New decoration! Open Casino to place it at your base.")
+		end)
+	end
 end
 
 -- Fenêtre de gain au milieu de l'écran : d'où ça vient, un titre et le détail.
@@ -746,6 +765,162 @@ local function renderSkins()
 	end
 end
 
+-- Colore le nom d'une ligne de shopRow (couleur de la rareté).
+local function tintName(card: Frame, text: string, color: Color3)
+	for _, child in card:GetChildren() do
+		if child:IsA("TextLabel") and child.Text == text then
+			child.TextColor3 = color
+			return
+		end
+	end
+end
+
+-- Fenêtre Casino (liste de Nephos du 15/12) : amélioration du casino (tour d'hôtel et places
+-- de déco), décorations posées et décorations à poser.
+local function renderCasino()
+	local list = panelLists.casino
+	if not list then
+		return
+	end
+	clearList(list)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	local upgrade = GameData.getUpgrade("casino")
+	local level = state.upgrades.casino or 0
+	local spots = GameData.getDecoSpots(level)
+	local placed = state.placedDecos
+	local bonus = GameData.getDecoBonus(placed)
+
+	-- Résumé et bouton d'amélioration.
+	if upgrade then
+		local isMax = level >= upgrade.maxLevel
+		local price = GameData.getUpgradePrice(upgrade, level)
+		local card = shopRow(
+			list,
+			nextOrder(),
+			"casino",
+			"🏨",
+			`Casino level {level}/{upgrade.maxLevel}`,
+			`{#placed}/{spots} decorations placed · +{bonus}% coins from chests`
+		)
+		local buy = button({
+			Text = if isMax then "MAX" else `⬆️ 💰 {Format.number(price)}`,
+			BackgroundColor3 = if isMax then GOLD elseif coins() >= price then GREEN else GREY,
+			Size = UDim2.new(0.3, 0, 0.56, 0),
+			Position = UDim2.new(0.68, 0, 0.22, 0),
+			Parent = card,
+		})
+		if not isMax then
+			table.insert(priceButtons, { button = buy, price = price })
+		end
+		buy.Activated:Connect(function()
+			if not isMax then
+				Remotes.BuyUpgrade:FireServer("casino")
+			end
+		end)
+		if not isMax then
+			label({
+				Text = "Next level: a taller hotel tower behind your casino and +2 decoration spots",
+				TextColor3 = Color3.fromRGB(235, 245, 255),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.new(1, -8, 0, 22),
+				LayoutOrder = nextOrder(),
+				Parent = list,
+			})
+		end
+	end
+
+	-- Décorations posées (dans l'ordre des places).
+	if #placed > 0 then
+		sectionTitle(list, nextOrder(), "🏨 At your casino")
+		for index, decoId in placed do
+			local deco = GameData.Decos[decoId]
+			if deco then
+				local card = shopRow(
+					list,
+					nextOrder(),
+					"",
+					deco.emoji,
+					deco.name,
+					`Spot {index} · +{deco.bonus}% coins`
+				)
+				tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+				local remove = button({
+					Text = "Remove",
+					BackgroundColor3 = RED,
+					Size = UDim2.new(0.24, 0, 0.56, 0),
+					Position = UDim2.new(0.74, 0, 0.22, 0),
+					Parent = card,
+				})
+				remove.Activated:Connect(function()
+					Remotes.DecoAction:FireServer("remove", index)
+				end)
+			end
+		end
+	end
+
+	-- Décorations possédées.
+	local owned = 0
+	for _ in state.decos do
+		owned += 1
+	end
+	sectionTitle(list, nextOrder(), `🎁 Your decorations ({owned}/{#GameData.DecoOrder} found)`)
+	if owned == 0 then
+		label({
+			Text = "Crack chests to find decorations! Each world has its own. 🍀 Luck helps.",
+			TextColor3 = Color3.fromRGB(235, 245, 255),
+			TextWrapped = true,
+			TextScaled = false,
+			TextSize = 18,
+			Size = UDim2.new(1, -8, 0, 48),
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		})
+		return
+	end
+	local freeSpot = #placed < spots
+	for _, decoId in GameData.DecoOrder do
+		local count = state.decos[decoId] or 0
+		local deco = GameData.Decos[decoId]
+		if count > 0 and deco then
+			local used = 0
+			for _, id in placed do
+				if id == decoId then
+					used += 1
+				end
+			end
+			local available = count - used
+			local card = shopRow(
+				list,
+				nextOrder(),
+				"",
+				deco.emoji,
+				deco.name,
+				`{deco.rarity} · +{deco.bonus}% coins · {available} to place (x{count})`
+			)
+			tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+			local canPlace = freeSpot and available > 0
+			local place = button({
+				Text = if available <= 0 then "Placed" elseif freeSpot then "Place" else "No spot",
+				BackgroundColor3 = if canPlace then GREEN else GREY,
+				Size = UDim2.new(0.24, 0, 0.56, 0),
+				Position = UDim2.new(0.74, 0, 0.22, 0),
+				Parent = card,
+			})
+			place.Activated:Connect(function()
+				if canPlace then
+					Remotes.DecoAction:FireServer("place", decoId)
+				elseif available > 0 then
+					showToast("No free spot! Remove a decoration or upgrade your casino.")
+				end
+			end)
+		end
+	end
+end
+
 local function renderShop()
 	local list = panelLists.shop
 	if not list then
@@ -1039,6 +1214,8 @@ local function renderCurrent()
 		renderShop()
 	elseif currentPanel == "skins" then
 		renderSkins()
+	elseif currentPanel == "casino" then
+		renderCasino()
 	elseif currentPanel == "fuse" then
 		renderFuse()
 	elseif currentPanel == "wheel" then
@@ -1673,6 +1850,9 @@ local function buildAdminPanel()
 	commandButton(quick, "⭐ All passes", Color3.fromRGB(90, 200, 120), function()
 		return `!pass {adminTargetName()} all`
 	end, 3)
+	commandButton(quick, "🏨 All decos", Color3.fromRGB(255, 150, 90), function()
+		return `!deco {adminTargetName()} all`
+	end, 4)
 
 	-- Téléportation.
 	title("Teleport")
@@ -1887,13 +2067,13 @@ local function build()
 	-- Boutons carrés avec leur nom en dessous.
 	local menu = create("Frame", {
 		Position = UDim2.fromOffset(4, 0),
-		Size = UDim2.fromOffset(290, 92),
+		Size = UDim2.fromOffset(312, 92),
 		BackgroundTransparency = 1,
 		Parent = leftColumn,
 	}, {
 		create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 8),
+			Padding = UDim.new(0, 6),
 		}),
 	})
 	for _, entry in
@@ -1920,6 +2100,13 @@ local function build()
 				color = Color3.fromRGB(120, 220, 140),
 			},
 			{
+				name = "casino",
+				iconName = "casino",
+				emoji = "🏨",
+				text = "Casino",
+				color = Color3.fromRGB(255, 120, 120),
+			},
+			{
 				name = "skins",
 				iconName = "base",
 				emoji = "🎰",
@@ -1930,17 +2117,17 @@ local function build()
 	do
 		local cell = create(
 			"Frame",
-			{ Size = UDim2.fromOffset(64, 92), BackgroundTransparency = 1, Parent = menu }
+			{ Size = UDim2.fromOffset(57, 92), BackgroundTransparency = 1, Parent = menu }
 		)
 		local b = button({
 			Text = "",
 			BackgroundColor3 = entry.color,
-			Size = UDim2.fromOffset(64, 64),
+			Size = UDim2.fromOffset(57, 57),
 			Parent = cell,
 		})
 		icon(entry.iconName, entry.emoji, {
-			Size = UDim2.fromOffset(48, 48),
-			Position = UDim2.new(0.5, -24, 0.5, -24),
+			Size = UDim2.fromOffset(42, 42),
+			Position = UDim2.new(0.5, -21, 0.5, -21),
 			Parent = b,
 		})
 		label({
@@ -2217,6 +2404,9 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = fusePanel,
 	})
+
+	local casinoPanel = makePanel("casino", "🏨 My Casino")
+	panelHint(casinoPanel, "Place decorations at your casino: each one gives more coins!")
 
 	local skinsPanel = makePanel("skins", "🎰 Casino Skins")
 	label({

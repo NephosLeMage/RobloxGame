@@ -26,13 +26,33 @@ local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local ChestSystem = require(Systems:WaitForChild("ChestSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
-local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local Modules = script.Parent.Parent:WaitForChild("Modules")
+local Build = require(Modules:WaitForChild("Build"))
+local DecoModels = require(Modules:WaitForChild("DecoModels"))
+local CasinoTower = require(Modules:WaitForChild("CasinoTower"))
 
 local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
 local BASE_RADIUS = 165 -- distance des bases au centre
 local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
 local LOCK_COOLDOWN = 60 -- secondes avant de pouvoir reverrouiller
 local BASE_SIZE = 40
+
+-- Places des décorations dans le jardin du casino (repère de la base : -Z = vers la ville).
+-- Les 4 premières sont libres dès le début, les autres arrivent avec "Casino Upgrade"
+-- (2 par niveau, voir GameData.getDecoSpots).
+local DECO_SPOTS: { Vector2 } = {
+	Vector2.new(-9, -8),
+	Vector2.new(9, -8),
+	Vector2.new(-15, -8),
+	Vector2.new(15, -8),
+	Vector2.new(-9, -13.5),
+	Vector2.new(9, -13.5),
+	Vector2.new(-15, -13.5),
+	Vector2.new(15, -13.5),
+	Vector2.new(-17.6, 16),
+	Vector2.new(17.6, 16),
+}
+local PEDESTAL_HEIGHT = 0.55
 
 local BaseSystem = {}
 
@@ -72,6 +92,10 @@ type Base = {
 	protection: Model?, -- liseré de la zone protégée autour du terrain
 	protectionHalf: number,
 	appliedSkin: string, -- skin de maison affiché en ce moment
+	decoModel: Model?, -- socles et décorations du jardin
+	decoSignature: string, -- ce qui est affiché (pour ne reconstruire que si ça change)
+	tower: Model?, -- tour d'hôtel de l'amélioration "Casino Upgrade"
+	towerSignature: string,
 }
 
 local bases: { Base } = {}
@@ -677,15 +701,11 @@ local function buildBase(index: number, folder: Folder): Base
 			(center:Inverse() * base * CFrame.new(1.5, 4.7, 0)).Position
 		)
 	end
-	slotMachine(Vector3.new(11, 1, -16), 0)
-	slotMachine(Vector3.new(-11, 1, -16), 0)
+	slotMachine(Vector3.new(12, 1, -17.5), 0)
+	slotMachine(Vector3.new(-12, 1, -17.5), 0)
 	slotMachine(Vector3.new(-13, 1, 2.5), math.rad(-90))
 	slotMachine(Vector3.new(13, 1, 2.5), math.rad(90))
-	-- Buissons ronds dans le jardin.
-	for _, side in { -1, 1 } do
-		knob(3.4, Color3.fromRGB(80, 195, 95), Vector3.new(side * 12, 2.4, -6))
-		knob(2.4, Color3.fromRGB(110, 220, 110), Vector3.new(side * 13.5, 2, -4.5))
-	end
+	-- (Plus de buissons ronds dans le jardin : ce sont les places des décorations.)
 	-- Lumière chaude à l'intérieur.
 	local lamp = part({
 		Name = "Lampe",
@@ -808,7 +828,7 @@ local function buildBase(index: number, folder: Folder): Base
 				Name = "Fleur",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.one * 1.4,
-				CFrame = center * CFrame.new(side * 16.5, 2.4, -16 + i * 3.5),
+				CFrame = center * CFrame.new(side * 18, 2.4, -16 + i * 3.5),
 				Color = BASE_COLORS[(index + i) % #BASE_COLORS + 1],
 				CanCollide = false,
 			})
@@ -816,7 +836,7 @@ local function buildBase(index: number, folder: Folder): Base
 			part({
 				Name = "Tige",
 				Size = Vector3.new(0.25, 1.2, 0.25),
-				CFrame = center * CFrame.new(side * 16.5, 1.6, -16 + i * 3.5),
+				CFrame = center * CFrame.new(side * 18, 1.6, -16 + i * 3.5),
 				Color = Color3.fromRGB(80, 170, 70),
 				CanCollide = false,
 			}).Parent =
@@ -964,6 +984,10 @@ local function buildBase(index: number, folder: Folder): Base
 		protection = nil,
 		protectionHalf = 0,
 		appliedSkin = "cottage",
+		decoModel = nil,
+		decoSignature = "",
+		tower = nil,
+		towerSignature = "",
 	}
 end
 
@@ -1274,7 +1298,7 @@ local function buildChessDeco(base: Base, deco: Model)
 	chessKing(center * CFrame.new(11, roofTop, 16.5), CHESS_BLACK, deco)
 	chessRook(center * CFrame.new(-11, roofTop, 16.5), CHESS_WHITE, deco)
 	-- Pendule d'échecs sur un petit socle dans le jardin.
-	local clock = center * CFrame.new(11, 1.05, -9.5)
+	local clock = center * CFrame.new(12, 1.05, -3.6)
 	Build.gloss(part({
 		Name = "Socle",
 		Size = Vector3.new(1.8, 2.4, 1.8),
@@ -1764,6 +1788,136 @@ local function setBannerVisible(base: Base, visible: boolean)
 	end
 end
 
+-- Socles et décorations du jardin : une place par niveau débloqué, la déco posée dessus et
+-- son nom (avec son bonus). Reconstruit seulement quand quelque chose change.
+local function updateDecos(base: Base, data: Types.PlayerData?)
+	local spots = if data
+		then GameData.getDecoSpots(DataSystem.getUpgradeLevel(data, "casino"))
+		else 0
+	local placed: { string } = if data then data.placedDecos else {}
+	local signature = `{spots}|{table.concat(placed, ",")}`
+	if signature == base.decoSignature then
+		return
+	end
+	base.decoSignature = signature
+	if base.decoModel then
+		base.decoModel:Destroy()
+		base.decoModel = nil
+	end
+	if spots <= 0 then
+		return
+	end
+	local accent = base.model:GetAttribute("Accent")
+	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
+	local model = Instance.new("Model")
+	model.Name = "Decos"
+	for index = 1, math.min(spots, #DECO_SPOTS) do
+		local spot = DECO_SPOTS[index]
+		-- Socle carré (un peu enfoncé dans le sol) avec 4 coins à la couleur de la base.
+		local at = base.center * CFrame.new(spot.X, 1, spot.Y)
+		local pedestal = part({
+			Name = "Socle",
+			Size = Vector3.new(4.2, PEDESTAL_HEIGHT, 4.2),
+			CFrame = at * CFrame.new(0, PEDESTAL_HEIGHT / 2, 0),
+			Color = Color3.fromRGB(240, 232, 215),
+		})
+		pedestal.Parent = model
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				part({
+					Name = "CoinSocle",
+					Size = Vector3.new(0.6, PEDESTAL_HEIGHT + 0.15, 0.6),
+					CFrame = at * CFrame.new(sx * 2.1, (PEDESTAL_HEIGHT + 0.15) / 2, sz * 2.1),
+					Color = color,
+					CanCollide = false,
+				}).Parent =
+					model
+			end
+		end
+		local decoId = placed[index]
+		local deco = decoId and GameData.Decos[decoId]
+		if decoId and deco then
+			local _, height = DecoModels.build(
+				decoId,
+				at * CFrame.new(0, PEDESTAL_HEIGHT, 0),
+				model,
+				index * 7919 + #decoId
+			)
+			local billboard = Instance.new("BillboardGui")
+			billboard.Size = UDim2.fromOffset(170, 44)
+			billboard.StudsOffset = Vector3.new(0, PEDESTAL_HEIGHT / 2 + height + 1, 0)
+			billboard.MaxDistance = 35
+			billboard.LightInfluence = 0
+			billboard.Parent = pedestal
+			local name = Instance.new("TextLabel")
+			name.Size = UDim2.fromScale(1, 0.58)
+			name.BackgroundTransparency = 1
+			name.Font = Enum.Font.FredokaOne
+			name.TextScaled = true
+			name.Text = `{deco.emoji} {deco.name}`
+			name.TextColor3 = GameData.Rarities[deco.rarity].color
+			name.TextStrokeTransparency = 0.2
+			name.Parent = billboard
+			local bonus = Instance.new("TextLabel")
+			bonus.Position = UDim2.fromScale(0, 0.58)
+			bonus.Size = UDim2.fromScale(1, 0.42)
+			bonus.BackgroundTransparency = 1
+			bonus.Font = Enum.Font.FredokaOne
+			bonus.TextScaled = true
+			bonus.Text = `+{deco.bonus}% coins`
+			bonus.TextColor3 = Color3.fromRGB(255, 225, 90)
+			bonus.TextStrokeTransparency = 0.2
+			bonus.Parent = billboard
+		else
+			-- Place libre : une croix « + » lumineuse sur le socle.
+			for _, size in { Vector3.new(1.4, 0.06, 0.3), Vector3.new(0.3, 0.06, 1.4) } do
+				part({
+					Name = "PlaceLibre",
+					Size = size,
+					CFrame = at * CFrame.new(0, PEDESTAL_HEIGHT + 0.03, 0),
+					Color = color:Lerp(Color3.new(1, 1, 1), 0.4),
+					Material = Enum.Material.Neon,
+					Transparency = 0.3,
+					CanCollide = false,
+					CastShadow = false,
+				}).Parent =
+					model
+			end
+		end
+	end
+	model.Parent = base.model
+	base.decoModel = model
+end
+
+-- Tour d'hôtel derrière le casino ("Casino Upgrade"), aux couleurs du skin porté.
+local function updateTower(base: Base, level: number, skinId: string)
+	local signature = if level > 0 then `{level}|{skinId}` else ""
+	if signature == base.towerSignature then
+		return
+	end
+	base.towerSignature = signature
+	if base.tower then
+		base.tower:Destroy()
+		base.tower = nil
+	end
+	if level <= 0 then
+		return
+	end
+	local accent = base.model:GetAttribute("Accent")
+	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
+	local h, sat = color:ToHSV()
+	local skin = GameData.getHouseSkin(skinId)
+	local index = tonumber(string.match(base.model.Name, "%d+")) or 1
+	base.tower = CasinoTower.build(base.center, level, {
+		wall = if skin and skin.wall then skin.wall else Color3.fromHSV(h, sat * 0.45, 1),
+		wallMaterial = TexturePack.material(
+			if skin and skin.wallMaterial then skin.wallMaterial else Enum.Material.Marble
+		),
+		roof = if skin and skin.roof then skin.roof else color,
+		accent = color,
+	}, base.model, index * 101 + level)
+end
+
 -- Met à jour les établis, le verrou et l'agrandissement d'une base.
 local function refreshBase(base: Base)
 	local owner = base.owner
@@ -1772,6 +1926,8 @@ local function refreshBase(base: Base)
 	if not owner or not data then
 		buildExtension(base, 0)
 		applySkin(base, "cottage")
+		updateDecos(base, nil)
+		updateTower(base, 0, "cottage")
 		for _, bench in base.benches do
 			bench.status.Text = ""
 			local barBack = bench.bar.Parent :: Frame
@@ -1795,6 +1951,8 @@ local function refreshBase(base: Base)
 	buildExtension(base, DataSystem.getUpgradeLevel(data, "expand"))
 	updateProtection(base, true)
 	applySkin(base, data.houseSkin)
+	updateDecos(base, data)
+	updateTower(base, DataSystem.getUpgradeLevel(data, "casino"), data.houseSkin)
 	local count = benchCount(data)
 	local houseOpen = 1 + DataSystem.getUpgradeLevel(data, "benches")
 
@@ -1920,8 +2078,9 @@ local function onLockTriggered(base: Base, player: Player)
 end
 
 -- Tire au sort la récompense d'un coffre et la donne au joueur : toujours un bonus de
--- pièces, et peut-être un pet (surtout le pet exclusif du coffre). La chance des pets
--- équipés augmente la chance d'avoir un pet (voir GameData.getPetChance).
+-- pièces, peut-être un pet (surtout le pet exclusif du coffre) et peut-être une décoration
+-- pour le casino. La chance des pets équipés augmente les deux (GameData.getPetChance et
+-- GameData.getDecoChance).
 local function giveReward(player: Player, data: Types.PlayerData, chestId: string): Types.Reward
 	local chest = GameData.Chests[chestId]
 	local best = DataSystem.getBestWorld(data)
@@ -1936,11 +2095,29 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 	data.coins += coins
 	data.totalEarned += coins
 	local reward: Types.Reward = { chest = chestId, coins = coins }
-	local chance = GameData.getPetChance(chestId, best, DataSystem.getLuckMultiplier(data))
+	local luck = DataSystem.getLuckMultiplier(data)
+	local chance = GameData.getPetChance(chestId, best, luck)
 	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then
 		local petId = GameData.roll(GameData.getChestDrops(chestId, best), random)
 		if DataSystem.addPet(player, data, petId) then
 			reward.pet = petId
+		end
+	end
+	local decoId = chest.deco
+	if decoId and random:NextNumber() < GameData.getDecoChance(chestId, luck) then
+		if DataSystem.addDeco(data, decoId) then
+			reward.deco = decoId
+			-- Annonce pour tout le serveur pour les décos Légendaires et Secrètes.
+			local deco = GameData.Decos[decoId]
+			local rarity = GameData.Rarities[deco.rarity]
+			if rarity.order >= GameData.Rarities.Legendary.order then
+				task.delay(2, function()
+					Remotes.Announce:FireAllClients(
+						`{deco.emoji} {player.DisplayName} found a {string.upper(deco.rarity)} {deco.name} decoration!`,
+						rarity.color
+					)
+				end)
+			end
 		end
 	end
 	return reward

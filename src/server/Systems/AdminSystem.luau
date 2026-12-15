@@ -11,6 +11,7 @@
 --   !pet <joueur> <pet> [nombre] [niveau]   donne des pets   ex. !pet me clover pup 10 golden
 --   !spins <joueur> <nombre>    donne des tours de la roue Robux   ex. !spins me 5
 --   !skins <joueur>             donne tous les skins de casino Robux
+--   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me disco ball 3
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
 -- [niveau] : 0 à 4, ou golden, shiny, godlike, bestfriend.
 -- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
@@ -33,7 +34,8 @@ local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
 local MAX_COINS = 1e24
 local MAX_PETS_AT_ONCE = 50
 local MAX_SPINS_AT_ONCE = 100
-local COMMANDS = { "coins", "pass", "passes", "tp", "skins", "pet", "spins" }
+local MAX_DECOS_AT_ONCE = 50
+local COMMANDS = { "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco" }
 
 local AdminSystem = {}
 
@@ -132,6 +134,67 @@ local function findPet(query: string): string?
 		end
 	end
 	return nil
+end
+
+-- Une déco d'après son id ou son nom (en entier, puis le début du nom).
+local function findDeco(query: string): string?
+	local wanted = normalize(query)
+	if wanted == "" then
+		return nil
+	end
+	if GameData.Decos[wanted] then
+		return wanted
+	end
+	for _, decoId in GameData.DecoOrder do
+		if normalize(GameData.Decos[decoId].name) == wanted then
+			return decoId
+		end
+	end
+	for _, decoId in GameData.DecoOrder do
+		if string.sub(normalize(GameData.Decos[decoId].name), 1, #wanted) == wanted then
+			return decoId
+		end
+	end
+	return nil
+end
+
+-- !deco <joueur> <deco...|all> [nombre]
+local function giveDecos(player: Player, targets: { Player }, words: { string })
+	local rest = table.move(words, 3, #words, 1, {})
+	local count = 1
+	if #rest >= 2 and tonumber(rest[#rest]) then
+		count = tonumber(rest[#rest]) or 1
+		table.remove(rest)
+	end
+	count = math.clamp(math.floor(count), 1, MAX_DECOS_AT_ONCE)
+	local query = table.concat(rest, " ")
+	local ids: { string } = {}
+	if string.lower(query) == "all" then
+		ids = table.clone(GameData.DecoOrder)
+	else
+		local decoId = findDeco(query)
+		if decoId then
+			table.insert(ids, decoId)
+		end
+	end
+	if #ids == 0 then
+		Remotes.Notify:FireClient(player, "Unknown decoration. Example: !deco me disco ball 3")
+		return
+	end
+	for _, target in targets do
+		local data = DataSystem.get(target)
+		if data then
+			for _, decoId in ids do
+				DataSystem.addDeco(data, decoId, count)
+			end
+			DataSystem.replicate(target)
+			local what = if #ids == 1 then GameData.Decos[ids[1]].name else "decorations"
+			Remotes.Notify:FireClient(
+				target,
+				`🎁 An admin gave you {count} x {what}! Open Casino to place them.`
+			)
+		end
+	end
 end
 
 -- Niveau de fusion : un nombre (0 à 4) ou un nom (golden, shiny, godlike, bestfriend).
@@ -290,6 +353,12 @@ local function runCommand(player: Player, message: string)
 
 	if command == "pet" then
 		givePets(player, targets, words)
+		print(`[AdminSystem] {player.Name} : {message}`)
+		return
+	end
+
+	if command == "deco" then
+		giveDecos(player, targets, words)
 		print(`[AdminSystem] {player.Name} : {message}`)
 		return
 	end
