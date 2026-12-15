@@ -791,6 +791,12 @@ local HINTS: { [string]: string } = {
 	fuse = "Fuse 10 pets into a better one!",
 }
 
+-- Réglages facultatifs du rond lumineux :
+--   lighten : mélange de la couleur avec du blanc (0,35 par défaut, 0 = couleur pure) ;
+--   labelOn / labelOffset : pièce qui porte le nom flottant, et sa hauteur (par défaut : le
+--   rond, 7 studs au-dessus). Utile quand le nom cacherait le bâtiment vu depuis le rond.
+type PadOptions = { lighten: number?, labelOn: BasePart?, labelOffset: Vector3? }
+
 -- Rond lumineux posé au sol (avec son nom au-dessus) : on s'y place et on appuie sur E pour
 -- ouvrir la fenêtre `panel` (le client lit l'attribut "OpenPanel" du ProximityPrompt).
 local function panelPad(
@@ -799,13 +805,15 @@ local function panelPad(
 	title: string,
 	panel: string,
 	actionText: string,
-	parent: Instance
+	parent: Instance,
+	options: PadOptions?
 )
+	local lighten = if options and options.lighten then options.lighten else 0.35
 	local pad = part({
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.4, 10, 10),
 		CFrame = at * CFrame.Angles(0, 0, math.rad(90)),
-		Color = color:Lerp(rgb(255, 255, 255), 0.35),
+		Color = color:Lerp(rgb(255, 255, 255), lighten),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Transparency = 0.15,
@@ -819,10 +827,12 @@ local function panelPad(
 	-- Nom en 2 lignes au-dessus du rond : le titre en couleur, puis une petite astuce.
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(240, 62)
-	billboard.StudsOffset = Vector3.new(0, 7, 0)
+	billboard.StudsOffset = if options and options.labelOffset
+		then options.labelOffset
+		else Vector3.new(0, 7, 0)
 	billboard.MaxDistance = 80
 	billboard.LightInfluence = 0
-	billboard.Parent = pad
+	billboard.Parent = if options and options.labelOn then options.labelOn else pad
 	local titleLabel = Instance.new("TextLabel")
 	titleLabel.Size = UDim2.fromScale(1, 0.6)
 	titleLabel.BackgroundTransparency = 1
@@ -1130,8 +1140,17 @@ local function fusionMachine(position: Vector3, lookAt: Vector3, parent: Instanc
 		end
 	end
 
-	-- Rond lumineux devant la machine (vers le centre de la ville).
-	panelPad(base * CFrame.new(0, 0.3, -17.5), pink, "FUSION MACHINE", "fuse", "Fuse", m)
+	-- Rond lumineux rose vif devant la machine (vers le centre de la ville). Son nom flotte
+	-- au-dessus de l'enseigne : au-dessus du rond, il cachait l'avant de la cuve.
+	panelPad(
+		base * CFrame.new(0, 0.3, -17.5),
+		rgb(235, 40, 165),
+		"FUSION MACHINE",
+		"fuse",
+		"Fuse",
+		m,
+		{ lighten = 0, labelOn = board, labelOffset = Vector3.new(0, 5, 0) }
+	)
 end
 
 ------------------------------------------------------------------------

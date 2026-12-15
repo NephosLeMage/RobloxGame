@@ -1020,8 +1020,8 @@ local function setDisplay(base: Base, bench: Bench, chestId: string?)
 	end
 	bench.displayedChest = chestId
 	if chestId then
-		-- Posé sur la lumière de l'établi (le pivot est en bas du coffre), pas plus gros que 1,5.
-		local model = ChestSystem.buildChestModel(chestId, 1.5)
+		-- Posé sur la lumière de l'établi (le pivot est en bas du coffre), 5,5 studs au plus.
+		local model = ChestSystem.buildChestModel(chestId, 5.5)
 		model:PivotTo(bench.part.CFrame * CFrame.new(0, 1.62, 0))
 		-- Étincelles pendant le craquage.
 		local body = model.PrimaryPart

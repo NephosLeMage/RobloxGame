@@ -23,7 +23,8 @@ local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local RESPAWN_DELAY = 8 -- secondes avant qu'un nouveau coffre réapparaisse
 local PICKUP_RANGE = 15 -- distance max (vérifiée par le serveur)
 local CATCH_RANGE = 7 -- distance pour rattraper un voleur
-local CARRY_MAX_SCALE = 1.3 -- taille max d'un coffre porté (un énorme coffre cacherait la vue)
+local CARRY_MAX_SIZE = 5.5 -- taille max (en studs) d'un coffre porté : un énorme coffre cacherait la vue
+local CHEST_BASE_SIZE = 4.4 -- plus grande dimension (en studs) d'un coffre de rareté x1
 
 local ChestSystem = {}
 
@@ -36,8 +37,10 @@ local chestFolder: Folder
 -- Fabrique le modèle 3D d'un coffre (utilisé aussi par BaseSystem sur l'établi).
 -- Chaque monde a un coffre de FORME unique (souche, coquillage, tonneau, œuf de dragon...),
 -- toujours avec un cadenas devant (côté -Z) pour qu'on voie que c'est un coffre.
--- Plus le coffre est rare (monde lointain, VIP, légendaire), plus il est gros : champ scale
--- de GameData.Chests. maxScale limite la taille (sur l'établi ou au-dessus de la tête).
+-- Taille : chaque forme est d'abord ramenée à la même taille (sa plus grande dimension vaut
+-- CHEST_BASE_SIZE), puis grossie selon la rareté (champ scale de GameData.Chests : plus le
+-- monde est loin, plus le coffre est gros). maxSize limite la taille réelle en studs
+-- (sur l'établi ou au-dessus de la tête).
 -- Le pivot du modèle est EN BAS du coffre : model:PivotTo(cframe) pose le coffre sur cframe.
 -- L'attribut "TopOffset" donne la hauteur du haut du coffre au-dessus du centre du corps.
 local WHITE = Color3.new(1, 1, 1)
@@ -869,7 +872,27 @@ local function newChestPart(props: { [string]: any }, cframe: CFrame, parent: In
 	return p
 end
 
-function ChestSystem.buildChestModel(chestId: string, maxScale: number?): Model
+-- Boîte englobante (alignée sur les axes du monde) de toutes les pièces d'un modèle.
+local function bounds(model: Model): (Vector3, Vector3)
+	local low = Vector3.one * math.huge
+	local high = -low
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local cframe, half = descendant.CFrame, descendant.Size / 2
+			local right, up, back = cframe.XVector, cframe.YVector, cframe.ZVector
+			local extent = Vector3.new(
+				math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(back.X) * half.Z,
+				math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(back.Y) * half.Z,
+				math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(back.Z) * half.Z
+			)
+			low = low:Min(cframe.Position - extent)
+			high = high:Max(cframe.Position + extent)
+		end
+	end
+	return low, high
+end
+
+function ChestSystem.buildChestModel(chestId: string, maxSize: number?): Model
 	local info = GameData.Chests[chestId]
 	local model = Instance.new("Model")
 	model.Name = info.name
@@ -962,32 +985,24 @@ function ChestSystem.buildChestModel(chestId: string, maxScale: number?): Model
 		)
 	model.PrimaryPart = primary
 
-	-- Taille selon la rareté : on agrandit toutes les pièces autour de l'origine.
-	local scale = math.min(info.scale or 1, maxScale or math.huge)
-	if scale ~= 1 then
-		for _, descendant in model:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				local cframe = descendant.CFrame
-				descendant.Size *= scale
-				descendant.CFrame = cframe.Rotation + cframe.Position * scale
-			end
+	-- Taille réelle voulue : la même pour toutes les formes, fois la rareté, sans dépasser
+	-- maxSize. On agrandit (ou rétrécit) toutes les pièces autour de l'origine.
+	local low, high = bounds(model)
+	local span = high - low
+	local largest = math.max(span.X, span.Y, span.Z)
+	local wanted = math.min(CHEST_BASE_SIZE * (info.scale or 1), maxSize or math.huge)
+	local scale = if largest > 0 then wanted / largest else 1
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local cframe = descendant.CFrame
+			descendant.Size *= scale
+			descendant.CFrame = cframe.Rotation + cframe.Position * scale
 		end
 	end
 
 	-- Le pivot va tout en bas du coffre (pour le poser par terre ou sur l'établi).
-	local minY, maxY = math.huge, -math.huge
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			local cframe, half = descendant.CFrame, descendant.Size / 2
-			local extent = math.abs(cframe.RightVector.Y) * half.X
-				+ math.abs(cframe.UpVector.Y) * half.Y
-				+ math.abs(cframe.LookVector.Y) * half.Z
-			minY = math.min(minY, cframe.Position.Y - extent)
-			maxY = math.max(maxY, cframe.Position.Y + extent)
-		end
-	end
-	primary.PivotOffset = primary.CFrame:ToObjectSpace(CFrame.new(0, minY, 0))
-	model:SetAttribute("TopOffset", maxY - primary.Position.Y)
+	primary.PivotOffset = primary.CFrame:ToObjectSpace(CFrame.new(0, low.Y * scale, 0))
+	model:SetAttribute("TopOffset", high.Y * scale - primary.Position.Y)
 
 	-- Textures lisses (le coffre porté au-dessus de la tête n'est pas vu par TextureSystem).
 	TexturePack.apply(model)
@@ -1152,7 +1167,7 @@ function ChestSystem.giveCarried(player: Player, chestId: string, stolenFrom: Pl
 	if not character or not root then
 		return
 	end
-	local model = ChestSystem.buildChestModel(chestId, CARRY_MAX_SCALE)
+	local model = ChestSystem.buildChestModel(chestId, CARRY_MAX_SIZE)
 	model.Name = "CoffrePorté"
 	model:PivotTo(root.CFrame * CFrame.new(0, 3.7, 0)) -- le bas du coffre juste au-dessus de la tête
 	for _, descendant in model:GetDescendants() do
