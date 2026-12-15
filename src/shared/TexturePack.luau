@@ -87,14 +87,28 @@ function TexturePack.material(material: Enum.Material): Enum.Material
 	return REPLACE[material] or M.SmoothPlastic
 end
 
--- Applique le pack à une pièce.
-function TexturePack.applyPart(part: BasePart)
+-- Tout le reste du jeu (bâtiments, casinos, arches, socles, décos...) prend aussi les picots
+-- du pack (Nephos, 15/12 : « applique-le à tout »). Sauf le néon, le verre, le champ de force,
+-- les métaux (dorés, brillants) et les pets (gardés lisses pour leurs visages).
+local DEFAULT_VARIANT = "Studs"
+
+-- Applique le pack à une pièce. smooth = true : garder lisse (pets).
+function TexturePack.applyPart(part: BasePart, smooth: boolean?)
 	-- Pièce déjà au style du pack : on n'y touche pas.
 	if part.MaterialVariant ~= "" then
 		return
 	end
 	local current = part.Material
 	local variant = if TexturePack.ENABLED then VARIANTS[current] else nil
+	if
+		not variant
+		and not smooth
+		and TexturePack.ENABLED
+		and (current == M.SmoothPlastic or current == M.Plastic)
+		and part.Transparency < 0.9
+	then
+		variant = DEFAULT_VARIANT
+	end
 	if variant then
 		TexturePack.stud(part, variant)
 		return
@@ -109,13 +123,13 @@ function TexturePack.applyPart(part: BasePart)
 end
 
 -- Applique le pack à toutes les pièces sous `root`.
-function TexturePack.apply(root: Instance)
+function TexturePack.apply(root: Instance, smooth: boolean?)
 	if not TexturePack.ENABLED then
 		return
 	end
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") then
-			TexturePack.applyPart(descendant)
+			TexturePack.applyPart(descendant, smooth)
 		end
 	end
 end
@@ -149,7 +163,8 @@ function TexturePack.watch(root: Instance)
 			and descendant.Parent
 			and not TexturePack.inCharacter(descendant)
 		then
-			TexturePack.applyPart(descendant)
+			-- Les pets qui suivent les joueurs restent lisses.
+			TexturePack.applyPart(descendant, descendant:FindFirstAncestor("PetsVisuels") ~= nil)
 		end
 	end
 	root.DescendantAdded:Connect(function(descendant)

@@ -1647,7 +1647,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	end
 
 	-- Pack de textures lisses : comme le reste du jeu, pas de matière à texture.
-	TexturePack.apply(model)
+	TexturePack.apply(model, true) -- pets lisses (pas de picots sur les visages)
 
 	model.PrimaryPart = head
 	model.Parent = folder

@@ -1778,6 +1778,10 @@ local function applySkin(base: Base, skinId: string)
 			elseif typeof(origMaterial) == "string" then
 				child.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
 			end
+			-- Pièce au style du pack (picots) : sa texture ne marche que sur du Plastic.
+			if child.MaterialVariant ~= "" then
+				child.Material = Enum.Material.Plastic
+			end
 		end
 	end
 	-- Le skin change aussi le sol du terrain (demande de Nephos du 15/12 : « que les skins
@@ -1796,7 +1800,9 @@ local function applySkin(base: Base, skinId: string)
 			local origMaterial = plate:GetAttribute("OrigMaterial")
 			if skinColor then
 				plate.Color = skinColor
-				plate.Material = Enum.Material.SmoothPlastic
+				plate.Material = if plate.MaterialVariant ~= ""
+					then Enum.Material.Plastic
+					else Enum.Material.SmoothPlastic
 			else
 				plate.Color = if typeof(origColor) == "Color3" then origColor else plate.Color
 				if typeof(origMaterial) == "string" then
