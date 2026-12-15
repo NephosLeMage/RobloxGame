@@ -201,7 +201,9 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(240, 86)
 	billboard.StudsOffset = Vector3.new(0, 8, 0) -- au-dessus des plus gros coffres
-	billboard.MaxDistance = 60
+	-- 35 studs (au lieu de 60) : sur téléphone, les textes des établis de toutes les bases
+	-- se voyaient à travers les murs et s'empilaient en haut de l'écran (capture du 15/12).
+	billboard.MaxDistance = 35
 	billboard.AlwaysOnTop = true
 	billboard.Parent = bench
 	local status = Instance.new("TextLabel")
