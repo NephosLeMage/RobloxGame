@@ -18,6 +18,79 @@
           "$path": "src/client"
         }
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "Studs": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509831729",
+          "NormalMap": "rbxassetid://10509831753",
+          "StudsPerTile": 1,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "StudsSmall": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509831729",
+          "NormalMap": "rbxassetid://10509831753",
+          "StudsPerTile": 0.5,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Universal": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509840768",
+          "NormalMap": "rbxassetid://10509840812",
+          "StudsPerTile": 2,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Inlet": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509827175",
+          "NormalMap": "rbxassetid://10509827228",
+          "StudsPerTile": 1,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Inlets": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509827175",
+          "NormalMap": "rbxassetid://10509827228",
+          "StudsPerTile": 1,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Glue": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509635556",
+          "NormalMap": "rbxassetid://10509645465",
+          "StudsPerTile": 1,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Weld": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509843977",
+          "NormalMap": "rbxassetid://10509844001",
+          "StudsPerTile": 2,
+          "MaterialPattern": "Regular"
+        }
+      }
     }
   }
 }

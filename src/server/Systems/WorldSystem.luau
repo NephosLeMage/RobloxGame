@@ -50,6 +50,17 @@ local function part(props: { [string]: any }, parent: Instance?): Part
 	return p
 end
 
+-- Matière d'une pièce du décor : texture du « Stud pack V1 » si la matière en a une
+-- (herbe, terre, roche, bois), sinon la matière lisse du pack de textures.
+local function styled(p: BasePart, material: Enum.Material)
+	local variant = TexturePack.VARIANTS[material]
+	if variant then
+		TexturePack.stud(p, variant)
+	else
+		p.Material = TexturePack.material(material)
+	end
+end
+
 local function vary(color: Color3, amount: number): Color3
 	local h, s, v = color:ToHSV()
 	return Color3.fromHSV(h, s, math.clamp(v + random:NextNumber(-amount, amount), 0, 1))
@@ -579,6 +590,8 @@ end
 local blockPine, blockTree, grassBlock =
 	WorldProps.blockPine, WorldProps.blockTree, WorldProps.grassBlock
 local mushroom, mushroomCluster = WorldProps.mushroom, WorldProps.mushroomCluster
+-- Buissons et rochers au style « Stud pack V1 » (demande de Nephos du 15/12).
+local studBush, studRock = WorldProps.studBush, WorldProps.studRock
 local lollipop: Builder = function(position, parent)
 	WorldProps.lollipop(position, parent)
 end
@@ -588,50 +601,55 @@ local lavaPool, magmaRock = WorldProps.lavaPool, WorldProps.magmaRock
 
 -- Quels décors dans quel monde : { constructeur, nombre }.
 local DECOR: { [string]: { { builder: Builder, count: number } } } = {
-	ville = { { builder = roundTree, count = 22 }, { builder = flower, count = 60 } },
+	ville = {
+		{ builder = blockTree, count = 18 },
+		{ builder = grassBlock, count = 6 },
+		{ builder = flower, count = 60 },
+	},
 	prairie = {
-		{ builder = roundTree, count = 8 },
+		{ builder = blockTree, count = 8 },
 		{ builder = blockTree, count = 8 },
 		{ builder = grassBlock, count = 5 },
 		{ builder = flower, count = 70 },
-		{ builder = bush, count = 14 },
+		{ builder = studBush, count = 14 },
 	},
 	foret = {
-		{ builder = roundTree, count = 22 },
+		{ builder = blockTree, count = 22 },
 		{ builder = blockPine, count = 22 },
 		{ builder = blockTree, count = 8 },
-		{ builder = bush, count = 30 },
-		{ builder = rock, count = 8 },
+		{ builder = grassBlock, count = 6 },
+		{ builder = studBush, count = 30 },
+		{ builder = studRock, count = 8 },
 	},
 	plage = {
 		{ builder = Landmarks.palm, count = 8 },
-		{ builder = rock, count = 12 },
-		{ builder = bush, count = 8 },
+		{ builder = studRock, count = 12 },
+		{ builder = studBush, count = 8 },
 		{ builder = flower, count = 20 },
 	},
-	desert = { { builder = cactus, count = 30 }, { builder = rock, count = 15 } },
-	canyon = { { builder = rock, count = 35 }, { builder = cactus, count = 12 } },
+	desert = { { builder = cactus, count = 30 }, { builder = studRock, count = 15 } },
+	canyon = { { builder = studRock, count = 35 }, { builder = cactus, count = 12 } },
 	neige = {
 		{ builder = snowyPine, count = 30 },
 		{ builder = snowman, count = 6 },
-		{ builder = rock, count = 8 },
+		{ builder = studRock, count = 8 },
 	},
 	glacier = {
 		{ builder = crystal, count = 20 },
 		{ builder = snowman, count = 4 },
-		{ builder = rock, count = 12 },
+		{ builder = studRock, count = 12 },
 	},
 	marais = {
-		{ builder = bush, count = 35 },
+		{ builder = studBush, count = 35 },
 		{ builder = mushroomCluster, count = 10 },
-		{ builder = roundTree, count = 15 },
+		{ builder = blockTree, count = 15 },
 	},
 	champignons = {
 		{ builder = mushroom, count = 22 },
 		{ builder = mushroomCluster, count = 16 },
 		{ builder = flower, count = 40 },
 	},
-	cristaux = { { builder = crystal, count = 35 }, { builder = rock, count = 10 } },
+	cristaux = { { builder = crystal, count = 35 }, { builder = studRock, count = 10 } },
 	bonbons = {
 		{ builder = lollipop, count = 14 },
 		{ builder = gumdrop, count = 14 },
@@ -641,9 +659,9 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 		{ builder = flower, count = 25 },
 	},
 	ruines = {
-		{ builder = rock, count = 25 },
+		{ builder = studRock, count = 25 },
 		{ builder = blockPine, count = 15 },
-		{ builder = bush, count = 15 },
+		{ builder = studBush, count = 15 },
 	},
 	cendres = {
 		{ builder = volcanicRock, count = 15 },
@@ -661,22 +679,22 @@ local DECOR: { [string]: { { builder: Builder, count: number } } } = {
 		{ builder = goldenTree, count = 8 },
 	},
 	jungle = {
-		{ builder = roundTree, count = 45 },
+		{ builder = blockTree, count = 45 },
 		{ builder = Landmarks.palm, count = 8 },
-		{ builder = bush, count = 40 },
+		{ builder = studBush, count = 40 },
 		{ builder = flower, count = 30 },
 	},
 	recif = {
 		{ builder = crystal, count = 18 },
-		{ builder = rock, count = 15 },
+		{ builder = studRock, count = 15 },
 		{ builder = flower, count = 30 },
 	},
 	arcenciel = {
 		{ builder = cloud, count = 14 },
 		{ builder = flower, count = 60 },
-		{ builder = roundTree, count = 12 },
+		{ builder = blockTree, count = 12 },
 	},
-	neon = { { builder = crystal, count = 25 }, { builder = rock, count = 10 } },
+	neon = { { builder = crystal, count = 25 }, { builder = studRock, count = 10 } },
 	galaxie = {
 		{ builder = crystal, count = 25 },
 		{ builder = cloud, count = 8 },
@@ -1083,7 +1101,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 				false
 			)
 			patch.CastShadow = false
-			patch.Material = TexturePack.material(cliffMaterial)
+			styled(patch, cliffMaterial)
 		end
 		for _ = 1, 3 do
 			local drip = random:NextNumber(2, 5)
@@ -1100,7 +1118,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 				false
 			)
 			piece.CastShadow = false
-			piece.Material = TexturePack.material(topMaterial)
+			styled(piece, topMaterial)
 		end
 		folder.Parent = parent
 	end
@@ -1113,7 +1131,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			parent
 		)
 		rockPart.Name = "Falaise"
-		rockPart.Material = TexturePack.material(cliffMaterial)
+		styled(rockPart, cliffMaterial)
 		local topPart = block(
 			CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
 			Vector3.new(width + 1, 3, width + 1),
@@ -1121,7 +1139,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			parent
 		)
 		topPart.Name = "Falaise"
-		topPart.Material = TexturePack.material(topMaterial)
+		styled(topPart, topMaterial)
 		if inward then
 			cliffDetails(base, width, height, inward)
 		end
@@ -1562,6 +1580,8 @@ local DECOR_RADIUS: { [Builder]: number } = {
 	[mushroomCluster] = 5,
 	[blockPine] = 5,
 	[blockTree] = 5.5,
+	[studBush] = 3.5,
+	[studRock] = 4.5,
 	[grassBlock] = 6.5,
 	[lollipop] = 4,
 	[gumdrop] = 2.5,

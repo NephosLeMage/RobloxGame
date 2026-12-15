@@ -33,6 +33,44 @@ local REPLACE: { [Enum.Material]: Enum.Material } = {
 	[M.Ice] = M.Glass,
 }
 
+-- Style « Stud pack V1 » (pack gratuit du Creator Store, demande de Nephos du 15/12) : les
+-- matières naturelles deviennent du plastique avec une des textures du pack (MaterialVariant
+-- créées dans MaterialService par default.project.json) :
+--   Studs = herbe et feuillage à picots, Universal = terre et roche, Inlet = bois.
+local VARIANTS: { [Enum.Material]: string } = {
+	[M.Grass] = "Studs",
+	[M.LeafyGrass] = "Studs",
+	[M.Ground] = "Universal",
+	[M.Mud] = "Universal",
+	[M.Sand] = "Universal",
+	[M.Sandstone] = "Universal",
+	[M.Snow] = "StudsSmall",
+	[M.Slate] = "Universal",
+	[M.Rock] = "Universal",
+	[M.Basalt] = "Universal",
+	[M.Pebble] = "Universal",
+	[M.Cobblestone] = "Universal",
+	[M.Brick] = "Universal",
+	[M.Concrete] = "Universal",
+	[M.Granite] = "Universal",
+	[M.Limestone] = "Universal",
+	[M.CrackedLava] = "Universal",
+	[M.Asphalt] = "Universal",
+	[M.Wood] = "Inlet",
+	[M.WoodPlanks] = "Inlet",
+	[M.RoofShingles] = "Inlet",
+	[M.Fabric] = "Weld",
+}
+TexturePack.VARIANTS = VARIANTS
+
+-- Met une pièce au style du pack : plastique + texture du pack.
+function TexturePack.stud(part: BasePart, variant: string)
+	part.Material = Enum.Material.Plastic
+	part.MaterialVariant = variant
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+end
+
 -- Matières métalliques : en plastique lisse, elles gardent un peu de reflet.
 local SHINY: { [Enum.Material]: boolean } = {
 	[M.Foil] = true,
@@ -51,7 +89,16 @@ end
 
 -- Applique le pack à une pièce.
 function TexturePack.applyPart(part: BasePart)
+	-- Pièce déjà au style du pack : on n'y touche pas.
+	if part.MaterialVariant ~= "" then
+		return
+	end
 	local current = part.Material
+	local variant = if TexturePack.ENABLED then VARIANTS[current] else nil
+	if variant then
+		TexturePack.stud(part, variant)
+		return
+	end
 	local material = TexturePack.material(current)
 	if material ~= current then
 		part.Material = material

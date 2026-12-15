@@ -9,6 +9,8 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent:WaitForChild("Build"))
+local TexturePack =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TexturePack"))
 
 local WorldProps = {}
 
@@ -48,6 +50,25 @@ local function box(
 		Material = material or Enum.Material.SmoothPlastic,
 		CanCollide = collide == true,
 	}, parent)
+end
+
+-- Un bloc au style « Stud pack V1 » : plastique avec une texture du pack (variant).
+local function stud(
+	parent: Instance,
+	cf: CFrame,
+	size: Vector3,
+	color: Color3,
+	variant: string,
+	collide: boolean?
+): Part
+	local p = Build.part({
+		Size = size,
+		CFrame = cf,
+		Color = color,
+		CanCollide = collide == true,
+	}, parent)
+	TexturePack.stud(p, variant)
+	return p
 end
 
 local function neon(part: Part): Part
@@ -93,117 +114,192 @@ end
 
 -- Sapin en étages carrés, tournés d'un étage à l'autre.
 function WorldProps.blockPine(position: Vector3, parent: Instance)
+	-- Style « Stud pack V1 » (demande de Nephos du 15/12) : tronc en terre « Universal »,
+	-- 6 étages de feuillage à picots (« Studs ») qui rétrécissent, chacun un peu tourné.
 	local m = model("SapinBlocs", parent)
-	local height = random:NextNumber(3, 5)
-	box(
+	local scale = random:NextNumber(0.55, 0.85)
+	stud(
 		m,
-		CFrame.new(position + Vector3.new(0, height / 2, 0)),
-		Vector3.new(1.6, height, 1.6),
-		rgb(120, 80, 45),
+		CFrame.new(position + Vector3.new(0, 1.5 * scale, 0)),
+		Vector3.new(2, 3, 2) * scale,
+		rgb(152, 76, 0),
+		"Universal",
 		true
 	)
-	local green = if random:NextNumber() < 0.5 then rgb(55, 140, 65) else rgb(70, 160, 70)
-	local y = height
-	local tiers = random:NextInteger(4, 5)
-	for i = 1, tiers do
-		local width = 9 - i * 1.5
-		box(
-			m,
-			CFrame.new(position + Vector3.new(0, y + 1, 0)) * CFrame.Angles(0, math.rad(i * 25), 0),
-			Vector3.new(width, 2, width),
-			green:Lerp(rgb(150, 220, 120), i * 0.06),
-			i == 1
-		)
-		y += 2.1
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(0, 10 * scale, 0)),
+		Vector3.new(1.5, 20, 1.5) * scale,
+		rgb(177, 95, 51),
+		"Universal",
+		true
+	)
+	local y = 6 * scale
+	for tier = 0, 5 do
+		local width = (8 - tier) * scale
+		local height = (if tier < 3 then 4 else 2) * scale
+		for block = 0, 1 do
+			local color = if (tier + block) % 2 == 0 then rgb(97, 149, 0) else rgb(90, 135, 0)
+			stud(
+				m,
+				CFrame.new(position + Vector3.new(0, y + height / 2 + block * 0.4 * scale, 0))
+					* CFrame.Angles(
+						math.rad(random:NextNumber(-8, 8)),
+						math.rad(random:NextNumber(5, 20) + block * 40),
+						math.rad(random:NextNumber(-8, 8))
+					),
+				Vector3.new(width, height * 0.8, width * 0.9),
+				color,
+				"Studs",
+				tier == 0 and block == 0
+			)
+		end
+		y += height * 0.85
 	end
-	box(m, CFrame.new(position + Vector3.new(0, y + 0.6, 0)), Vector3.new(1.2, 1.2, 1.2), green)
 end
 
--- Petit arbre : tronc et feuillage en gros cubes.
+-- Petit arbre du pack : tronc à picots, feuillage en blocs « Universal » un peu penché.
 function WorldProps.blockTree(position: Vector3, parent: Instance)
 	local m = model("ArbreBlocs", parent)
-	local height = random:NextNumber(5, 7)
-	box(
+	local scale = random:NextNumber(0.8, 1.1)
+	local height = 11 * scale
+	stud(
 		m,
 		CFrame.new(position + Vector3.new(0, height / 2, 0)),
-		Vector3.new(1.8, height, 1.8),
-		rgb(125, 85, 50),
+		Vector3.new(1.2, height, 1.2) * scale,
+		rgb(177, 95, 51),
+		"Studs",
 		true
 	)
-	local leaves = random:NextInteger(1, 3)
-	local color = if leaves == 1
-		then rgb(80, 175, 70)
-		elseif leaves == 2 then rgb(60, 150, 70)
-		else rgb(110, 190, 80)
-	local size = random:NextNumber(6, 8)
-	box(
-		m,
-		CFrame.new(position + Vector3.new(0, height + size / 2 - 0.5, 0)),
-		Vector3.one * size,
-		color
-	)
-	for _ = 1, 4 do
-		local s = size * random:NextNumber(0.45, 0.6)
-		box(
+	local top = CFrame.new(position + Vector3.new(0, height + 2 * scale, 0))
+		* CFrame.Angles(math.rad(random:NextNumber(-10, 10)), math.rad(random:NextNumber(0, 90)), 0)
+	stud(m, top, Vector3.new(7, 7, 6.75) * scale, rgb(87, 149, 6), "Universal")
+	for _ = 1, 5 do
+		local size = random:NextNumber(3, 5) * scale
+		stud(
 			m,
-			CFrame.new(
-				position
-					+ Vector3.new(
-						random:NextNumber(-0.5, 0.5) * size,
-						height + random:NextNumber(0.2, 0.9) * size,
-						random:NextNumber(-0.5, 0.5) * size
-					)
-			),
-			Vector3.one * s,
-			color:Lerp(rgb(170, 230, 120), random:NextNumber(0, 0.25))
+			top
+				* CFrame.new(
+					random:NextNumber(-3.5, 3.5) * scale,
+					random:NextNumber(-2.5, 3.5) * scale,
+					random:NextNumber(-3.4, 3.4) * scale
+				),
+			Vector3.one * size,
+			rgb(73, 125, 5),
+			"Universal"
 		)
 	end
 end
 
--- Gros bloc de terre avec de l'herbe qui déborde (comme la falaise de la capture).
+-- Gros bloc de terre du pack : cœur en terre, plaques qui dépassent un peu, herbe à picots
+-- qui déborde sur le dessus et touffes plus claires qui coulent sur les bords.
 function WorldProps.grassBlock(position: Vector3, parent: Instance)
 	local m = model("BlocHerbe", parent)
-	local w = random:NextNumber(6, 9)
-	local h = random:NextNumber(5, 9)
-	box(
+	local w = random:NextNumber(7, 11)
+	local d = w * random:NextNumber(0.75, 0.95)
+	local h = random:NextNumber(6, 9)
+	stud(
 		m,
 		CFrame.new(position + Vector3.new(0, h / 2 - 0.3, 0)),
-		Vector3.new(w, h, w),
-		rgb(140, 90, 55),
+		Vector3.new(w, h, d),
+		rgb(159, 83, 46),
+		"Universal",
 		true
 	)
-	box(
-		m,
-		CFrame.new(position + Vector3.new(0, h - 0.3 + 0.6, 0)),
-		Vector3.new(w + 0.6, 1.2, w + 0.6),
-		rgb(95, 185, 70),
-		true
-	)
-	-- Herbe qui coule sur les côtés et cailloux plus foncés dans la terre.
-	for i = 1, 4 do
-		local side = CFrame.Angles(0, math.rad(90 * i), 0)
-		local drip = random:NextNumber(1, 2.4)
-		box(
-			m,
-			CFrame.new(position)
-				* side
-				* CFrame.new(random:NextNumber(-w / 3, w / 3), h - 0.3 - drip / 2, w / 2 + 0.31),
-			Vector3.new(random:NextNumber(1, 2), drip, 0.6),
-			rgb(85, 170, 65)
-		)
-		box(
+	local dirtShades = { rgb(147, 77, 42), rgb(177, 95, 51), rgb(173, 91, 50) }
+	for i = 1, 6 do
+		local side = CFrame.Angles(0, math.rad(90 * (i % 4)), 0)
+		local half = if i % 2 == 0 then d / 2 else w / 2
+		local along = if i % 2 == 0 then w else d
+		stud(
 			m,
 			CFrame.new(position)
 				* side
 				* CFrame.new(
-					random:NextNumber(-w / 3, w / 3),
-					random:NextNumber(1, h - 2.5),
-					w / 2 + 0.05
+					random:NextNumber(-along / 3, along / 3),
+					random:NextNumber(1, h - 2),
+					half + random:NextNumber(0.1, 0.5)
 				),
-			Vector3.new(1.2, 1.2, 0.3),
-			rgb(105, 70, 45)
+			Vector3.new(random:NextNumber(2, 4), random:NextNumber(1.5, 3), 1),
+			dirtShades[random:NextInteger(1, #dirtShades)],
+			"Universal"
 		)
 	end
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(0, h + 0.3, 0)),
+		Vector3.new(w + 0.8, 1.4, d + 0.8),
+		rgb(78, 117, 0),
+		"Studs",
+		true
+	)
+	for i = 1, 4 do
+		local side = CFrame.Angles(0, math.rad(90 * i), 0)
+		local half = if i % 2 == 0 then d / 2 else w / 2
+		local along = if i % 2 == 0 then w else d
+		for _ = 1, 2 do
+			local drip = random:NextNumber(1, 2.5)
+			stud(
+				m,
+				CFrame.new(position)
+					* side
+					* CFrame.new(
+						random:NextNumber(-along / 2.5, along / 2.5),
+						h - drip / 2,
+						half + 0.45
+					),
+				Vector3.new(random:NextNumber(1.2, 2.4), drip, 0.6),
+				rgb(97, 149, 0),
+				"Studs"
+			)
+		end
+	end
+end
+
+-- Buisson du pack : quelques blocs à picots, plus clairs sur le dessus.
+function WorldProps.studBush(position: Vector3, parent: Instance)
+	local m = model("BuissonBlocs", parent)
+	for i = 1, random:NextInteger(3, 5) do
+		local size = random:NextNumber(2.5, 4.5)
+		stud(
+			m,
+			CFrame.new(
+				position
+					+ Vector3.new(
+						random:NextNumber(-2, 2),
+						size / 2 + (if i > 3 then 1.5 else 0),
+						random:NextNumber(-2, 2)
+					)
+			) * CFrame.Angles(0, math.rad(random:NextNumber(0, 90)), 0),
+			Vector3.one * size,
+			if i > 3 then rgb(97, 149, 0) else rgb(73, 125, 5),
+			"Studs"
+		)
+	end
+end
+
+-- Rocher du pack : blocs gris « Universal ».
+function WorldProps.studRock(position: Vector3, parent: Instance)
+	local m = model("RocherBlocs", parent)
+	local size = random:NextNumber(3, 6)
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(0, size / 2 - 0.4, 0))
+			* CFrame.Angles(0, math.rad(random:NextNumber(0, 90)), 0),
+		Vector3.new(size * 1.2, size, size),
+		rgb(105, 108, 122),
+		"Universal",
+		true
+	)
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(size * 0.5, size * 0.3, 0))
+			* CFrame.Angles(0, math.rad(random:NextNumber(0, 90)), 0),
+		Vector3.one * size * 0.55,
+		rgb(123, 127, 143),
+		"Universal",
+		true
+	)
 end
 
 ------------------------------------------------------------------------
