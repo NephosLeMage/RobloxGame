@@ -1596,6 +1596,60 @@ local function buildDecor(world: GameData.WorldInfo, parent: Instance)
 	end
 end
 
+-- Gros nuages cartoon dans le ciel (liste du 15/12 : « jeu plus cartoon »). Des boules
+-- blanches collées, qui flottent doucement. Pas dans les mondes sombres ou de l'espace.
+local NO_SKY_CLOUDS: { [string]: boolean } =
+	{ etoiles = true, galaxie = true, neon = true, volcan = true, cendres = true }
+local function skyClouds(world: GameData.WorldInfo, parent: Instance)
+	if NO_SKY_CLOUDS[world.id] then
+		return
+	end
+	local count = if world.index == 0 then 6 else 4
+	for _ = 1, count do
+		local model = Instance.new("Model")
+		model.Name = "Nuage"
+		local center = world.origin
+			+ Vector3.new(
+				random:NextNumber(-world.half, world.half),
+				random:NextNumber(70, 100),
+				random:NextNumber(-world.half, world.half)
+			)
+		local size = random:NextNumber(14, 22)
+		local puffs = {
+			{ 0, 0.35, 0, 1.2 },
+			{ -0.9, 0, 0.1, 0.9 },
+			{ 0.9, 0.05, -0.1, 0.95 },
+			{ -1.7, -0.2, 0, 0.6 },
+			{ 1.75, -0.2, 0.1, 0.65 },
+			{ 0.3, 0.1, 0.7, 0.8 },
+		}
+		for _, puff in puffs do
+			part({
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * size * puff[4],
+				Position = center + Vector3.new(puff[1], puff[2], puff[3]) * size,
+				Color = Color3.fromRGB(255, 255, 255),
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			}, model)
+		end
+		-- Dessous plat et un peu bleuté, comme dans les dessins animés.
+		part({
+			Size = Vector3.new(size * 4, size * 0.3, size * 1.3),
+			Position = center - Vector3.new(0, size * 0.32, 0),
+			Color = Color3.fromRGB(225, 238, 255),
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+		}, model)
+		model.Parent = parent
+		Build.float(model, random:NextNumber(1.5, 3))
+	end
+end
+
 -- La route : une grande allée pavée qui traverse tous les mondes, plus un anneau autour
 -- de la place de la ville. Couleur selon le monde.
 local PATH_COLORS: { [string]: Color3 } = {
@@ -1722,13 +1776,13 @@ local function setupLighting()
 	Lighting.Brightness = 2.2 -- moins lumineux (demande de Nephos)
 	Lighting.Ambient = Color3.fromRGB(140, 135, 130)
 	Lighting.OutdoorAmbient = Color3.fromRGB(175, 170, 165)
-	Lighting.ShadowSoftness = 0.6
+	Lighting.ShadowSoftness = 0.75 -- ombres plus douces, plus « dessin animé »
 	Lighting.EnvironmentDiffuseScale = 0.4
 	Lighting.EnvironmentSpecularScale = 0.1
 
 	local correction = Instance.new("ColorCorrectionEffect")
-	correction.Saturation = 0.3
-	correction.Contrast = 0.08
+	correction.Saturation = 0.38 -- un peu plus vif (liste du 15/12 : « jeu plus cartoon »)
+	correction.Contrast = 0.1
 	correction.Brightness = 0
 	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting
@@ -1804,6 +1858,7 @@ function WorldSystem.init()
 		reserveEggStands(world)
 		buildHills(world, ground)
 		buildDecor(world, worldFolder)
+		skyClouds(world, worldFolder)
 		buildGroundDetails(world, worldFolder)
 		buildPaths(world, worldFolder)
 		worldFolder.Parent = root
