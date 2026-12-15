@@ -1936,7 +1936,9 @@ end
 
 -- Petit texte d'explication sous le titre d'une fenêtre.
 local function panelHint(panel: Frame, text: string)
+	-- Sur 2 lignes s'il le faut (sur téléphone, la phrase était coupée).
 	label({
+		TextWrapped = true,
 		Text = text,
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
@@ -2418,6 +2420,8 @@ local function buildAdminPanel()
 			LayoutOrder = layout or 0,
 			Parent = parent,
 		})
+		-- Même taille de texte pour tous (capture du 15/12 : « Town » petit, « VIP » énorme).
+		create("UITextSizeConstraint", { MaxTextSize = 18, Parent = b })
 		b.Activated:Connect(function()
 			adminSend(command())
 		end)
