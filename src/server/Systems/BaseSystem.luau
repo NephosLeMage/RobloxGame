@@ -918,7 +918,9 @@ local function buildBase(index: number, folder: Folder): Base
 	local post = part({
 		Name = "Panneau",
 		Size = Vector3.new(12, 4, 0.6),
-		CFrame = center * CFrame.new(0, 14.8, -1.9), -- au-dessus de l'arc d'ampoules
+		-- Au-dessus de l'arc d'ampoules. Un peu en avant du toit : leurs faces avant étaient au
+		-- même endroit et clignotaient (ligne en zigzag vue au test du 15/12).
+		CFrame = center * CFrame.new(0, 14.8, -2.05),
 		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model

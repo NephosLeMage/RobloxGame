@@ -2853,6 +2853,13 @@ local function build()
 	-- Bouton « More » (téléphone seulement) : montre ou cache les boutons secondaires.
 	local moreBadge: TextLabel? = nil
 	local function applyMenu()
+		-- Téléphone : « More » ouvert = 6 colonnes au lieu de 3, sur 2 rangées, pour que les
+		-- boutons en plus ne descendent pas sur le joystick.
+		if compact then
+			menu.Size = if menuExpanded
+				then UDim2.fromOffset(400, 260)
+				else UDim2.fromOffset(200, 260)
+		end
 		for name, cell in menuCells do
 			local shown = not compact or not SECONDARY[name] or menuExpanded
 			if name == "wheel" then
@@ -2998,6 +3005,18 @@ local function build()
 			grid.StartCorner = Enum.StartCorner.TopLeft
 			grid.CellPadding = UDim2.fromOffset(8, 4)
 		end
+		-- Près d'un œuf, le menu se cache : il couvrait le début du premier bouton Hatch.
+		local nearEggs: { [ProximityPrompt]: boolean } = {}
+		ProximityPromptService.PromptShown:Connect(function(prompt)
+			if prompt:GetAttribute("EggId") ~= nil then
+				nearEggs[prompt] = true
+				menu.Visible = false
+			end
+		end)
+		ProximityPromptService.PromptHidden:Connect(function(prompt)
+			nearEggs[prompt] = nil
+			menu.Visible = next(nearEggs) == nil
+		end)
 	end
 
 	-- Boost x2 en cours et coffre porté, en haut au centre, sous la barre de la route et la
@@ -3693,7 +3712,8 @@ local function build()
 				else
 					zoneLabel.Text = ""
 				end
-				zoneLabel.Visible = zoneLabel.Text ~= ""
+				-- (Toujours caché sur téléphone : il cachait les noms des boutons du menu.)
+				zoneLabel.Visible = zoneLabel.Text ~= "" and not UserInputService.TouchEnabled
 			end
 			task.wait(0.5)
 		end
