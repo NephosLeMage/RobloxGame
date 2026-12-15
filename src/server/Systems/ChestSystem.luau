@@ -849,6 +849,62 @@ SHAPES.legendaire = function(k: Kit, c: Color3)
 	k.lock(Vector3.new(0, 0.6, -1.8), rgb(255, 60, 90))
 end
 
+-- Mythique (rare, sur un monde au hasard) : coffre violet foncé avec des runes qui brillent,
+-- des coins dorés, une étoile au-dessus et des éclats de cristal qui l'entourent.
+SHAPES.mythique = function(k: Kit, c: Color3)
+	local deep = c:Lerp(DARK, 0.55)
+	local glow = rgb(120, 255, 240)
+	k.body({ Size = Vector3.new(4, 2.6, 3), Color = deep }, CFrame.new())
+	k.add({
+		Name = "Couvercle",
+		Size = Vector3.new(4.1, 1.1, 3.1),
+		Color = c,
+	}, CFrame.new(0, 1.85, 0))
+	k.add({ Size = Vector3.new(3.2, 0.5, 2.4), Color = c:Lerp(WHITE, 0.2) }, CFrame.new(0, 2.6, 0))
+	-- Coins dorés.
+	for _, x in { -1.85, 1.85 } do
+		for _, z in { -1.35, 1.35 } do
+			k.add({ Size = Vector3.new(0.5, 3.8, 0.5), Color = GOLD }, CFrame.new(x, 0.55, z))
+		end
+	end
+	-- Runes lumineuses sur les côtés.
+	for _, x in { -0.9, 0, 0.9 } do
+		k.add(
+			{ Size = Vector3.new(0.18, 0.9, 0.06), Color = glow, Material = NEON },
+			CFrame.new(x, -0.4, -1.52) * CFrame.Angles(0, 0, math.rad(x * 25))
+		)
+	end
+	for _, z in { -0.6, 0.6 } do
+		for _, x in { -2.02, 2.02 } do
+			k.add(
+				{ Size = Vector3.new(0.06, 0.8, 0.18), Color = glow, Material = NEON },
+				CFrame.new(x, -0.2, z)
+			)
+		end
+	end
+	-- Étoile au-dessus : deux losanges croisés.
+	for _, angle in { 0, 90 } do
+		k.add(
+			{ Size = Vector3.new(0.9, 0.9, 0.25), Color = GOLD, Material = NEON },
+			CFrame.new(0, 3.6, 0) * CFrame.Angles(0, math.rad(angle), math.rad(45))
+		)
+	end
+	-- Éclats de cristal autour.
+	for i = 0, 3 do
+		local a = i / 4 * math.pi * 2 + math.pi / 4
+		k.add(
+			{
+				Size = Vector3.new(0.45, 1.3, 0.45),
+				Color = glow,
+				Material = NEON,
+				Transparency = 0.2,
+			},
+			CFrame.new(math.cos(a) * 2.6, 0.4, math.sin(a) * 2.1) * CFrame.Angles(0.3, a, 0.4)
+		)
+	end
+	k.lock(Vector3.new(0, 0.9, -1.8), glow)
+end
+
 -- Crée une pièce du coffre (jamais solide : on ne se cogne pas aux coffres).
 local function newChestPart(props: { [string]: any }, cframe: CFrame, parent: Instance): BasePart
 	local p = Instance.new("Part")
@@ -975,7 +1031,7 @@ function ChestSystem.buildChestModel(chestId: string, maxSize: number?): Model
 			)
 		end,
 	}
-	local shape = SHAPES[chestId] or SHAPES.prairie
+	local shape = SHAPES[chestId] or (info.shape and SHAPES[info.shape]) or SHAPES.prairie
 	shape(kit, info.color)
 	local primary = body
 		or newChestPart(
@@ -1013,6 +1069,26 @@ end
 local function topOffset(model: Model): number
 	local value = model:GetAttribute("TopOffset")
 	return if typeof(value) == "number" then value else 3
+end
+
+-- Le joueur a-t-il le niveau pour ce coffre (coffres Mythiques) ? tell = lui dire sinon.
+function ChestSystem.levelOk(player: Player, chestId: string, tell: boolean?): boolean
+	local info = GameData.Chests[chestId]
+	local needed = info and info.minLevel
+	if not needed then
+		return true
+	end
+	local data = DataSystem.get(player)
+	if data and data.level >= needed then
+		return true
+	end
+	if tell then
+		Remotes.Notify:FireClient(
+			player,
+			`You need level {needed} to crack this {info.name}! Level up by playing.`
+		)
+	end
+	return false
 end
 
 -- Pose un coffre ramassable par terre. onTaken est appelé quand quelqu'un le prend.
@@ -1084,6 +1160,9 @@ local function makePickup(
 		if (root.Position - body.Position).Magnitude > PICKUP_RANGE or not canTake(player) then
 			return
 		end
+		if not ChestSystem.levelOk(player, chestId, true) then
+			return
+		end
 		taken = true
 		model:Destroy()
 		ChestSystem.giveCarried(player, chestId)
@@ -1146,6 +1225,130 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 	)
 	if model then
 		placed[model] = position
+	end
+end
+
+------------------------------------------------------------------------
+-- Coffre Mythique : un seul à la fois, sur un monde au hasard
+------------------------------------------------------------------------
+-- Demande de Nephos du 15/12 : « beaucoup plus rare plus il y a de joueurs ». Toutes les
+-- 30 s, une chance qu'il apparaisse : en moyenne toutes les 10 min seul, toutes les 28 min
+-- à 2, 1 h 30 à 5 et plus de 5 h à 10 (10 min x joueurs^1,5).
+-- Le monde est tiré au hasard parmi ceux qu'au moins un joueur du serveur a ouverts (un
+-- coffre dans un monde où personne ne peut aller ne servirait à rien). Il disparaît au bout
+-- de 5 minutes si personne ne le prend.
+local MYTHIC_CHECK = 30
+local MYTHIC_MEAN_SOLO = 10 * 60
+local MYTHIC_LIFETIME = 5 * 60
+local mythicModel: Model? = nil
+
+local function reachableWorlds(): { number }
+	local open: { [number]: boolean } = {}
+	for _, player in Players:GetPlayers() do
+		for k = 1, #GameData.Worlds do
+			local world = GameData.Worlds[k]
+			if world.index >= 1 and not world.vip and GateSystem.canEnter(player, world) then
+				open[world.index] = true
+			end
+		end
+	end
+	local list = {}
+	for index in open do
+		table.insert(list, index)
+	end
+	return list
+end
+
+-- Fait apparaître le coffre Mythique (k = monde voulu, sinon au hasard). Renvoie le monde.
+function ChestSystem.spawnMythic(k: number?): GameData.WorldInfo?
+	if mythicModel and mythicModel.Parent then
+		mythicModel:Destroy()
+	end
+	local index = k
+	if not index then
+		local choices = reachableWorlds()
+		if #choices == 0 then
+			return nil
+		end
+		index = choices[random:NextInteger(1, #choices)]
+	end
+	local world: GameData.WorldInfo? = nil
+	for _, candidate in GameData.Worlds do
+		if candidate.index == index then
+			world = candidate
+		end
+	end
+	if not world or not index then
+		return nil
+	end
+	local chest = GameData.getMythicChest(index)
+	local placed = placedChests[world.id] or {}
+	local position = pickChestSpot(world, placed, 7)
+	local target = world
+	local model = makePickup(
+		chest.id,
+		CFrame.new(position) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0),
+		function(player)
+			return GateSystem.canEnter(player, target)
+		end,
+		function()
+			mythicModel = nil
+			for _, player in Players:GetPlayers() do
+				Remotes.Notify:FireClient(player, "Someone grabbed the Mythic Chest!")
+			end
+		end
+	)
+	-- Colonne de lumière pour le repérer de très loin, et nom visible à travers les murs.
+	local beam = Instance.new("Part")
+	beam.Name = "Colonne"
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CanTouch = false
+	beam.CastShadow = false
+	beam.Material = NEON
+	beam.Color = chest.color
+	beam.Transparency = 0.55
+	beam.Size = Vector3.new(2, 180, 2)
+	beam.CFrame = CFrame.new(position + Vector3.new(0, 90, 0))
+	beam.Parent = model
+	local billboard = model:FindFirstChildWhichIsA("BillboardGui", true)
+	if billboard then
+		billboard.MaxDistance = 600
+		billboard.AlwaysOnTop = true
+		local text = billboard:FindFirstChildOfClass("TextLabel")
+		if text then
+			text.Text = `Mythic Chest (level {chest.minLevel}+)`
+			text.TextColor3 = Color3.fromRGB(220, 190, 255)
+		end
+	end
+	mythicModel = model
+	Remotes.Announce:FireAllClients(
+		`A MYTHIC CHEST appeared in World {index} ({world.name})! Level {chest.minLevel}+ to crack it.`,
+		chest.color
+	)
+	task.delay(MYTHIC_LIFETIME, function()
+		if mythicModel == model and model.Parent then
+			model:Destroy()
+			mythicModel = nil
+			Remotes.Announce:FireAllClients("The Mythic Chest vanished...", chest.color)
+		end
+	end)
+	return world
+end
+
+local function mythicLoop()
+	while true do
+		task.wait(MYTHIC_CHECK)
+		local players = #Players:GetPlayers()
+		local current = mythicModel
+		local present = current ~= nil and current.Parent ~= nil
+		if players > 0 and not present then
+			local chance = MYTHIC_CHECK / (MYTHIC_MEAN_SOLO * players ^ 1.5)
+			if random:NextNumber() < chance then
+				ChestSystem.spawnMythic()
+			end
+		end
 	end
 end
 
@@ -1336,6 +1539,7 @@ function ChestSystem.start()
 			checkThieves()
 		end
 	end)
+	task.spawn(mythicLoop)
 end
 
 return ChestSystem

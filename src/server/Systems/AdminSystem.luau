@@ -12,6 +12,8 @@
 --   !spins <joueur> <nombre>    donne des tours de la roue Robux   ex. !spins me 5
 --   !skins <joueur>             donne tous les skins de casino Robux
 --   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me disco ball 3
+--   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
+--   !level <joueur> <niveau>    change le niveau   ex. !level me 30
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
 -- [niveau] : 0 à 4, ou golden, shiny, godlike, bestfriend.
 -- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
@@ -29,13 +31,15 @@ local GameData = require(Shared:WaitForChild("GameData"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
 local MAX_COINS = 1e24
 local MAX_PETS_AT_ONCE = 50
 local MAX_SPINS_AT_ONCE = 100
 local MAX_DECOS_AT_ONCE = 50
-local COMMANDS = { "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco" }
+local COMMANDS =
+	{ "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco", "mythic", "level" }
 
 local AdminSystem = {}
 
@@ -294,6 +298,35 @@ local function runCommand(player: Player, message: string)
 			table.insert(keys, pass.key)
 		end
 		Remotes.Notify:FireClient(player, "Passes: " .. table.concat(keys, ", "))
+		return
+	end
+
+	if command == "mythic" then
+		local world = ChestSystem.spawnMythic(tonumber(words[2]))
+		if not world then
+			Remotes.Notify:FireClient(
+				player,
+				"Usage: !mythic or !mythic 1..20 (a world someone opened)"
+			)
+		end
+		return
+	end
+
+	if command == "level" then
+		local level = tonumber(words[3])
+		if not level or level ~= level or level < 1 then
+			Remotes.Notify:FireClient(player, "Usage: !level me 30")
+			return
+		end
+		for _, target in findTargets(player, words[2]) do
+			local data = DataSystem.get(target)
+			if data then
+				data.level = math.clamp(math.floor(level), 1, 500)
+				data.xp = 0
+				target:SetAttribute("Level", data.level)
+				DataSystem.replicate(target)
+			end
+		end
 		return
 	end
 

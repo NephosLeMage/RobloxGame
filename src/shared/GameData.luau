@@ -44,6 +44,11 @@ export type ChestInfo = {
 	-- Taille du coffre (1 = normale) : plus il est rare, plus il est gros.
 	scale: number?,
 	deco: string?, -- décoration qu'on peut trouver dedans (clé dans GameData.Decos)
+	-- Coffre Mythique (rare, apparaît sur un monde au hasard) : niveau du joueur pour le
+	-- ramasser et le craquer, et forme du modèle 3D (sinon : celle de son id).
+	minLevel: number?,
+	world: number?, -- numéro du monde où il apparaît (coffres Mythiques)
+	shape: string?,
 }
 
 export type EggInfo = {
@@ -918,7 +923,45 @@ for k, theme in THEMES do
 		deco = DECO_THEMES[k].id,
 	}
 end
+-- Coffres Mythiques (demande de Nephos du 15/12, 18 h 46) : un seul à la fois, sur un monde
+-- au hasard, d'autant plus rare qu'il y a de joueurs dans le serveur (voir ChestSystem). Il
+-- faut un certain niveau pour le ramasser et le craquer. Il rapporte 5 fois un coffre de son
+-- monde, et donne bien plus souvent un pet : l'exclusif du monde, son Légendaire ou son Secret.
+GameData.MYTHIC_PREFIX = "mythique_"
+for k, theme in THEMES do
+	local base = chests[theme.id]
+	local exclusive = EXCLUSIVES[theme.id]
+	local legend = LEGENDS[theme.id]
+	local secret = theme.secret
+	local drops: { Drop } = {
+		{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 50 },
+		{ pet = if legend then legend.id else theme.pets[3].id, weight = 35 },
+		{ pet = if secret then secret.id else theme.pets[3].id, weight = 15 },
+	}
+	local id = GameData.MYTHIC_PREFIX .. theme.id
+	chests[id] = {
+		id = id,
+		name = "Mythic Chest",
+		color = rgb(150, 80, 255),
+		crackTime = base.crackTime,
+		income = base.income * 5,
+		bonusShare = 0.5,
+		petChance = math.min(0.8, base.petChance * 4),
+		drops = drops,
+		scale = 2.2,
+		deco = base.deco,
+		minLevel = 5 + 2 * k, -- niveau 7 au monde 1, 25 au monde 10, 45 au monde 20
+		world = k,
+		shape = "mythique",
+	}
+end
 GameData.Chests = table.freeze(chests)
+
+-- Le coffre Mythique du monde k (1 à 20).
+function GameData.getMythicChest(k: number): ChestInfo
+	local theme = THEMES[math.clamp(k, 1, #THEMES)]
+	return GameData.Chests[GameData.MYTHIC_PREFIX .. theme.id]
+end
 
 -- Chance max d'avoir un pet en ouvrant un coffre, même avec énormément de chance.
 GameData.MAX_PET_CHANCE = 0.9

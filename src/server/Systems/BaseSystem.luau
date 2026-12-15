@@ -2260,6 +2260,10 @@ function onStealTriggered(base: Base, bench: Bench, thief: Player)
 		Remotes.Notify:FireClient(thief, "You are already carrying a chest!")
 		return
 	end
+	-- Coffre Mythique : il faut le niveau pour le voler aussi.
+	if not ChestSystem.levelOk(thief, cracking.chest, true) then
+		return
+	end
 	if not BaseSystem.getBase(thief) then
 		return
 	end
