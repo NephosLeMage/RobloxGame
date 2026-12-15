@@ -555,17 +555,45 @@ local function pyramid(position: Vector3, parent: Instance, withEgg: boolean?)
 		Material = Enum.Material.Neon,
 	}, m)
 	Build.particles(top, rgb(255, 220, 100), { Rate = 8 })
+	-- Entrée finie (capture de Nephos du 15/12 : « la porte n'est pas finie ») : un couloir
+	-- avec deux murs et un toit, de la face de la pyramide jusqu'à la salle. Avant, on
+	-- voyait les marches en escalier à travers l'ouverture.
+	local entrance = rgb(215, 175, 95)
+	for _, side in { -1, 1 } do
+		part({
+			Size = Vector3.new(2, 12, 8.5),
+			Position = position + Vector3.new(side * 6, 6, -37.25),
+			Color = entrance,
+		}, m)
+	end
+	part({
+		Size = Vector3.new(14, 2.4, 8.5),
+		Position = position + Vector3.new(0, 12.6, -37.25),
+		Color = entrance,
+	}, m)
+	-- Petit fronton en marches au-dessus de l'entrée.
+	part({
+		Size = Vector3.new(10, 1.6, 3),
+		Position = position + Vector3.new(0, 14.6, -40),
+		Color = rgb(240, 205, 120),
+	}, m)
+	part({
+		Size = Vector3.new(5, 1.6, 3),
+		Position = position + Vector3.new(0, 16.2, -40),
+		Color = rgb(255, 215, 70),
+		Material = Enum.Material.Neon,
+	}, m)
 	-- Cadre doré autour de la porte.
 	for _, x in { -5.6, 5.6 } do
 		part({
-			Size = Vector3.new(1.2, 10.6, 1.2),
-			Position = position + Vector3.new(x, 5.3, -40.4),
+			Size = Vector3.new(1.2, 11.4, 1.2),
+			Position = position + Vector3.new(x, 5.7, -41.7),
 			Color = GOLD,
 		}, m)
 	end
 	part({
-		Size = Vector3.new(12.4, 1.2, 1.2),
-		Position = position + Vector3.new(0, 10.6, -40.4),
+		Size = Vector3.new(14.4, 1.4, 1.4),
+		Position = position + Vector3.new(0, 11.4, -41.7),
 		Color = GOLD,
 	}, m)
 	pyramidRoom(position, m, withEgg)

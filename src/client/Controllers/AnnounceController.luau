@@ -15,7 +15,7 @@ local AnnounceController = {}
 local SHOW_TIME = 5 -- secondes à l'écran
 -- Hauteur de la bannière : sous la barre des mondes, la barre de niveau et le Boost
 -- (test du 15/12 : en haut, elle cachait la barre des mondes). Le HUD est plus petit sur tel.
-local SHOW_Y = if UserInputService.TouchEnabled then 108 else 215
+local SHOW_Y = if UserInputService.TouchEnabled then 88 else 180
 
 local banner: TextLabel
 local queue: { { text: string, color: Color3 } } = {}

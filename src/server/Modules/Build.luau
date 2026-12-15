@@ -335,13 +335,16 @@ function Build.arch(
 		)
 	end
 	-- L'arc : des morceaux posés le long d'un demi-cercle, couleurs alternées.
-	local count = 15
+	local count = 21
 	local segment = math.pi * (radius + thick / 2) / count + 0.25
 	for i = 0, count - 1 do
 		local angle = math.pi * (i + 0.5) / count
+		-- Un morceau sur deux un peu plus épais : les faces ne sont plus au même endroit, donc
+		-- plus de clignotement là où deux morceaux se touchent (capture de Nephos du 15/12).
+		local extra = if i % 2 == 0 then 0 else 0.12
 		Build.gloss(Build.part({
 			Name = "Arc",
-			Size = Vector3.new(thick, segment, thick),
+			Size = Vector3.new(thick + extra, segment, thick + extra),
 			CFrame = cframe
 				* CFrame.new(math.cos(angle) * radius, pillarHeight + math.sin(angle) * radius, 0)
 				* CFrame.Angles(0, 0, angle),

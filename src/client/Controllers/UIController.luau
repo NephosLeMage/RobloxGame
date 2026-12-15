@@ -291,6 +291,10 @@ local function showToast(message: string)
 		if stroke then
 			TweenService:Create(stroke, info, { Transparency = 1 }):Play()
 		end
+		task.wait(0.45)
+		if token == toastToken then
+			toastLabel.Visible = false
+		end
 	end)
 end
 
@@ -605,7 +609,7 @@ local function renderFuse()
 			Parent = card,
 		})
 		local fuseButton = button({
-			Text = if ready then `Fuse → {nextTier.name}` else `Need {GameData.FUSE_COUNT}`,
+			Text = if ready then `Fuse > {nextTier.name}` else `Need {GameData.FUSE_COUNT}`,
 			BackgroundColor3 = if ready then nextTier.color:Lerp(DARK, 0.15) else GREY,
 			Size = UDim2.fromScale(0.26, 0.6),
 			Position = UDim2.fromScale(0.72, 0.2),
@@ -2153,14 +2157,18 @@ local function buildWheelPanel()
 		})
 	end
 	-- Flèche fixe en haut.
-	label({
-		Text = "▼",
-		TextColor3 = RED,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -16),
-		Size = UDim2.fromOffset(46, 40),
+	-- (Un carré rouge tourné, la pointe en bas : plus de symbole « ▼ ».)
+	create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 2),
+		Size = UDim2.fromOffset(26, 26),
+		Rotation = 45,
+		BackgroundColor3 = RED,
 		ZIndex = 4,
 		Parent = view,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(0, 4) }),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
 	})
 	placeWheel()
 
@@ -2677,15 +2685,18 @@ local function build()
 	-- Boutons du menu, façon « Free Main HUD Kit » (liste de Nephos du 15/12) : deux rangées
 	-- de gros boutons carrés, avec leur nom en dessous et une pastille rouge quand quelque
 	-- chose attend le joueur (cadeau prêt, tours de roue).
+	-- Sur PC, 3 colonnes de boutons (capture annotée de Nephos du 15/12 : les boutons de
+	-- droite « au-dessus »). Sur téléphone, 2 rangées et le bouton « More ».
+	local menuWide = UserInputService.TouchEnabled
 	local menu = create("Frame", {
-		Position = UDim2.fromOffset(4, 0),
-		Size = UDim2.fromOffset(312, 172),
+		Position = if menuWide then UDim2.fromOffset(4, 0) else UDim2.fromOffset(4, -176),
+		Size = if menuWide then UDim2.fromOffset(312, 172) else UDim2.fromOffset(200, 348),
 		BackgroundTransparency = 1,
 		Parent = leftColumn,
 	}, {
 		create("UIGridLayout", {
 			CellSize = UDim2.fromOffset(57, 84),
-			CellPadding = UDim2.fromOffset(6, 4),
+			CellPadding = if menuWide then UDim2.fromOffset(6, 4) else UDim2.fromOffset(12, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			-- Les rangées partent du bas : la 1re rangée est juste au-dessus des pièces.
 			StartCorner = Enum.StartCorner.BottomLeft,
@@ -2797,13 +2808,15 @@ local function build()
 			Position = UDim2.new(0.5, -21, 0.5, -21),
 			Parent = b,
 		})
-		-- Nom à peine plus large que le bouton : les noms voisins ne se touchent pas.
-		label({
+		-- Nom à peine plus large que le bouton, même taille de texte pour tous (capture du
+		-- 15/12 : « Upgrades » plus petit, « Rewards » et « Settings » qui se touchaient).
+		local name = label({
 			Text = entry.text,
 			Size = UDim2.new(1, 4, 0, 20),
 			Position = UDim2.new(0, -2, 0, 59),
 			Parent = cell,
 		})
+		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
 		local badge = label({
 			Text = "!",
 			BackgroundTransparency = 0,
@@ -2937,27 +2950,17 @@ local function build()
 	-- Chance totale des pets équipés (meilleurs loots dans les coffres).
 	local luckLabel = pill({
 		Text = "Luck x1",
-		Position = UDim2.fromOffset(186, 324),
-		Size = UDim2.fromOffset(130, 30),
+		Position = UDim2.fromOffset(218, 324),
+		Size = UDim2.fromOffset(100, 30),
 		Parent = leftColumn,
 	}, Color3.fromRGB(60, 170, 90))
 	-- Trèfle devant le texte (test du 15/12 : « x1.2 » tout seul n'était pas clair).
-	-- Plus de marge à gauche pour le trèfle (il cachait le « L » de « Luck »).
-	local luckPadding = luckLabel:FindFirstChildOfClass("UIPadding")
-	if luckPadding then
-		luckPadding.PaddingLeft = UDim.new(0, 32)
-	end
-	local luckHolder = luckLabel:FindFirstChildOfClass("Frame")
-	if luckHolder then
-		luckHolder.Position = UDim2.fromOffset(-32, -3)
-		luckHolder.Size = UDim2.new(1, 46, 1, 6)
-	end
+	-- Trèfle à gauche de la pastille, en dehors (dedans, il cachait le « L » de « Luck »).
 	icon("luck", "", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, -28, 0.5, 0),
-		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.fromOffset(184, 325),
+		Size = UDim2.fromOffset(28, 28),
 		ZIndex = 3,
-		Parent = luckLabel,
+		Parent = leftColumn,
 	})
 	-- Sur téléphone, le joystick de Roblox (en bas à gauche) cachait les pièces et la zone :
 	-- la colonne se décale vers la droite.
@@ -2985,14 +2988,14 @@ local function build()
 	-- barre de niveau (demande de Nephos du 15/12 : « ces 2 barres en haut »).
 	local boostLabel = pill({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 132),
+		Position = UDim2.new(0.5, 0, 0, 98),
 		Size = UDim2.fromOffset(200, 32),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(255, 150, 40))
 	local carryLabel = pill({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 172),
+		Position = UDim2.new(0.5, 0, 0, 138),
 		Size = UDim2.fromOffset(380, 36),
 		Visible = false,
 		Parent = screen,
@@ -3002,7 +3005,7 @@ local function build()
 	-- « un système de level up »). Le badge montre le niveau, la barre l'XP.
 	local levelBar = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 14, 0, 96),
+		Position = UDim2.new(0.5, 14, 0, 62),
 		Size = UDim2.fromOffset(280, 24),
 		BackgroundColor3 = Color3.fromRGB(60, 40, 110),
 		Parent = screen,
@@ -3066,7 +3069,7 @@ local function build()
 			BackgroundTransparency = 0,
 			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 14, 0, 92),
+			Position = UDim2.new(0.5, 14, 0, 58),
 			Size = UDim2.fromOffset(300, 32),
 			ZIndex = 20,
 			Parent = screen,
@@ -3103,7 +3106,7 @@ local function build()
 	-- En haut au centre (demande de Nephos du 15/12).
 	local progress = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 44),
+		Position = UDim2.new(0.5, 0, 0, 10),
 		Size = UDim2.fromOffset(600, 22),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = screen,
@@ -3167,12 +3170,25 @@ local function build()
 			table.insert(bubbles, { frame = bubble, text = text, world = world })
 		end
 	end
-	local marker = label({
-		Text = "0m\n▼",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0, 0, 0, -2),
-		Size = UDim2.fromOffset(70, 38),
+	-- Repère du joueur : un rond blanc qui avance sur la barre (plus de flèche « ▼ »
+	-- au-dessus : la barre est tout en haut), et la distance à gauche de la barre.
+	local marker = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(16, 34),
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		ZIndex = 4,
+		Parent = progress,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
+	})
+	local distanceLabel = label({
+		Text = "0m",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(0, -8, 0.5, 0),
+		Size = UDim2.fromOffset(64, 22),
+		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = progress,
 	})
 	local function refreshBubbles()
@@ -3195,8 +3211,8 @@ local function build()
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				local distance = math.clamp(root.Position.Z - GameData.CITY_HALF, 0, routeLength)
-				marker.Position = UDim2.new(distance / routeLength, 0, 0, -2)
-				marker.Text = `{meters(distance)}\n▼`
+				marker.Position = UDim2.new(distance / routeLength, 0, 0.5, 0)
+				distanceLabel.Text = meters(distance)
 			end
 			task.wait(0.2)
 		end
@@ -3314,7 +3330,7 @@ local function build()
 
 	local fusePanel = makePanel("fuse", "Fusion Machine")
 	label({
-		Text = "10 identical pets = 1 better pet: Golden → Shiny → God-like → Best Friend!",
+		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend!",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),
@@ -3531,7 +3547,11 @@ local function build()
 	end)
 
 	-- Petits messages, en bas au centre au-dessus du tutoriel (le chat occupe le haut à gauche).
+	-- Text vide et caché au départ : sinon le contour du texte par défaut (« Label ») restait
+	-- visible au milieu de l'écran (capture de Nephos du 15/12).
 	toastLabel = label({
+		Text = "",
+		Visible = false,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -190),
 		Size = UDim2.fromOffset(520, 40),
