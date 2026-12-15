@@ -1452,9 +1452,7 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 			Material = Enum.Material.Neon,
 		})
 	end
-	-- Sur la façade (de chaque côté de la porte) : zigzag lumineux jaune au-dessus d'un trait
-	-- rouge en bas, et trait magenta en haut.
-	local yellow = Color3.fromRGB(255, 220, 50)
+	-- Sur la façade (de chaque côté de la porte) : trait rouge en bas et trait magenta en haut.
 	for _, side in { -1, 1 } do
 		add({
 			Name = "Lisere",
@@ -1470,35 +1468,6 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 			Color = magenta,
 			Material = Enum.Material.Neon,
 		})
-		for i = 0, 10 do
-			local x0 = 6.8 + i * 0.7
-			local y0 = if i % 2 == 0 then 2.05 else 2.75
-			local y1 = if i % 2 == 0 then 2.75 else 2.05
-			add({
-				Name = "Zigzag",
-				Size = Vector3.new(1.05, 0.25, 0.15),
-				CFrame = center
-					* CFrame.new(side * (x0 + 0.35), (y0 + y1) / 2, -1.72)
-					* CFrame.Angles(0, 0, math.atan2(y1 - y0, side * 0.7)),
-				Color = yellow,
-				Material = Enum.Material.Neon,
-			})
-		end
-	end
-	-- Fissures de lave en zigzag sur la façade.
-	for _, side in { -1, 1 } do
-		local x = side * 10.5
-		for k, segment in { { 2.0, 25 }, { 3.7, -25 }, { 9.6, 25 }, { 11.1, -30 } } do
-			add({
-				Name = "Fissure",
-				Size = Vector3.new(0.3, 2.2, 0.15),
-				CFrame = center
-					* CFrame.new(x + (if k % 2 == 0 then 0.5 else -0.5) * side, segment[1], -1.66)
-					* CFrame.Angles(0, 0, math.rad(segment[2] * side)),
-				Color = orange,
-				Material = Enum.Material.Neon,
-			})
-		end
 	end
 	-- Fenêtres rondes vert fluo.
 	for _, child in base.model:GetChildren() do
@@ -1513,6 +1482,91 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 			})
 		end
 	end
+	-- Tête de démon (choix de Nephos du 15/12, dessin à nous) : les fenêtres rondes sont les
+	-- yeux (blanc autour, pupille fendue, sourcils en colère), la porte est la bouche (gencive
+	-- rouge, crocs en haut et en bas) et un tapis rose sort comme une langue.
+	local white = Color3.fromRGB(255, 250, 240)
+	local dark = Color3.fromRGB(60, 10, 20)
+	for _, child in base.model:GetChildren() do
+		if child:IsA("BasePart") and child.Name == "Hublot" then
+			local eye = center:PointToObjectSpace(child.Position)
+			local radius = child.Size.Y / 2
+			add({
+				Name = "BlancOeil",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.2, radius * 2 + 1.6, radius * 2 + 1.6),
+				CFrame = center
+					* CFrame.new(eye.X, eye.Y, -1.62)
+					* CFrame.Angles(0, math.rad(90), 0),
+				Color = white,
+			})
+			add({
+				Name = "Pupille",
+				Size = Vector3.new(0.6, radius * 1.5, 0.1),
+				CFrame = center * CFrame.new(eye.X, eye.Y, -1.84),
+				Color = Color3.fromRGB(20, 10, 15),
+			})
+			local sign = if eye.X > 0 then 1 else -1
+			add({
+				Name = "Sourcil",
+				Size = Vector3.new(radius * 2 + 2, 0.9, 0.4),
+				CFrame = center
+					* CFrame.new(eye.X, eye.Y + radius + 1.4, -1.9)
+					* CFrame.Angles(0, 0, math.rad(22 * sign)),
+				Color = dark,
+			})
+		end
+	end
+	-- Gencive au-dessus de la porte : elle cache le haut des crocs (des carrés tournés).
+	local doorTop = 9.6
+	add({
+		Name = "Gencive",
+		Size = Vector3.new(12, 1, 0.2),
+		CFrame = center * CFrame.new(0, doorTop + 0.5, -1.95),
+		Color = Color3.fromRGB(170, 20, 50),
+	})
+	for _, tooth in
+		{ { -4.6, 1.9 }, { -2.7, 1.3 }, { -0.9, 1.3 }, { 0.9, 1.3 }, { 2.7, 1.3 }, { 4.6, 1.9 } }
+	do
+		add({
+			Name = "Croc",
+			Size = Vector3.new(tooth[2], tooth[2], 0.3),
+			CFrame = center
+				* CFrame.new(tooth[1], doorTop, -1.85)
+				* CFrame.Angles(0, 0, math.rad(45)),
+			Color = white,
+		})
+	end
+	-- Crocs du bas : la moitié basse est cachée dans le sol.
+	for _, x in { -5.1, 5.1 } do
+		add({
+			Name = "Croc",
+			Size = Vector3.new(1.6, 1.6, 0.3),
+			CFrame = center * CFrame.new(x, 1.05, -1.85) * CFrame.Angles(0, 0, math.rad(45)),
+			Color = white,
+		})
+	end
+	-- Langue : tapis rose qui sort de la porte, bout arrondi et trait plus foncé au milieu.
+	local tongue = Color3.fromRGB(255, 95, 130)
+	add({
+		Name = "Langue",
+		Size = Vector3.new(5, 0.14, 6),
+		CFrame = center * CFrame.new(0, 1.13, -5),
+		Color = tongue,
+	})
+	add({
+		Name = "Langue",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.14, 5, 5),
+		CFrame = center * CFrame.new(0, 1.13, -8) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = tongue,
+	})
+	add({
+		Name = "Langue",
+		Size = Vector3.new(0.3, 0.16, 6.5),
+		CFrame = center * CFrame.new(0, 1.15, -6),
+		Color = Color3.fromRGB(215, 60, 95),
+	})
 	-- Grande porte rouge à deux battants, grands ouverts vers l'extérieur : bande dorée en haut,
 	-- en bas et sur le bord, losange doré (le carreau des cartes) et poignée.
 	for _, side in { -1, 1 } do
