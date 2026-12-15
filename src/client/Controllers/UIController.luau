@@ -3886,7 +3886,9 @@ local function build()
 			adStep = math.max(0, adStep - 1)
 			showNextAd(false)
 		end
-		moreCell.Visible = true
+		-- Sur téléphone, pas de bouton « Passes » (test du 15/12 au soir : avec la pub de pass,
+		-- il descendait sous le bouton de saut). La carte de pub et le Shop font la même chose.
+		moreCell.Visible = not UserInputService.TouchEnabled
 	end
 	refreshSideBar()
 	player.AttributeChanged:Connect(function(name)
