@@ -382,7 +382,7 @@ local function renderPets()
 		local tier = owned.tier or 0
 		local tierName = GameData.PetTiers[tier].name
 		local groupKey = `{owned.id}:{tier}`
-		-- Bouton "Fuse" sur la première carte d'un groupe de 10 pets identiques.
+		-- Rappel "Fuse at the machine" sur la première carte d'un groupe de 10 pets identiques.
 		local canFuse = tier < GameData.MAX_TIER
 			and (groupCount[groupKey] or 0) >= GameData.FUSE_COUNT
 			and not fuseShown[groupKey]
@@ -395,18 +395,15 @@ local function renderPets()
 			Parent = card,
 		})
 		if canFuse then
+			-- On fusionne à la machine de fusion (place de la ville) : ici, juste un rappel.
 			fuseShown[groupKey] = true
-			local nextName = GameData.PetTiers[tier + 1].name
-			local fuseButton = button({
-				Text = `Fuse 10 → {nextName}`,
-				BackgroundColor3 = GameData.PetTiers[tier + 1].color:Lerp(DARK, 0.15),
+			label({
+				Text = "🧪 Fuse at the machine!",
+				TextColor3 = GameData.PetTiers[tier + 1].color,
 				Size = UDim2.fromScale(0.2, 0.42),
 				Position = UDim2.fromScale(0.35, 0.06),
 				Parent = card,
 			})
-			fuseButton.Activated:Connect(function()
-				Remotes.FusePet:FireServer(owned.id, tier)
-			end)
 		end
 		label({
 			Text = `{pet.rarity}  ·  +{Format.number(GameData.getPetIncome(owned.id, owned.tier))}/s`,
@@ -435,6 +432,90 @@ local function renderPets()
 		})
 		sellButton.Activated:Connect(function()
 			Remotes.SellPet:FireServer(owned.uid)
+		end)
+	end
+end
+
+-- Fenêtre de la machine de fusion (place de la ville) : un groupe par pet et par niveau,
+-- avec combien on en a et le bouton pour en fusionner 10. Le serveur prend d'abord les pets
+-- rangés, puis les équipés, et vérifie qu'on est bien devant la machine.
+type FuseGroup = { id: string, tier: number, count: number }
+
+local function renderFuse()
+	local list = panelLists.fuse
+	if not list then
+		return
+	end
+	clearList(list)
+	local groups: { [string]: FuseGroup } = {}
+	local order: { FuseGroup } = {}
+	for _, owned in state.pets do
+		local tier = owned.tier or 0
+		if tier < GameData.MAX_TIER then
+			local key = `{owned.id}:{tier}`
+			local group = groups[key]
+			if not group then
+				group = { id = owned.id, tier = tier, count = 0 }
+				groups[key] = group
+				table.insert(order, group)
+			end
+			group.count += 1
+		end
+	end
+	-- Ceux qu'on peut fusionner d'abord, puis ceux dont on a le plus, puis les meilleurs.
+	table.sort(order, function(a, b)
+		local readyA = a.count >= GameData.FUSE_COUNT
+		local readyB = b.count >= GameData.FUSE_COUNT
+		if readyA ~= readyB then
+			return readyA
+		end
+		if a.count ~= b.count then
+			return a.count > b.count
+		end
+		return GameData.getPetIncome(a.id, a.tier) > GameData.getPetIncome(b.id, b.tier)
+	end)
+	if #order == 0 then
+		label({
+			Text = "No pets to fuse yet. Hatch some eggs first!",
+			Size = UDim2.new(1, -8, 0, 50),
+			Parent = list,
+		})
+	end
+	for index, group in order do
+		local pet = GameData.Pets[group.id]
+		local tierInfo = GameData.PetTiers[group.tier]
+		local nextTier = GameData.PetTiers[group.tier + 1]
+		local ready = group.count >= GameData.FUSE_COUNT
+		local card = row(list, index)
+		petIcon(group.id, card, group.tier)
+		label({
+			Text = if group.tier > 0 then `{tierInfo.name} {pet.name}` else pet.name,
+			TextColor3 = if group.tier > 0 then tierInfo.color else Color3.new(1, 1, 1),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.5, 0, 0.45, 0),
+			Position = UDim2.new(0, 70, 0.08, 0),
+			Parent = card,
+		})
+		local income = Format.number(GameData.getPetIncome(group.id, group.tier + 1))
+		label({
+			Text = `{group.count}/{GameData.FUSE_COUNT}  ·  {nextTier.name}: +{income}/s`,
+			TextColor3 = nextTier.color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.55, 0, 0.35, 0),
+			Position = UDim2.new(0, 70, 0.55, 0),
+			Parent = card,
+		})
+		local fuseButton = button({
+			Text = if ready then `Fuse → {nextTier.name}` else `Need {GameData.FUSE_COUNT}`,
+			BackgroundColor3 = if ready then nextTier.color:Lerp(DARK, 0.15) else GREY,
+			Size = UDim2.fromScale(0.26, 0.6),
+			Position = UDim2.fromScale(0.72, 0.2),
+			Parent = card,
+		})
+		fuseButton.Activated:Connect(function()
+			if ready then
+				Remotes.FusePet:FireServer(group.id, group.tier)
+			end
 		end)
 	end
 end
@@ -677,6 +758,8 @@ local function renderCurrent()
 		renderShop()
 	elseif currentPanel == "skins" then
 		renderSkins()
+	elseif currentPanel == "fuse" then
+		renderFuse()
 	end
 end
 
@@ -1237,6 +1320,16 @@ local function build()
 		Position = UDim2.new(0, 16, 0, 36),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = shopPanel,
+	})
+
+	local fusePanel = makePanel("fuse", "🧪 Fusion Machine")
+	label({
+		Text = "10 identical pets = 1 better pet: Golden → Shiny → God-like → Best Friend!",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 36),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = fusePanel,
 	})
 
 	local skinsPanel = makePanel("skins", "🎰 Casino Skins")

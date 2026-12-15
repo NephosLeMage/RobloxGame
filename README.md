@@ -154,6 +154,8 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
    Si le voleur meurt ou quitte le jeu, le coffre revient sur ton établi. Toi aussi, tu peux voler les autres !
    (Le coffre légendaire acheté en Robux ne peut pas être volé.)
 8. Dépense tes pièces en œufs et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
+9. **Fusion** : va à la **machine de fusion** (Fusion Machine) sur la place de la ville et appuie sur **E** sur le rond rose.
+   10 pets identiques donnent 1 pet meilleur : Golden (x12), puis Shiny (x150), puis God-like (x2 000), puis Best Friend (x25 000).
 
 | Monde | Ouvrir la barrière | Prix de l'œuf | Pets (Commun, Rare, Épique/Légendaire) |
 | --- | --- | --- | --- |

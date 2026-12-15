@@ -86,6 +86,17 @@ local function onFusePet(player: Player, petId: any, tier: any)
 	if not data then
 		return
 	end
+	-- Il faut être devant la machine de fusion (sur la place de la ville).
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local offset = if root then root.Position - GameData.FUSION_MACHINE else nil
+	if not offset or Vector3.new(offset.X, 0, offset.Z).Magnitude > GameData.FUSION_RANGE then
+		Remotes.Notify:FireClient(
+			player,
+			"Go to the Fusion Machine in Base Town to fuse your pets!"
+		)
+		return
+	end
 	-- On prend d'abord les pets rangés, puis les équipés.
 	local chosen: { Types.OwnedPet } = {}
 	for _, wantEquipped in { false, true } do

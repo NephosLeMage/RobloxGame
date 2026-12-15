@@ -788,7 +788,74 @@ local HINTS: { [string]: string } = {
 	shop = "Passes, boosts and Robux eggs!",
 	upgrades = "Run faster, crack faster!",
 	pets = "Equip and sell your pets!",
+	fuse = "Fuse 10 pets into a better one!",
 }
+
+-- Rond lumineux posé au sol (avec son nom au-dessus) : on s'y place et on appuie sur E pour
+-- ouvrir la fenêtre `panel` (le client lit l'attribut "OpenPanel" du ProximityPrompt).
+local function panelPad(
+	at: CFrame,
+	color: Color3,
+	title: string,
+	panel: string,
+	actionText: string,
+	parent: Instance
+)
+	local pad = part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 10, 10),
+		CFrame = at * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color:Lerp(rgb(255, 255, 255), 0.35),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.15,
+	}, parent)
+	Build.particles(pad, color:Lerp(rgb(255, 255, 255), 0.5), {
+		Rate = 6,
+		EmissionDirection = Enum.NormalId.Right,
+		Speed = NumberRange.new(1, 2),
+		Lifetime = NumberRange.new(1, 1.5),
+	})
+	-- Nom en 2 lignes au-dessus du rond : le titre en couleur, puis une petite astuce.
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(240, 62)
+	billboard.StudsOffset = Vector3.new(0, 7, 0)
+	billboard.MaxDistance = 80
+	billboard.LightInfluence = 0
+	billboard.Parent = pad
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Size = UDim2.fromScale(1, 0.6)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Font = Enum.Font.FredokaOne
+	titleLabel.TextScaled = true
+	titleLabel.TextColor3 = color:Lerp(rgb(255, 255, 255), 0.25)
+	titleLabel.Text = string.upper(string.sub(title, 1, 1)) .. string.lower(string.sub(title, 2))
+	titleLabel.Parent = billboard
+	local titleStroke = Instance.new("UIStroke")
+	titleStroke.Color = rgb(45, 30, 70)
+	titleStroke.Thickness = 3
+	titleStroke.Parent = titleLabel
+	local hint = Instance.new("TextLabel")
+	hint.Position = UDim2.fromScale(0, 0.6)
+	hint.Size = UDim2.fromScale(1, 0.4)
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.FredokaOne
+	hint.TextScaled = true
+	hint.TextColor3 = rgb(255, 255, 255)
+	hint.Text = HINTS[panel] or ""
+	hint.Parent = billboard
+	local hintStroke = Instance.new("UIStroke")
+	hintStroke.Color = rgb(45, 30, 70)
+	hintStroke.Thickness = 2
+	hintStroke.Parent = hint
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = title
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OpenPanel", panel)
+	prompt.Parent = pad
+end
 
 local function shopBuilding(
 	position: Vector3,
@@ -920,61 +987,151 @@ local function shopBuilding(
 			}, m)
 		end
 	end
-	-- Rond lumineux devant la porte, avec son nom au-dessus : on s'y place et on appuie sur E.
-	local pad = part({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.4, 10, 10),
-		CFrame = base * CFrame.new(0, 0.3, -15) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = roofColor:Lerp(rgb(255, 255, 255), 0.35),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Transparency = 0.15,
-	}, m)
-	Build.particles(pad, roofColor:Lerp(rgb(255, 255, 255), 0.5), {
-		Rate = 6,
-		EmissionDirection = Enum.NormalId.Right,
-		Speed = NumberRange.new(1, 2),
-		Lifetime = NumberRange.new(1, 1.5),
+	-- Rond lumineux devant la porte : on s'y place et on appuie sur E.
+	panelPad(base * CFrame.new(0, 0.3, -15), roofColor, title, panel, "Enter", m)
+end
+
+------------------------------------------------------------------------
+-- Machine de fusion (place de la ville) : 10 pets identiques = 1 pet du niveau au-dessus.
+-- Une cuve violette avec un dôme de verre (potion lumineuse et tourbillon qui tourne),
+-- deux tubes de verre sur les côtés, les 4 niveaux en boules lumineuses sur le devant,
+-- et une enseigne à ampoules. L'avant (-Z) regarde le centre de la ville.
+------------------------------------------------------------------------
+
+local function fusionMachine(position: Vector3, lookAt: Vector3, parent: Instance)
+	local m = model("MachineFusion", parent)
+	local base = CFrame.lookAt(position, Vector3.new(lookAt.X, position.Y, lookAt.Z))
+	local purple = rgb(125, 75, 215)
+	local dark = rgb(70, 40, 130)
+	local gold = rgb(255, 200, 60)
+	local pink = rgb(255, 110, 210)
+	local cyan = rgb(90, 220, 255)
+	local bulb = rgb(255, 245, 200)
+	local function at(x: number, y: number, z: number): Vector3
+		return (base * CFrame.new(x, y, z)).Position
+	end
+
+	-- Socle rond, bordé d'or.
+	Build.gloss(cylinder(at(0, 0.6, 0), 1.2, 24, dark, m), 0.1)
+	Build.gloss(cylinder(at(0, 1.5, 0), 0.6, 21, gold, m), 0.25)
+
+	-- Cuve violette avec deux bandes dorées.
+	Build.gloss(cylinder(at(0, 5.8, 0), 8, 12, purple, m), 0.15)
+	for _, y in { 2.6, 9.1 } do
+		Build.gloss(cylinder(at(0, y, 0), 0.7, 12.6, gold, m), 0.3)
+	end
+
+	-- Dôme de verre, avec la potion lumineuse dedans.
+	local dome = ball(at(0, 9.8, 0), 11, rgb(190, 240, 255), m)
+	dome.Material = Enum.Material.Glass
+	dome.Transparency = 0.45
+	local potion = ball(at(0, 9.8, 0), 6, pink, m, false)
+	potion.Material = Enum.Material.Neon
+	Build.light(potion, pink, 24, 2)
+	Build.particles(potion, rgb(255, 190, 240), {
+		Rate = 10,
+		EmissionDirection = Enum.NormalId.Top,
+		Speed = NumberRange.new(1.5, 3),
+		Lifetime = NumberRange.new(0.8, 1.4),
+		SpreadAngle = Vector2.new(35, 35),
 	})
-	-- Nom en 2 lignes au-dessus du rond : le titre en couleur, puis une petite astuce.
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(240, 62)
-	billboard.StudsOffset = Vector3.new(0, 7, 0)
-	billboard.MaxDistance = 80
-	billboard.LightInfluence = 0
-	billboard.Parent = pad
-	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Size = UDim2.fromScale(1, 0.6)
-	titleLabel.BackgroundTransparency = 1
-	titleLabel.Font = Enum.Font.FredokaOne
-	titleLabel.TextScaled = true
-	titleLabel.TextColor3 = roofColor:Lerp(rgb(255, 255, 255), 0.25)
-	titleLabel.Text = string.upper(string.sub(title, 1, 1)) .. string.lower(string.sub(title, 2))
-	titleLabel.Parent = billboard
-	local titleStroke = Instance.new("UIStroke")
-	titleStroke.Color = rgb(45, 30, 70)
-	titleStroke.Thickness = 3
-	titleStroke.Parent = titleLabel
-	local hint = Instance.new("TextLabel")
-	hint.Position = UDim2.fromScale(0, 0.6)
-	hint.Size = UDim2.fromScale(1, 0.4)
-	hint.BackgroundTransparency = 1
-	hint.Font = Enum.Font.FredokaOne
-	hint.TextScaled = true
-	hint.TextColor3 = rgb(255, 255, 255)
-	hint.Text = HINTS[panel] or ""
-	hint.Parent = billboard
-	local hintStroke = Instance.new("UIStroke")
-	hintStroke.Color = rgb(45, 30, 70)
-	hintStroke.Thickness = 2
-	hintStroke.Parent = hint
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Enter"
-	prompt.ObjectText = title
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("OpenPanel", panel)
-	prompt.Parent = pad
+	-- Tourbillon de boules (couleurs des niveaux) qui tourne dans le dôme.
+	local swirl = model("Tourbillon", m)
+	local center = part({
+		Name = "Centre",
+		Size = Vector3.one * 0.5,
+		CFrame = CFrame.new(at(0, 12.6, 0)),
+		Transparency = 1,
+		CanCollide = false,
+	}, swirl)
+	swirl.PrimaryPart = center
+	for i = 0, 7 do
+		local angle = i * math.pi / 4
+		local tierInfo = GameData.PetTiers[i % 4 + 1]
+		local orb = ball(
+			at(0, 0, 0) + Vector3.new(math.cos(angle) * 2.8, 11.6 + i * 0.3, math.sin(angle) * 2.8),
+			0.9,
+			if tierInfo then tierInfo.color else bulb,
+			swirl,
+			false
+		)
+		orb.Material = Enum.Material.Neon
+	end
+	Build.spin(swirl, 1.6)
+
+	-- Deux tubes de verre sur les côtés : liquide doré à gauche, bleu à droite.
+	for _, side in { -1, 1 } do
+		local x = side * 8.6
+		local color = if side < 0 then gold else cyan
+		Build.gloss(cylinder(at(x, 2.2, 0), 0.8, 4.4, gold, m), 0.3)
+		local tube = cylinder(at(x, 6.2, 0), 7.2, 3.6, rgb(200, 240, 255), m)
+		tube.Material = Enum.Material.Glass
+		tube.Transparency = 0.5
+		local liquid = cylinder(at(x, 5.2, 0), 5, 2.8, color, m)
+		liquid.Material = Enum.Material.Neon
+		liquid.CanCollide = false
+		Build.gloss(cylinder(at(x, 10.2, 0), 0.8, 4.4, gold, m), 0.3)
+		ball(at(x, 11.1, 0), 1.2, color, m, false).Material = Enum.Material.Neon
+		-- Tuyau doré entre le tube et la cuve.
+		Build.gloss(
+			part({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(3.4, 1.4, 1.4),
+				CFrame = base * CFrame.new(side * 6.6, 7.4, 0),
+				Color = gold,
+			}, m),
+			0.3
+		)
+		-- Mât de l'enseigne, au-dessus du tube.
+		Build.gloss(cylinder(at(x, 14.7, 0), 5.9, 0.7, gold, m), 0.3)
+	end
+
+	-- Panneau avant : les 4 niveaux de fusion en boules lumineuses, de gauche à droite.
+	part({
+		Size = Vector3.new(7.5, 2.4, 2.4),
+		CFrame = base * CFrame.new(0, 5.2, -5.3),
+		Color = dark,
+	}, m)
+	for tier = 1, 4 do
+		local tierInfo = GameData.PetTiers[tier]
+		ball(
+			at(-2.7 + (tier - 1) * 1.8, 5.2, -6.5),
+			1.1,
+			if tierInfo then tierInfo.color else bulb,
+			m,
+			false
+		).Material =
+			Enum.Material.Neon
+	end
+
+	-- Enseigne à ampoules entre les deux mâts.
+	part({
+		Size = Vector3.new(17.6, 4, 0.4),
+		CFrame = base * CFrame.new(0, 18.4, 0.15),
+		Color = gold,
+	}, m)
+	local board = part({
+		Size = Vector3.new(16.8, 3.2, 0.6),
+		CFrame = base * CFrame.new(0, 18.4, 0),
+		Color = purple,
+	}, m)
+	Build.label(
+		board,
+		"FUSION MACHINE",
+		{ Enum.NormalId.Front, Enum.NormalId.Back },
+		bulb,
+		rgb(90, 20, 90)
+	)
+	for i = 0, 8 do
+		for _, y in { 16.6, 20.2 } do
+			for _, z in { -0.4, 0.4 } do
+				ball(at(-7.2 + i * 1.8, y, z), 0.5, bulb, m, false).Material = Enum.Material.Neon
+			end
+		end
+	end
+
+	-- Rond lumineux devant la machine (vers le centre de la ville).
+	panelPad(base * CFrame.new(0, 0.3, -17.5), pink, "FUSION MACHINE", "fuse", "Fuse", m)
 end
 
 ------------------------------------------------------------------------
@@ -1476,6 +1633,9 @@ local function city(origin: Vector3, folder: Instance)
 			folder
 		)
 	end
+	-- Machine de fusion, sur le même cercle que les boutiques (place libre entre SHOP et la
+	-- route du VIP). Le serveur vérifie qu'on est près d'elle pour fusionner (PetSystem).
+	fusionMachine(origin + GameData.FUSION_MACHINE, origin, folder)
 	-- Jouets géants autour de la ville, derrière les bases.
 	giantDie(origin + Vector3.new(221, 0, 195), 26, rgb(255, 255, 255), rgb(40, 40, 50), folder)
 	giantDie(origin + Vector3.new(-228, 0, 214), 22, rgb(240, 60, 70), rgb(255, 255, 255), folder)
