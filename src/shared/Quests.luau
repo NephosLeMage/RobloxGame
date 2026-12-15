@@ -78,7 +78,7 @@ Quests.List = table.freeze({
 		id = "deco",
 		kind = "deco",
 		goal = 1,
-		text = "Place {goal} decorations at your casino",
+		text = "Place {goal} decorations at your base",
 		icon = "deco",
 		reward = { kind = "deco", amount = 1 },
 	},

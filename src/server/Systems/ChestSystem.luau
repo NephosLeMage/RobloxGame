@@ -892,15 +892,12 @@ SHAPES.mythique = function(k: Kit, c: Color3)
 	-- Éclats de cristal autour.
 	for i = 0, 3 do
 		local a = i / 4 * math.pi * 2 + math.pi / 4
-		k.add(
-			{
-				Size = Vector3.new(0.45, 1.3, 0.45),
-				Color = glow,
-				Material = NEON,
-				Transparency = 0.2,
-			},
-			CFrame.new(math.cos(a) * 2.6, 0.4, math.sin(a) * 2.1) * CFrame.Angles(0.3, a, 0.4)
-		)
+		k.add({
+			Size = Vector3.new(0.45, 1.3, 0.45),
+			Color = glow,
+			Material = NEON,
+			Transparency = 0.2,
+		}, CFrame.new(math.cos(a) * 2.6, 0.4, math.sin(a) * 2.1) * CFrame.Angles(0.3, a, 0.4))
 	end
 	k.lock(Vector3.new(0, 0.9, -1.8), glow)
 end

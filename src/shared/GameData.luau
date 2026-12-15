@@ -1308,8 +1308,8 @@ GameData.Upgrades = table.freeze({
 		-- Liste de Nephos du 15/12 : « Upgrade casino, plus grand, plus d'options ». Chaque
 		-- niveau fait monter une tour d'hôtel derrière le casino et ajoute 2 places de déco.
 		id = "casino",
-		name = "Casino Upgrade",
-		description = "Bigger casino (hotel tower) and +2 decoration spots",
+		name = "Base Upgrade",
+		description = "Bigger base (hotel tower) and +2 decoration spots",
 		maxLevel = 3,
 		basePrice = 100000,
 		priceGrowth = 50,
@@ -1330,7 +1330,7 @@ export type HouseSkin = {
 	wallMaterial: Enum.Material?,
 	roofMaterial: Enum.Material?,
 	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
-	sign: string?, -- texte de la grande enseigne (sinon "CASINO")
+	sign: string?, -- texte de la grande enseigne (sinon "BASE")
 	trim: Color3?, -- couleur des coins de la maison et du cadre de la porte (sinon blanc)
 	signBoard: Color3?, -- couleur du panneau de l'enseigne
 	signText: Color3?, -- couleur des lettres de l'enseigne
@@ -1338,10 +1338,10 @@ export type HouseSkin = {
 }
 
 GameData.HouseSkins = table.freeze({
-	{ id = "cottage", name = "Classic Casino", price = 0 },
+	{ id = "cottage", name = "Classic Base", price = 0 },
 	{
 		id = "candy",
-		name = "Candy Casino",
+		name = "Candy Base",
 		price = 100000,
 		wall = rgb(255, 205, 230),
 		roof = rgb(255, 90, 160),
@@ -1360,7 +1360,7 @@ GameData.HouseSkins = table.freeze({
 	},
 	{
 		id = "ice",
-		name = "Ice Casino",
+		name = "Ice Base",
 		price = 500000000,
 		wall = rgb(190, 230, 255),
 		roof = rgb(255, 255, 255),
@@ -1414,7 +1414,7 @@ GameData.HouseSkins = table.freeze({
 		-- son nom ni son logo) : murs blancs, toit noir. Depuis le 15/12, plus de décor en plus
 		-- (demande de Nephos : les skins redeviennent simples, sauf Devil Jackpot).
 		id = "levy",
-		name = "Levy's Casino",
+		name = "Levy's Base",
 		price = 0,
 		adminOnly = true,
 		wall = rgb(245, 245, 240),

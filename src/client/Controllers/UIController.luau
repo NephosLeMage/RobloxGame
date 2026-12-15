@@ -348,7 +348,7 @@ local function showReward(reward: Types.Reward)
 	showPopup(source, title, detail, color)
 	if reward.deco then
 		task.delay(1.5, function()
-			showToast("New decoration! Open Casino to place it at your base.")
+			showToast("New decoration! Open My Base to place it.")
 		end)
 	end
 end
@@ -782,9 +782,9 @@ local function renderSkins()
 			"",
 			skin.name,
 			if skin.adminOnly
-				then "Admin-only casino skin"
-				elseif product then "Robux skin for your casino"
-				else "Coin skin for your casino"
+				then "Admin-only base skin"
+				elseif product then "Robux skin for your base"
+				else "Coin skin for your base"
 		)
 		local buy = button({
 			Text = if wearing then "Wearing" elseif owned then "Wear" else priceText,
@@ -848,7 +848,7 @@ local function renderCasino()
 			nextOrder(),
 			"casino",
 			"",
-			`Casino level {level}/{upgrade.maxLevel}`,
+			`Base level {level}/{upgrade.maxLevel}`,
 			`{#placed}/{spots} decorations placed · +{bonus}% coins from chests`
 		)
 		local buy = button({
@@ -868,7 +868,7 @@ local function renderCasino()
 		end)
 		if not isMax then
 			label({
-				Text = "Next level: a taller hotel tower behind your casino and +2 decoration spots",
+				Text = "Next level: a taller hotel tower behind your base and +2 decoration spots",
 				TextColor3 = Color3.fromRGB(235, 245, 255),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Size = UDim2.new(1, -8, 0, 22),
@@ -880,7 +880,7 @@ local function renderCasino()
 
 	-- Décorations posées (dans l'ordre des places).
 	if #placed > 0 then
-		sectionTitle(list, nextOrder(), "At your casino")
+		sectionTitle(list, nextOrder(), "At your base")
 		for index, decoId in placed do
 			local deco = GameData.Decos[decoId]
 			if deco then
@@ -959,7 +959,7 @@ local function renderCasino()
 				if canPlace then
 					Remotes.DecoAction:FireServer("place", decoId)
 				elseif available > 0 then
-					showToast("No free spot! Remove a decoration or upgrade your casino.")
+					showToast("No free spot! Remove a decoration or upgrade your base.")
 				end
 			end)
 		end
@@ -2915,9 +2915,9 @@ local function build()
 			},
 			{
 				name = "casino",
-				iconName = "casino",
+				iconName = "base",
 				emoji = "",
-				text = "Casino",
+				text = "Base",
 				color = Color3.fromRGB(255, 120, 120),
 			},
 			{
@@ -2929,7 +2929,7 @@ local function build()
 			},
 			{
 				name = "skins",
-				iconName = "base",
+				iconName = "gem",
 				emoji = "",
 				text = "Skins",
 				color = Color3.fromRGB(170, 130, 255),
@@ -3605,12 +3605,12 @@ local function build()
 	panelHint(indexPanel, "Every new pet you find gives +1% luck forever. Collect them all!")
 	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
 
-	local casinoPanel = makePanel("casino", "My Casino")
-	panelHint(casinoPanel, "Place decorations at your casino: each one gives more coins!")
+	local casinoPanel = makePanel("casino", "My Base")
+	panelHint(casinoPanel, "Place decorations at your base: each one gives more coins!")
 
-	local skinsPanel = makePanel("skins", "Casino Skins")
+	local skinsPanel = makePanel("skins", "Base Skins")
 	label({
-		Text = "Change the look of your casino. Admins get every skin for free.",
+		Text = "Change the look of your base. Admins get every skin for free.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),

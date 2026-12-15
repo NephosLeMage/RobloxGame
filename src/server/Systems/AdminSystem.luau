@@ -195,7 +195,7 @@ local function giveDecos(player: Player, targets: { Player }, words: { string })
 			local what = if #ids == 1 then GameData.Decos[ids[1]].name else "decorations"
 			Remotes.Notify:FireClient(
 				target,
-				`An admin gave you {count} x {what}! Open Casino to place them.`
+				`An admin gave you {count} x {what}! Open My Base to place them.`
 			)
 		end
 	end
@@ -426,7 +426,7 @@ local function runCommand(player: Player, message: string)
 					end
 				end
 				DataSystem.replicate(target)
-				Remotes.Notify:FireClient(target, "An admin gave you all the Robux casino skins!")
+				Remotes.Notify:FireClient(target, "An admin gave you all the Robux base skins!")
 			end
 		end
 		return

@@ -58,7 +58,7 @@ local function onDecoAction(player: Player, action: any, value: any)
 		if #data.placedDecos >= spots then
 			Remotes.Notify:FireClient(
 				player,
-				"No free spot! Remove a decoration or buy a Casino Upgrade."
+				"No free spot! Remove a decoration or buy a Base Upgrade."
 			)
 			return
 		end
@@ -67,7 +67,7 @@ local function onDecoAction(player: Player, action: any, value: any)
 		end
 		table.insert(data.placedDecos, deco.id)
 		QuestEvents.fire(player, "deco")
-		Remotes.Notify:FireClient(player, `{deco.name} placed at your casino! +{deco.bonus}% coins`)
+		Remotes.Notify:FireClient(player, `{deco.name} placed at your base! +{deco.bonus}% coins`)
 	elseif action == "remove" then
 		if typeof(value) ~= "number" or value ~= value then
 			return

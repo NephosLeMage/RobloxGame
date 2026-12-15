@@ -453,7 +453,7 @@ local function buildBase(index: number, folder: Folder): Base
 	marqueeText.Font = Enum.Font.FredokaOne
 	marqueeText.TextScaled = true
 	marqueeText.TextColor3 = SIGN_TEXT
-	marqueeText.Text = "CASINO"
+	marqueeText.Text = "BASE"
 	marqueeText.Parent = marqueeGui
 	local marqueeStroke = Instance.new("UIStroke")
 	marqueeStroke.Color = SIGN_STROKE
@@ -1817,7 +1817,7 @@ local function applySkin(base: Base, skinId: string)
 	-- Texte et couleurs de la grande enseigne, puis décor propre au skin. Depuis le 15/12
 	-- (demande de Nephos), seuls Devil Jackpot et Levy (pièces d'échecs) gardent un décor en
 	-- plus : les autres skins changent seulement les couleurs.
-	base.marquee.Text = skin.sign or "CASINO"
+	base.marquee.Text = skin.sign or "BASE"
 	base.marquee.TextColor3 = skin.signText or SIGN_TEXT
 	base.marqueeStroke.Color = skin.signStroke or SIGN_STROKE
 	base.marqueeBoard.Color = skin.signBoard or SIGN_BOARD
