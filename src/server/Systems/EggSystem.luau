@@ -11,6 +11,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
@@ -88,6 +90,7 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 		DataSystem.addPet(player, data, petId)
 		table.insert(pets, petId)
 	end
+	QuestEvents.fire(player, "hatch", count)
 	DataSystem.replicate(player)
 	local reward: Types.Reward = { egg = egg.id, pet = pets[1], pets = pets }
 	Remotes.RewardGiven:FireClient(player, reward)

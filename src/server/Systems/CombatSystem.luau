@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 
 local BaseSystem = require(script.Parent:WaitForChild("BaseSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
@@ -142,6 +144,7 @@ local function swing(tool: Tool, player: Player)
 	local direction = if flat.Magnitude > 0.1 then flat.Unit else root.CFrame.LookVector
 	-- Le joueur touché contrôle son personnage : c'est son client qui applique le recul.
 	Remotes.Knockback:FireClient(target, direction * KNOCKBACK + Vector3.new(0, 30, 0))
+	QuestEvents.fire(player, "bonk")
 
 	if ChestSystem.isCarrying(target) then
 		local record = hits[target]

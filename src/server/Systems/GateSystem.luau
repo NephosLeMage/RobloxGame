@@ -17,6 +17,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Format = require(Shared:WaitForChild("Format"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 
@@ -98,6 +100,7 @@ local function tryUnlock(player: Player, world: GameData.WorldInfo)
 	end
 	data.coins -= world.unlockPrice
 	data.worlds[world.id] = true
+	QuestEvents.fire(player, "world")
 	DataSystem.replicate(player)
 	Remotes.Notify:FireClient(player, `{world.name} is open! Go find its chests.`)
 end

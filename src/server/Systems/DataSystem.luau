@@ -17,6 +17,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local Settings = require(Shared:WaitForChild("Settings"))
+local Quests = require(Shared:WaitForChild("Quests"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -66,6 +67,8 @@ local function defaultData(): PlayerData
 		lastDailyDay = 0,
 		codes = {},
 		settings = {},
+		quests = {},
+		questsDone = 0,
 	}
 end
 
@@ -236,6 +239,28 @@ local function sanitize(raw: any): PlayerData
 				table.insert(data.codes, code)
 			end
 		end
+	end
+	if typeof(raw.quests) == "table" then
+		for _, quest in raw.quests do
+			if
+				typeof(quest) == "table"
+				and typeof(quest.id) == "string"
+				and Quests.get(quest.id) ~= nil
+				and isValidNumber(quest.progress)
+				and isValidNumber(quest.goal)
+				and quest.goal >= 1
+				and #data.quests < Quests.SLOTS
+			then
+				table.insert(data.quests, {
+					id = quest.id,
+					progress = math.min(math.floor(quest.progress), quest.goal),
+					goal = math.floor(quest.goal),
+				})
+			end
+		end
+	end
+	if isValidNumber(raw.questsDone) then
+		data.questsDone = math.floor(raw.questsDone)
 	end
 	if typeof(raw.settings) == "table" then
 		for id, value in raw.settings do
@@ -574,6 +599,8 @@ function DataSystem.replicate(player: Player)
 		placedDecos = data.placedDecos,
 		dailyStreak = data.dailyStreak,
 		lastDailyDay = data.lastDailyDay,
+		quests = data.quests,
+		questsDone = data.questsDone,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

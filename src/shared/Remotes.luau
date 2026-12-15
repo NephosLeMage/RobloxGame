@@ -53,6 +53,7 @@ return {
 	ClaimGift = event("ClaimGift"), -- (numéro) ouvrir un cadeau de temps de jeu
 	RedeemCode = event("RedeemCode"), -- (code) utiliser un code
 	SetSetting = event("SetSetting"), -- (id, valeur) changer un réglage
+	ClaimQuest = event("ClaimQuest"), -- (numéro) prendre la récompense d'une quête finie
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	Notify = event("Notify"), -- (message)

@@ -125,6 +125,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
 | `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
 | `server/Systems/RewardSystem` | Cadeau quotidien (Daily), cadeaux de temps de jeu (Rewards), codes et réglages |
+| `server/Systems/QuestSystem` | Les quêtes (3 à la fois, une nouvelle après chaque récompense) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
 | `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
 | `server/Modules/DecoModels` | Les 21 décorations en blocs (sapin, caisses, cactus, planète...) |
@@ -276,6 +277,14 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 - **Animation de course Best Run** : il faut mettre son numéro dans `src/shared/Animations.luau`. Roblox
   ne joue que les animations du propriétaire du jeu : il faut donc la publier avec le groupe (les étapes
   sont écrites en haut du fichier). Tant que le numéro vaut 0, l'animation normale reste.
+
+### Les quêtes
+
+Bouton **Quests** à droite de l'écran : 3 quêtes à la fois (faire éclore des œufs, ouvrir des
+coffres, fusionner, taper avec le marteau, acheter des améliorations, vendre des pets, poser une
+déco, ouvrir un monde, jouer X minutes). Quand une quête est finie, **Claim** donne la récompense
+et une nouvelle quête arrive. Les objectifs grandissent toutes les 5 quêtes finies. La liste est
+dans `src/shared/Quests.luau`.
 
 ### Les commandes admin
 

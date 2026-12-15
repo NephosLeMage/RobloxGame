@@ -19,6 +19,13 @@ export type Cracking = {
 }
 
 -- Tout ce qu'on sauvegarde pour un joueur.
+-- Une quête en cours : son id (shared/Quests.luau), où on en est et l'objectif.
+export type QuestState = {
+	id: string,
+	progress: number,
+	goal: number,
+}
+
 export type PlayerData = {
 	version: number,
 	coins: number,
@@ -45,6 +52,8 @@ export type PlayerData = {
 	lastDailyDay: number, -- jour (UTC, Rewards.dayNumber) du dernier cadeau quotidien
 	codes: { string }, -- codes déjà utilisés
 	settings: { [string]: boolean }, -- réglages (shared/Settings.luau)
+	quests: { QuestState }, -- les 3 quêtes en cours (shared/Quests.luau)
+	questsDone: number, -- quêtes finies en tout
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -62,6 +71,8 @@ export type ClientState = {
 	placedDecos: { string },
 	dailyStreak: number,
 	lastDailyDay: number,
+	quests: { QuestState },
+	questsDone: number,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.

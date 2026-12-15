@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 
@@ -64,6 +66,7 @@ local function onDecoAction(player: Player, action: any, value: any)
 			return -- tous ses exemplaires sont déjà posés
 		end
 		table.insert(data.placedDecos, deco.id)
+		QuestEvents.fire(player, "deco")
 		Remotes.Notify:FireClient(player, `{deco.name} placed at your casino! +{deco.bonus}% coins`)
 	elseif action == "remove" then
 		if typeof(value) ~= "number" or value ~= value then

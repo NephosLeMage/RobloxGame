@@ -25,6 +25,7 @@ local LuckyWheel = require(Shared:WaitForChild("LuckyWheel"))
 local Rewards = require(Shared:WaitForChild("Rewards"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Animations = require(Shared:WaitForChild("Animations"))
+local Quests = require(Shared:WaitForChild("Quests"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -57,6 +58,8 @@ local state: Types.ClientState = {
 	placedDecos = {},
 	dailyStreak = 0,
 	lastDailyDay = 0,
+	quests = {},
+	questsDone = 0,
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -1552,6 +1555,78 @@ local function renderSettings()
 	end
 end
 
+-- Quêtes (demande de Nephos du 15/12) : 3 quêtes, une barre de progression et Claim.
+local function questsReady(): number
+	local count = 0
+	for _, quest in state.quests do
+		if quest.progress >= quest.goal then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function renderQuests()
+	local list = panelLists.quests
+	if not list then
+		return
+	end
+	clearList(list)
+	for index, questState in state.quests do
+		local quest = Quests.get(questState.id)
+		if quest then
+			local done = questState.progress >= questState.goal
+			local _, rewardText = Rewards.describe(quest.reward)
+			local card = shopRow(
+				list,
+				index,
+				quest.icon,
+				"",
+				Quests.describe(quest, questState.goal),
+				`Reward: {rewardText}`
+			)
+			-- Barre de progression sous le texte.
+			local bar = create("Frame", {
+				BackgroundColor3 = Color3.fromRGB(40, 60, 110),
+				Size = UDim2.new(0.42, 0, 0, 12),
+				Position = UDim2.new(0, 74, 1, -16),
+				Parent = card,
+			}, { corner(6) })
+			create("Frame", {
+				BackgroundColor3 = if done then GREEN else GOLD,
+				Size = UDim2.fromScale(math.clamp(questState.progress / questState.goal, 0, 1), 1),
+				Parent = bar,
+			}, { corner(6) })
+			label({
+				Text = `{Format.number(questState.progress)}/{Format.number(questState.goal)}`,
+				Size = UDim2.new(0.14, 0, 0, 18),
+				Position = UDim2.new(0.42, 80, 1, -19),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = card,
+			})
+			local claim = button({
+				Text = if done then "Claim!" else "In progress",
+				BackgroundColor3 = if done then GREEN else GREY,
+				Size = UDim2.new(0.24, 0, 0.56, 0),
+				Position = UDim2.new(0.74, 0, 0.22, 0),
+				Parent = card,
+			})
+			claim.Activated:Connect(function()
+				if done then
+					Remotes.ClaimQuest:FireServer(index)
+				end
+			end)
+		end
+	end
+	label({
+		Text = `Quests done: {state.questsDone}. Goals get bigger as you go!`,
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -8, 0, 26),
+		LayoutOrder = 10,
+		Parent = list,
+	})
+end
+
 local function renderCurrent()
 	if currentPanel == "pets" then
 		renderPets()
@@ -1579,6 +1654,8 @@ local function renderCurrent()
 		renderCodes()
 	elseif currentPanel == "settings" then
 		renderSettings()
+	elseif currentPanel == "quests" then
+		renderQuests()
 	end
 end
 
@@ -2952,6 +3029,8 @@ local function build()
 	panelHint(giftsPanel, "Free gifts while you play. They come back every time you join!")
 	local codesPanel = makePanel("codes", "Codes")
 	panelHint(codesPanel, "Type a code to get a free reward.")
+	local questsPanel = makePanel("quests", "Quests")
+	panelHint(questsPanel, "Finish quests for free rewards. A new quest comes after each one!")
 	local settingsPanel = makePanel("settings", "Settings")
 	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
 
@@ -3021,6 +3100,30 @@ local function build()
 		return cell, b
 	end
 	-- (La roue est maintenant dans le menu de gauche, comme dans le kit.)
+	-- Quêtes en haut de la colonne de droite (visible aussi sur téléphone).
+	local questCell, questButton =
+		sideButton(1, "quests", "", "Quests", Color3.fromRGB(120, 200, 255))
+	questButton.Activated:Connect(function()
+		openPanel("quests")
+	end)
+	local questBadge = label({
+		Text = "!",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = RED,
+		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(0.5, 14, 0, -6),
+		ZIndex = 5,
+		Visible = false,
+		Parent = questCell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = questBadge })
+	Remotes.StateUpdated.OnClientEvent:Connect(function()
+		task.defer(function()
+			local ready = questsReady()
+			questBadge.Visible = ready > 0
+			questBadge.Text = tostring(ready)
+		end)
+	end)
 	local adminCell, adminButton = sideButton(2, "admin", "", "Admin", Color3.fromRGB(240, 80, 80))
 	adminButton.Activated:Connect(function()
 		openPanel("admin")

@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
@@ -70,6 +72,7 @@ local function onSellPet(player: Player, uid: any)
 	end
 	table.remove(data.pets, index)
 	data.coins += GameData.getSellPrice(owned.id, owned.tier)
+	QuestEvents.fire(player, "sell")
 	DataSystem.replicate(player)
 end
 
@@ -134,6 +137,7 @@ local function onFusePet(player: Player, petId: any, tier: any)
 	data.nextUid += 1
 	local tierName = GameData.PetTiers[newTier].name
 	Remotes.Notify:FireClient(player, `Fused into a {tierName} {GameData.Pets[petId].name}!`)
+	QuestEvents.fire(player, "fuse")
 	Remotes.RewardGiven:FireClient(player, { pet = petId, source = `{tierName} fusion` })
 	DataSystem.replicate(player)
 end

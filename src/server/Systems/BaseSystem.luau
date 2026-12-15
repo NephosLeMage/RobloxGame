@@ -18,6 +18,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
 local TexturePack = require(Shared:WaitForChild("TexturePack"))
@@ -2098,6 +2100,7 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 	data.coins += coins
 	data.totalEarned += coins
 	local reward: Types.Reward = { chest = chestId, coins = coins }
+	QuestEvents.fire(player, "chest")
 	local luck = DataSystem.getLuckMultiplier(data)
 	local chance = GameData.getPetChance(chestId, best, luck)
 	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then
