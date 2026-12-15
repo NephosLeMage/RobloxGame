@@ -2021,8 +2021,11 @@ local function makePanel(name: string, title: string): Frame
 		AnchorPoint = Vector2.new(0.5, 0),
 		-- Test sur téléphone du 15/12 : la roue était coupée. Sur téléphone, les fenêtres
 		-- prennent presque toute la hauteur.
-		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 70 else 285),
-		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -140 else -365),
+		-- Test PC du 15/12 au soir : la liste de l'Index ne montrait que 180 px. Sur PC, la
+		-- fenêtre commence sous la barre de Boost et descend presque en bas (la barre
+		-- d'objets est cachée quand une fenêtre est ouverte).
+		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 70 else 150),
+		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -140 else -175),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
@@ -3626,7 +3629,7 @@ local function build()
 	local rightColumn = create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -10, 0.48, 0),
-		Size = UDim2.fromOffset(84, 430),
+		Size = UDim2.fromOffset(84, 460),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	}, {
@@ -3759,8 +3762,10 @@ local function build()
 		"offline",
 		"starter",
 	}
+	-- Le haut de la case est vide (12 px) : l'étiquette « PASS » ne cache plus le nom du
+	-- bouton au-dessus (test PC du 15/12 au soir).
 	local adCell = create("Frame", {
-		Size = UDim2.fromOffset(84, 112),
+		Size = UDim2.fromOffset(84, 124),
 		BackgroundTransparency = 1,
 		LayoutOrder = 10,
 		Parent = rightColumn,
@@ -3769,7 +3774,8 @@ local function build()
 		Text = "",
 		AutoButtonColor = true,
 		BackgroundColor3 = Color3.fromRGB(255, 200, 60),
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.new(1, 0, 1, -12),
+		Position = UDim2.fromOffset(0, 12),
 		Parent = adCell,
 	}, {
 		corner(14),
@@ -3789,7 +3795,7 @@ local function build()
 		BackgroundColor3 = RED,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(50, 18),
-		Position = UDim2.new(0.5, 0, 0, 0),
+		Position = UDim2.new(0.5, 0, 0, 12),
 		ZIndex = 5,
 		Parent = adCell,
 	})
@@ -3903,7 +3909,9 @@ local function build()
 		Text = "",
 		Visible = false,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -190),
+		-- Au-dessus de la bannière du tutoriel (test PC du 15/12 au soir : le message
+		-- « You need level 7... » cachait le texte de l'étape 2/4).
+		Position = UDim2.new(0.5, 0, 1, -272),
 		Size = UDim2.fromOffset(520, 40),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		TextColor3 = Color3.new(1, 1, 1),
