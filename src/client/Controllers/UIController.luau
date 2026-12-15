@@ -2024,8 +2024,8 @@ local function makePanel(name: string, title: string): Frame
 		-- Test PC du 15/12 au soir : la liste de l'Index ne montrait que 180 px. Sur PC, la
 		-- fenêtre commence sous la barre de Boost et descend presque en bas (la barre
 		-- d'objets est cachée quand une fenêtre est ouverte).
-		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 70 else 150),
-		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -140 else -175),
+		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 70 else 164),
+		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -140 else -185),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
@@ -3628,7 +3628,8 @@ local function build()
 	-- (liste de Nephos du 15/12 : « Game pass sur le HUD »).
 	local rightColumn = create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 0.48, 0),
+		-- Sur téléphone, un peu plus haut : la pub de pass touchait le bouton de saut.
+		Position = UDim2.new(1, -10, if UserInputService.TouchEnabled then 0.4 else 0.48, 0),
 		Size = UDim2.fromOffset(84, 460),
 		BackgroundTransparency = 1,
 		Parent = screen,
