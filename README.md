@@ -124,12 +124,16 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/LeaderboardSystem` | Les classements des donateurs et du temps de jeu (2 grands panneaux) |
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
 | `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
+| `server/Systems/RewardSystem` | Cadeau quotidien (Daily), cadeaux de temps de jeu (Rewards), codes et réglages |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
 | `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
 | `server/Modules/DecoModels` | Les 21 décorations en blocs (sapin, caisses, cactus, planète...) |
 | `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
+| `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
 | `client/Controllers/UIController` | Toute l'interface |
+| `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9, case Pets) |
+| `client/Controllers/AnimationController` | L'animation de course « Best Run » |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
 | `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
@@ -253,6 +257,24 @@ gratuitement.
   le casino (3, 5 puis 7 étages, enseigne HOTEL, couronne et projecteurs au niveau 3) et donne **2 places
   de déco** en plus par niveau (4 au départ, 10 au maximum).
 - Les chiffres sont dans `GameData.luau` (`DECO_THEMES`, `getDecoChance`, `getDecoSpots`).
+
+### Le HUD : Daily, Codes, Rewards, Settings
+
+Le menu en bas à gauche a 10 boutons (inspiré du kit gratuit « Free Main HUD Kit », refait en code) :
+Pets, Upgrades, Shop, Casino, Skins, Spin, **Daily**, **Codes**, **Rewards**, **Settings**. Une pastille
+rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
+
+- **Daily** : un cadeau par jour, 7 jours de suite (jour 7 : un tour de roue). Si on rate un jour, on
+  recommence au jour 1. Les cadeaux sont dans `src/shared/Rewards.luau`.
+- **Rewards** : des cadeaux après 5, 10, 15, 25, 40, 60 et 90 minutes de jeu, à chaque partie.
+- **Codes** : la liste est dans `src/server/Modules/Codes.luau` (une ligne par code, en MAJUSCULES).
+  Codes de départ : `RELEASE`, `CASINO`, `LUCKY`, `JOURFERIE`. Chaque joueur peut utiliser un code une fois.
+- **Settings** : pets des autres joueurs, météo, annonces du serveur, animation Best Run.
+- **Barre d'objets** (en bas au centre, idée du kit « Full Custom Inventory ») : le marteau (touche 1)
+  et une case Pets.
+- **Animation de course Best Run** : il faut mettre son numéro dans `src/shared/Animations.luau`. Roblox
+  ne joue que les animations du propriétaire du jeu : il faut donc la publier avec le groupe (les étapes
+  sont écrites en haut du fichier). Tant que le numéro vaut 0, l'animation normale reste.
 
 ### Les commandes admin
 

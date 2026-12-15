@@ -41,6 +41,10 @@ export type PlayerData = {
 	timePlayed: number, -- secondes de jeu en tout (classement du temps de jeu)
 	decos: { [string]: number }, -- décorations possédées (id -> nombre d'exemplaires)
 	placedDecos: { string }, -- décorations posées devant le casino, dans l'ordre des places
+	dailyStreak: number, -- jours de suite où le cadeau quotidien a été pris
+	lastDailyDay: number, -- jour (UTC, Rewards.dayNumber) du dernier cadeau quotidien
+	codes: { string }, -- codes déjà utilisés
+	settings: { [string]: boolean }, -- réglages (shared/Settings.luau)
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -56,6 +60,8 @@ export type ClientState = {
 	robuxSpent: number,
 	decos: { [string]: number },
 	placedDecos: { string },
+	dailyStreak: number,
+	lastDailyDay: number,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.

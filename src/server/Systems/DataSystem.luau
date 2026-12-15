@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local Settings = require(Shared:WaitForChild("Settings"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -61,6 +62,10 @@ local function defaultData(): PlayerData
 		timePlayed = 0,
 		decos = {},
 		placedDecos = {},
+		dailyStreak = 0,
+		lastDailyDay = 0,
+		codes = {},
+		settings = {},
 	}
 end
 
@@ -218,6 +223,26 @@ local function sanitize(raw: any): PlayerData
 	local old = raw.cracking
 	if validCracking(old) and not data.benches["1"] then
 		data.benches["1"] = { chest = old.chest, finishAt = old.finishAt }
+	end
+	if isValidNumber(raw.dailyStreak) then
+		data.dailyStreak = math.floor(raw.dailyStreak)
+	end
+	if isValidNumber(raw.lastDailyDay) then
+		data.lastDailyDay = math.floor(raw.lastDailyDay)
+	end
+	if typeof(raw.codes) == "table" then
+		for _, code in raw.codes do
+			if typeof(code) == "string" and #code <= 40 and #data.codes < 200 then
+				table.insert(data.codes, code)
+			end
+		end
+	end
+	if typeof(raw.settings) == "table" then
+		for id, value in raw.settings do
+			if typeof(id) == "string" and typeof(value) == "boolean" and Settings.exists(id) then
+				data.settings[id] = value
+			end
+		end
 	end
 	return data
 end
@@ -546,6 +571,8 @@ function DataSystem.replicate(player: Player)
 		robuxSpent = data.robuxSpent,
 		decos = data.decos,
 		placedDecos = data.placedDecos,
+		dailyStreak = data.dailyStreak,
+		lastDailyDay = data.lastDailyDay,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

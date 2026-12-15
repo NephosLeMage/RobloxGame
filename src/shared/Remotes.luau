@@ -49,6 +49,10 @@ return {
 	Spin = event("Spin"), -- () utiliser un tour de la roue Robux
 	AdminCommand = event("AdminCommand"), -- (commande) depuis la fenêtre admin, ex. "!coins me 1000"
 	DecoAction = event("DecoAction"), -- ("place", decoId) ou ("remove", numéro de place)
+	ClaimDaily = event("ClaimDaily"), -- () prendre le cadeau du jour
+	ClaimGift = event("ClaimGift"), -- (numéro) ouvrir un cadeau de temps de jeu
+	RedeemCode = event("RedeemCode"), -- (code) utiliser un code
+	SetSetting = event("SetSetting"), -- (id, valeur) changer un réglage
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	Notify = event("Notify"), -- (message)

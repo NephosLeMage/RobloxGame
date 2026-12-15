@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
 
 local player = Players.LocalPlayer
 
@@ -329,6 +330,10 @@ local function updateWeather()
 		updateSky(world.id)
 	end
 	local key = if zone and WEATHER[zone.id] then zone.id else ""
+	-- Réglage « Weather effects » coupé : pas de météo.
+	if not Settings.get(player, "weather") then
+		key = ""
+	end
 	local weather = WEATHER[key]
 	if key ~= currentWeather then
 		currentWeather = key

@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
 local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
+local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
 
 local PetFollowController = {}
 
@@ -1607,6 +1608,10 @@ local function rebuildPets(player: Player)
 	if typeof(value) ~= "string" or value == "" then
 		return
 	end
+	-- Réglage « Other players' pets » : on peut cacher les pets des autres (moins de lag).
+	if player ~= Players.LocalPlayer and not Settings.get(Players.LocalPlayer, "otherPets") then
+		return
+	end
 	local list = {}
 	for _, entry in string.split(value, ",") do
 		-- "id" ou "id:niveau" (pets fusionnés : Golden, Shiny, God-like, Best Friend).
@@ -1715,6 +1720,13 @@ function PetFollowController.start()
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
 	end
+	Players.LocalPlayer:GetAttributeChangedSignal("Setting_otherPets"):Connect(function()
+		for _, other in Players:GetPlayers() do
+			if other ~= Players.LocalPlayer then
+				rebuildPets(other)
+			end
+		end
+	end)
 	RunService.RenderStepped:Connect(update)
 end
 

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
 
 local AnnounceController = {}
 
@@ -90,6 +91,10 @@ function AnnounceController.start()
 	build()
 	Remotes.Announce.OnClientEvent:Connect(function(text: any, color: any)
 		if typeof(text) ~= "string" then
+			return
+		end
+		-- Réglage « Server announcements » coupé.
+		if not Settings.get(Players.LocalPlayer, "announcements") then
 			return
 		end
 		table.insert(queue, {

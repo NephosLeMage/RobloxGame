@@ -29,6 +29,7 @@ local function makeHammer(): Tool
 	tool.Name = "Bonk Hammer"
 	tool.ToolTip = "Click to bonk! 3 bonks = they drop their chest"
 	tool.CanBeDropped = false
+	tool:SetAttribute("Emoji", "🔨") -- icône dans la barre d'objets
 	tool.Grip = CFrame.new(0, -1, 0)
 
 	local handle = Instance.new("Part")

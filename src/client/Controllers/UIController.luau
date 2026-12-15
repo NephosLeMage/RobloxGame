@@ -22,6 +22,9 @@ local Format = require(Shared:WaitForChild("Format"))
 local Icons = require(Shared:WaitForChild("Icons"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local LuckyWheel = require(Shared:WaitForChild("LuckyWheel"))
+local Rewards = require(Shared:WaitForChild("Rewards"))
+local Settings = require(Shared:WaitForChild("Settings"))
+local Animations = require(Shared:WaitForChild("Animations"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -52,6 +55,8 @@ local state: Types.ClientState = {
 	robuxSpent = 0,
 	decos = {},
 	placedDecos = {},
+	dailyStreak = 0,
+	lastDailyDay = 0,
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -67,7 +72,7 @@ local priceButtons: { { button: TextButton, price: number } } = {}
 local refreshSideBar: () -> () = function() end
 
 -- Roue Robux (Lucky Wheel) : petite scène 3D dans la fenêtre, et ce qui change à l'écran.
-local WHEEL_PIXELS = 300 -- taille de la roue à l'écran
+local WHEEL_PIXELS = 250 -- taille de la roue à l'écran
 local WHEEL_RADIUS = 5 -- rayon de la roue dans sa scène 3D (studs)
 local WHEEL_HALF_VIEW = 6.3 -- demi-hauteur de la scène vue par la caméra (studs)
 local WHEEL_FOV = 12 -- petit angle : presque pas de perspective, les icônes collent à la roue
@@ -1205,6 +1210,307 @@ local function renderAdminPets()
 	end
 end
 
+------------------------------------------------------------------------
+-- Daily, Codes, Rewards, Settings (liste de Nephos du 15/12, façon « Free Main HUD Kit »)
+------------------------------------------------------------------------
+
+local function serverNow(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function clock(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	local h = seconds // 3600
+	local m = (seconds % 3600) // 60
+	local sec = seconds % 60
+	if h > 0 then
+		return string.format("%d:%02d:%02d", h, m, sec)
+	end
+	return string.format("%d:%02d", m, sec)
+end
+
+-- Le cadeau du jour est-il prêt ? Et quel jour (1 à 7) recevra-t-on ?
+local function dailyStatus(): (boolean, number)
+	local today = Rewards.dayNumber(serverNow())
+	local ready = state.lastDailyDay ~= today
+	return ready, Rewards.nextDailyIndex(state.dailyStreak, state.lastDailyDay, today)
+end
+
+local function giftsClaimed(): { [number]: boolean }
+	local claimed = {}
+	local value = player:GetAttribute("GiftsClaimed")
+	if typeof(value) == "string" then
+		for _, piece in string.split(value, ",") do
+			local index = tonumber(piece)
+			if index then
+				claimed[index] = true
+			end
+		end
+	end
+	return claimed
+end
+
+local function sessionSeconds(): number
+	local started = player:GetAttribute("SessionStart")
+	if typeof(started) ~= "number" then
+		return 0
+	end
+	return serverNow() - started
+end
+
+-- Nombre de cadeaux de temps de jeu prêts à ouvrir.
+local function readyGifts(): number
+	local claimed = giftsClaimed()
+	local elapsed = sessionSeconds()
+	local count = 0
+	for index, gift in Rewards.GIFTS do
+		if not claimed[index] and elapsed >= gift.minutes * 60 then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Textes qui changent chaque seconde (comptes à rebours), mis à jour par une boucle.
+local dailyTimer: TextLabel? = nil
+local giftButtons: { [number]: TextButton } = {}
+
+local function refreshTimers()
+	if dailyTimer and dailyTimer.Parent then
+		local ready = dailyStatus()
+		if ready then
+			dailyTimer.Text = "Your gift is ready!"
+		else
+			local nextDay = (Rewards.dayNumber(serverNow()) + 1) * 86400
+			dailyTimer.Text = `Next gift in {clock(nextDay - serverNow())}`
+		end
+	end
+	local claimed = giftsClaimed()
+	local elapsed = sessionSeconds()
+	for index, b in giftButtons do
+		local gift = Rewards.GIFTS[index]
+		if b.Parent and gift then
+			local left = gift.minutes * 60 - elapsed
+			if claimed[index] then
+				b.Text = "✓"
+				b.BackgroundColor3 = GREY
+			elseif left <= 0 then
+				b.Text = "Claim!"
+				b.BackgroundColor3 = GREEN
+			else
+				b.Text = clock(left)
+				b.BackgroundColor3 = GREY
+			end
+		end
+	end
+end
+
+local function renderDaily()
+	local list = panelLists.daily
+	if not list then
+		return
+	end
+	clearList(list)
+	local ready, nextIndex = dailyStatus()
+	-- Jours déjà pris dans la semaine en cours.
+	local claimedUpTo = if ready then nextIndex - 1 else nextIndex
+	local grid = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 128),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+		Parent = list,
+	}, {
+		create("UIGridLayout", {
+			CellSize = UDim2.new(1 / 7, -6, 1, 0),
+			CellPadding = UDim2.fromOffset(6, 0),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	for day, info in Rewards.DAILY do
+		local emoji, text = Rewards.describe(info)
+		local taken = day <= claimedUpTo
+		local today = ready and day == nextIndex
+		local tile = create("Frame", {
+			BackgroundColor3 = if today then GOLD elseif taken then GREEN else CARD,
+			LayoutOrder = day,
+			Parent = grid,
+		}, {
+			corner(10),
+			create(
+				"UIStroke",
+				{ Color = if today then Color3.new(1, 1, 1) else DARK, Thickness = 3 }
+			),
+		})
+		label({
+			Text = `Day {day}`,
+			Size = UDim2.new(1, -6, 0, 22),
+			Position = UDim2.fromOffset(3, 4),
+			Parent = tile,
+		})
+		label({
+			Text = if taken then "✅" else emoji,
+			Size = UDim2.new(1, -6, 0, 40),
+			Position = UDim2.fromOffset(3, 30),
+			Parent = tile,
+		})
+		label({
+			Text = text,
+			TextWrapped = true,
+			Size = UDim2.new(1, -6, 0, 44),
+			Position = UDim2.fromOffset(3, 76),
+			Parent = tile,
+		})
+	end
+	dailyTimer = label({
+		Text = "",
+		TextColor3 = GOLD,
+		Size = UDim2.new(1, -8, 0, 30),
+		LayoutOrder = 2,
+		Parent = list,
+	})
+	local claim = button({
+		Text = if ready then "🎁 Claim!" else "Come back tomorrow",
+		BackgroundColor3 = if ready then GREEN else GREY,
+		Size = UDim2.new(0.5, 0, 0, 52),
+		LayoutOrder = 3,
+		Parent = list,
+	})
+	claim.Activated:Connect(function()
+		if dailyStatus() then
+			Remotes.ClaimDaily:FireServer()
+		end
+	end)
+	label({
+		Text = "Come back every day! Miss a day and you start again from day 1.",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -8, 0, 24),
+		LayoutOrder = 4,
+		Parent = list,
+	})
+	refreshTimers()
+end
+
+local function renderGifts()
+	local list = panelLists.gifts
+	if not list then
+		return
+	end
+	clearList(list)
+	table.clear(giftButtons)
+	for index, gift in Rewards.GIFTS do
+		local emoji, text = Rewards.describe(gift)
+		local card =
+			shopRow(list, index, "gift", emoji, text, `After {gift.minutes} minutes of play`)
+		local b = button({
+			Text = "",
+			BackgroundColor3 = GREY,
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = card,
+		})
+		b.Activated:Connect(function()
+			Remotes.ClaimGift:FireServer(index)
+		end)
+		giftButtons[index] = b
+	end
+	refreshTimers()
+end
+
+local codeDraft = ""
+
+local function renderCodes()
+	local list = panelLists.codes
+	if not list then
+		return
+	end
+	clearList(list)
+	local row = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 64),
+		BackgroundColor3 = CARD,
+		LayoutOrder = 1,
+		Parent = list,
+	}, { corner(10) })
+	local box = create("TextBox", {
+		Text = codeDraft,
+		PlaceholderText = "Enter a code...",
+		ClearTextOnFocus = false,
+		Font = FONT,
+		TextScaled = true,
+		TextColor3 = DARK,
+		PlaceholderColor3 = Color3.fromRGB(130, 130, 150),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.new(0.66, -12, 1, -16),
+		Position = UDim2.fromOffset(8, 8),
+		Parent = row,
+	}, {
+		corner(10),
+		create("UIStroke", {
+			Color = DARK,
+			Thickness = 3,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}),
+		create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+	}) :: TextBox
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		codeDraft = string.sub(box.Text, 1, 40)
+	end)
+	local redeem = button({
+		Text = "Redeem",
+		Size = UDim2.new(0.34, -12, 1, -16),
+		Position = UDim2.new(0.66, 4, 0, 8),
+		Parent = row,
+	})
+	local function send()
+		if box.Text ~= "" then
+			Remotes.RedeemCode:FireServer(string.sub(box.Text, 1, 40))
+			box.Text = ""
+		end
+	end
+	redeem.Activated:Connect(send)
+	box.FocusLost:Connect(function(enter)
+		if enter then
+			send()
+		end
+	end)
+	label({
+		Text = "Join the group and watch for new codes in updates! 🎁",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -8, 0, 26),
+		LayoutOrder = 2,
+		Parent = list,
+	})
+end
+
+local function renderSettings()
+	local list = panelLists.settings
+	if not list then
+		return
+	end
+	clearList(list)
+	for index, info in Settings.List do
+		local on = Settings.get(player, info.id)
+		local description = info.description
+		if info.id == "bestRun" and (Animations.RUN or 0) == 0 then
+			description ..= " (coming soon)"
+		end
+		local card = shopRow(list, index, "gear", "⚙️", info.name, description)
+		local toggle = button({
+			Text = if on then "ON" else "OFF",
+			BackgroundColor3 = if on then GREEN else RED,
+			Size = UDim2.new(0.2, 0, 0.56, 0),
+			Position = UDim2.new(0.78, 0, 0.22, 0),
+			Parent = card,
+		})
+		toggle.Activated:Connect(function()
+			local value = not Settings.get(player, info.id)
+			-- Tout de suite chez le joueur, puis sauvegardé par le serveur.
+			player:SetAttribute(`Setting_{info.id}`, value)
+			Remotes.SetSetting:FireServer(info.id, value)
+			renderSettings()
+		end)
+	end
+end
+
 local function renderCurrent()
 	if currentPanel == "pets" then
 		renderPets()
@@ -1224,6 +1530,14 @@ local function renderCurrent()
 		renderDonate()
 	elseif currentPanel == "admin" then
 		renderAdminPets()
+	elseif currentPanel == "daily" then
+		renderDaily()
+	elseif currentPanel == "gifts" then
+		renderGifts()
+	elseif currentPanel == "codes" then
+		renderCodes()
+	elseif currentPanel == "settings" then
+		renderSettings()
 	end
 end
 
@@ -1511,6 +1825,13 @@ end
 local function buildWheelPanel()
 	local panel = makePanel("wheel", "🎡 Lucky Wheel")
 	panelHint(panel, "Spin for rare rewards! Every reward and its odds are below.")
+	-- Test Studio du 15/12 : sur un écran de 1350 x 662, la roue était coupée et SPIN! caché.
+	-- La fenêtre de la roue monte plus haut que les autres, et les boutons sont à côté de la
+	-- roue (plus en dessous) : tout tient sans faire défiler, même sur téléphone.
+	if not UserInputService.TouchEnabled then
+		panel.Position = UDim2.new(0.5, 0, 0, 200)
+		panel.Size = UDim2.new(0.55, 0, 1, -300)
+	end
 	local list = panelLists.wheel
 	wheelLockedLabel = label({
 		Text = "The Lucky Wheel is not available in your country.",
@@ -1528,7 +1849,7 @@ local function buildWheelPanel()
 	})
 	local view = create("ViewportFrame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 14),
+		Position = UDim2.new(0.3, 0, 0, 14),
 		Size = UDim2.fromOffset(WHEEL_PIXELS, WHEEL_PIXELS),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(215, 215, 215),
@@ -1549,7 +1870,7 @@ local function buildWheelPanel()
 		wheelIcons[index] = label({
 			Text = segment.emoji,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(44, 44),
+			Size = UDim2.fromOffset(38, 38),
 			ZIndex = 3,
 			Parent = view,
 		})
@@ -1566,24 +1887,36 @@ local function buildWheelPanel()
 	})
 	placeWheel()
 
-	local spinRow = create("Frame", {
-		Size = UDim2.new(1, -8, 0, 62),
+	-- Boutons à droite de la roue : SPIN!, tours restants, achats.
+	local controls = create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -4, 0.5, 0),
+		Size = UDim2.new(0.38, 0, 0, 230),
 		BackgroundTransparency = 1,
-		LayoutOrder = 2,
-		Parent = list,
+		Parent = holder,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+	})
+	local spinRow = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 100),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+		Parent = controls,
 	})
 	local spinButton = button({
 		Text = "SPIN!",
-		Size = UDim2.new(0.44, 0, 1, 0),
-		Position = UDim2.new(0.03, 0, 0, 0),
+		Size = UDim2.new(1, 0, 0, 64),
 		Parent = spinRow,
 	})
 	wheelSpinButton = spinButton
 	wheelSpinsLabel = label({
 		Text = "",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(0.46, 0, 0.66, 0),
-		Position = UDim2.new(0.52, 0, 0.17, 0),
+		Size = UDim2.new(1, 0, 0, 28),
+		Position = UDim2.fromOffset(0, 70),
 		Parent = spinRow,
 	})
 	spinButton.Activated:Connect(function()
@@ -1607,10 +1940,10 @@ local function buildWheelPanel()
 	end)
 
 	local buyRow = create("Frame", {
-		Size = UDim2.new(1, -8, 0, 54),
+		Size = UDim2.new(1, 0, 0, 104),
 		BackgroundTransparency = 1,
-		LayoutOrder = 3,
-		Parent = list,
+		LayoutOrder = 2,
+		Parent = controls,
 	})
 	for index, key in { "spin1", "spin5" } do
 		local product = Monetization.getProduct(key)
@@ -1618,8 +1951,8 @@ local function buildWheelPanel()
 			local buy = button({
 				Text = `{if key == "spin5" then "5 Spins" else "1 Spin"}  ·  R$ {product.price}`,
 				BackgroundColor3 = Color3.fromRGB(40, 180, 90),
-				Size = UDim2.new(0.46, 0, 1, 0),
-				Position = UDim2.new(if index == 1 then 0.03 else 0.51, 0, 0, 0),
+				Size = UDim2.new(1, 0, 0, 46),
+				Position = UDim2.fromOffset(0, (index - 1) * 54),
 				Parent = buyRow,
 			})
 			buy.Activated:Connect(function()
@@ -1636,7 +1969,7 @@ local function buildWheelPanel()
 		LayoutOrder = 4,
 		Parent = list,
 	})
-	wheelParts = { holder, spinRow, buyRow, oddsTitle }
+	wheelParts = { holder, oddsTitle }
 	-- Les cases de la plus fréquente à la plus rare.
 	local sorted = table.clone(LuckyWheel.Segments)
 	table.sort(sorted, function(a: LuckyWheel.Segment, b: LuckyWheel.Segment): boolean
@@ -2059,24 +2392,29 @@ local function build()
 	local leftColumn = create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 12, 1, -20),
-		Size = UDim2.fromOffset(320, 290),
+		Size = UDim2.fromOffset(320, 372),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	})
 
-	-- Boutons carrés avec leur nom en dessous.
+	-- Boutons du menu, façon « Free Main HUD Kit » (liste de Nephos du 15/12) : deux rangées
+	-- de gros boutons carrés, avec leur nom en dessous et une pastille rouge quand quelque
+	-- chose attend le joueur (cadeau prêt, tours de roue).
 	local menu = create("Frame", {
 		Position = UDim2.fromOffset(4, 0),
-		Size = UDim2.fromOffset(312, 92),
+		Size = UDim2.fromOffset(312, 172),
 		BackgroundTransparency = 1,
 		Parent = leftColumn,
 	}, {
-		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 6),
+		create("UIGridLayout", {
+			CellSize = UDim2.fromOffset(57, 84),
+			CellPadding = UDim2.fromOffset(6, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	for _, entry in
+	local menuCells: { [string]: Frame } = {}
+	local menuBadges: { [string]: TextLabel } = {}
+	for order, entry in
 		{
 			{
 				name = "pets",
@@ -2113,19 +2451,63 @@ local function build()
 				text = "Skins",
 				color = Color3.fromRGB(170, 130, 255),
 			},
+			{
+				name = "wheel",
+				iconName = "wheel",
+				emoji = "🎡",
+				text = "Spin",
+				color = Color3.fromRGB(255, 120, 200),
+			},
+			{
+				name = "daily",
+				iconName = "calendar",
+				emoji = "📅",
+				text = "Daily",
+				color = Color3.fromRGB(90, 190, 255),
+			},
+			{
+				name = "codes",
+				iconName = "codes",
+				emoji = "🐦",
+				text = "Codes",
+				color = Color3.fromRGB(80, 210, 200),
+			},
+			{
+				name = "gifts",
+				iconName = "gift",
+				emoji = "🎁",
+				text = "Rewards",
+				color = Color3.fromRGB(255, 170, 70),
+			},
+			{
+				name = "settings",
+				iconName = "gear",
+				emoji = "⚙️",
+				text = "Settings",
+				color = Color3.fromRGB(160, 170, 190),
+			},
 		}
 	do
-		local cell = create(
-			"Frame",
-			{ Size = UDim2.fromOffset(57, 92), BackgroundTransparency = 1, Parent = menu }
-		)
+		local cell = create("Frame", {
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = menu,
+		})
 		local b = button({
 			Text = "",
 			BackgroundColor3 = entry.color,
 			Size = UDim2.fromOffset(57, 57),
 			Parent = cell,
 		})
-		icon(entry.iconName, entry.emoji, {
+		-- Reflet clair en haut du bouton (style du kit).
+		create("Frame", {
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.7,
+			Size = UDim2.new(1, -10, 0.32, 0),
+			Position = UDim2.fromOffset(5, 3),
+			Parent = b,
+		}, { corner(8) })
+		local picture = icon(entry.iconName, entry.emoji, {
 			Size = UDim2.fromOffset(42, 42),
 			Position = UDim2.new(0.5, -21, 0.5, -21),
 			Parent = b,
@@ -2133,13 +2515,55 @@ local function build()
 		label({
 			Text = entry.text,
 			Size = UDim2.new(1, 16, 0, 22),
-			Position = UDim2.new(0, -8, 1, -20),
+			Position = UDim2.new(0, -8, 0, 58),
 			Parent = cell,
 		})
+		local badge = label({
+			Text = "!",
+			BackgroundTransparency = 0,
+			BackgroundColor3 = RED,
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.fromOffset(40, -6),
+			ZIndex = 5,
+			Visible = false,
+			Parent = cell,
+		})
+		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
+		-- L'icône penche un peu quand la souris passe dessus.
+		b.MouseEnter:Connect(function()
+			TweenService:Create(picture, TweenInfo.new(0.15), { Rotation = -10 }):Play()
+		end)
+		b.MouseLeave:Connect(function()
+			TweenService:Create(picture, TweenInfo.new(0.15), { Rotation = 0 }):Play()
+		end)
 		b.Activated:Connect(function()
 			openPanel(entry.name)
 		end)
+		menuCells[entry.name] = cell
+		menuBadges[entry.name] = badge
 	end
+	local wheelCell = menuCells.wheel
+	local spinsBadge = menuBadges.wheel
+
+	-- Pastilles « ! » du Daily et des Rewards, et comptes à rebours des fenêtres ouvertes.
+	task.spawn(function()
+		while true do
+			if synced then
+				local dailyReady = dailyStatus()
+				menuBadges.daily.Visible = dailyReady
+				local gifts = readyGifts()
+				menuBadges.gifts.Visible = gifts > 0
+				menuBadges.gifts.Text = tostring(gifts)
+			end
+			refreshTimers()
+			task.wait(1)
+		end
+	end)
+	player:GetAttributeChangedSignal("GiftsClaimed"):Connect(function()
+		if currentPanel == "gifts" then
+			refreshTimers()
+		end
+	end)
 
 	-- Pièces et revenu à gauche, sous les boutons.
 	local coinsLabel = statBar(
@@ -2147,7 +2571,7 @@ local function build()
 		"coins",
 		Color3.fromRGB(60, 150, 245),
 		GOLD,
-		UDim2.fromOffset(0, 100),
+		UDim2.fromOffset(0, 180),
 		leftColumn
 	)
 	local incomeLabel = statBar(
@@ -2155,21 +2579,21 @@ local function build()
 		"income",
 		Color3.fromRGB(70, 200, 110),
 		Color3.fromRGB(255, 255, 255),
-		UDim2.fromOffset(0, 168),
+		UDim2.fromOffset(0, 248),
 		leftColumn
 	)
 
 	-- Zone actuelle, sous les barres.
 	local zoneLabel = pill({
 		Text = "",
-		Position = UDim2.fromOffset(8, 244),
+		Position = UDim2.fromOffset(8, 324),
 		Size = UDim2.fromOffset(186, 30),
 		Parent = leftColumn,
 	}, Color3.fromRGB(120, 100, 200))
 	-- Chance totale des pets équipés (meilleurs loots dans les coffres).
 	local luckLabel = pill({
 		Text = "🍀 x1",
-		Position = UDim2.fromOffset(206, 244),
+		Position = UDim2.fromOffset(206, 324),
 		Size = UDim2.fromOffset(102, 30),
 		Parent = leftColumn,
 	}, Color3.fromRGB(60, 170, 90))
@@ -2177,14 +2601,14 @@ local function build()
 	-- Boost x2 en cours et coffre porté, en haut au centre.
 	local boostLabel = pill({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -284),
+		Position = UDim2.new(0.5, 0, 1, -318),
 		Size = UDim2.fromOffset(200, 36),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(255, 150, 40))
 	local carryLabel = pill({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -238),
+		Position = UDim2.new(0.5, 0, 1, -272),
 		Size = UDim2.fromOffset(380, 38),
 		Visible = false,
 		Parent = screen,
@@ -2303,7 +2727,7 @@ local function build()
 	-- Bannière de tutoriel (étapes) au-dessus de la barre de progression.
 	local tutorial = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -96),
+		Position = UDim2.new(0.5, 0, 1, -174),
 		Size = UDim2.fromOffset(560, 84),
 		BackgroundColor3 = Color3.fromRGB(255, 150, 200),
 		Visible = false,
@@ -2405,6 +2829,15 @@ local function build()
 		Parent = fusePanel,
 	})
 
+	local dailyPanel = makePanel("daily", "📅 Daily Gifts")
+	panelHint(dailyPanel, "A free gift every day. Day 7 is the best!")
+	local giftsPanel = makePanel("gifts", "🎁 Playtime Rewards")
+	panelHint(giftsPanel, "Free gifts while you play. They come back every time you join!")
+	local codesPanel = makePanel("codes", "🐦 Codes")
+	panelHint(codesPanel, "Type a code to get a free reward.")
+	local settingsPanel = makePanel("settings", "⚙️ Settings")
+	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
+
 	local casinoPanel = makePanel("casino", "🏨 My Casino")
 	panelHint(casinoPanel, "Place decorations at your casino: each one gives more coins!")
 
@@ -2470,21 +2903,7 @@ local function build()
 		})
 		return cell, b
 	end
-	local wheelCell, wheelButton =
-		sideButton(1, "wheel", "🎡", "Spin", Color3.fromRGB(255, 120, 200))
-	wheelButton.Activated:Connect(function()
-		openPanel("wheel")
-	end)
-	local spinsBadge = label({
-		Text = "0",
-		BackgroundTransparency = 0,
-		BackgroundColor3 = RED,
-		Size = UDim2.fromOffset(26, 26),
-		Position = UDim2.new(0.5, 14, 0, -6),
-		ZIndex = 5,
-		Parent = wheelCell,
-	})
-	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = spinsBadge })
+	-- (La roue est maintenant dans le menu de gauche, comme dans le kit.)
 	local adminCell, adminButton =
 		sideButton(2, "gear", "🛠️", "Admin", Color3.fromRGB(240, 80, 80))
 	adminButton.Activated:Connect(function()
@@ -2697,6 +3116,13 @@ local function refreshGates()
 				prompt.Enabled = not unlocked
 			end
 		end
+	end
+end
+
+-- Pour les autres contrôleurs (ex. la case « Pets » de la barre d'objets).
+function UIController.openPanel(name: string)
+	if currentPanel ~= name then
+		openPanel(name)
 	end
 end
 
