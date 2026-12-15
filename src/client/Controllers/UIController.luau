@@ -3629,7 +3629,7 @@ local function build()
 	local rightColumn = create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		-- Sur téléphone, un peu plus haut : la pub de pass touchait le bouton de saut.
-		Position = UDim2.new(1, -10, if UserInputService.TouchEnabled then 0.4 else 0.48, 0),
+		Position = UDim2.new(1, -10, if UserInputService.TouchEnabled then 0.36 else 0.48, 0),
 		Size = UDim2.fromOffset(84, 460),
 		BackgroundTransparency = 1,
 		Parent = screen,
