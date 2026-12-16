@@ -119,6 +119,14 @@ local function onTitleAction(player: Player, action: any, id: any)
 end
 
 local function onPlayerAdded(player: Player)
+	-- Avec un coffre sur la tête, l'étiquette monte au-dessus du coffre.
+	player:GetAttributeChangedSignal("Carrying"):Connect(function()
+		local tag = tags[player]
+		if tag then
+			local carrying = player:GetAttribute("Carrying") ~= nil
+			tag.gui.StudsOffset = Vector3.new(0, if carrying then 8.6 else 3.1, 0)
+		end
+	end)
 	player.CharacterAdded:Connect(function(character)
 		buildTag(player, character)
 		refresh(player)
