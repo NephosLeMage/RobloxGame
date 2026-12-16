@@ -21,6 +21,7 @@ local Quests = require(Shared:WaitForChild("Quests"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
 local PetIndex = require(Shared:WaitForChild("PetIndex"))
+local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -441,6 +442,8 @@ function DataSystem.getIncome(data: PlayerData): number
 	return income
 end
 
+local extraLuck: { [PlayerData]: number } = setmetatable({}, { __mode = "k" }) :: any
+
 -- Chance totale des pets équipés (en %), et le multiplicateur qui va avec (1 + total / 100).
 function DataSystem.getLuck(data: PlayerData): number
 	local luck = 0
@@ -455,11 +458,19 @@ function DataSystem.getLuck(data: PlayerData): number
 	luck += Levels.LUCK_PER_LEVEL * (data.level - 1)
 	-- Index : +1 % par pet découvert.
 	luck += PetIndex.luck(data.index)
+	-- Bonus du groupe et des amis dans le serveur (SocialSystem).
+	luck += extraLuck[data] or 0
 	return luck
 end
 
+-- Chance en plus qui ne se sauvegarde pas (groupe, amis), posée par SocialSystem.
+function DataSystem.setExtraLuck(data: PlayerData, luck: number)
+	extraLuck[data] = luck
+end
+
+-- Multiplicateur total, Lucky Hour comprise (x2 pendant l'événement).
 function DataSystem.getLuckMultiplier(data: PlayerData): number
-	return GameData.getLuckMultiplier(DataSystem.getLuck(data))
+	return GameData.getLuckMultiplier(DataSystem.getLuck(data)) * LuckyHour.multiplier()
 end
 
 function DataSystem.getUpgradeLevel(data: PlayerData, upgradeId: string): number

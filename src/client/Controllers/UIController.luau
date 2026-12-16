@@ -29,6 +29,7 @@ local Quests = require(Shared:WaitForChild("Quests"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
 local PetIndex = require(Shared:WaitForChild("PetIndex"))
+local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -3145,7 +3146,8 @@ local function build()
 		leftColumn
 	)
 
-	-- Zone actuelle, sous les barres.
+	-- Lucky Hour (16/12) : compte à rebours, à la place du nom de la zone (la barre des
+	-- mondes en haut le montre déjà). Doré pendant l'événement.
 	local zoneLabel = pill({
 		Text = "",
 		Position = UDim2.fromOffset(8, 324),
@@ -3189,7 +3191,8 @@ local function build()
 		if incomeHolder then
 			incomeHolder.Position = UDim2.fromOffset(0, 66)
 		end
-		zoneLabel.Visible = false
+		zoneLabel.Position = UDim2.fromOffset(154, 134)
+		zoneLabel.Size = UDim2.fromOffset(150, 30)
 		luckClover.Position = UDim2.fromOffset(10, 135)
 		luckLabel.Position = UDim2.fromOffset(46, 134)
 		menu.Position = UDim2.fromOffset(4, 176)
@@ -3998,24 +4001,21 @@ local function build()
 	updateIncome()
 	updateCarry()
 
-	-- Zone actuelle, vérifiée 2 fois par seconde.
+	-- Lucky Hour : « Lucky Hour 12:34 » avant, « LUCK x2 4:12 » pendant (doré).
+	local normalColor = zoneLabel.BackgroundColor3
 	task.spawn(function()
 		while true do
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				local world = GameData.getZoneAt(root.Position)
-				if world and world.index > 0 then
-					zoneLabel.Text = `World {world.index} · {world.name}`
-				elseif world then
-					zoneLabel.Text = `{world.name}`
-				else
-					zoneLabel.Text = ""
-				end
-				-- (Toujours caché sur téléphone : il cachait les noms des boutons du menu.)
-				zoneLabel.Visible = zoneLabel.Text ~= "" and not UserInputService.TouchEnabled
+			local left = LuckyHour.secondsLeft()
+			local clock = string.format("%d:%02d", left // 60, left % 60)
+			if LuckyHour.isActive() then
+				zoneLabel.Text = `LUCK x{LuckyHour.MULTIPLIER}  {clock}`
+				zoneLabel.BackgroundColor3 = Color3.fromRGB(235, 170, 30)
+			else
+				zoneLabel.Text = `Lucky Hour  {clock}`
+				zoneLabel.BackgroundColor3 = normalColor
 			end
-			task.wait(0.5)
+			zoneLabel.Visible = true
+			task.wait(1)
 		end
 	end)
 end
