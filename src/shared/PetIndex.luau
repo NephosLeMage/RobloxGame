@@ -25,8 +25,16 @@ PetIndex.BONUS = table.freeze({
 } :: { [string]: boolean })
 
 -- Parties de l'Index, dans l'ordre. Le pet troll (rareté « Levy ») va avec les Secrets.
-PetIndex.SECTIONS =
-	table.freeze({ "Common", "Rare", "Epic", "Legendary", "Exclusive", "Secret", "Bonus" })
+PetIndex.SECTIONS = table.freeze({
+	"Common",
+	"Rare",
+	"Epic",
+	"Legendary",
+	"Exclusive",
+	"Secret",
+	"Celestial",
+	"Bonus",
+})
 
 function PetIndex.sectionOf(petId: string): string
 	if PetIndex.BONUS[petId] then

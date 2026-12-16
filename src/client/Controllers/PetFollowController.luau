@@ -31,7 +31,7 @@ local visuals: { [Player]: { PetVisual } } = {}
 local folder: Folder
 
 -- Taille de la tête selon la rareté.
-local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4 }
+local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7 }
 local DARK = Color3.fromRGB(35, 25, 45)
 local WHITE = Color3.new(1, 1, 1)
 
@@ -58,6 +58,11 @@ end
 -- Chaque pet a ses propres signes distinctifs (oreilles, chapeau, motifs...),
 -- pour qu'aucun pet ne ressemble à un autre.
 local PET_LOOKS: { [string]: { string } } = {
+	-- Pets Célestes (16/12) : les plus beaux du jeu.
+	aubeceleste = { "halo", "wings", "sunRays", "sparkle" },
+	lunaire = { "crownBig", "wings", "orbitRing", "sparkle" },
+	solaire = { "fireMane", "wings", "halo", "sparkle" },
+	cosmos = { "dragonHorns", "wings", "nebulaSpots", "orbitRing", "sparkle" },
 	chiotpass = { "roundEars", "star" },
 	lionroyal = { "mane", "star", "sparkle" },
 	-- Les 20 Légendaires ajoutés le 15/12 (un par monde).
@@ -243,7 +248,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		}, CFrame.new(x, y, -s / 2 - depth) * CFrame.Angles(0, math.rad(90), 0))
 	end
 
-	local isSecret = info.rarity == "Secret"
+	local isSecret = info.rarity == "Secret" or info.rarity == "Celestial"
 	-- Les formes spéciales (chien, télé...) gardent la tête carrée.
 	local shape = if info.style then "cube" else shapeOf(petId)
 	local head: BasePart

@@ -118,6 +118,8 @@ GameData.Rarities = table.freeze({
 	["Legendary"] = { order = 4, color = rgb(255, 190, 40) },
 	["Exclusive"] = { order = 4, color = rgb(40, 230, 190) }, -- seulement dans les coffres
 	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
+	-- Les meilleurs pets du jeu (16/12) : seulement dans les coffres Mythiques.
+	["Celestial"] = { order = 6, color = rgb(120, 240, 255) },
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
@@ -480,6 +482,7 @@ local LUCK_BASE: { [string]: number } = {
 	Legendary = 30,
 	Exclusive = 45,
 	Secret = 80,
+	Celestial = 140,
 }
 -- Valeur de revente selon la rareté (en "parts" de la valeur d'un pet Commun du monde).
 local VALUE_PARTS: { [string]: number } = {
@@ -490,6 +493,7 @@ local VALUE_PARTS: { [string]: number } = {
 	Legendary = 15,
 	Exclusive = 25,
 	Secret = 50,
+	Celestial = 120,
 }
 -- Croissance par monde : +15 % de chance pour les pets du monde k, et des coffres du monde k
 -- d'autant plus durs (leur chance de base de donner un pet est divisée d'autant).
@@ -660,6 +664,27 @@ for k, theme in THEMES do
 		pets[exclusive.id] = info
 	end
 end
+-- Pets Célestes (demande de Nephos du 16/12 : « fais des meilleurs pets ») : un pour chaque
+-- groupe de 5 mondes, à trouver dans les coffres Mythiques de ces mondes (4 % de chance quand
+-- le coffre donne un pet). Ce sont les pets les plus forts du jeu.
+local CELESTIALS: { { id: string, name: string, color: Color3, k: number } } = {
+	{ id = "aubeceleste", name = "Dawn Seraph", color = rgb(255, 225, 150), k = 5 },
+	{ id = "lunaire", name = "Moon Warden", color = rgb(190, 205, 255), k = 10 },
+	{ id = "solaire", name = "Sun Phoenix", color = rgb(255, 150, 60), k = 15 },
+	{ id = "cosmos", name = "Cosmo Drake", color = rgb(140, 110, 255), k = 20 },
+}
+for _, celestial in CELESTIALS do
+	local info = pet(
+		celestial.name,
+		"Celestial",
+		luckFor("Celestial", celestial.k),
+		nice(commonValue(celestial.k) * VALUE_PARTS.Celestial),
+		celestial.color
+	)
+	info.exclusive = true
+	pets[celestial.id] = info
+end
+GameData.CELESTIALS = CELESTIALS
 GameData.Pets = table.freeze(pets)
 
 ------------------------------------------------------------------------
@@ -933,10 +958,12 @@ for k, theme in THEMES do
 	local exclusive = EXCLUSIVES[theme.id]
 	local legend = LEGENDS[theme.id]
 	local secret = theme.secret
+	local celestial = CELESTIALS[math.clamp(math.ceil(k / 5), 1, #CELESTIALS)]
 	local drops: { Drop } = {
-		{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 50 },
-		{ pet = if legend then legend.id else theme.pets[3].id, weight = 35 },
-		{ pet = if secret then secret.id else theme.pets[3].id, weight = 15 },
+		{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 48 },
+		{ pet = if legend then legend.id else theme.pets[3].id, weight = 34 },
+		{ pet = if secret then secret.id else theme.pets[3].id, weight = 14 },
+		{ pet = celestial.id, weight = 4 },
 	}
 	local id = GameData.MYTHIC_PREFIX .. theme.id
 	chests[id] = {
