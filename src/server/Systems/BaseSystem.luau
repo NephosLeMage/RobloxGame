@@ -952,18 +952,22 @@ local function crackTimeFor(player: Player, data: Types.PlayerData, chestId: str
 end
 
 -- Affiche (ou enlève) le coffre posé sur un établi.
-local function setDisplay(base: Base, bench: Bench, chestId: string?)
-	if bench.displayedChest == chestId then
+local function setDisplay(base: Base, bench: Bench, chestId: string?, size: number?)
+	local key = if chestId then `{chestId}:{size or GameData.NORMAL_SIZE}` else nil
+	if bench.displayedChest == key then
 		return
 	end
 	if bench.display then
 		bench.display:Destroy()
 		bench.display = nil
 	end
-	bench.displayedChest = chestId
+	bench.displayedChest = key
 	if chestId then
-		-- Posé sur la lumière de l'établi (le pivot est en bas du coffre), 5,5 studs au plus.
-		local model = ChestSystem.buildChestModel(chestId, 5.5)
+		-- Posé sur la lumière de l'établi (le pivot est en bas du coffre), 5,5 studs au plus
+		-- (6,5 pour les gros coffres).
+		local sizeScale = GameData.getChestSize(size).scale
+		local model =
+			ChestSystem.buildChestModel(chestId, 5.5 * math.max(1, sizeScale * 0.9), sizeScale)
 		model:PivotTo(bench.part.CFrame * CFrame.new(0, 1.62, 0))
 		-- Étincelles pendant le craquage.
 		local body = model.PrimaryPart
@@ -1932,7 +1936,7 @@ local function refreshBase(base: Base)
 		end
 		local cracking = data.benches[bench.slot]
 		if cracking then
-			setDisplay(base, bench, cracking.chest)
+			setDisplay(base, bench, cracking.chest, cracking.size)
 			local remaining = cracking.finishAt - os.time()
 			if remaining > 0 then
 				local total = math.max(remaining, crackTimeFor(owner, data, cracking.chest))
@@ -1940,7 +1944,8 @@ local function refreshBase(base: Base)
 				-- le même que celui du HUD.
 				local income = GameData.getChestIncome(
 					cracking.chest,
-					DataSystem.getBestWorld(data)
+					DataSystem.getBestWorld(data),
+					cracking.size
 				) * DataSystem.getIncomeMultiplier(owner, data)
 				bench.status.Text = `{Format.duration(remaining)}  ·  +{Format.number(income)}/s`
 				bench.status.TextColor3 = Color3.fromRGB(255, 230, 120)
@@ -1967,12 +1972,17 @@ end
 -- pièces, peut-être un pet (surtout le pet exclusif du coffre) et peut-être une décoration
 -- pour le casino. La chance des pets équipés augmente les deux (GameData.getPetChance et
 -- GameData.getDecoChance).
-local function giveReward(player: Player, data: Types.PlayerData, chestId: string): Types.Reward
+local function giveReward(
+	player: Player,
+	data: Types.PlayerData,
+	chestId: string,
+	size: number?
+): Types.Reward
 	local chest = GameData.Chests[chestId]
 	local best = DataSystem.getBestWorld(data)
 	local multiplier = DataSystem.getIncomeMultiplier(player, data)
 	local coins = math.floor(
-		GameData.getChestIncome(chestId, best)
+		GameData.getChestIncome(chestId, best, size)
 			* chest.crackTime
 			* chest.bonusShare
 			* random:NextNumber(0.5, 1.5)
@@ -2038,25 +2048,28 @@ function onPromptTriggered(base: Base, bench: Bench, player: Player)
 			return
 		end
 		data.benches[bench.slot] = nil
-		local reward = giveReward(player, data, cracking.chest)
+		local reward = giveReward(player, data, cracking.chest, cracking.size)
 		DataSystem.replicate(player)
 		Remotes.RewardGiven:FireClient(player, reward)
 		refreshBase(base)
 		return
 	end
 
-	local chestId = ChestSystem.takeCarried(player)
+	local chestId, size = ChestSystem.takeCarried(player)
 	if not chestId then
 		Remotes.Notify:FireClient(player, "Go find a chest out in the worlds! Farther = better.")
 		return
 	end
-	data.benches[bench.slot] =
-		{ chest = chestId, finishAt = os.time() + crackTimeFor(player, data, chestId) }
+	data.benches[bench.slot] = {
+		chest = chestId,
+		finishAt = os.time() + crackTimeFor(player, data, chestId),
+		size = size,
+	}
 	refreshBase(base)
 end
 
 -- Remet un coffre volé sur un établi libre de son propriétaire.
-local function returnToBase(owner: Player, chestId: string): boolean
+local function returnToBase(owner: Player, chestId: string, size: number?): boolean
 	local base = BaseSystem.getBase(owner)
 	local data = DataSystem.get(owner)
 	if not base or not data then
@@ -2065,8 +2078,11 @@ local function returnToBase(owner: Player, chestId: string): boolean
 	for i = 1, benchCount(data) do
 		local slot = tostring(i)
 		if not data.benches[slot] then
-			data.benches[slot] =
-				{ chest = chestId, finishAt = os.time() + crackTimeFor(owner, data, chestId) }
+			data.benches[slot] = {
+				chest = chestId,
+				finishAt = os.time() + crackTimeFor(owner, data, chestId),
+				size = size,
+			}
 			refreshBase(base)
 			Remotes.Notify:FireClient(owner, "Your stolen chest is back on a workbench!")
 			return true

@@ -1012,15 +1012,106 @@ end
 
 -- Pièces par seconde d'un coffre qui craque (bestWorld : meilleur monde ouvert du joueur,
 -- utilisé par le coffre légendaire Robux qui suit la progression).
-function GameData.getChestIncome(chestId: string, bestWorld: number): number
+-- size : taille du coffre (GameData.ChestSizes), un gros coffre rapporte plus.
+function GameData.getChestIncome(chestId: string, bestWorld: number, size: number?): number
 	local chest = GameData.Chests[chestId]
 	if not chest then
 		return 0
 	end
+	local reward = GameData.getChestSize(size).reward
 	if chest.dynamic then
-		return 2 * GameData.getWorldChest(bestWorld).income
+		return 2 * GameData.getWorldChest(bestWorld).income * reward
 	end
-	return chest.income
+	return chest.income * reward
+end
+
+-- Tailles des coffres (demande de Nephos du 16/12) : les coffres apparaissent avec des
+-- tailles différentes. Les plus gros sont plus lourds à porter mais rapportent plus
+-- (pièces quand il s'ouvre et revenu pendant le craquage). chance = sur 100.
+export type ChestSizeInfo = {
+	name: string, -- mot ajouté devant le nom du coffre ("" = taille normale)
+	scale: number, -- taille du modèle
+	reward: number, -- pièces et revenu multipliés
+	weight: number, -- poids multiplié (ralentit plus)
+	chance: number,
+	color: Color3,
+}
+GameData.ChestSizes = table.freeze({
+	{
+		name = "Small",
+		scale = 0.8,
+		reward = 0.6,
+		weight = 0.7,
+		chance = 35,
+		color = rgb(200, 220, 255),
+	},
+	{ name = "", scale = 1, reward = 1, weight = 1, chance = 40, color = rgb(255, 255, 255) },
+	{
+		name = "Big",
+		scale = 1.3,
+		reward = 2,
+		weight = 1.45,
+		chance = 18,
+		color = rgb(255, 210, 90),
+	},
+	{ name = "Huge", scale = 1.65, reward = 4, weight = 2, chance = 7, color = rgb(255, 120, 90) },
+} :: { ChestSizeInfo })
+GameData.NORMAL_SIZE = 2
+
+function GameData.getChestSize(size: number?): ChestSizeInfo
+	return GameData.ChestSizes[size or GameData.NORMAL_SIZE]
+		or GameData.ChestSizes[GameData.NORMAL_SIZE]
+end
+
+function GameData.rollChestSize(random: Random): number
+	local roll = random:NextNumber(0, 100)
+	for index, info in GameData.ChestSizes do
+		roll -= info.chance
+		if roll < 0 then
+			return index
+		end
+	end
+	return GameData.NORMAL_SIZE
+end
+
+-- Nom affiché ("Huge Forest Chest").
+function GameData.chestDisplayName(chestId: string, size: number?): string
+	local chest = GameData.Chests[chestId]
+	local name = if chest then chest.name else chestId
+	local prefix = GameData.getChestSize(size).name
+	return if prefix ~= "" then `{prefix} {name}` else name
+end
+
+-- Numéro du monde d'un coffre (1 à 20), pour son poids.
+local chestWorldCache: { [string]: number } = {}
+function GameData.getChestWorld(chestId: string): number
+	local cached = chestWorldCache[chestId]
+	if cached then
+		return cached
+	end
+	local chest = GameData.Chests[chestId]
+	local found = if chest and chest.world then chest.world else nil
+	if not found then
+		for k = 1, #THEMES do
+			if THEMES[k].id == chestId then
+				found = k
+				break
+			end
+		end
+	end
+	local result = found or 1
+	chestWorldCache[chestId] = result
+	return result
+end
+
+-- Vitesse en portant un coffre (demande de Nephos du 16/12 : « plus tu vas loin, plus les
+-- coffres sont lourds »). Poids = monde du coffre x taille, moins 3 % par niveau de
+-- l'amélioration Strong Arms. Renvoie le facteur de vitesse (0.4 à 0.95).
+function GameData.getCarrySpeedFactor(chestId: string, size: number?, strengthLevel: number): number
+	local weight = (0.12 + 0.015 * GameData.getChestWorld(chestId))
+		* GameData.getChestSize(size).weight
+		* (1 - 0.03 * math.min(strengthLevel, 25))
+	return math.clamp(1 - weight, 0.4, 0.95)
 end
 
 -- Chance d'avoir un pet en ouvrant un coffre. La chance des pets équipés (luck x2, x3...)
@@ -1262,16 +1353,16 @@ GameData.Upgrades = table.freeze({
 		-- Demande de Nephos du 15/12 : des niveaux beaucoup plus hauts et plus chers.
 		id = "crack",
 		name = "Fast Cracking",
-		description = "Chests crack faster (-10% for the first 5 levels, then -6%)",
-		maxLevel = 25,
+		description = "Chests crack faster (-10% for the first 5 levels, then -6%, then -3%)",
+		maxLevel = 40,
 		basePrice = 1500,
 		priceGrowth = 3.2,
 	},
 	{
 		id = "speed",
 		name = "Running Boots",
-		description = "+3 walk speed (+1.5 after level 10)",
-		maxLevel = 20,
+		description = "+3 walk speed (+1.5 after level 10, +0.75 after 20)",
+		maxLevel = 30,
 		basePrice = 900,
 		priceGrowth = 3,
 	},
@@ -1279,7 +1370,7 @@ GameData.Upgrades = table.freeze({
 		id = "slots",
 		name = "Pet Slot",
 		description = "+1 equipped pet at once",
-		maxLevel = 6,
+		maxLevel = 10,
 		basePrice = 15000,
 		priceGrowth = 25,
 	},
@@ -1287,7 +1378,7 @@ GameData.Upgrades = table.freeze({
 		id = "treasure",
 		name = "Shiny Treasure",
 		description = "+25% coins from chests",
-		maxLevel = 40,
+		maxLevel = 60,
 		basePrice = 3000,
 		priceGrowth = 2.9,
 	},
@@ -1295,7 +1386,7 @@ GameData.Upgrades = table.freeze({
 		id = "luck",
 		name = "Lucky Charm",
 		description = "+5% luck (better pets and decorations in chests)",
-		maxLevel = 30,
+		maxLevel = 50,
 		basePrice = 20000,
 		priceGrowth = 3.5,
 	},
@@ -1303,9 +1394,18 @@ GameData.Upgrades = table.freeze({
 		id = "doubleLoot",
 		name = "Double Loot",
 		description = "+2% chance to get x2 coins when a chest opens",
-		maxLevel = 25,
+		maxLevel = 40,
 		basePrice = 50000,
 		priceGrowth = 3.5,
+	},
+	{
+		-- Demande de Nephos du 16/12 : les coffres sont plus lourds plus on va loin.
+		id = "strength",
+		name = "Strong Arms",
+		description = "Chests feel 3% lighter: run faster while carrying",
+		maxLevel = 25,
+		basePrice = 2000,
+		priceGrowth = 2.8,
 	},
 	{
 		id = "benches",
@@ -1470,7 +1570,10 @@ end
 -- Effets des améliorations, à partir du niveau.
 function GameData.getCrackTime(chestInfo: ChestInfo, crackLevel: number): number
 	-- -10 % par niveau jusqu'au niveau 5, puis -6 % (multiplié) à chaque niveau suivant.
-	local factor = (1 - 0.1 * math.min(crackLevel, 5)) * 0.94 ^ math.max(0, crackLevel - 5)
+	-- Après le niveau 25 (16/12, plus de niveaux) : -3 % par niveau.
+	local factor = (1 - 0.1 * math.min(crackLevel, 5))
+		* 0.94 ^ math.clamp(crackLevel - 5, 0, 20)
+		* 0.97 ^ math.max(0, crackLevel - 25)
 	return math.ceil(chestInfo.crackTime * factor)
 end
 
@@ -1482,7 +1585,8 @@ GameData.DOUBLE_LOOT_PER_LEVEL = 0.02
 function GameData.getWalkSpeed(speedLevel: number): number
 	return GameData.BASE_WALK_SPEED
 		+ 3 * math.min(speedLevel, 10)
-		+ 1.5 * math.max(0, speedLevel - 10)
+		+ 1.5 * math.clamp(speedLevel - 10, 0, 10)
+		+ 0.75 * math.max(0, speedLevel - 20)
 end
 
 -- Places de déco devant le casino : 4 au départ, +2 par niveau de "Casino Upgrade" (10 max).

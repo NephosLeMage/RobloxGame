@@ -16,6 +16,7 @@ export type OwnedPet = {
 export type Cracking = {
 	chest: string,
 	finishAt: number,
+	size: number?, -- taille du coffre (GameData.ChestSizes), nil = normale
 }
 
 -- Tout ce qu'on sauvegarde pour un joueur.

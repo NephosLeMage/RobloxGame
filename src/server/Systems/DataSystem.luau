@@ -232,15 +232,20 @@ local function sanitize(raw: any): PlayerData
 		for slot = 1, 8 do
 			local cracking = raw.benches[tostring(slot)]
 			if validCracking(cracking) then
+				local size = if typeof(cracking.size) == "number"
+						and GameData.ChestSizes[cracking.size] ~= nil
+					then cracking.size
+					else nil
 				data.benches[tostring(slot)] =
-					{ chest = cracking.chest, finishAt = cracking.finishAt }
+					{ chest = cracking.chest, finishAt = cracking.finishAt, size = size }
 			end
 		end
 	end
 	-- Ancien format (un seul établi) : le coffre va sur l'établi 1.
 	local old = raw.cracking
 	if validCracking(old) and not data.benches["1"] then
-		data.benches["1"] = { chest = old.chest, finishAt = old.finishAt }
+		local first: Types.Cracking = { chest = old.chest, finishAt = old.finishAt }
+		data.benches["1"] = first
 	end
 	if isValidNumber(raw.dailyStreak) then
 		data.dailyStreak = math.floor(raw.dailyStreak)
@@ -460,7 +465,7 @@ function DataSystem.getIncome(data: PlayerData): number
 	local income = 0
 	for _, cracking in data.benches do
 		if cracking.finishAt > now then
-			income += GameData.getChestIncome(cracking.chest, best)
+			income += GameData.getChestIncome(cracking.chest, best, cracking.size)
 		end
 	end
 	return income
@@ -553,8 +558,12 @@ function DataSystem.applyWalkSpeed(player: Player)
 		return
 	end
 	local speed = GameData.getWalkSpeed(DataSystem.getUpgradeLevel(data, "speed"))
+	-- En portant un coffre : ralenti selon son poids (monde et taille, voir
+	-- GameData.getCarrySpeedFactor ; attribut CarrySpeed posé par ChestSystem), sauf avec
+	-- le pass Porteur VIP.
 	if player:GetAttribute("Carrying") ~= nil and not PassSystem.owns(player, "carrier") then
-		speed *= 0.75
+		local factor = player:GetAttribute("CarrySpeed")
+		speed *= if typeof(factor) == "number" then factor else 0.75
 	end
 	humanoid.WalkSpeed = speed
 end

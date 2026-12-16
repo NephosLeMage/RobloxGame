@@ -183,7 +183,7 @@ local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
 	for _, cracking in data.benches do
 		local seconds = math.min(cracking.finishAt, limit) - data.lastOnline
 		if seconds > 0 then
-			earned += GameData.getChestIncome(cracking.chest, best) * seconds
+			earned += GameData.getChestIncome(cracking.chest, best, cracking.size) * seconds
 		end
 	end
 	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))

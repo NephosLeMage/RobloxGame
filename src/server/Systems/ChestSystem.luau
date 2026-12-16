@@ -19,6 +19,7 @@ local WorldSystem = require(script.Parent:WaitForChild("WorldSystem"))
 local GateSystem = require(script.Parent:WaitForChild("GateSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
 local RESPAWN_DELAY = 8 -- secondes avant qu'un nouveau coffre réapparaisse
 local PICKUP_RANGE = 15 -- distance max (vérifiée par le serveur)
@@ -28,7 +29,7 @@ local CHEST_BASE_SIZE = 4.4 -- plus grande dimension (en studs) d'un coffre de r
 
 local ChestSystem = {}
 
-type Carried = { chest: string, model: Model, stolenFrom: Player? }
+type Carried = { chest: string, model: Model, stolenFrom: Player?, size: number? }
 
 local random = Random.new()
 local carrying: { [Player]: Carried } = {}
@@ -945,7 +946,8 @@ local function bounds(model: Model): (Vector3, Vector3)
 	return low, high
 end
 
-function ChestSystem.buildChestModel(chestId: string, maxSize: number?): Model
+-- sizeScale : taille du coffre (GameData.ChestSizes), 1 = normale.
+function ChestSystem.buildChestModel(chestId: string, maxSize: number?, sizeScale: number?): Model
 	local info = GameData.Chests[chestId]
 	local model = Instance.new("Model")
 	model.Name = info.name
@@ -1043,7 +1045,8 @@ function ChestSystem.buildChestModel(chestId: string, maxSize: number?): Model
 	local low, high = bounds(model)
 	local span = high - low
 	local largest = math.max(span.X, span.Y, span.Z)
-	local wanted = math.min(CHEST_BASE_SIZE * (info.scale or 1), maxSize or math.huge)
+	local wanted =
+		math.min(CHEST_BASE_SIZE * (info.scale or 1) * (sizeScale or 1), maxSize or math.huge)
 	local scale = if largest > 0 then wanted / largest else 1
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -1094,17 +1097,21 @@ local function makePickup(
 	chestId: string,
 	cframe: CFrame,
 	canTake: (Player) -> boolean,
-	onTaken: () -> ()
+	onTaken: () -> (),
+	size: number?
 ): Model
-	local model = ChestSystem.buildChestModel(chestId)
+	local sizeInfo = GameData.getChestSize(size)
+	local displayName = GameData.chestDisplayName(chestId, size)
+	local model = ChestSystem.buildChestModel(chestId, nil, sizeInfo.scale)
 	model:PivotTo(cframe)
 	model:SetAttribute("Chest", chestId)
 
 	local body = model.PrimaryPart :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick up"
-	prompt.ObjectText = GameData.Chests[chestId].name
-	prompt.HoldDuration = 0.4
+	prompt.ObjectText = displayName
+	-- Plus il est gros, plus il est long à soulever.
+	prompt.HoldDuration = 0.4 * sizeInfo.weight
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
@@ -1133,8 +1140,14 @@ local function makePickup(
 	label.TextStrokeTransparency = 0.3
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.Text = GameData.Chests[chestId].name
+	label.Text = displayName
 	label.Parent = billboard
+	-- Gros coffres : le mot « Big » ou « Huge » en couleur, et la récompense.
+	if sizeInfo.name ~= "" then
+		label.Text = `{displayName}  x{sizeInfo.reward}`
+		label.TextColor3 = sizeInfo.color
+		billboard.Size = UDim2.fromOffset(220, 36)
+	end
 
 	local taken = false
 	prompt.Triggered:Connect(function(player: Player)
@@ -1162,7 +1175,7 @@ local function makePickup(
 		end
 		taken = true
 		model:Destroy()
-		ChestSystem.giveCarried(player, chestId)
+		ChestSystem.giveCarried(player, chestId, nil, size)
 		onTaken()
 	end)
 
@@ -1205,7 +1218,12 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 		placed = {}
 		placedChests[world.id] = placed
 	end
-	local position = pickChestSpot(world, placed, 3 * (GameData.Chests[zone.chest].scale or 1))
+	local size = GameData.rollChestSize(random)
+	local position = pickChestSpot(
+		world,
+		placed,
+		3 * (GameData.Chests[zone.chest].scale or 1) * GameData.getChestSize(size).scale
+	)
 	local model: Model? = nil
 	model = makePickup(
 		zone.chest,
@@ -1218,7 +1236,8 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 				(placed :: any)[model] = nil -- ce coffre n'est plus là
 			end
 			task.delay(RESPAWN_DELAY, spawnChest, world, zone)
-		end
+		end,
+		size
 	)
 	if model then
 		placed[model] = position
@@ -1356,18 +1375,30 @@ local function clearCarried(player: Player)
 		carrying[player] = nil
 	end
 	player:SetAttribute("Carrying", nil)
+	player:SetAttribute("CarrySpeed", nil)
+	player:SetAttribute("CarrySize", nil)
 	DataSystem.applyWalkSpeed(player)
 end
 
 -- Place un coffre au-dessus de la tête du joueur.
 -- stolenFrom : le joueur à qui il a été volé (il peut le reprendre en touchant le voleur).
-function ChestSystem.giveCarried(player: Player, chestId: string, stolenFrom: Player?)
+function ChestSystem.giveCarried(
+	player: Player,
+	chestId: string,
+	stolenFrom: Player?,
+	size: number?
+)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not character or not root then
 		return
 	end
-	local model = ChestSystem.buildChestModel(chestId, CARRY_MAX_SIZE)
+	local sizeInfo = GameData.getChestSize(size)
+	local model = ChestSystem.buildChestModel(
+		chestId,
+		CARRY_MAX_SIZE * math.max(1, sizeInfo.scale * 0.85),
+		sizeInfo.scale
+	)
 	model.Name = "CoffrePorté"
 	model:PivotTo(root.CFrame * CFrame.new(0, 3.7, 0)) -- le bas du coffre juste au-dessus de la tête
 	for _, descendant in model:GetDescendants() do
@@ -1383,9 +1414,21 @@ function ChestSystem.giveCarried(player: Player, chestId: string, stolenFrom: Pl
 		end
 	end
 	model.Parent = character
-	carrying[player] = { chest = chestId, model = model, stolenFrom = stolenFrom }
-	player:SetAttribute("Carrying", GameData.Chests[chestId].name)
-	DataSystem.applyWalkSpeed(player) -- un peu ralenti en portant (sauf pass Porteur VIP)
+	carrying[player] = { chest = chestId, model = model, stolenFrom = stolenFrom, size = size }
+	-- Poids : ralenti selon le monde du coffre et sa taille (sauf pass Porteur VIP).
+	local data = DataSystem.get(player)
+	local strength = if data then DataSystem.getUpgradeLevel(data, "strength") else 0
+	local factor = GameData.getCarrySpeedFactor(chestId, size, strength)
+	player:SetAttribute("CarrySpeed", factor)
+	player:SetAttribute("CarrySize", math.max(1, sizeInfo.scale * 0.85)) -- étiquette du titre
+	player:SetAttribute("Carrying", GameData.chestDisplayName(chestId, size))
+	DataSystem.applyWalkSpeed(player)
+	if not stolenFrom and factor < 0.7 and not PassSystem.owns(player, "carrier") then
+		Remotes.Notify:FireClient(
+			player,
+			"This chest is heavy! Strong Arms upgrades help you run faster."
+		)
+	end
 	Remotes.Notify:FireClient(
 		player,
 		if stolenFrom
@@ -1396,7 +1439,7 @@ end
 
 -- Appelé par BaseSystem : remet un coffre volé sur l'établi de son propriétaire.
 -- Renvoie false si ce n'est pas possible (l'établi est occupé).
-ChestSystem.returnToBase = nil :: ((owner: Player, chestId: string) -> boolean)?
+ChestSystem.returnToBase = nil :: ((owner: Player, chestId: string, size: number?) -> boolean)?
 
 -- Le propriétaire rattrape le voleur : il reprend son coffre.
 local function checkThieves()
@@ -1414,9 +1457,9 @@ local function checkThieves()
 				and (thiefRoot.Position - ownerRoot.Position).Magnitude < CATCH_RANGE
 				and not carrying[owner]
 			then
-				local chestId = ChestSystem.takeCarried(thief)
+				local chestId, size = ChestSystem.takeCarried(thief)
 				if chestId then
-					ChestSystem.giveCarried(owner, chestId)
+					ChestSystem.giveCarried(owner, chestId, nil, size)
 					Remotes.Notify:FireClient(
 						thief,
 						`{owner.DisplayName} caught you and took their chest back!`
@@ -1432,13 +1475,14 @@ local function checkThieves()
 end
 
 -- Renvoie le coffre porté (et l'enlève de la tête du joueur), ou nil.
-function ChestSystem.takeCarried(player: Player): string?
+-- Renvoie aussi sa taille (GameData.ChestSizes).
+function ChestSystem.takeCarried(player: Player): (string?, number?)
 	local carried = carrying[player]
 	if not carried then
-		return nil
+		return nil, nil
 	end
 	clearCarried(player)
-	return carried.chest
+	return carried.chest, carried.size
 end
 
 function ChestSystem.isCarrying(player: Player): boolean
@@ -1457,7 +1501,7 @@ function ChestSystem.dropCarried(player: Player)
 	clearCarried(player)
 	local owner = carried.stolenFrom
 	local giveBack = ChestSystem.returnToBase
-	if owner and owner.Parent and giveBack and giveBack(owner, carried.chest) then
+	if owner and owner.Parent and giveBack and giveBack(owner, carried.chest, carried.size) then
 		Remotes.Notify:FireClient(player, "You dropped the chest! It went back to its owner.")
 		return
 	end
@@ -1470,7 +1514,7 @@ function ChestSystem.dropCarried(player: Player)
 	local position = if hit then hit.Position else behind - Vector3.new(0, 3, 0)
 	local pickup = makePickup(carried.chest, CFrame.new(position), function()
 		return true
-	end, function() end)
+	end, function() end, carried.size)
 	task.delay(30, function()
 		if pickup.Parent then
 			pickup:Destroy()
@@ -1491,7 +1535,7 @@ local function onPlayerAdded(player: Player)
 					local owner = carried.stolenFrom
 					local giveBack = ChestSystem.returnToBase
 					if owner and owner.Parent and giveBack then
-						giveBack(owner, carried.chest)
+						giveBack(owner, carried.chest, carried.size)
 					end
 				end
 			end)
@@ -1526,7 +1570,7 @@ function ChestSystem.start()
 		local owner = carried and carried.stolenFrom
 		local giveBack = ChestSystem.returnToBase
 		if carried and owner and owner.Parent and giveBack then
-			giveBack(owner, carried.chest)
+			giveBack(owner, carried.chest, carried.size)
 		end
 	end)
 

@@ -152,7 +152,9 @@ local function onPlayerAdded(player: Player)
 		local tag = tags[player]
 		if tag then
 			local carrying = player:GetAttribute("Carrying") ~= nil
-			tag.gui.StudsOffset = Vector3.new(0, if carrying then 8.6 else 3.1, 0)
+			local size = player:GetAttribute("CarrySize")
+			local scale = if typeof(size) == "number" then size else 1
+			tag.gui.StudsOffset = Vector3.new(0, if carrying then 3.1 + 5.5 * scale else 3.1, 0)
 		end
 	end)
 	player.CharacterAdded:Connect(function(character)
