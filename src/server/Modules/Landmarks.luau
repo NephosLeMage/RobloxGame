@@ -213,23 +213,17 @@ local function pond(position: Vector3, size: number, parent: Instance, shore: Co
 			+ Vector3.new(math.cos(angle) * distance, -0.55, math.sin(angle) * distance)
 		oval(spot, Vector3.new(3.2, 0.25, 3.2), rgb(90, 190, 90), m).CanCollide = false
 		if random:NextNumber() < 0.4 then
-			Build.candy(
-				spot + Vector3.new(0.4, 0.35, 0.2),
-				Vector3.one * 0.9,
-				rgb(255, 150, 200),
-				m,
-				false
-			)
+			WorldProps.blockFlower(spot + Vector3.new(0.4, 0, 0.2), rgb(255, 150, 200), m, 0.7)
 		end
 	end
 	for _ = 1, 6 do
 		local angle = random:NextNumber(0, math.pi * 2)
 		local distance = random:NextNumber(0, 0.8) * r
-		ball(
+		WorldProps.pebble(
 			position
 				+ Vector3.new(math.cos(angle) * distance, bottom + 0.3, math.sin(angle) * distance),
 			random:NextNumber(1, 2.4),
-			if random:NextNumber() < 0.5 then rgb(170, 170, 185) else rgb(255, 190, 150),
+			if random:NextNumber() < 0.5 then rgb(150, 152, 165) else rgb(215, 170, 135),
 			m
 		)
 	end
@@ -254,12 +248,12 @@ local function pond(position: Vector3, size: number, parent: Instance, shore: Co
 	for _ = 1, 6 do
 		local angle = random:NextNumber(0, math.pi * 2)
 		local diameter = random:NextNumber(2, 3.5)
-		ball(
+		WorldProps.pebble(
 			position
 				+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * (r + 2.5)
 				+ Vector3.new(0, diameter * 0.25, 0),
 			diameter,
-			rgb(160, 160, 170),
+			rgb(120, 123, 138),
 			m
 		)
 	end
@@ -1910,18 +1904,18 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 			Build.gloss(
 				Build.cylinder(center + Vector3.new(0, 0.6, 0), 1.1, 12, rgb(120, 85, 60), folder)
 			)
-			for i = 1, 10 do
-				local angle = i / 10 * math.pi * 2
-				local r = if i % 2 == 0 then 3 else 4.5
-				Build.candy(
-					center + Vector3.new(math.cos(angle) * r, 1.8, math.sin(angle) * r),
-					Vector3.one * 1.6,
+			-- Fleurs en blocs en rond (avant : boules en étoile, demande de Nephos du 16/12).
+			for i = 1, 8 do
+				local angle = i / 8 * math.pi * 2
+				local r = if i % 2 == 0 then 3 else 4.2
+				WorldProps.blockFlower(
+					center + Vector3.new(math.cos(angle) * r, 1, math.sin(angle) * r),
 					if i % 3 == 0
 						then rgb(255, 255, 255)
 						elseif i % 3 == 1 then accent
 						else rgb(255, 220, 80),
 					folder,
-					false
+					1.3
 				)
 			end
 		end

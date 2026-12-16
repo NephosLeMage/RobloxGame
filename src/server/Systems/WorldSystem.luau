@@ -308,28 +308,9 @@ local function bush(position: Vector3, parent: Instance)
 	end
 end
 
+-- Fleur en blocs du pack (WorldProps.blockFlower), plus de pétales en boules.
 local function flower(position: Vector3, parent: Instance)
-	local color = pick(FLOWER_COLORS)
-	stick(position + Vector3.new(0, 1, 0), 2, 0.35, Color3.fromRGB(80, 180, 70), parent).CanCollide =
-		false
-	-- 4 pétales ronds et un cœur jaune.
-	for i = 0, 3 do
-		local angle = i * math.pi / 2
-		candy(
-			position + Vector3.new(math.cos(angle) * 0.6, 2.2, math.sin(angle) * 0.6),
-			Vector3.new(0.9, 0.5, 0.9),
-			color,
-			parent,
-			false
-		)
-	end
-	candy(
-		position + Vector3.new(0, 2.3, 0),
-		Vector3.one * 0.6,
-		Color3.fromRGB(255, 220, 60),
-		parent,
-		false
-	)
+	WorldProps.blockFlower(position, pick(FLOWER_COLORS), parent)
 end
 
 local function cactus(position: Vector3, worldParent: Instance)

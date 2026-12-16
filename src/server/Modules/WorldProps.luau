@@ -302,6 +302,61 @@ function WorldProps.studRock(position: Vector3, parent: Instance)
 	)
 end
 
+-- Caillou du pack : un bloc gris « Universal » un peu tourné (remplace les boules lisses,
+-- demande de Nephos du 16/12 : « des cailloux normaux partout, au moins les texturer »).
+function WorldProps.pebble(position: Vector3, size: number, color: Color3, parent: Instance): Part
+	return stud(
+		parent,
+		CFrame.new(position)
+			* CFrame.Angles(
+				math.rad(random:NextNumber(-12, 12)),
+				math.rad(random:NextNumber(0, 90)),
+				math.rad(random:NextNumber(-12, 12))
+			),
+		Vector3.new(size * 1.2, size * 0.7, size),
+		color,
+		"Universal",
+		true
+	)
+end
+
+-- Fleur en blocs : tige, feuille, fleur en cube tournée et cœur jaune (avant : 4 boules
+-- autour d'un cœur, qui faisaient des « étoiles » partout).
+function WorldProps.blockFlower(position: Vector3, color: Color3, parent: Instance, scale: number?)
+	local s = scale or 1
+	local m = parent
+	local height = random:NextNumber(1.6, 2.4) * s
+	local turn = CFrame.Angles(0, math.rad(random:NextNumber(0, 90)), 0)
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(0, height / 2, 0)),
+		Vector3.new(0.3, height, 0.3) * Vector3.new(s, 1, s),
+		rgb(85, 170, 60),
+		"StudsSmall"
+	)
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(0, height * 0.45, 0)) * turn * CFrame.new(0.45 * s, 0, 0),
+		Vector3.new(0.7, 0.2, 0.4) * s,
+		rgb(105, 190, 70),
+		"StudsSmall"
+	)
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(0, height + 0.35 * s, 0)) * turn,
+		Vector3.new(1.2, 0.6, 1.2) * s,
+		color,
+		"StudsSmall"
+	)
+	stud(
+		m,
+		CFrame.new(position + Vector3.new(0, height + 0.7 * s, 0)) * turn,
+		Vector3.new(0.5, 0.25, 0.5) * s,
+		rgb(255, 220, 60),
+		"StudsSmall"
+	)
+end
+
 ------------------------------------------------------------------------
 -- Vallée des champignons
 ------------------------------------------------------------------------

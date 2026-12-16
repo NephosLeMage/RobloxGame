@@ -808,9 +808,10 @@ local function buildBase(index: number, folder: Folder): Base
 		for i = 0, 3 do
 			local flower = part({
 				Name = "Fleur",
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.one * 1.4,
-				CFrame = center * CFrame.new(side * 18, 2.4, -16 + i * 3.5),
+				Size = Vector3.new(1.3, 0.7, 1.3),
+				CFrame = center
+					* CFrame.new(side * 18, 2.4, -16 + i * 3.5)
+					* CFrame.Angles(0, math.rad(45), 0),
 				Color = BASE_COLORS[(index + i) % #BASE_COLORS + 1],
 				CanCollide = false,
 			})
