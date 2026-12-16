@@ -298,7 +298,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 
 	local function line(text: string, color: Color3, height: number)
 		local label = Instance.new("TextLabel")
-		label.Size = UDim2.new(1, -10, 0, height)
+		-- Hauteur en part du panneau (le panneau a une taille en studs).
+		label.Size = UDim2.new(0.95, 0, height / (60 + 24 * #egg.drops), 0)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.FredokaOne
 		label.TextScaled = true
