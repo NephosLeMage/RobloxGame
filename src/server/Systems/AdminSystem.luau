@@ -11,7 +11,7 @@
 --   !pet <joueur> <pet> [nombre] [niveau]   donne des pets   ex. !pet me clover pup 10 golden
 --   !spins <joueur> <nombre>    donne des tours de la roue Robux   ex. !spins me 5
 --   !skins <joueur>             donne tous les skins de casino Robux
---   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me disco ball 3
+--   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me pine tree 3
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
@@ -182,7 +182,7 @@ local function giveDecos(player: Player, targets: { Player }, words: { string })
 		end
 	end
 	if #ids == 0 then
-		Remotes.Notify:FireClient(player, "Unknown decoration. Example: !deco me disco ball 3")
+		Remotes.Notify:FireClient(player, "Unknown decoration. Example: !deco me pine tree 3")
 		return
 	end
 	for _, target in targets do

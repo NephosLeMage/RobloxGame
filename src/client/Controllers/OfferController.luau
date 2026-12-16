@@ -204,7 +204,8 @@ local function build()
 		local camera = workspace.CurrentCamera
 		if camera then
 			local size = camera.ViewportSize
-			scale.Scale = math.clamp(math.min(size.X / 560, size.Y / 380), 0.55, 1)
+			-- Téléphone (750 x 381) : environ 0,7, pour ne pas cacher les compteurs.
+			scale.Scale = math.clamp(math.min(size.X / 700, size.Y / 520), 0.5, 1)
 		end
 	end
 	fit()
@@ -315,8 +316,9 @@ local function build()
 	later.Activated:Connect(hide)
 end
 
--- Le plus petit paquet de pièces qui couvre ce qui manque (sinon le plus gros).
-local function coinPackFor(missing: number): string
+-- Le plus petit paquet de pièces qui couvre ce qui manque (nil si aucun ne suffit : on ne
+-- propose pas un paquet trop petit).
+local function coinPackFor(missing: number): string?
 	local income = player:GetAttribute("Income")
 	local perSecond = if typeof(income) == "number" then income else 0
 	for _, key in { "coinsSmall", "coinsMedium", "coinsLarge" } do
@@ -324,7 +326,7 @@ local function coinPackFor(missing: number): string
 			return key
 		end
 	end
-	return "coinsLarge"
+	return nil
 end
 
 function OfferController.start()
@@ -343,15 +345,15 @@ function OfferController.start()
 			lastHatch = os.clock()
 			hatched += if reward.pets then #reward.pets else 1
 			if hatched >= 15 and not owns("tripleHatch") and not owns("tenHatch") then
-				propose("pass", "tripleHatch", "Open 3 eggs at once!")
+				propose("pass", "tripleHatch", "You love hatching eggs!")
 			end
 			if hatched >= 40 then
-				propose("pass", "autoHatch", "Tired of clicking? Hatch automatically!")
+				propose("pass", "autoHatch", "Tired of clicking?")
 			end
 		elseif reward.chest then
 			chests += 1
 			if chests >= 2 then
-				propose("pass", "fastCrack", "Crack your chests 2x faster!")
+				propose("pass", "fastCrack", "Waiting for your chests?")
 			end
 		end
 	end)
@@ -362,7 +364,7 @@ function OfferController.start()
 		if player:GetAttribute("Carrying") ~= nil then
 			carried += 1
 			if carried >= 3 then
-				propose("pass", "carrier", "Run at full speed with your chest!")
+				propose("pass", "carrier", "Too slow with a chest?")
 			end
 		end
 	end)
@@ -391,6 +393,9 @@ function OfferController.start()
 			return
 		end
 		local key = coinPackFor(amount)
+		if not key then
+			return
+		end
 		for _, waiting in queue do
 			if string.sub(waiting.key, 1, 5) == "coins" then
 				return

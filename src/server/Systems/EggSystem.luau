@@ -276,8 +276,12 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 
 	-- Panneau avec le prix et les chances.
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(200, 60 + 24 * #egg.drops)
-	billboard.StudsOffset = Vector3.new(0, 7, 0)
+	-- Taille en studs (et plus en pixels) : on sait exactement où tombe le bas du panneau.
+	-- Test du 16/12 : avec 5 pets (mondes 5, 10, 15, 20), la dernière ligne était cachée par
+	-- l'œuf. Le bas du panneau est maintenant 1,4 stud au-dessus du haut de l'œuf.
+	local panelHeight = (60 + 24 * #egg.drops) * 0.04
+	billboard.Size = UDim2.fromScale(8, panelHeight)
+	billboard.StudsOffset = Vector3.new(0, b + 1.4 + panelHeight / 2, 0)
 	billboard.MaxDistance = 70
 	billboard.Parent = shell
 	local frame = Instance.new("Frame")

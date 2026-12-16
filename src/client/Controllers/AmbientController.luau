@@ -287,6 +287,16 @@ local function updateSky(worldId: string)
 	if correction then
 		TweenService:Create(correction, SKY_TWEEN, { TintColor = style.tint }):Play()
 	end
+	-- Mondes de nuit ou de soir (test du 16/12 : Black Hole et Star Kingdom presque noirs
+	-- depuis la lumière plus douce) : plus d'exposition et une lumière ambiante plus claire.
+	local night = style.clock >= 18.5 or style.clock <= 5
+	TweenService:Create(Lighting, SKY_TWEEN, {
+		ExposureCompensation = if night then 0.55 else -0.25,
+		OutdoorAmbient = if night
+			then Color3.fromRGB(165, 160, 200)
+			else Color3.fromRGB(125, 125, 130),
+		Ambient = if night then Color3.fromRGB(130, 125, 160) else Color3.fromRGB(105, 105, 110),
+	}):Play()
 	if not skyObject then
 		local created = Instance.new("Sky")
 		created.Name = "CielDuMonde"
