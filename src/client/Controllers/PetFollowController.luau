@@ -1636,6 +1636,47 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		end
 	end
 
+	-- Pets plus beaux (16/12, « inspire-toi des jeux populaires ») : sans fusion, les pets rares
+	-- brillent selon leur rareté. Épique : quelques étincelles. Légendaire et Exclusif : plus
+	-- d'étincelles et une lumière. Secret : en plus, 3 étoiles qui tournent autour de la tête.
+	if not tierInfo and order >= 3 then
+		local rarityColor = GameData.Rarities[info.rarity].color
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(WHITE, rarityColor)
+		sparkle.LightEmission = 1
+		sparkle.Rate = if order >= 5 then 14 elseif order >= 4 then 8 else 3
+		sparkle.Lifetime = NumberRange.new(0.6, 1.1)
+		sparkle.Speed = NumberRange.new(0.6, 1.4)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkle.Parent = head
+		if order >= 4 then
+			local rarityLight = Instance.new("PointLight")
+			rarityLight.Color = rarityColor
+			rarityLight.Range = 6
+			rarityLight.Brightness = 0.8
+			rarityLight.Parent = head
+		end
+		if order >= 5 then
+			for i = 0, 2 do
+				local angle = i * math.pi * 2 / 3
+				add(
+					{
+						Size = Vector3.new(s * 0.18, s * 0.18, s * 0.06),
+						Color = rarityColor,
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(math.cos(angle) * s * 0.85, s * 0.55, math.sin(angle) * s * 0.85)
+						* CFrame.Angles(0, 0, math.rad(45))
+				)
+				parts[#parts].orbit = 1.4
+			end
+		end
+	end
+
 	-- Contour noir cartoon pour ses propres pets (les "Highlight" sont limités en nombre).
 	if outline then
 		local highlight = Instance.new("Highlight")
@@ -1672,6 +1713,46 @@ local function clearPets(player: Player)
 	visuals[player] = nil
 end
 
+-- Étiquette au-dessus du pet (demande de Nephos du 16/12) : son rang de fusion (Golden,
+-- God-like...), son nom et sa rareté, en couleurs. Visible de près seulement (35 studs).
+local function addTag(visual: PetVisual, petId: string, tier: number?)
+	local info = GameData.Pets[petId]
+	local order = GameData.Rarities[info.rarity].order
+	local s = SIZES[order] or 1.6
+	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EtiquettePet"
+	gui.Size = UDim2.fromScale(4.2, if tierInfo then 1.5 else 1.05) -- en studs
+	gui.StudsOffset = Vector3.new(0, s * 0.75 + (if tierInfo then 1 else 0.75), 0)
+	gui.MaxDistance = 35
+	gui.LightInfluence = 0
+	gui.Parent = visual.root
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = gui
+	local function line(text: string, color: Color3, height: number, order: number)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, 0, height, 0)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = color
+		label.TextStrokeTransparency = 0.2
+		label.Text = text
+		label.LayoutOrder = order
+		label.Parent = gui
+	end
+	if tierInfo then
+		line(tierInfo.name, tierInfo.color, 0.3, 1)
+		line(info.name, WHITE, 0.38, 2)
+		line(info.rarity, GameData.Rarities[info.rarity].color, 0.3, 3)
+	else
+		line(info.name, WHITE, 0.55, 2)
+		line(info.rarity, GameData.Rarities[info.rarity].color, 0.43, 3)
+	end
+end
+
 local function rebuildPets(player: Player)
 	clearPets(player)
 	local value = player:GetAttribute("EquippedPets")
@@ -1689,7 +1770,9 @@ local function rebuildPets(player: Player)
 		local petId = pieces[1]
 		local tier = tonumber(pieces[2])
 		if GameData.Pets[petId] then
-			table.insert(list, makePet(petId, player == Players.LocalPlayer, tier))
+			local visual = makePet(petId, player == Players.LocalPlayer, tier)
+			addTag(visual, petId, tier)
+			table.insert(list, visual)
 		end
 	end
 	visuals[player] = list
