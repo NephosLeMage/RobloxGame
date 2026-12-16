@@ -1,13 +1,14 @@
 --!strict
--- Pack de textures du jeu (demande de Nephos : « des textures plus smooth, TOUTES »).
+-- Pack de textures du jeu : style « Stud pack V1 » (pack gratuit du Creator Store, demandes
+-- de Nephos du 15/12 et du 16/12 : « toutes les textures à 100 % »).
 --
--- Les matières de Roblox qui ont une image en relief (herbe, pavés, briques, bois, tissu,
--- roche, papier doré froissé, glace striée...) sont remplacées par des matières lisses :
--- tout le jeu a le même style cartoon propre.
---   - On garde seulement : plastique lisse, néon, verre et champ de force.
---   - La glace devient du verre (lisse et brillant).
---   - Le doré froissé (Foil) devient du plastique lisse qui reflète un peu (toujours doré).
---   - Tout le reste devient du plastique lisse.
+-- Chaque pièce devient du plastique avec une des textures du pack (MaterialVariant déclarées
+-- dans MaterialService par default.project.json) :
+--   - Studs (picots) : herbe, feuillage, et tout ce qui était en plastique ;
+--   - StudsSmall : neige ; Universal : terre, roche, sable, marbre... ; Inlet : bois, tuiles ;
+--   - Weld : tissu, cuir, caoutchouc ; Inlets : métaux (avec un peu de reflet).
+-- On garde seulement : néon, verre et champ de force. La glace devient du verre.
+-- Les pets restent lisses (pour leurs visages), et les nuages aussi (attribut « Lisse »).
 --
 -- Un seul réglage pour tout le jeu : ENABLED = false remet les textures d'origine.
 -- Utilisé par le serveur (TextureSystem, BaseSystem, ChestSystem) et le client
@@ -60,6 +61,22 @@ local VARIANTS: { [Enum.Material]: string } = {
 	[M.WoodPlanks] = "Inlet",
 	[M.RoofShingles] = "Inlet",
 	[M.Fabric] = "Weld",
+	-- Ajouts du 16/12 (« toutes les textures à 100 % ») : plus aucune matière sans le pack.
+	[M.Marble] = "Universal",
+	[M.Pavement] = "Universal",
+	[M.Plaster] = "Universal",
+	[M.Salt] = "Universal",
+	[M.Cardboard] = "Universal",
+	[M.ClayRoofTiles] = "Inlet",
+	[M.CeramicTiles] = "Inlet",
+	[M.Carpet] = "Weld",
+	[M.Leather] = "Weld",
+	[M.Rubber] = "Weld",
+	-- Métaux : plaques à trous du pack, avec un peu de reflet (voir applyPart).
+	[M.Foil] = "Inlets",
+	[M.Metal] = "Inlets",
+	[M.DiamondPlate] = "Inlets",
+	[M.CorrodedMetal] = "Inlets",
 }
 TexturePack.VARIANTS = VARIANTS
 
@@ -94,23 +111,26 @@ local DEFAULT_VARIANT = "Studs"
 
 -- Applique le pack à une pièce. smooth = true : garder lisse (pets).
 function TexturePack.applyPart(part: BasePart, smooth: boolean?)
-	-- Pièce déjà au style du pack : on n'y touche pas.
+	-- Pièce déjà au style du pack, ou gardée lisse exprès (nuages) : on n'y touche pas.
 	if part.MaterialVariant ~= "" or part:GetAttribute("Lisse") == true then
 		return
 	end
+	if not TexturePack.ENABLED then
+		return
+	end
 	local current = part.Material
-	local variant = if TexturePack.ENABLED then VARIANTS[current] else nil
-	if
-		not variant
-		and not smooth
-		and TexturePack.ENABLED
-		and (current == M.SmoothPlastic or current == M.Plastic)
-		and part.Transparency < 0.9
-	then
-		variant = DEFAULT_VARIANT
+	local variant = VARIANTS[current]
+	-- Pets : lisses, sauf les matières naturelles (rares sur un pet).
+	if smooth and (current == M.SmoothPlastic or current == M.Plastic or SHINY[current]) then
+		variant = nil
+	elseif not variant and (current == M.SmoothPlastic or current == M.Plastic) then
+		variant = if part.Transparency < 0.9 then DEFAULT_VARIANT else nil
 	end
 	if variant then
 		TexturePack.stud(part, variant)
+		if SHINY[current] and part.Reflectance < 0.2 then
+			part.Reflectance = 0.2
+		end
 		return
 	end
 	local material = TexturePack.material(current)
