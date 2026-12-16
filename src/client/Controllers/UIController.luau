@@ -3429,14 +3429,24 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = progress,
 	})
+	-- HUD plus propre (16/12) : les mondes ouverts ont leur numéro, le prochain un « ? », et
+	-- les autres ne sont que des petits points (avant : 20 ronds « ? » en ligne).
 	local function refreshBubbles()
+		local nextShown = false
 		for _, entry in bubbles do
 			local world = entry.world
 			local open = world.unlockPrice <= 0 or state.worlds[world.id] == true
-			entry.text.Text = if open then tostring(world.index) else "?"
+			local isNext = not open and not nextShown
+			if isNext then
+				nextShown = true
+			end
+			local big = open or isNext
+			entry.frame.Size = if big then UDim2.fromOffset(26, 26) else UDim2.fromOffset(10, 10)
+			entry.text.Text = if open then tostring(world.index) elseif isNext then "?" else ""
 			entry.frame.BackgroundColor3 = if open
 				then world.portalColor
-				else Color3.fromRGB(90, 90, 120)
+				elseif isNext then Color3.fromRGB(90, 90, 120)
+				else Color3.fromRGB(120, 120, 150)
 		end
 	end
 	refreshBubbles()
