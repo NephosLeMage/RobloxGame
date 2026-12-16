@@ -291,11 +291,11 @@ local function updateSky(worldId: string)
 	-- depuis la lumière plus douce) : plus d'exposition et une lumière ambiante plus claire.
 	local night = style.clock >= 18.5 or style.clock <= 5
 	TweenService:Create(Lighting, SKY_TWEEN, {
-		ExposureCompensation = if night then 0.55 else -0.25,
+		ExposureCompensation = if night then 0.45 else -0.35,
 		OutdoorAmbient = if night
-			then Color3.fromRGB(165, 160, 200)
-			else Color3.fromRGB(125, 125, 130),
-		Ambient = if night then Color3.fromRGB(130, 125, 160) else Color3.fromRGB(105, 105, 110),
+			then Color3.fromRGB(160, 155, 195)
+			else Color3.fromRGB(110, 110, 118),
+		Ambient = if night then Color3.fromRGB(125, 120, 155) else Color3.fromRGB(95, 95, 100),
 	}):Play()
 	if not skyObject then
 		local created = Instance.new("Sky")

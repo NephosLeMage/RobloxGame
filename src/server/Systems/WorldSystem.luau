@@ -1742,11 +1742,14 @@ end
 local function setupLighting()
 	-- Demande de Nephos du 15/12 (18 h 46) : « C TROP LUMINEUX ». Lumière plus douce, moins
 	-- de saturation et de halo, ombres plus marquées pour que les blocs se lisent bien.
+	-- 16/12 (8 h 22) : « la lumière un peu forte, sans enlever l'effet brillant des objets ».
+	-- Soleil et ambiance plus bas ; le seuil du bloom baisse avec, pour que le néon brille
+	-- toujours autant.
 	Lighting.ClockTime = 13.5
-	Lighting.Brightness = 1.6
-	Lighting.ExposureCompensation = -0.25
-	Lighting.Ambient = Color3.fromRGB(105, 105, 110)
-	Lighting.OutdoorAmbient = Color3.fromRGB(125, 125, 130)
+	Lighting.Brightness = 1.25
+	Lighting.ExposureCompensation = -0.35
+	Lighting.Ambient = Color3.fromRGB(95, 95, 100)
+	Lighting.OutdoorAmbient = Color3.fromRGB(110, 110, 118)
 	Lighting.ShadowSoftness = 0.45
 	Lighting.EnvironmentDiffuseScale = 0.3
 	Lighting.EnvironmentSpecularScale = 0.1
@@ -1759,9 +1762,9 @@ local function setupLighting()
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.25
-	bloom.Size = 16
-	bloom.Threshold = 1.6
+	bloom.Intensity = 0.35
+	bloom.Size = 18
+	bloom.Threshold = 1.35
 	bloom.Parent = Lighting
 
 	-- Eau des étangs (eau du terrain Roblox) : bleu vif, petites vagues.
