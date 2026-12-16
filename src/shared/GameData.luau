@@ -192,7 +192,7 @@ local THEMES: { WorldTheme } = {
 	{
 		id = "plage",
 		name = "Beach",
-		ground = rgb(250, 230, 160),
+		ground = rgb(236, 212, 148),
 		accent = rgb(80, 200, 230),
 		chestName = "Coral Chest",
 		chestColor = rgb(255, 130, 110),
@@ -205,7 +205,7 @@ local THEMES: { WorldTheme } = {
 	{
 		id = "desert",
 		name = "Desert",
-		ground = rgb(245, 215, 140),
+		ground = rgb(232, 196, 122),
 		accent = rgb(240, 180, 70),
 		chestName = "Golden Chest",
 		chestColor = rgb(255, 200, 50),
@@ -1175,7 +1175,7 @@ local worlds: { WorldInfo } = {
 				maxDistance = GameData.CITY_HALF,
 				chest = "",
 				chestCount = 0,
-				groundColor = rgb(245, 185, 75), -- sable doré
+				groundColor = rgb(225, 168, 72), -- sable doré (moins clair depuis le 16/12)
 			},
 		},
 	},
@@ -1221,7 +1221,7 @@ table.insert(worlds, {
 			maxDistance = half,
 			chest = "celeste",
 			chestCount = 18,
-			groundColor = rgb(255, 245, 215),
+			groundColor = rgb(238, 226, 190),
 		},
 	},
 })
@@ -1633,7 +1633,7 @@ GameData.PetTiers = table.freeze({
 	[2] = { name = "Shiny", luck = 2.25, value = 150, color = rgb(150, 240, 255) },
 	[3] = { name = "God-like", luck = 3.5, value = 2000, color = rgb(255, 240, 190) },
 	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
-	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(150, 120, 255) },
+	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(125, 85, 235) },
 })
 GameData.MAX_TIER = 5
 

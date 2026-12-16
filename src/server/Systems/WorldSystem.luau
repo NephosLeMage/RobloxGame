@@ -1746,10 +1746,11 @@ local function setupLighting()
 	-- Soleil et ambiance plus bas ; le seuil du bloom baisse avec, pour que le néon brille
 	-- toujours autant.
 	Lighting.ClockTime = 13.5
-	Lighting.Brightness = 1.25
-	Lighting.ExposureCompensation = -0.35
-	Lighting.Ambient = Color3.fromRGB(95, 95, 100)
-	Lighting.OutdoorAmbient = Color3.fromRGB(110, 110, 118)
+	-- 8 h 24 : « toujours comme ça, un peu moins » : encore un cran plus bas.
+	Lighting.Brightness = 1.05
+	Lighting.ExposureCompensation = -0.45
+	Lighting.Ambient = Color3.fromRGB(88, 88, 95)
+	Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 110)
 	Lighting.ShadowSoftness = 0.45
 	Lighting.EnvironmentDiffuseScale = 0.3
 	Lighting.EnvironmentSpecularScale = 0.1
@@ -1757,14 +1758,14 @@ local function setupLighting()
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Saturation = 0.12
 	correction.Contrast = 0.12
-	correction.Brightness = -0.02
+	correction.Brightness = -0.04
 	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.35
 	bloom.Size = 18
-	bloom.Threshold = 1.35
+	bloom.Threshold = 1.25
 	bloom.Parent = Lighting
 
 	-- Eau des étangs (eau du terrain Roblox) : bleu vif, petites vagues.

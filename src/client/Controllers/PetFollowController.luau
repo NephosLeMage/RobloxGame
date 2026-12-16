@@ -25,6 +25,7 @@ type PetVisual = {
 	yaw: number, -- direction où regarde le pet (lissée)
 	last: Vector3, -- position à l'image précédente (pour savoir s'il avance)
 	feet: number, -- distance entre le centre de la tête et le bas des pattes
+	width: number, -- largeur à garder libre (pour ne pas coller les pets entre eux)
 }
 
 local visuals: { [Player]: { PetVisual } } = {}
@@ -1492,8 +1493,8 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		if order >= 4 then
 			local glow = Instance.new("PointLight")
 			glow.Color = color
-			glow.Range = 8
-			glow.Brightness = 1.5
+			glow.Range = 5
+			glow.Brightness = 0.6
 			glow.Parent = head
 		end
 	end
@@ -1570,19 +1571,20 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	if tier and tierInfo then
 		local tint = tierInfo.color
-		local strength = ({ 0.85, 0.7, 0.75, 0.6, 0.65 })[tier] or 0.7
+		local strength = ({ 0.85, 0.7, 0.75, 0.6, 0.55 })[tier] or 0.7
 		for _, entry in parts do
 			local p = entry.part
 			if p.Material ~= Enum.Material.Neon and p.Color ~= DARK and p.Color ~= WHITE then
 				p.Color = p.Color:Lerp(tint, strength)
 				p.Material = Enum.Material.SmoothPlastic
-				p.Reflectance = if tier >= 3 then 0.15 else 0.1
+				p.Reflectance = 0.05
 			end
 		end
 		local glow = Instance.new("PointLight")
 		glow.Color = tint
-		glow.Range = 5 + tier * 2
-		glow.Brightness = 1 + tier * 0.3
+		-- Lumière douce (test du 16/12 : 12 pets Soulbound blanchissaient tout le sol).
+		glow.Range = 3 + tier
+		glow.Brightness = 0.4 + tier * 0.08
 		glow.Parent = head
 		local shine = Instance.new("ParticleEmitter")
 		shine.Color = if tier == 2 or tier == 5
@@ -1593,7 +1595,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 			})
 			else ColorSequence.new(WHITE, tint)
 		shine.LightEmission = 1
-		shine.Rate = ({ 12, 18, 24, 24, 32 })[tier] or 12
+		shine.Rate = ({ 10, 14, 18, 18, 20 })[tier] or 10
 		shine.Lifetime = NumberRange.new(0.5, 1)
 		shine.Speed = NumberRange.new(1, 2)
 		shine.SpreadAngle = Vector2.new(180, 180)
@@ -1680,8 +1682,8 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		if order >= 4 then
 			local rarityLight = Instance.new("PointLight")
 			rarityLight.Color = rarityColor
-			rarityLight.Range = 6
-			rarityLight.Brightness = 0.8
+			rarityLight.Range = 5
+			rarityLight.Brightness = 0.5
 			rarityLight.Parent = head
 		end
 		if order >= 5 then
@@ -1724,6 +1726,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		last = Vector3.new(0, 1e6, 0),
 		-- Le fantôme flotte un peu plus haut ; les autres marchent sur le sol.
 		feet = if style == "ghost" then s * 0.7 - 1 elseif plainCube then s * 0.5 else s * 1.1,
+		width = s * 1.45,
 	}
 end
 
@@ -1820,17 +1823,21 @@ local function update(dt: number)
 			-- Hauteur du sol sous le joueur (par rapport au centre de son HumanoidRootPart).
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local ground = -(root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2))
+			-- Place prise sur chaque côté et chaque rangée (test du 16/12 : avec beaucoup de
+			-- pets, les gros se chevauchaient). 4 pets par côté et par rangée au plus.
+			local used: { [string]: number } = {}
 			for index, visual in list do
 				-- Les pets se placent sur les côtés du joueur (gauche, droite, gauche...),
 				-- jamais entre la caméra et le personnage.
 				local side = if index % 2 == 1 then 1 else -1
 				local rank = math.ceil(index / 2)
+				local row = (rank - 1) // 4
+				local key = `{side}:{row}`
+				local start = used[key] or 2
+				used[key] = start + visual.width + 0.5
+				local x = start + visual.width / 2
 				local target = root.CFrame
-					* CFrame.new(
-						side * (2.5 + rank * 2),
-						ground + visual.feet + 0.05,
-						0.5 + rank * 0.8
-					)
+					* CFrame.new(side * x, ground + visual.feet + 0.05, 0.8 + x * 0.25 + row * 4)
 				local current = visual.last
 				-- Après un portail, le pet se téléporte aussi au lieu de traverser la carte.
 				local alpha = if (current - target.Position).Magnitude > 100 then 1 else 0.15
