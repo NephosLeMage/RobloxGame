@@ -60,6 +60,7 @@ return {
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	LevelUp = event("LevelUp"), -- (niveau) le joueur vient de monter de niveau
 	Notify = event("Notify"), -- (message)
+	Offer = event("Offer"), -- ("coins", pièces qui manquent) proposer une offre (OfferController)
 	RewardGiven = event("RewardGiven"), -- (Reward)
 	Knockback = event("Knockback"), -- (vitesse Vector3) le joueur a été frappé
 	Announce = event("Announce"), -- (message, couleur) annonce pour tout le serveur

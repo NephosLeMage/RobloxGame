@@ -50,6 +50,7 @@ local function onSkinAction(player: Player, action: any, skinId: any)
 		end
 		if data.coins < skin.price then
 			Remotes.Notify:FireClient(player, `You need {Format.number(skin.price)} coins.`)
+			Remotes.Offer:FireClient(player, "coins", skin.price - data.coins)
 			return
 		end
 		data.coins -= skin.price

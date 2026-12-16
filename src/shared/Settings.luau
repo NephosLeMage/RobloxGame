@@ -32,6 +32,12 @@ Settings.List = table.freeze({
 		default = true,
 	},
 	{
+		id = "offers",
+		name = "Shop offers",
+		description = "Show offers for passes and coin packs from time to time",
+		default = true,
+	},
+	{
 		id = "bestRun",
 		name = "Best Run animation",
 		description = "A cooler running animation for your character",

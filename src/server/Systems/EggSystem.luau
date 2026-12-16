@@ -75,6 +75,7 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 	end
 	if data.coins < egg.price then
 		Remotes.Notify:FireClient(player, `You need {Format.number(egg.price)} coins for this egg.`)
+		Remotes.Offer:FireClient(player, "coins", egg.price - data.coins)
 		return false
 	end
 	local room = GameData.MAX_INVENTORY - #data.pets

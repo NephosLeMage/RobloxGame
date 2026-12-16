@@ -96,6 +96,7 @@ local function tryUnlock(player: Player, world: GameData.WorldInfo)
 	end
 	if data.coins < world.unlockPrice then
 		Remotes.Notify:FireClient(player, `You need {Format.number(world.unlockPrice)} coins.`)
+		Remotes.Offer:FireClient(player, "coins", world.unlockPrice - data.coins)
 		return
 	end
 	data.coins -= world.unlockPrice

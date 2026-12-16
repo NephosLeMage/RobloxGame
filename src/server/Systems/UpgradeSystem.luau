@@ -45,6 +45,7 @@ local function onBuyUpgrade(player: Player, upgradeId: any)
 	local price = GameData.getUpgradePrice(upgrade, level)
 	if data.coins < price then
 		Remotes.Notify:FireClient(player, "Not enough coins!")
+		Remotes.Offer:FireClient(player, "coins", price - data.coins)
 		return
 	end
 	data.coins -= price
