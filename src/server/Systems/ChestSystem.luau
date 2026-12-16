@@ -1396,7 +1396,7 @@ function ChestSystem.giveCarried(
 	local sizeInfo = GameData.getChestSize(size)
 	local model = ChestSystem.buildChestModel(
 		chestId,
-		CARRY_MAX_SIZE * math.max(1, sizeInfo.scale * 0.85),
+		CARRY_MAX_SIZE, -- même un Huge reste à 5,5 studs : sinon il cache la vue devant
 		sizeInfo.scale
 	)
 	model.Name = "CoffrePorté"
@@ -1420,7 +1420,6 @@ function ChestSystem.giveCarried(
 	local strength = if data then DataSystem.getUpgradeLevel(data, "strength") else 0
 	local factor = GameData.getCarrySpeedFactor(chestId, size, strength)
 	player:SetAttribute("CarrySpeed", factor)
-	player:SetAttribute("CarrySize", math.max(1, sizeInfo.scale * 0.85)) -- étiquette du titre
 	player:SetAttribute("Carrying", GameData.chestDisplayName(chestId, size))
 	DataSystem.applyWalkSpeed(player)
 	if not stolenFrom and factor < 0.7 and not PassSystem.owns(player, "carrier") then
