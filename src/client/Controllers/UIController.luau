@@ -30,6 +30,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
 local PetIndex = require(Shared:WaitForChild("PetIndex"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local Titles = require(Shared:WaitForChild("Titles"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -70,6 +71,8 @@ local state: Types.ClientState = {
 	passClaimed = {},
 	index = {},
 	indexClaimed = {},
+	titles = {},
+	title = "newbie",
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -1955,6 +1958,66 @@ local function renderIndex()
 	end
 end
 
+-- Fenêtre des titres (16/12) : un titre par ligne, avec comment l'avoir et le bouton.
+local function renderTitles()
+	local list = panelLists.titles
+	if not list then
+		return
+	end
+	clearList(list)
+	for index, title in Titles.List do
+		local card = row(list, index)
+		local owned = Titles.has(title, state.level, state.titles)
+		local worn = state.title == title.id
+		label({
+			Text = `[ {title.text} ]`,
+			TextColor3 = title.color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.45, -12, 0.5, 0),
+			Position = UDim2.new(0, 14, 0.08, 0),
+			Parent = card,
+		})
+		local product = if title.product then Monetization.getProduct(title.product) else nil
+		local how = if title.level
+			then `Reach level {title.level}`
+			elseif title.price then `{Format.number(title.price)} coins`
+			elseif product then `R$ {product.price}`
+			else ""
+		label({
+			Text = if owned then "Owned" else how,
+			TextColor3 = Color3.fromRGB(230, 240, 255),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.45, -12, 0.36, 0),
+			Position = UDim2.new(0, 14, 0.56, 0),
+			Parent = card,
+		})
+		local canBuy = not owned and (title.price ~= nil or product ~= nil)
+		local action = button({
+			Text = if worn
+				then "Worn"
+				elseif owned then "Wear"
+				elseif title.price then "Buy"
+				elseif product then `R$ {product.price}`
+				else "Locked",
+			BackgroundColor3 = if worn then GREY elseif owned or canBuy then GREEN else GREY,
+			Size = UDim2.fromScale(0.3, 0.64),
+			Position = UDim2.fromScale(0.66, 0.18),
+			Parent = card,
+		})
+		action.Activated:Connect(function()
+			if worn then
+				return
+			elseif owned then
+				Remotes.TitleAction:FireServer("equip", title.id)
+			elseif title.price then
+				Remotes.TitleAction:FireServer("buy", title.id)
+			elseif product then
+				Remotes.RequestPurchase:FireServer("product", product.key)
+			end
+		end)
+	end
+end
+
 local function renderCurrent()
 	if currentPanel == "pets" then
 		renderPets()
@@ -1988,6 +2051,8 @@ local function renderCurrent()
 		renderBattlePass()
 	elseif currentPanel == "index" then
 		renderIndex()
+	elseif currentPanel == "titles" then
+		renderTitles()
 	end
 end
 
@@ -2884,6 +2949,7 @@ local function build()
 	local compact = UserInputService.TouchEnabled
 	local SECONDARY = {
 		index = true,
+		titles = true,
 		skins = true,
 		wheel = true,
 		daily = true,
@@ -2930,6 +2996,13 @@ local function build()
 				emoji = "",
 				text = "Index",
 				color = Color3.fromRGB(255, 215, 80),
+			},
+			{
+				name = "titles",
+				iconName = "crown",
+				emoji = "",
+				text = "Titles",
+				color = Color3.fromRGB(255, 140, 90),
 			},
 			{
 				name = "skins",
@@ -3040,11 +3113,11 @@ local function build()
 	-- Bouton « More » (téléphone seulement) : montre ou cache les boutons secondaires.
 	local moreBadge: TextLabel? = nil
 	local function applyMenu()
-		-- Téléphone : « More » ouvert = 6 colonnes au lieu de 3, sur 2 rangées, pour que les
+		-- Téléphone : « More » ouvert = 7 colonnes au lieu de 3, sur 2 rangées, pour que les
 		-- boutons en plus ne descendent pas sur le joystick.
 		if compact then
 			menu.Size = if menuExpanded
-				then UDim2.fromOffset(400, 260)
+				then UDim2.fromOffset(460, 260)
 				else UDim2.fromOffset(200, 260)
 		end
 		for name, cell in menuCells do
@@ -3618,6 +3691,8 @@ local function build()
 	panelHint(passPanel, "Earn XP by playing to reach new tiers. Premium gets the Royal Lion!")
 	local settingsPanel = makePanel("settings", "Settings")
 	local indexPanel = makePanel("index", "Pet Index")
+	local titlesPanel = makePanel("titles", "Titles")
+	panelHint(titlesPanel, "Pick the title shown above your head. Earn, buy or unlock more!")
 	panelHint(indexPanel, "Every new pet you find gives +1% luck forever. Collect them all!")
 	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
 

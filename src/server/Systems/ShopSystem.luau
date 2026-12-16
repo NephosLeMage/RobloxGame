@@ -20,6 +20,7 @@ local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
+local Titles = require(Shared:WaitForChild("Titles"))
 
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
@@ -128,6 +129,15 @@ local function grantProduct(
 	elseif key == "boost" then
 		addBoost(data)
 		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes")
+	elseif Titles.forProduct(key) then
+		-- Titre acheté en Robux : gardé pour toujours et porté tout de suite.
+		local title = Titles.forProduct(key) :: Titles.TitleInfo
+		if not table.find(data.titles, title.id) then
+			table.insert(data.titles, title.id)
+		end
+		data.title = title.id
+		player:SetAttribute("Title", title.id)
+		Remotes.Notify:FireClient(player, `New title: {title.text}!`)
 	else
 		-- Skin de maison acheté en Robux : gardé pour toujours et mis tout de suite.
 		for _, skin in GameData.HouseSkins do
@@ -281,6 +291,11 @@ local function onRequestPurchase(player: Player, kind: any, key: any)
 				Remotes.Notify:FireClient(player, "You already own this skin!")
 				return
 			end
+		end
+		local title = Titles.forProduct(product.key)
+		if title and table.find(data.titles, title.id) then
+			Remotes.Notify:FireClient(player, "You already own this title!")
+			return
 		end
 		if product.randomItem and restricted[player] ~= false then
 			Remotes.Notify:FireClient(player, "This purchase is not available in your country.")

@@ -61,6 +61,8 @@ export type PlayerData = {
 	passClaimed: { string }, -- récompenses du pass déjà prises ("f12", "p12")
 	index: { [string]: boolean }, -- Index : pets déjà obtenus au moins une fois (shared/PetIndex)
 	indexClaimed: { number }, -- paliers de l'Index déjà pris (numéros dans PetIndex.Milestones)
+	titles: { string }, -- titres achetés (pièces ou Robux, voir shared/Titles)
+	title: string, -- titre porté au-dessus de la tête
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -86,6 +88,8 @@ export type ClientState = {
 	passClaimed: { string },
 	index: { [string]: boolean },
 	indexClaimed: { number },
+	titles: { string },
+	title: string,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.

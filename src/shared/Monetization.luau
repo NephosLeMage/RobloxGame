@@ -228,6 +228,35 @@ Monetization.Products = table.freeze({
 		randomItem = false,
 		oldIds = { 3746004122 }, -- ancien article « Inferno Casino skin », plus en vente
 	},
+	-- Titres au-dessus de la tête (16/12). Prix conseillés, à valider par Nephos ; ID à 0
+	-- tant qu'ils ne sont pas créés sur le Dashboard (« Coming soon » dans le vrai jeu).
+	{
+		key = "titleVip",
+		id = 0,
+		name = "VIP title",
+		description = "A golden VIP title above your head (forever)",
+		price = 99,
+		icon = "crown",
+		randomItem = false,
+	},
+	{
+		key = "titleChampion",
+		id = 0,
+		name = "Champion title",
+		description = "A red Champion title above your head (forever)",
+		price = 199,
+		icon = "trophy",
+		randomItem = false,
+	},
+	{
+		key = "titleKing",
+		id = 0,
+		name = "Chest King title",
+		description = "A rainbow Chest King title above your head (forever)",
+		price = 399,
+		icon = "crown",
+		randomItem = false,
+	},
 	-- Roue Robux (prix choisis par Nephos le 15/12). Objet au hasard : chances affichées,
 	-- cachée dans les pays qui l'interdisent.
 	{

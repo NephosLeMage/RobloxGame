@@ -22,6 +22,7 @@ local Levels = require(Shared:WaitForChild("Levels"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
 local PetIndex = require(Shared:WaitForChild("PetIndex"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local Titles = require(Shared:WaitForChild("Titles"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -80,6 +81,8 @@ local function defaultData(): PlayerData
 		passClaimed = {},
 		index = {},
 		indexClaimed = {},
+		titles = {},
+		title = Titles.DEFAULT,
 	}
 end
 
@@ -312,6 +315,19 @@ local function sanitize(raw: any): PlayerData
 			then
 				table.insert(data.indexClaimed, math.floor(number))
 			end
+		end
+	end
+	if typeof(raw.titles) == "table" then
+		for _, id in raw.titles do
+			if typeof(id) == "string" and Titles.get(id) and not table.find(data.titles, id) then
+				table.insert(data.titles, id)
+			end
+		end
+	end
+	if typeof(raw.title) == "string" then
+		local title = Titles.get(raw.title)
+		if title and Titles.has(title, data.level, data.titles) then
+			data.title = title.id
 		end
 	end
 	if typeof(raw.settings) == "table" then
@@ -674,6 +690,8 @@ function DataSystem.replicate(player: Player)
 		passClaimed = data.passClaimed,
 		index = data.index,
 		indexClaimed = data.indexClaimed,
+		titles = data.titles,
+		title = data.title,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end
