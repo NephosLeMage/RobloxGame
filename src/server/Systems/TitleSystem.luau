@@ -91,11 +91,25 @@ local function unlock(player: Player)
 		return
 	end
 	local progress = (data :: any) :: Titles.Progress
+	local isAdmin = player:GetAttribute("IsAdmin") == true
 	local changed = false
 	for _, title in Titles.List do
-		if not title.level and not table.find(data.titles, title.id) then
+		-- Titre admin : enlevé à qui n'est plus admin (et il ne le porte plus).
+		local index = table.find(data.titles, title.id)
+		if title.admin and index and not isAdmin then
+			table.remove(data.titles, index)
+			if data.title == title.id then
+				data.title = Titles.DEFAULT
+				player:SetAttribute("Title", data.title)
+				refresh(player)
+			end
+			changed = true
+			continue
+		end
+		if not title.level and not index then
 			local earned = Titles.earned(title, progress)
 				or (title.pass ~= nil and PassSystem.owns(player, title.pass))
+				or (title.admin == true and isAdmin)
 			if earned then
 				table.insert(data.titles, title.id)
 				changed = true
@@ -178,6 +192,12 @@ function TitleSystem.init()
 	end)
 	PassSystem.onGranted(function(player)
 		unlock(player)
+	end)
+	-- AdminSystem pose IsAdmin (vérifié avec HD Admin) : titre Admin donné ou enlevé.
+	Players.PlayerAdded:Connect(function(player)
+		player:GetAttributeChangedSignal("IsAdmin"):Connect(function()
+			unlock(player)
+		end)
 	end)
 	QuestEvents.connect(onEvent)
 end

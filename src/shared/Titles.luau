@@ -20,6 +20,7 @@ export type TitleInfo = {
 	stat: string?, -- compteur (voir Titles.statValue)
 	goal: number?, -- valeur du compteur à atteindre
 	pass: string?, -- titre offert avec ce Game Pass
+	admin: boolean?, -- réservé aux admins (HD Admin), invisible pour les autres
 	rainbow: boolean?, -- couleurs qui défilent
 }
 
@@ -97,6 +98,7 @@ Titles.List = table.freeze({
 	{ id = "supporter", text = "Supporter", color = rgb(120, 255, 140), pass = "starter" },
 	{ id = "vip", text = "VIP", color = rgb(255, 205, 50), pass = "vipWorld" },
 	{ id = "champion", text = "Champion", color = rgb(255, 90, 90), pass = "battlePass" },
+	{ id = "admin", text = "Admin", color = rgb(255, 70, 70), admin = true },
 } :: { TitleInfo })
 
 Titles.DEFAULT = "newbie"
@@ -136,7 +138,7 @@ function Titles.earned(title: TitleInfo, progress: Progress): boolean
 	elseif title.stat and title.goal then
 		return Titles.statValue(progress, title.stat) >= title.goal
 	end
-	return false -- titre de Game Pass : donné par TitleSystem
+	return false -- titre de Game Pass ou d'admin : donné par TitleSystem
 end
 
 -- Le joueur a-t-il ce titre ? (niveau atteint, ou titre dans `owned`)
@@ -171,6 +173,8 @@ function Titles.describe(title: TitleInfo, progress: Progress?, passName: string
 		return text
 	elseif title.pass then
 		return `Comes with the {passName or "game"} pass`
+	elseif title.admin then
+		return "Admins only"
 	end
 	return ""
 end

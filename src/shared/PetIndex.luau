@@ -47,6 +47,13 @@ function PetIndex.sectionOf(petId: string): string
 	return rarity
 end
 
+-- Pet réservé aux admins (le pet troll de l'œuf caché) : caché de l'Index des autres joueurs
+-- et jamais demandé par un palier (demande de Nephos du 16/12).
+function PetIndex.isAdminPet(petId: string): boolean
+	local pet = GameData.Pets[petId]
+	return pet ~= nil and pet.rarity == "Levy"
+end
+
 -- Tous les pets, partie par partie, du plus faible au plus fort (= dans l'ordre de la route).
 local order: { string } = {}
 for petId in GameData.Pets do
@@ -72,7 +79,7 @@ PetIndex.Order = table.freeze(order)
 -- Nombre de pets qu'on peut avoir sans payer (le dernier palier).
 local freeTotal = 0
 for _, petId in order do
-	if not PetIndex.BONUS[petId] then
+	if not PetIndex.BONUS[petId] and not PetIndex.isAdminPet(petId) then
 		freeTotal += 1
 	end
 end

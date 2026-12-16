@@ -1817,7 +1817,14 @@ local function renderIndex()
 	end
 	clearList(list)
 	local found = PetIndex.count(state.index)
-	local total = #PetIndex.Order
+	-- Le pet admin n'est montré qu'aux admins (demande de Nephos du 16/12).
+	local isAdmin = player:GetAttribute("IsAdmin") == true
+	local total = 0
+	for _, petId in PetIndex.Order do
+		if isAdmin or not PetIndex.isAdminPet(petId) then
+			total += 1
+		end
+	end
 
 	local header = create("Frame", {
 		Size = UDim2.new(1, -8, 0, 74),
@@ -1919,6 +1926,9 @@ local function renderIndex()
 		})
 	end
 	for position, petId in PetIndex.Order do
+		if not isAdmin and PetIndex.isAdminPet(petId) then
+			continue
+		end
 		local pet = GameData.Pets[petId]
 		local known = state.index[petId] == true
 		local cell = create("Frame", {
@@ -1968,7 +1978,11 @@ local function renderTitles()
 		return
 	end
 	clearList(list)
+	local isAdmin = player:GetAttribute("IsAdmin") == true
 	for index, title in Titles.List do
+		if title.admin and not isAdmin then
+			continue -- titre admin : invisible pour les autres joueurs
+		end
 		local card = row(list, index)
 		local owned = Titles.has(title, state.level, state.titles)
 		local worn = state.title == title.id
@@ -4069,6 +4083,8 @@ local function build()
 			renderShop()
 		elseif currentPanel == "skins" and name == "IsAdmin" then
 			renderSkins()
+		elseif (currentPanel == "index" or currentPanel == "titles") and name == "IsAdmin" then
+			renderCurrent()
 		end
 	end)
 

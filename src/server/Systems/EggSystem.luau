@@ -5,6 +5,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -123,6 +124,10 @@ end
 local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = egg.name
+	-- L'œuf caché (admins seulement) est invisible chez les autres joueurs (AdminController).
+	if egg.hidden then
+		CollectionService:AddTag(model, "AdminOnly")
+	end
 
 	local pedestal = part({
 		Name = "Socle",
