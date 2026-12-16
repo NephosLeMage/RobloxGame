@@ -433,7 +433,7 @@ local THEMES: { WorldTheme } = {
 	{
 		id = "galaxie",
 		name = "Black Hole",
-		ground = rgb(25, 15, 45),
+		ground = rgb(70, 45, 120), -- (25, 15, 45) était presque noir (test du 16/12)
 		accent = rgb(150, 80, 255),
 		chestName = "Cosmic Chest",
 		chestColor = rgb(60, 30, 120),

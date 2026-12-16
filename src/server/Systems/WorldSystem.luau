@@ -768,7 +768,7 @@ local BORDER_COLORS: { [string]: Color3 } = {
 	recif = Color3.fromRGB(230, 200, 170),
 	arcenciel = Color3.fromRGB(200, 160, 255),
 	neon = Color3.fromRGB(30, 25, 50),
-	galaxie = Color3.fromRGB(15, 10, 25),
+	galaxie = Color3.fromRGB(55, 40, 90),
 	vip = Color3.fromRGB(255, 255, 255),
 }
 
@@ -959,7 +959,7 @@ local GROUND_STYLES: { [string]: GroundStyle } = {
 	recif = { cell = 15, pattern = "bandes", contrast = 0.05 },
 	arcenciel = { cell = 20, pattern = "damier", second = Color3.fromRGB(215, 240, 255) },
 	neon = { cell = 20, pattern = "damier", second = Color3.fromRGB(70, 30, 110) },
-	galaxie = { cell = 25, pattern = "losanges", second = Color3.fromRGB(45, 20, 80) },
+	galaxie = { cell = 25, pattern = "losanges", second = Color3.fromRGB(95, 60, 160) },
 	vip = { cell = 20, pattern = "damier", second = Color3.fromRGB(255, 225, 150) },
 }
 

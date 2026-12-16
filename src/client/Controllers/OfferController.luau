@@ -18,6 +18,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
@@ -145,7 +146,8 @@ local function show(offer: Pending)
 	TweenService:Create(
 		card,
 		TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Position = UDim2.new(0.5, 0, 0.5, 0) }
+		-- Sur téléphone, un peu plus bas : la carte cachait la barre des mondes en haut.
+		{ Position = UDim2.new(0.5, 0, if UserInputService.TouchEnabled then 0.58 else 0.5, 0) }
 	):Play()
 end
 

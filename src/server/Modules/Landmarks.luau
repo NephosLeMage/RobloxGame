@@ -1882,6 +1882,11 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 		local accent = info.portalColor
 		for z = -info.half + 30, info.half - 30, 40 do
 			local side = if (z // 40) % 2 == 0 then 1 else -1
+			-- Pas de lampadaire devant le panneau de l'œuf du monde (x = 20, à 30 studs du
+			-- bord) : il en cachait le milieu (test du 16/12, mondes 1 et 20).
+			if side == 1 and math.abs(math.abs(z) - (info.half - 30)) < 12 then
+				continue
+			end
 			local base = origin + Vector3.new(side * 11, 0, z)
 			Build.candyStick(base + Vector3.new(0, 5, 0), 10, 0.9, rgb(255, 255, 255), folder)
 			-- Spirale de couleur autour du poteau (anneaux).
