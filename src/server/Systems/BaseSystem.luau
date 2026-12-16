@@ -1988,6 +1988,9 @@ local function giveReward(player: Player, data: Types.PlayerData, chestId: strin
 	data.totalEarned += coins
 	local reward: Types.Reward = { chest = chestId, coins = coins }
 	QuestEvents.fire(player, "chest")
+	if string.sub(chestId, 1, #GameData.MYTHIC_PREFIX) == GameData.MYTHIC_PREFIX then
+		QuestEvents.fire(player, "mythic")
+	end
 	local luck = DataSystem.getLuckMultiplier(data)
 	local chance = GameData.getPetChance(chestId, best, luck)
 	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then

@@ -83,6 +83,7 @@ local function defaultData(): PlayerData
 		indexClaimed = {},
 		titles = {},
 		title = Titles.DEFAULT,
+		stats = {},
 	}
 end
 
@@ -321,6 +322,13 @@ local function sanitize(raw: any): PlayerData
 		for _, id in raw.titles do
 			if typeof(id) == "string" and Titles.get(id) and not table.find(data.titles, id) then
 				table.insert(data.titles, id)
+			end
+		end
+	end
+	if typeof(raw.stats) == "table" then
+		for stat, value in raw.stats do
+			if typeof(stat) == "string" and Titles.COUNTED[stat] and isValidNumber(value) then
+				data.stats[stat] = math.floor(value)
 			end
 		end
 	end
@@ -692,6 +700,8 @@ function DataSystem.replicate(player: Player)
 		indexClaimed = data.indexClaimed,
 		titles = data.titles,
 		title = data.title,
+		stats = data.stats,
+		totalEarned = data.totalEarned,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

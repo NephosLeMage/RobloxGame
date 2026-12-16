@@ -73,6 +73,8 @@ local state: Types.ClientState = {
 	indexClaimed = {},
 	titles = {},
 	title = "newbie",
+	stats = {},
+	totalEarned = 0,
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -1959,6 +1961,7 @@ local function renderIndex()
 end
 
 -- Fenêtre des titres (16/12) : un titre par ligne, avec comment l'avoir et le bouton.
+-- Ils se gagnent en jouant, ou viennent avec un Game Pass (choix de Nephos du 16/12).
 local function renderTitles()
 	local list = panelLists.titles
 	if not list then
@@ -1973,35 +1976,29 @@ local function renderTitles()
 			Text = `[ {title.text} ]`,
 			TextColor3 = title.color,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0.45, -12, 0.5, 0),
+			Size = UDim2.new(0.62, -12, 0.5, 0),
 			Position = UDim2.new(0, 14, 0.08, 0),
 			Parent = card,
 		})
-		local product = if title.product then Monetization.getProduct(title.product) else nil
-		local how = if title.level
-			then `Reach level {title.level}`
-			elseif title.price then `{Format.number(title.price)} coins`
-			elseif product then `R$ {product.price}`
-			else ""
+		local pass = if title.pass then Monetization.getPass(title.pass) else nil
 		label({
-			Text = if owned then "Owned" else how,
+			Text = if owned then "Unlocked" else Titles.describe(title, state, pass and pass.name),
 			TextColor3 = Color3.fromRGB(230, 240, 255),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0.45, -12, 0.36, 0),
+			Size = UDim2.new(0.62, -12, 0.36, 0),
 			Position = UDim2.new(0, 14, 0.56, 0),
 			Parent = card,
 		})
-		local canBuy = not owned and (title.price ~= nil or product ~= nil)
+		local canBuyPass = not owned and pass ~= nil
 		local action = button({
 			Text = if worn
 				then "Worn"
 				elseif owned then "Wear"
-				elseif title.price then "Buy"
-				elseif product then `R$ {product.price}`
+				elseif pass then "Get pass"
 				else "Locked",
-			BackgroundColor3 = if worn then GREY elseif owned or canBuy then GREEN else GREY,
-			Size = UDim2.fromScale(0.3, 0.64),
-			Position = UDim2.fromScale(0.66, 0.18),
+			BackgroundColor3 = if worn then GREY elseif owned or canBuyPass then GREEN else GREY,
+			Size = UDim2.fromScale(0.28, 0.64),
+			Position = UDim2.fromScale(0.69, 0.18),
 			Parent = card,
 		})
 		action.Activated:Connect(function()
@@ -2009,10 +2006,8 @@ local function renderTitles()
 				return
 			elseif owned then
 				Remotes.TitleAction:FireServer("equip", title.id)
-			elseif title.price then
-				Remotes.TitleAction:FireServer("buy", title.id)
-			elseif product then
-				Remotes.RequestPurchase:FireServer("product", product.key)
+			elseif pass then
+				Remotes.RequestPurchase:FireServer("pass", pass.key)
 			end
 		end)
 	end
@@ -3692,7 +3687,7 @@ local function build()
 	local settingsPanel = makePanel("settings", "Settings")
 	local indexPanel = makePanel("index", "Pet Index")
 	local titlesPanel = makePanel("titles", "Titles")
-	panelHint(titlesPanel, "Pick the title shown above your head. Earn, buy or unlock more!")
+	panelHint(titlesPanel, "Pick the title shown above your head. Play to unlock more!")
 	panelHint(indexPanel, "Every new pet you find gives +1% luck forever. Collect them all!")
 	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
 

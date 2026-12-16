@@ -1,7 +1,8 @@
 --!strict
 -- Étiquette au-dessus de la tête de chaque joueur (demande de Nephos du 16/12) : son titre
--- (shared/Titles.luau), son pseudo et son argent. Achat et choix du titre (Remotes.TitleAction).
--- Les titres en Robux sont donnés par ShopSystem.
+-- (shared/Titles.luau), son pseudo et son argent. Choix du titre (Remotes.TitleAction).
+-- Les titres se gagnent en jouant (compteurs de data.stats, remplis par QuestEvents) ou
+-- viennent avec un Game Pass (PassSystem).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,9 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Titles = require(Shared:WaitForChild("Titles"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 
 local TitleSystem = {}
 
@@ -80,6 +84,45 @@ local function refresh(player: Player)
 	tag.coins.Text = `{Format.number(data.coins)} coins`
 end
 
+-- Ajoute à data.titles les titres que le joueur vient de gagner (et le prévient).
+local function unlock(player: Player)
+	local data = DataSystem.get(player)
+	if not data then
+		return
+	end
+	local progress = (data :: any) :: Titles.Progress
+	local changed = false
+	for _, title in Titles.List do
+		if not title.level and not table.find(data.titles, title.id) then
+			local earned = Titles.earned(title, progress)
+				or (title.pass ~= nil and PassSystem.owns(player, title.pass))
+			if earned then
+				table.insert(data.titles, title.id)
+				changed = true
+				Remotes.Notify:FireClient(
+					player,
+					`New title unlocked: {title.text}! Wear it in Titles.`
+				)
+			end
+		end
+	end
+	if changed then
+		DataSystem.replicate(player)
+	end
+end
+
+local function onEvent(player: Player, kind: string, amount: number)
+	if not Titles.COUNTED[kind] then
+		return
+	end
+	local data = DataSystem.get(player)
+	if not data then
+		return
+	end
+	data.stats[kind] = (data.stats[kind] or 0) + amount
+	unlock(player)
+end
+
 local function onTitleAction(player: Player, action: any, id: any)
 	if typeof(action) ~= "string" or typeof(id) ~= "string" then
 		return
@@ -95,22 +138,7 @@ local function onTitleAction(player: Player, action: any, id: any)
 		return
 	end
 	local owned = Titles.has(title, data.level, data.titles)
-	if action == "buy" and not owned then
-		local price = title.price
-		if not price then
-			return -- titre de niveau, ou titre Robux (acheté par RequestPurchase)
-		end
-		if data.coins < price then
-			Remotes.Notify:FireClient(player, `You need {Format.number(price)} coins.`)
-			Remotes.Offer:FireClient(player, "coins", price - data.coins)
-			return
-		end
-		data.coins -= price
-		table.insert(data.titles, title.id)
-		owned = true
-		Remotes.Notify:FireClient(player, `New title: {title.text}!`)
-	end
-	if owned and (action == "equip" or action == "buy") then
+	if owned and action == "equip" then
 		data.title = title.id
 		player:SetAttribute("Title", title.id)
 		DataSystem.replicate(player)
@@ -140,7 +168,16 @@ function TitleSystem.init()
 	DataSystem.onLoaded(function(player, data)
 		player:SetAttribute("Title", data.title)
 		refresh(player)
+		-- Les titres des Game Pass : une fois les pass du joueur vérifiés.
+		task.spawn(function()
+			PassSystem.waitReady(player)
+			unlock(player)
+		end)
 	end)
+	PassSystem.onGranted(function(player)
+		unlock(player)
+	end)
+	QuestEvents.connect(onEvent)
 end
 
 function TitleSystem.start()
@@ -156,9 +193,17 @@ function TitleSystem.start()
 	-- L'argent change souvent : on met les étiquettes à jour chaque seconde.
 	task.spawn(function()
 		local hue = 0
+		local ticks = 0
 		while true do
 			task.wait(1)
 			hue = (hue + 0.08) % 1
+			-- Titres de pièces gagnées et de l'Index : vérifiés toutes les 5 s.
+			ticks += 1
+			if ticks % 5 == 0 then
+				for _, player in Players:GetPlayers() do
+					unlock(player)
+				end
+			end
 			for player, tag in tags do
 				refresh(player)
 				local data = DataSystem.get(player)
