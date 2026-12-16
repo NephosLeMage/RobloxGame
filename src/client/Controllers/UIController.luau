@@ -3666,7 +3666,7 @@ local function build()
 
 	local fusePanel = makePanel("fuse", "Fusion Machine")
 	label({
-		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend!",
+		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend > Soulbound!",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),

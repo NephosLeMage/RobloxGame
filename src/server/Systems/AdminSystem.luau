@@ -15,7 +15,7 @@
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
--- [niveau] : 0 à 4, ou golden, shiny, godlike, bestfriend.
+-- [niveau] : 0 à 5, ou golden, shiny, godlike, bestfriend, soulbound.
 -- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
 -- Les pass donnés par un admin sont sauvegardés (le joueur les garde).
 
@@ -201,7 +201,7 @@ local function giveDecos(player: Player, targets: { Player }, words: { string })
 	end
 end
 
--- Niveau de fusion : un nombre (0 à 4) ou un nom (golden, shiny, godlike, bestfriend).
+-- Niveau de fusion : un nombre (0 à 5) ou un nom (golden, shiny, godlike, bestfriend, soulbound).
 local function parseTier(word: string): number?
 	local number = tonumber(word)
 	if number then

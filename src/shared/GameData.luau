@@ -1519,7 +1519,8 @@ function GameData.getCoinMultiplier(treasureLevel: number): number
 end
 
 -- Fusion (à la machine de fusion de la ville) : 10 pets identiques (même pet, même niveau)
--- donnent 1 pet du niveau au-dessus : Golden, puis Shiny, puis God-like, puis Best Friend.
+-- donnent 1 pet du niveau au-dessus : Golden, puis Shiny, puis God-like, puis Best Friend,
+-- puis Soulbound (ajouté le 16/12, demande de Nephos : « une rareté au-dessus de Best Friend »).
 -- luck : chance du pet multipliée ; value : prix de revente multiplié (10 pets = un peu plus).
 GameData.FUSE_COUNT = 10
 GameData.PetTiers = table.freeze({
@@ -1528,8 +1529,9 @@ GameData.PetTiers = table.freeze({
 	[2] = { name = "Shiny", luck = 2.25, value = 150, color = rgb(150, 240, 255) },
 	[3] = { name = "God-like", luck = 3.5, value = 2000, color = rgb(255, 240, 190) },
 	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
+	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(150, 120, 255) },
 })
-GameData.MAX_TIER = 4
+GameData.MAX_TIER = 5
 
 -- Machine de fusion : sur la place de la ville, sur le même cercle que la boutique.
 GameData.FUSION_MACHINE =

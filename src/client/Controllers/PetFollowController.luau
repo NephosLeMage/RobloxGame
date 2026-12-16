@@ -1563,12 +1563,14 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	-- Pets fusionnés (10 pets identiques = 1 pet du niveau au-dessus). La teinte vient de
 	-- GameData.PetTiers : 1 Golden (doré), 2 Shiny (nacré, étincelles arc-en-ciel),
 	-- 3 God-like (blanc doré, orbes de lumière qui tournent autour),
-	-- 4 Best Friend (rose, cœur néon qui tourne au-dessus de la tête).
+	-- 4 Best Friend (rose, cœur néon qui tourne au-dessus de la tête),
+	-- 5 Soulbound (violet, anneau de 8 cubes néon violets et bleus qui tourne, étincelles
+	-- arc-en-ciel).
 	-- Les yeux (noir et blanc) et les parties néon gardent leur couleur. Matière lisse.
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	if tier and tierInfo then
 		local tint = tierInfo.color
-		local strength = ({ 0.85, 0.7, 0.75, 0.6 })[tier] or 0.7
+		local strength = ({ 0.85, 0.7, 0.75, 0.6, 0.65 })[tier] or 0.7
 		for _, entry in parts do
 			local p = entry.part
 			if p.Material ~= Enum.Material.Neon and p.Color ~= DARK and p.Color ~= WHITE then
@@ -1583,7 +1585,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		glow.Brightness = 1 + tier * 0.3
 		glow.Parent = head
 		local shine = Instance.new("ParticleEmitter")
-		shine.Color = if tier == 2
+		shine.Color = if tier == 2 or tier == 5
 			then ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 200)),
 				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 230, 255)),
@@ -1591,7 +1593,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 			})
 			else ColorSequence.new(WHITE, tint)
 		shine.LightEmission = 1
-		shine.Rate = ({ 12, 18, 24, 24 })[tier] or 12
+		shine.Rate = ({ 12, 18, 24, 24, 32 })[tier] or 12
 		shine.Lifetime = NumberRange.new(0.5, 1)
 		shine.Speed = NumberRange.new(1, 2)
 		shine.SpreadAngle = Vector2.new(180, 180)
@@ -1637,6 +1639,23 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 						* CFrame.Angles(0, math.rad(90), 0)
 				)
 				parts[#parts].orbit = 2
+			end
+		elseif tier == 5 then
+			-- Soulbound : anneau de 8 cubes néon (violet et bleu) qui tourne autour du pet.
+			for i = 0, 7 do
+				local angle = i * math.pi / 4
+				add(
+					{
+						Size = Vector3.one * s * 0.15,
+						Color = if i % 2 == 0
+							then Color3.fromRGB(170, 120, 255)
+							else Color3.fromRGB(110, 220, 255),
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(math.cos(angle) * s * 0.95, s * 0.35, math.sin(angle) * s * 0.95)
+						* CFrame.Angles(math.rad(45), math.rad(45), 0)
+				)
+				parts[#parts].orbit = 1.4
 			end
 		end
 	end
