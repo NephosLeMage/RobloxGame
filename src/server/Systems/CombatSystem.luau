@@ -2,12 +2,15 @@
 -- PvP : chaque joueur a un marteau en bonbon. Un coup repousse le joueur touché.
 -- Un joueur qui porte un coffre le lâche après 3 coups (personne ne meurt).
 -- Tout est vérifié par le serveur : portée, direction, temps entre deux coups.
+-- Depuis le 16/12 (demande de Nephos) : la ville est une zone sûre. On ne frappe et on n'est
+-- frappé que dans les mondes.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local GameData = require(Shared:WaitForChild("GameData"))
 local QuestEvents =
 	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 
@@ -91,6 +94,12 @@ local function rootOf(player: Player): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- Dans la ville (zone sûre) ?
+local function inTown(root: BasePart): boolean
+	local world = GameData.getZoneAt(root.Position)
+	return world ~= nil and world.index == 0
+end
+
 local function swing(tool: Tool, player: Player)
 	local now = os.clock()
 	if lastSwing[player] and now - lastSwing[player] < COOLDOWN then
@@ -101,6 +110,13 @@ local function swing(tool: Tool, player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not root or not humanoid or humanoid.Health <= 0 or tool.Parent ~= character then
+		return
+	end
+	if inTown(root) then
+		Remotes.Notify:FireClient(
+			player,
+			"The town is a safe zone! Bonk players out in the worlds."
+		)
 		return
 	end
 
@@ -118,7 +134,12 @@ local function swing(tool: Tool, player: Player)
 	for _, other in Players:GetPlayers() do
 		local otherRoot = rootOf(other)
 		-- Personne ne peut être frappé sur le terrain de sa propre base.
-		if other ~= player and otherRoot and not BaseSystem.isInOwnBase(other) then
+		if
+			other ~= player
+			and otherRoot
+			and not inTown(otherRoot)
+			and not BaseSystem.isInOwnBase(other)
+		then
 			local offset = otherRoot.Position - root.Position
 			local distance = offset.Magnitude
 			local facing = if distance > 0.1 then root.CFrame.LookVector:Dot(offset.Unit) else 1

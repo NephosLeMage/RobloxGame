@@ -4028,6 +4028,28 @@ local function build()
 			task.wait(1)
 		end
 	end)
+
+	-- Ville = zone sûre (16/12) : un petit message quand on entre dans la ville ou qu'on en sort.
+	task.spawn(function()
+		local wasTown: boolean? = nil
+		while true do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local world = root and GameData.getZoneAt(root.Position)
+			if world then
+				local town = world.index == 0
+				if wasTown ~= nil and town ~= wasTown then
+					showToast(
+						if town
+							then "Safe zone: no bonking in town."
+							else "PvP zone: players can bonk you and make you drop your chest!"
+					)
+				end
+				wasTown = town
+			end
+			task.wait(0.5)
+		end
+	end)
 end
 
 -- Met à jour les barrières pour CE joueur : une barrière ouverte devient traversable

@@ -1289,14 +1289,6 @@ GameData.Upgrades = table.freeze({
 		priceGrowth = 30,
 	},
 	{
-		id = "security",
-		name = "Base Lock",
-		description = "+10s lock time (press the red button at your door)",
-		maxLevel = 10,
-		basePrice = 8000,
-		priceGrowth = 5,
-	},
-	{
 		id = "expand",
 		name = "Bigger Base",
 		description = "Bigger plot with 2 more workbenches in the garden",
