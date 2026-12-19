@@ -8,7 +8,7 @@ export type OwnedPet = {
 	uid: number,
 	id: string,
 	equipped: boolean,
-	tier: number?, -- 0/nil = normal, 1 Golden, 2 Shiny, 3 God-like, 4 Best Friend, 5 Soulbound (fusion de 10)
+	tier: number?, -- 0/nil = normal, 1 Golden, 2 Shiny, 3 God-like, 4 Best Friend, 5 Soulbound (fusion de 10), 6 Midas Cursed (Temple)
 }
 
 -- Le coffre en train d'être craqué à la base. finishAt est une heure os.time(),
@@ -66,6 +66,8 @@ export type PlayerData = {
 	title: string, -- titre porté au-dessus de la tête
 	stats: { [string]: number }, -- compteurs pour les titres (coffres ouverts, œufs...)
 	freeChests: { [string]: number }, -- coffres gratuits (shared/FreeChests) : dernière ouverture
+	templeOpen: boolean, -- porte du Temple de Midas ouverte (un coffre Galaxy sacrifié)
+	templeOffering: number, -- offrandes (coffres Galaxy) posées sur l'autel, 20 au plus
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -95,6 +97,8 @@ export type ClientState = {
 	title: string,
 	stats: { [string]: number },
 	totalEarned: number,
+	templeOpen: boolean,
+	templeOffering: number,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.

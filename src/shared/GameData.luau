@@ -1749,8 +1749,32 @@ GameData.PetTiers = table.freeze({
 	[3] = { name = "God-like", luck = 3.5, value = 2000, color = rgb(255, 240, 190) },
 	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
 	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(125, 85, 235) },
+	-- Au-dessus de tout (demande de Nephos du 19/12) : ne se fusionne pas, on l'obtient au
+	-- Temple de Midas (monde 20) en sacrifiant des coffres Galaxy (voir TempleSystem).
+	[6] = { name = "Midas Cursed", luck = 12, value = 5000000, color = rgb(255, 180, 30) },
 })
-GameData.MAX_TIER = 5
+GameData.MAX_TIER = 6 -- plus haut niveau qu'un pet peut avoir
+GameData.FUSE_MAX_TIER = 5 -- plus haut niveau qu'on obtient par fusion (Soulbound)
+GameData.MIDAS_TIER = 6
+
+-- Temple de Midas : dans le monde 20 (Galaxy), à gauche de la route. On y porte des coffres
+-- du monde 20 (normal ou Mythique) et on les sacrifie sur l'autel devant la porte : le
+-- premier ouvre la porte pour toujours, et chacun compte comme une offrande (20 au plus).
+-- Dedans, on sacrifie 1 à 20 offrandes avec un pet Soulbound pour tenter d'en faire un pet
+-- Midas Cursed : 1 offrande = 1 chance sur 1000, 20 offrandes = 100 %.
+GameData.TEMPLE_WORLD = 20
+GameData.TEMPLE_MAX_OFFERING = 20
+GameData.TEMPLE_OFFSET = Vector3.new(-100, 0, -30) -- depuis le centre du monde 20
+
+-- Chance de réussir le rituel avec `count` offrandes : 1/1000 pour 1, 1/1 pour 20, et
+-- entre les deux, la chance est multipliée par le même nombre à chaque offrande (x1,44).
+function GameData.getMidasChance(count: number): number
+	local n = math.clamp(math.floor(count), 1, GameData.TEMPLE_MAX_OFFERING)
+	if n >= GameData.TEMPLE_MAX_OFFERING then
+		return 1
+	end
+	return 1000 ^ ((n - 1) / (GameData.TEMPLE_MAX_OFFERING - 1)) / 1000
+end
 
 -- Machine de fusion : sur la place de la ville, sur le même cercle que la boutique.
 GameData.FUSION_MACHINE =
@@ -1774,6 +1798,22 @@ end
 -- Multiplicateur de chance total : 1 + la somme des chances (en %) des pets équipés / 100.
 function GameData.getLuckMultiplier(totalLuck: number): number
 	return 1 + totalLuck / 100
+end
+
+-- Centre du Temple de Midas (sol), dans le monde 20.
+function GameData.getTemplePosition(): Vector3
+	for _, world in GameData.Worlds do
+		if world.index == GameData.TEMPLE_WORLD then
+			return world.origin + GameData.TEMPLE_OFFSET
+		end
+	end
+	return GameData.TEMPLE_OFFSET
+end
+
+-- Vrai pour un coffre qu'on peut sacrifier au temple : les coffres du monde 20.
+function GameData.isTempleChest(chestId: string): boolean
+	return chestId == GameData.getWorldChest(GameData.TEMPLE_WORLD).id
+		or chestId == GameData.getMythicChest(GameData.TEMPLE_WORLD).id
 end
 
 return GameData

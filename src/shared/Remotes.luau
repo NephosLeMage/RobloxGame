@@ -57,6 +57,7 @@ return {
 	ClaimPassTier = event("ClaimPassTier"), -- (palier, premium) récompense du battle pass
 	ClaimIndexReward = event("ClaimIndexReward"), -- (numéro) récompense d'un palier de l'Index
 	TitleAction = event("TitleAction"), -- ("buy" ou "equip", id du titre)
+	TempleRitual = event("TempleRitual"), -- (uid du pet Soulbound, offrandes) Temple de Midas
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	LevelUp = event("LevelUp"), -- (niveau) le joueur vient de monter de niveau

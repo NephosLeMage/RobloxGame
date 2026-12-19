@@ -86,6 +86,8 @@ local function defaultData(): PlayerData
 		title = Titles.DEFAULT,
 		stats = {},
 		freeChests = {},
+		templeOpen = false,
+		templeOffering = 0,
 	}
 end
 
@@ -345,6 +347,11 @@ local function sanitize(raw: any): PlayerData
 				data.freeChests[id] = math.floor(time)
 			end
 		end
+	end
+	data.templeOpen = raw.templeOpen == true
+	if isValidNumber(raw.templeOffering) then
+		data.templeOffering =
+			math.clamp(math.floor(raw.templeOffering), 0, GameData.TEMPLE_MAX_OFFERING)
 	end
 	if typeof(raw.title) == "string" then
 		local title = Titles.get(raw.title)
@@ -726,6 +733,8 @@ function DataSystem.replicate(player: Player)
 		title = data.title,
 		stats = data.stats,
 		totalEarned = data.totalEarned,
+		templeOpen = data.templeOpen,
+		templeOffering = data.templeOffering,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

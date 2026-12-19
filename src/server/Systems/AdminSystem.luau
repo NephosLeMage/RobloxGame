@@ -14,6 +14,7 @@
 --   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me pine tree 3
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
+--   !offer <joueur> <nombre>    offrandes du Temple de Midas   ex. !offer me 20
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
 -- [niveau] : 0 à 5, ou golden, shiny, godlike, bestfriend, soulbound.
 -- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
@@ -33,6 +34,7 @@ local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 local LevelSystem = require(script.Parent:WaitForChild("LevelSystem"))
+local TempleSystem = require(script.Parent:WaitForChild("TempleSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
 local MAX_COINS = 1e45 -- (avant 1e24 = 1Sp : l'argent donné restait bloqué à 1Sp, 19/12)
@@ -40,7 +42,7 @@ local MAX_PETS_AT_ONCE = 50
 local MAX_SPINS_AT_ONCE = 100
 local MAX_DECOS_AT_ONCE = 50
 local COMMANDS =
-	{ "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco", "mythic", "level" }
+	{ "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco", "mythic", "level", "offer" }
 
 local AdminSystem = {}
 
@@ -202,7 +204,8 @@ local function giveDecos(player: Player, targets: { Player }, words: { string })
 	end
 end
 
--- Niveau de fusion : un nombre (0 à 5) ou un nom (golden, shiny, godlike, bestfriend, soulbound).
+-- Niveau de fusion : un nombre (0 à 6) ou un nom (golden, shiny, godlike, bestfriend,
+-- soulbound, midascursed).
 local function parseTier(word: string): number?
 	local number = tonumber(word)
 	if number then
@@ -310,6 +313,19 @@ local function runCommand(player: Player, message: string)
 				"Usage: !mythic or !mythic 1..20 (a world someone opened)"
 			)
 		end
+		return
+	end
+
+	if command == "offer" then
+		local amount = tonumber(words[3])
+		if not amount or amount ~= amount then
+			Remotes.Notify:FireClient(player, "Usage: !offer me 20")
+			return
+		end
+		for _, target in findTargets(player, words[2]) do
+			TempleSystem.giveOfferings(target, amount)
+		end
+		print(`[AdminSystem] {player.Name} : {message}`)
 		return
 	end
 

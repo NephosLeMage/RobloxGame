@@ -1566,18 +1566,20 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	-- 3 God-like (blanc doré, orbes de lumière qui tournent autour),
 	-- 4 Best Friend (rose, cœur néon qui tourne au-dessus de la tête),
 	-- 5 Soulbound (violet, anneau de 8 cubes néon violets et bleus qui tourne, étincelles
-	-- arc-en-ciel).
+	-- arc-en-ciel),
+	-- 6 Midas Cursed (Temple de Midas, 19/12 : or brillant, couronne dorée qui tourne au-dessus
+	-- de la tête, fumée noire et étincelles dorées).
 	-- Les yeux (noir et blanc) et les parties néon gardent leur couleur. Matière lisse.
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	if tier and tierInfo then
 		local tint = tierInfo.color
-		local strength = ({ 0.85, 0.7, 0.75, 0.6, 0.55 })[tier] or 0.7
+		local strength = ({ 0.85, 0.7, 0.75, 0.6, 0.55, 0.9 })[tier] or 0.7
 		for _, entry in parts do
 			local p = entry.part
 			if p.Material ~= Enum.Material.Neon and p.Color ~= DARK and p.Color ~= WHITE then
 				p.Color = p.Color:Lerp(tint, strength)
 				p.Material = Enum.Material.SmoothPlastic
-				p.Reflectance = 0.05
+				p.Reflectance = if tier == 6 then 0.3 else 0.05
 			end
 		end
 		local glow = Instance.new("PointLight")
@@ -1595,7 +1597,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 			})
 			else ColorSequence.new(WHITE, tint)
 		shine.LightEmission = 1
-		shine.Rate = ({ 10, 14, 18, 18, 20 })[tier] or 10
+		shine.Rate = ({ 10, 14, 18, 18, 20, 24 })[tier] or 10
 		shine.Lifetime = NumberRange.new(0.5, 1)
 		shine.Speed = NumberRange.new(1, 2)
 		shine.SpreadAngle = Vector2.new(180, 180)
@@ -1642,6 +1644,31 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 				)
 				parts[#parts].orbit = 2
 			end
+		elseif tier == 6 then
+			-- Midas Cursed : couronne dorée (anneau de 6 pointes) qui tourne au-dessus de la
+			-- tête, et fumée noire (la malédiction).
+			local goldColor = Color3.fromRGB(255, 200, 40)
+			for i = 0, 5 do
+				local angle = i * math.pi / 3
+				add({
+					Size = Vector3.new(s * 0.14, s * 0.3, s * 0.14),
+					Color = goldColor,
+					Material = Enum.Material.Neon,
+				}, CFrame.new(math.cos(angle) * s * 0.4, s * 1.15, math.sin(angle) * s * 0.4))
+				parts[#parts].orbit = 1.2
+			end
+			local smoke = Instance.new("ParticleEmitter")
+			smoke.Color = ColorSequence.new(Color3.fromRGB(20, 10, 25), Color3.fromRGB(70, 40, 10))
+			smoke.Rate = 8
+			smoke.Lifetime = NumberRange.new(0.8, 1.4)
+			smoke.Speed = NumberRange.new(0.4, 1)
+			smoke.SpreadAngle = Vector2.new(180, 180)
+			smoke.Transparency = NumberSequence.new(0.3, 1)
+			smoke.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, s * 0.3),
+				NumberSequenceKeypoint.new(1, s * 0.6),
+			})
+			smoke.Parent = head
 		elseif tier == 5 then
 			-- Soulbound : anneau de 8 cubes néon (violet et bleu) qui tourne autour du pet.
 			for i = 0, 7 do
