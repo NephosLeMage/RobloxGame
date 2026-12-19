@@ -46,10 +46,24 @@ return {
 	RequestPurchase = event("RequestPurchase"), -- ("pass" | "product", clé) acheter en Robux
 	SkinAction = event("SkinAction"), -- ("buy" | "equip", skinId) skins de maison
 	SetAutoHatch = event("SetAutoHatch"), -- (eggId ou nil) éclosion automatique
+	Spin = event("Spin"), -- () utiliser un tour de la roue Robux
+	AdminCommand = event("AdminCommand"), -- (commande) depuis la fenêtre admin, ex. "!coins me 1000"
+	DecoAction = event("DecoAction"), -- ("place", decoId) ou ("remove", numéro de place)
+	ClaimDaily = event("ClaimDaily"), -- () prendre le cadeau du jour
+	ClaimGift = event("ClaimGift"), -- (numéro) ouvrir un cadeau de temps de jeu
+	RedeemCode = event("RedeemCode"), -- (code) utiliser un code
+	SetSetting = event("SetSetting"), -- (id, valeur) changer un réglage
+	ClaimQuest = event("ClaimQuest"), -- (numéro) prendre la récompense d'une quête finie
+	ClaimPassTier = event("ClaimPassTier"), -- (palier, premium) récompense du battle pass
+	ClaimIndexReward = event("ClaimIndexReward"), -- (numéro) récompense d'un palier de l'Index
+	TitleAction = event("TitleAction"), -- ("buy" ou "equip", id du titre)
 	-- Serveur -> client
 	StateUpdated = event("StateUpdated"), -- (ClientState)
+	LevelUp = event("LevelUp"), -- (niveau) le joueur vient de monter de niveau
 	Notify = event("Notify"), -- (message)
+	Offer = event("Offer"), -- ("coins", pièces qui manquent) proposer une offre (OfferController)
 	RewardGiven = event("RewardGiven"), -- (Reward)
 	Knockback = event("Knockback"), -- (vitesse Vector3) le joueur a été frappé
 	Announce = event("Announce"), -- (message, couleur) annonce pour tout le serveur
+	SpinResult = event("SpinResult"), -- (case de la roue, texte du gain, pet ou nil)
 }

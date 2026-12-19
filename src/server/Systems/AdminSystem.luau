@@ -8,7 +8,15 @@
 --   !pass <joueur> <pass|all>   donne un Game Pass     ex. !pass me coins2x
 --   !passes                     liste des noms de pass
 --   !tp <monde> [joueur]        téléporte dans un monde (numéro, town ou vip) et le débloque
--- <joueur> : me, all, ou le début du pseudo.
+--   !pet <joueur> <pet> [nombre] [niveau]   donne des pets   ex. !pet me clover pup 10 golden
+--   !spins <joueur> <nombre>    donne des tours de la roue Robux   ex. !spins me 5
+--   !skins <joueur>             donne tous les skins de casino Robux
+--   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me pine tree 3
+--   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
+--   !level <joueur> <niveau>    change le niveau   ex. !level me 30
+-- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
+-- [niveau] : 0 à 5, ou golden, shiny, godlike, bestfriend, soulbound.
+-- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
 -- Les pass donnés par un admin sont sauvegardés (le joueur les garde).
 
 local Players = game:GetService("Players")
@@ -23,9 +31,15 @@ local GameData = require(Shared:WaitForChild("GameData"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
 local MAX_COINS = 1e24
+local MAX_PETS_AT_ONCE = 50
+local MAX_SPINS_AT_ONCE = 100
+local MAX_DECOS_AT_ONCE = 50
+local COMMANDS =
+	{ "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco", "mythic", "level" }
 
 local AdminSystem = {}
 
@@ -92,25 +106,185 @@ end
 
 local function givePass(player: Player, key: string)
 	local data = DataSystem.get(player)
-	if data and not table.find(data.grantedPasses, key) then
-		table.insert(data.grantedPasses, key)
+	if data then
+		DataSystem.grantSavedPass(player, data, key)
+	else
+		PassSystem.grant(player, key)
 	end
-	PassSystem.grant(player, key)
 end
 
-local function onChatted(player: Player, message: string)
+-- "Clover Pup" -> "cloverpup" (pour comparer les noms tapés dans le chat).
+local function normalize(text: string): string
+	return (string.gsub(string.lower(text), "[%s%-_'%.]", ""))
+end
+
+-- Un pet d'après son id ou son nom (en entier, puis le début du nom).
+local function findPet(query: string): string?
+	local wanted = normalize(query)
+	if wanted == "" then
+		return nil
+	end
+	if GameData.Pets[wanted] then
+		return wanted
+	end
+	for id, info in GameData.Pets do
+		if normalize(info.name) == wanted then
+			return id
+		end
+	end
+	for id, info in GameData.Pets do
+		if string.sub(normalize(info.name), 1, #wanted) == wanted then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Une déco d'après son id ou son nom (en entier, puis le début du nom).
+local function findDeco(query: string): string?
+	local wanted = normalize(query)
+	if wanted == "" then
+		return nil
+	end
+	if GameData.Decos[wanted] then
+		return wanted
+	end
+	for _, decoId in GameData.DecoOrder do
+		if normalize(GameData.Decos[decoId].name) == wanted then
+			return decoId
+		end
+	end
+	for _, decoId in GameData.DecoOrder do
+		if string.sub(normalize(GameData.Decos[decoId].name), 1, #wanted) == wanted then
+			return decoId
+		end
+	end
+	return nil
+end
+
+-- !deco <joueur> <deco...|all> [nombre]
+local function giveDecos(player: Player, targets: { Player }, words: { string })
+	local rest = table.move(words, 3, #words, 1, {})
+	local count = 1
+	if #rest >= 2 and tonumber(rest[#rest]) then
+		count = tonumber(rest[#rest]) or 1
+		table.remove(rest)
+	end
+	count = math.clamp(math.floor(count), 1, MAX_DECOS_AT_ONCE)
+	local query = table.concat(rest, " ")
+	local ids: { string } = {}
+	if string.lower(query) == "all" then
+		ids = table.clone(GameData.DecoOrder)
+	else
+		local decoId = findDeco(query)
+		if decoId then
+			table.insert(ids, decoId)
+		end
+	end
+	if #ids == 0 then
+		Remotes.Notify:FireClient(player, "Unknown decoration. Example: !deco me pine tree 3")
+		return
+	end
+	for _, target in targets do
+		local data = DataSystem.get(target)
+		if data then
+			for _, decoId in ids do
+				DataSystem.addDeco(data, decoId, count)
+			end
+			DataSystem.replicate(target)
+			local what = if #ids == 1 then GameData.Decos[ids[1]].name else "decorations"
+			Remotes.Notify:FireClient(
+				target,
+				`An admin gave you {count} x {what}! Open My Base to place them.`
+			)
+		end
+	end
+end
+
+-- Niveau de fusion : un nombre (0 à 5) ou un nom (golden, shiny, godlike, bestfriend, soulbound).
+local function parseTier(word: string): number?
+	local number = tonumber(word)
+	if number then
+		return math.clamp(math.floor(number), 0, GameData.MAX_TIER)
+	end
+	local wanted = normalize(word)
+	for tier = 1, GameData.MAX_TIER do
+		if normalize(GameData.PetTiers[tier].name) == wanted then
+			return tier
+		end
+	end
+	return nil
+end
+
+-- !pet <joueur> <pet...> [nombre] [niveau] : les derniers mots peuvent être le nombre et le
+-- niveau, tout le reste est le nom du pet.
+local function givePets(player: Player, targets: { Player }, words: { string })
+	local rest = table.move(words, 3, #words, 1, {})
+	local tier = 0
+	local count = 1
+	local last = rest[#rest]
+	if #rest >= 2 and last and parseTier(last) ~= nil and tonumber(last) == nil then
+		tier = parseTier(last) or 0
+		table.remove(rest)
+	end
+	if #rest >= 2 and tonumber(rest[#rest]) then
+		local second = rest[#rest - 1]
+		if #rest >= 3 and tonumber(second) then
+			-- "!pet me cloverpup 10 2" : nombre puis niveau.
+			count = tonumber(second) or 1
+			tier = parseTier(rest[#rest]) or 0
+			table.remove(rest)
+			table.remove(rest)
+		else
+			count = tonumber(rest[#rest]) or 1
+			table.remove(rest)
+		end
+	end
+	count = math.clamp(math.floor(count), 1, MAX_PETS_AT_ONCE)
+	local petId = findPet(table.concat(rest, " "))
+	if not petId then
+		Remotes.Notify:FireClient(player, "Unknown pet. Example: !pet me clover pup 10 golden")
+		return
+	end
+	local info = GameData.Pets[petId]
+	local tierName = if tier > 0 then `{GameData.PetTiers[tier].name} ` else ""
+	for _, target in targets do
+		local data = DataSystem.get(target)
+		if data then
+			local given = 0
+			for _ = 1, count do
+				if not DataSystem.addPet(target, data, petId, true) then
+					break
+				end
+				if tier > 0 then
+					data.pets[#data.pets].tier = tier
+				end
+				given += 1
+			end
+			DataSystem.replicate(target)
+			if given > 0 then
+				Remotes.Notify:FireClient(
+					target,
+					`An admin gave you {given} {tierName}{info.name}!`
+				)
+			end
+			if given < count then
+				Remotes.Notify:FireClient(
+					player,
+					`{target.DisplayName}'s pet inventory is full ({given}/{count} given)`
+				)
+			end
+		end
+	end
+end
+
+local function runCommand(player: Player, message: string)
 	if message:sub(1, 1) ~= "!" then
 		return
 	end
 	local words = string.split(message:sub(2), " ")
 	local command = (words[1] or ""):lower()
-	if
-		command ~= "coins"
-		and command ~= "pass"
-		and command ~= "passes"
-		and command ~= "tp"
-		and command ~= "skins"
-	then
+	if not table.find(COMMANDS, command) then
 		return
 	end
 	if not AdminSystem.isAdmin(player) then
@@ -124,6 +298,35 @@ local function onChatted(player: Player, message: string)
 			table.insert(keys, pass.key)
 		end
 		Remotes.Notify:FireClient(player, "Passes: " .. table.concat(keys, ", "))
+		return
+	end
+
+	if command == "mythic" then
+		local world = ChestSystem.spawnMythic(tonumber(words[2]))
+		if not world then
+			Remotes.Notify:FireClient(
+				player,
+				"Usage: !mythic or !mythic 1..20 (a world someone opened)"
+			)
+		end
+		return
+	end
+
+	if command == "level" then
+		local level = tonumber(words[3])
+		if not level or level ~= level or level < 1 then
+			Remotes.Notify:FireClient(player, "Usage: !level me 30")
+			return
+		end
+		for _, target in findTargets(player, words[2]) do
+			local data = DataSystem.get(target)
+			if data then
+				data.level = math.clamp(math.floor(level), 1, 500)
+				data.xp = 0
+				target:SetAttribute("Level", data.level)
+				DataSystem.replicate(target)
+			end
+		end
 		return
 	end
 
@@ -181,6 +384,37 @@ local function onChatted(player: Player, message: string)
 		return
 	end
 
+	if command == "pet" then
+		givePets(player, targets, words)
+		print(`[AdminSystem] {player.Name} : {message}`)
+		return
+	end
+
+	if command == "deco" then
+		giveDecos(player, targets, words)
+		print(`[AdminSystem] {player.Name} : {message}`)
+		return
+	end
+
+	if command == "spins" then
+		local amount = tonumber(words[3])
+		if not amount or amount ~= amount or amount < 1 then
+			Remotes.Notify:FireClient(player, "Usage: !spins me 5")
+			return
+		end
+		amount = math.min(math.floor(amount), MAX_SPINS_AT_ONCE)
+		for _, target in targets do
+			local data = DataSystem.get(target)
+			if data then
+				data.spins += amount
+				DataSystem.replicate(target)
+				Remotes.Notify:FireClient(target, `An admin gave you {amount} Lucky Spins!`)
+			end
+		end
+		print(`[AdminSystem] {player.Name} : {message}`)
+		return
+	end
+
 	if command == "skins" then
 		-- Tous les skins de casino payants (Robux) pour ce joueur, pour toujours.
 		for _, target in targets do
@@ -192,10 +426,7 @@ local function onChatted(player: Player, message: string)
 					end
 				end
 				DataSystem.replicate(target)
-				Remotes.Notify:FireClient(
-					target,
-					"🎰 An admin gave you all the Robux casino skins!"
-				)
+				Remotes.Notify:FireClient(target, "An admin gave you all the Robux base skins!")
 			end
 		end
 		return
@@ -215,7 +446,7 @@ local function onChatted(player: Player, message: string)
 				DataSystem.replicate(target)
 				Remotes.Notify:FireClient(
 					target,
-					`🎁 An admin gave you {Format.number(amount)} coins!`
+					`An admin gave you {Format.number(amount)} coins!`
 				)
 			end
 		end
@@ -236,7 +467,7 @@ local function onChatted(player: Player, message: string)
 				givePass(target, passKey)
 			end
 			DataSystem.replicate(target)
-			Remotes.Notify:FireClient(target, `🎁 An admin gave you: {table.concat(keys, ", ")}`)
+			Remotes.Notify:FireClient(target, `An admin gave you: {table.concat(keys, ", ")}`)
 		end
 	end
 	print(`[AdminSystem] {player.Name} : {message}`)
@@ -252,7 +483,7 @@ end
 
 local function onPlayerAdded(player: Player)
 	player.Chatted:Connect(function(message)
-		onChatted(player, message)
+		runCommand(player, message)
 	end)
 	task.spawn(refreshAdminFlag, player)
 	task.delay(25, refreshAdminFlag, player)
@@ -260,6 +491,22 @@ end
 
 function AdminSystem.start()
 	task.spawn(loadHdAdmin)
+	-- La fenêtre admin envoie les mêmes commandes que le chat (vérifiées pareil).
+	local lastCommand: { [Player]: number } = {}
+	Remotes.AdminCommand.OnServerEvent:Connect(function(player: Player, message: any)
+		if typeof(message) ~= "string" or #message > 200 then
+			return
+		end
+		local now = os.clock()
+		if lastCommand[player] and now - lastCommand[player] < 0.25 then
+			return
+		end
+		lastCommand[player] = now
+		runCommand(player, message)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastCommand[player] = nil
+	end)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)

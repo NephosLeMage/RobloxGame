@@ -5,9 +5,9 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Build = require(script.Parent:WaitForChild("Build"))
+local WorldProps = require(script.Parent:WaitForChild("WorldProps"))
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 
 local part, ball, cylinder, oval = Build.part, Build.ball, Build.cylinder, Build.oval
@@ -200,15 +200,11 @@ local function pond(position: Vector3, size: number, parent: Instance, shore: Co
 			* CFrame.Angles(0, 0, math.rad(90)),
 		Color = rgb(235, 215, 160),
 	}, m)
-	-- L'eau, du fond jusqu'à un peu sous le bord.
-	local top = -0.7
-	local bottom = -POND_DEPTH - 1
-	Workspace.Terrain:FillCylinder(
-		CFrame.new(position + Vector3.new(0, (top + bottom) / 2, 0)),
-		top - bottom,
-		r + POND_WALL * 0.5,
-		Enum.Material.Water
-	)
+	-- L'eau : une surface plate et solide, un peu sous le bord (liste de Nephos du 15/12 :
+	-- « l'eau doit être plate, bug de collision ». L'eau du terrain faisait des bosses et on
+	-- restait coincé dedans).
+	WorldProps.flatWater(position + Vector3.new(0, -0.7, 0), 2 * (r + POND_WALL) + 0.4, m)
+	local bottom = -POND_DEPTH - 1 -- fond du bassin (cailloux et algues, vus à travers l'eau)
 	-- Nénuphars sur l'eau, cailloux et algues au fond, rochers sur la plage.
 	for _ = 1, math.floor(size / 6) do
 		local angle = random:NextNumber(0, math.pi * 2)
@@ -217,23 +213,17 @@ local function pond(position: Vector3, size: number, parent: Instance, shore: Co
 			+ Vector3.new(math.cos(angle) * distance, -0.55, math.sin(angle) * distance)
 		oval(spot, Vector3.new(3.2, 0.25, 3.2), rgb(90, 190, 90), m).CanCollide = false
 		if random:NextNumber() < 0.4 then
-			Build.candy(
-				spot + Vector3.new(0.4, 0.35, 0.2),
-				Vector3.one * 0.9,
-				rgb(255, 150, 200),
-				m,
-				false
-			)
+			WorldProps.blockFlower(spot + Vector3.new(0.4, 0, 0.2), rgb(255, 150, 200), m, 0.7)
 		end
 	end
 	for _ = 1, 6 do
 		local angle = random:NextNumber(0, math.pi * 2)
 		local distance = random:NextNumber(0, 0.8) * r
-		ball(
+		WorldProps.pebble(
 			position
 				+ Vector3.new(math.cos(angle) * distance, bottom + 0.3, math.sin(angle) * distance),
 			random:NextNumber(1, 2.4),
-			if random:NextNumber() < 0.5 then rgb(170, 170, 185) else rgb(255, 190, 150),
+			if random:NextNumber() < 0.5 then rgb(150, 152, 165) else rgb(215, 170, 135),
 			m
 		)
 	end
@@ -258,12 +248,12 @@ local function pond(position: Vector3, size: number, parent: Instance, shore: Co
 	for _ = 1, 6 do
 		local angle = random:NextNumber(0, math.pi * 2)
 		local diameter = random:NextNumber(2, 3.5)
-		ball(
+		WorldProps.pebble(
 			position
 				+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * (r + 2.5)
 				+ Vector3.new(0, diameter * 0.25, 0),
 			diameter,
-			rgb(160, 160, 170),
+			rgb(120, 123, 138),
 			m
 		)
 	end
@@ -559,17 +549,45 @@ local function pyramid(position: Vector3, parent: Instance, withEgg: boolean?)
 		Material = Enum.Material.Neon,
 	}, m)
 	Build.particles(top, rgb(255, 220, 100), { Rate = 8 })
+	-- Entrée finie (capture de Nephos du 15/12 : « la porte n'est pas finie ») : un couloir
+	-- avec deux murs et un toit, de la face de la pyramide jusqu'à la salle. Avant, on
+	-- voyait les marches en escalier à travers l'ouverture.
+	local entrance = rgb(215, 175, 95)
+	for _, side in { -1, 1 } do
+		part({
+			Size = Vector3.new(2, 12, 8.5),
+			Position = position + Vector3.new(side * 6, 6, -37.25),
+			Color = entrance,
+		}, m)
+	end
+	part({
+		Size = Vector3.new(14, 2.4, 8.5),
+		Position = position + Vector3.new(0, 12.6, -37.25),
+		Color = entrance,
+	}, m)
+	-- Petit fronton en marches au-dessus de l'entrée.
+	part({
+		Size = Vector3.new(10, 1.6, 3),
+		Position = position + Vector3.new(0, 14.6, -40),
+		Color = rgb(240, 205, 120),
+	}, m)
+	part({
+		Size = Vector3.new(5, 1.6, 3),
+		Position = position + Vector3.new(0, 16.2, -40),
+		Color = rgb(255, 215, 70),
+		Material = Enum.Material.Neon,
+	}, m)
 	-- Cadre doré autour de la porte.
 	for _, x in { -5.6, 5.6 } do
 		part({
-			Size = Vector3.new(1.2, 10.6, 1.2),
-			Position = position + Vector3.new(x, 5.3, -40.4),
+			Size = Vector3.new(1.2, 11.4, 1.2),
+			Position = position + Vector3.new(x, 5.7, -41.7),
 			Color = GOLD,
 		}, m)
 	end
 	part({
-		Size = Vector3.new(12.4, 1.2, 1.2),
-		Position = position + Vector3.new(0, 10.6, -40.4),
+		Size = Vector3.new(14.4, 1.4, 1.4),
+		Position = position + Vector3.new(0, 11.4, -41.7),
 		Color = GOLD,
 	}, m)
 	pyramidRoom(position, m, withEgg)
@@ -788,7 +806,84 @@ local HINTS: { [string]: string } = {
 	shop = "Passes, boosts and Robux eggs!",
 	upgrades = "Run faster, crack faster!",
 	pets = "Equip and sell your pets!",
+	fuse = "Fuse 10 pets into a better one!",
 }
+
+-- Réglages facultatifs du rond lumineux :
+--   lighten : mélange de la couleur avec du blanc (0,35 par défaut, 0 = couleur pure) ;
+--   labelOn / labelOffset : pièce qui porte le nom flottant, et sa hauteur (par défaut : le
+--   rond, 7 studs au-dessus). Utile quand le nom cacherait le bâtiment vu depuis le rond.
+type PadOptions = { lighten: number?, labelOn: BasePart?, labelOffset: Vector3? }
+
+-- Rond lumineux posé au sol (avec son nom au-dessus) : on s'y place et on appuie sur E pour
+-- ouvrir la fenêtre `panel` (le client lit l'attribut "OpenPanel" du ProximityPrompt).
+local function panelPad(
+	at: CFrame,
+	color: Color3,
+	title: string,
+	panel: string,
+	actionText: string,
+	parent: Instance,
+	options: PadOptions?
+)
+	local lighten = if options and options.lighten then options.lighten else 0.35
+	local pad = part({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 10, 10),
+		CFrame = at * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color:Lerp(rgb(255, 255, 255), lighten),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.15,
+	}, parent)
+	Build.particles(pad, color:Lerp(rgb(255, 255, 255), 0.5), {
+		Rate = 6,
+		EmissionDirection = Enum.NormalId.Right,
+		Speed = NumberRange.new(1, 2),
+		Lifetime = NumberRange.new(1, 1.5),
+	})
+	-- Nom en 2 lignes au-dessus du rond : le titre en couleur, puis une petite astuce.
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(240, 62)
+	billboard.StudsOffset = if options and options.labelOffset
+		then options.labelOffset
+		else Vector3.new(0, 7, 0)
+	billboard.MaxDistance = 80
+	billboard.LightInfluence = 0
+	billboard.Parent = if options and options.labelOn then options.labelOn else pad
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Size = UDim2.fromScale(1, 0.6)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Font = Enum.Font.FredokaOne
+	titleLabel.TextScaled = true
+	titleLabel.TextColor3 = color:Lerp(rgb(255, 255, 255), 0.25)
+	titleLabel.Text = string.upper(string.sub(title, 1, 1)) .. string.lower(string.sub(title, 2))
+	titleLabel.Parent = billboard
+	local titleStroke = Instance.new("UIStroke")
+	titleStroke.Color = rgb(45, 30, 70)
+	titleStroke.Thickness = 3
+	titleStroke.Parent = titleLabel
+	local hint = Instance.new("TextLabel")
+	hint.Position = UDim2.fromScale(0, 0.6)
+	hint.Size = UDim2.fromScale(1, 0.4)
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.FredokaOne
+	hint.TextScaled = true
+	hint.TextColor3 = rgb(255, 255, 255)
+	hint.Text = HINTS[panel] or ""
+	hint.Parent = billboard
+	local hintStroke = Instance.new("UIStroke")
+	hintStroke.Color = rgb(45, 30, 70)
+	hintStroke.Thickness = 2
+	hintStroke.Parent = hint
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = title
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OpenPanel", panel)
+	prompt.Parent = pad
+end
 
 local function shopBuilding(
 	position: Vector3,
@@ -912,7 +1007,7 @@ local function shopBuilding(
 			part({
 				Size = Vector3.new(1.6, 1.6, 0.4),
 				CFrame = base
-					* CFrame.new(x * 1.9, 10.5, -8.7)
+					* CFrame.new(x * 1.9, 10.5, -8.7 - tilt * 0.0006)
 					* CFrame.Angles(0, 0, math.rad(tilt)),
 				Color = rgb(255, 230, 90),
 				Material = Enum.Material.Neon,
@@ -920,91 +1015,165 @@ local function shopBuilding(
 			}, m)
 		end
 	end
-	-- Rond lumineux devant la porte, avec son nom au-dessus : on s'y place et on appuie sur E.
-	local pad = part({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.4, 10, 10),
-		CFrame = base * CFrame.new(0, 0.3, -15) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = roofColor:Lerp(rgb(255, 255, 255), 0.35),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Transparency = 0.15,
-	}, m)
-	Build.particles(pad, roofColor:Lerp(rgb(255, 255, 255), 0.5), {
-		Rate = 6,
-		EmissionDirection = Enum.NormalId.Right,
-		Speed = NumberRange.new(1, 2),
-		Lifetime = NumberRange.new(1, 1.5),
+	-- Rond lumineux devant la porte : on s'y place et on appuie sur E.
+	panelPad(base * CFrame.new(0, 0.3, -15), roofColor, title, panel, "Enter", m)
+end
+
+------------------------------------------------------------------------
+-- Machine de fusion (place de la ville) : 10 pets identiques = 1 pet du niveau au-dessus.
+-- Une cuve violette avec un dôme de verre (potion lumineuse et tourbillon qui tourne),
+-- deux tubes de verre sur les côtés, les 4 niveaux en boules lumineuses sur le devant,
+-- et une enseigne à ampoules. L'avant (-Z) regarde le centre de la ville.
+------------------------------------------------------------------------
+
+local function fusionMachine(position: Vector3, lookAt: Vector3, parent: Instance)
+	local m = model("MachineFusion", parent)
+	local base = CFrame.lookAt(position, Vector3.new(lookAt.X, position.Y, lookAt.Z))
+	local purple = rgb(125, 75, 215)
+	local dark = rgb(70, 40, 130)
+	local gold = rgb(255, 200, 60)
+	local pink = rgb(255, 110, 210)
+	local cyan = rgb(90, 220, 255)
+	local bulb = rgb(255, 245, 200)
+	local function at(x: number, y: number, z: number): Vector3
+		return (base * CFrame.new(x, y, z)).Position
+	end
+
+	-- Socle rond, bordé d'or.
+	Build.gloss(cylinder(at(0, 0.6, 0), 1.2, 24, dark, m), 0.1)
+	Build.gloss(cylinder(at(0, 1.5, 0), 0.6, 21, gold, m), 0.25)
+
+	-- Cuve violette avec deux bandes dorées.
+	Build.gloss(cylinder(at(0, 5.8, 0), 8, 12, purple, m), 0.15)
+	for _, y in { 2.6, 9.1 } do
+		Build.gloss(cylinder(at(0, y, 0), 0.7, 12.6, gold, m), 0.3)
+	end
+
+	-- Dôme de verre, avec la potion lumineuse dedans.
+	local dome = ball(at(0, 9.8, 0), 11, rgb(190, 240, 255), m)
+	dome.Material = Enum.Material.Glass
+	dome.Transparency = 0.45
+	local potion = ball(at(0, 9.8, 0), 6, pink, m, false)
+	potion.Material = Enum.Material.Neon
+	Build.light(potion, pink, 24, 2)
+	Build.particles(potion, rgb(255, 190, 240), {
+		Rate = 10,
+		EmissionDirection = Enum.NormalId.Top,
+		Speed = NumberRange.new(1.5, 3),
+		Lifetime = NumberRange.new(0.8, 1.4),
+		SpreadAngle = Vector2.new(35, 35),
 	})
-	-- Nom en 2 lignes au-dessus du rond : le titre en couleur, puis une petite astuce.
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(240, 62)
-	billboard.StudsOffset = Vector3.new(0, 7, 0)
-	billboard.MaxDistance = 80
-	billboard.LightInfluence = 0
-	billboard.Parent = pad
-	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Size = UDim2.fromScale(1, 0.6)
-	titleLabel.BackgroundTransparency = 1
-	titleLabel.Font = Enum.Font.FredokaOne
-	titleLabel.TextScaled = true
-	titleLabel.TextColor3 = roofColor:Lerp(rgb(255, 255, 255), 0.25)
-	titleLabel.Text = string.upper(string.sub(title, 1, 1)) .. string.lower(string.sub(title, 2))
-	titleLabel.Parent = billboard
-	local titleStroke = Instance.new("UIStroke")
-	titleStroke.Color = rgb(45, 30, 70)
-	titleStroke.Thickness = 3
-	titleStroke.Parent = titleLabel
-	local hint = Instance.new("TextLabel")
-	hint.Position = UDim2.fromScale(0, 0.6)
-	hint.Size = UDim2.fromScale(1, 0.4)
-	hint.BackgroundTransparency = 1
-	hint.Font = Enum.Font.FredokaOne
-	hint.TextScaled = true
-	hint.TextColor3 = rgb(255, 255, 255)
-	hint.Text = HINTS[panel] or ""
-	hint.Parent = billboard
-	local hintStroke = Instance.new("UIStroke")
-	hintStroke.Color = rgb(45, 30, 70)
-	hintStroke.Thickness = 2
-	hintStroke.Parent = hint
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Enter"
-	prompt.ObjectText = title
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("OpenPanel", panel)
-	prompt.Parent = pad
+	-- Tourbillon de boules (couleurs des niveaux) qui tourne dans le dôme.
+	local swirl = model("Tourbillon", m)
+	local center = part({
+		Name = "Centre",
+		Size = Vector3.one * 0.5,
+		CFrame = CFrame.new(at(0, 12.6, 0)),
+		Transparency = 1,
+		CanCollide = false,
+	}, swirl)
+	swirl.PrimaryPart = center
+	for i = 0, 7 do
+		local angle = i * math.pi / 4
+		local tierInfo = GameData.PetTiers[i % 4 + 1]
+		local orb = ball(
+			at(0, 0, 0) + Vector3.new(math.cos(angle) * 2.8, 11.6 + i * 0.3, math.sin(angle) * 2.8),
+			0.9,
+			if tierInfo then tierInfo.color else bulb,
+			swirl,
+			false
+		)
+		orb.Material = Enum.Material.Neon
+	end
+	Build.spin(swirl, 1.6)
+
+	-- Deux tubes de verre sur les côtés : liquide doré à gauche, bleu à droite.
+	for _, side in { -1, 1 } do
+		local x = side * 8.6
+		local color = if side < 0 then gold else cyan
+		Build.gloss(cylinder(at(x, 2.2, 0), 0.8, 4.4, gold, m), 0.3)
+		local tube = cylinder(at(x, 6.2, 0), 7.2, 3.6, rgb(200, 240, 255), m)
+		tube.Material = Enum.Material.Glass
+		tube.Transparency = 0.5
+		local liquid = cylinder(at(x, 5.2, 0), 5, 2.8, color, m)
+		liquid.Material = Enum.Material.Neon
+		liquid.CanCollide = false
+		Build.gloss(cylinder(at(x, 10.2, 0), 0.8, 4.4, gold, m), 0.3)
+		ball(at(x, 11.1, 0), 1.2, color, m, false).Material = Enum.Material.Neon
+		-- Tuyau doré entre le tube et la cuve.
+		Build.gloss(
+			part({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(3.4, 1.4, 1.4),
+				CFrame = base * CFrame.new(side * 6.6, 7.4, 0),
+				Color = gold,
+			}, m),
+			0.3
+		)
+		-- Mât de l'enseigne, au-dessus du tube.
+		Build.gloss(cylinder(at(x, 14.7, 0), 5.9, 0.7, gold, m), 0.3)
+	end
+
+	-- Panneau avant : les 4 niveaux de fusion en boules lumineuses, de gauche à droite.
+	part({
+		Size = Vector3.new(7.5, 2.4, 2.4),
+		CFrame = base * CFrame.new(0, 5.2, -5.3),
+		Color = dark,
+	}, m)
+	for tier = 1, 4 do
+		local tierInfo = GameData.PetTiers[tier]
+		ball(
+			at(-2.7 + (tier - 1) * 1.8, 5.2, -6.5),
+			1.1,
+			if tierInfo then tierInfo.color else bulb,
+			m,
+			false
+		).Material =
+			Enum.Material.Neon
+	end
+
+	-- Enseigne à ampoules entre les deux mâts.
+	part({
+		Size = Vector3.new(17.6, 4, 0.4),
+		CFrame = base * CFrame.new(0, 18.4, 0.15),
+		Color = gold,
+	}, m)
+	local board = part({
+		Size = Vector3.new(16.8, 3.2, 0.6),
+		CFrame = base * CFrame.new(0, 18.4, 0),
+		Color = purple,
+	}, m)
+	Build.label(
+		board,
+		"FUSION MACHINE",
+		{ Enum.NormalId.Front, Enum.NormalId.Back },
+		bulb,
+		rgb(90, 20, 90)
+	)
+	for i = 0, 8 do
+		for _, y in { 16.6, 20.2 } do
+			for _, z in { -0.4, 0.4 } do
+				ball(at(-7.2 + i * 1.8, y, z), 0.5, bulb, m, false).Material = Enum.Material.Neon
+			end
+		end
+	end
+
+	-- Rond lumineux rose vif devant la machine (vers le centre de la ville). Son nom flotte
+	-- au-dessus de l'enseigne : au-dessus du rond, il cachait l'avant de la cuve.
+	panelPad(
+		base * CFrame.new(0, 0.3, -17.5),
+		rgb(235, 40, 165),
+		"FUSION MACHINE",
+		"fuse",
+		"Fuse",
+		m,
+		{ lighten = 0, labelOn = board, labelOffset = Vector3.new(0, 5, 0) }
+	)
 end
 
 ------------------------------------------------------------------------
 -- Vallée des champignons
 ------------------------------------------------------------------------
-
-local function giantMushroom(position: Vector3, parent: Instance)
-	local m = model("ChampignonGeant", parent)
-	Build.candyStick(position + Vector3.new(0, 25, 0), 50, 14, rgb(255, 240, 225), m)
-	local cap =
-		Build.candy(position + Vector3.new(0, 56, 0), Vector3.new(70, 30, 70), rgb(240, 70, 120), m)
-	for _ = 1, 10 do
-		local angle = random:NextNumber(0, math.pi * 2)
-		local r = random:NextNumber(6, 22)
-		Build.candy(
-			position + Vector3.new(math.cos(angle) * r, 69, math.sin(angle) * r),
-			Vector3.new(7, 3, 7),
-			rgb(255, 255, 255),
-			m,
-			false
-		)
-	end
-	Build.particles(cap, rgb(255, 180, 230), {
-		Rate = 15,
-		Lifetime = NumberRange.new(4, 7),
-		Speed = NumberRange.new(1, 2),
-		Acceleration = Vector3.new(0, -1, 0),
-	})
-	Build.light(cap, rgb(255, 120, 200), 50, 1.5)
-end
 
 local function crystalArch(position: Vector3, parent: Instance)
 	local m = model("ArcheDeCristal", parent)
@@ -1476,6 +1645,9 @@ local function city(origin: Vector3, folder: Instance)
 			folder
 		)
 	end
+	-- Machine de fusion, sur le même cercle que les boutiques (place libre entre SHOP et la
+	-- route du VIP). Le serveur vérifie qu'on est près d'elle pour fusionner (PetSystem).
+	fusionMachine(origin + GameData.FUSION_MACHINE, origin, folder)
 	-- Jouets géants autour de la ville, derrière les bases.
 	giantDie(origin + Vector3.new(221, 0, 195), 26, rgb(255, 255, 255), rgb(40, 40, 50), folder)
 	giantDie(origin + Vector3.new(-228, 0, 214), 22, rgb(240, 60, 70), rgb(255, 255, 255), folder)
@@ -1485,13 +1657,18 @@ local function city(origin: Vector3, folder: Instance)
 	giantChips(origin + Vector3.new(234, 0, 78), rgb(60, 140, 255), folder)
 	giantChips(origin + Vector3.new(195, 0, -228), rgb(40, 180, 90), folder)
 	-- Arches aux deux sorties de la ville (route des mondes et zone VIP).
-	Build.arch(
+	-- Entrée de la route des mondes (liste de Nephos du 15/12 : « entrée à refaire ») : une
+	-- grande porte en blocs avec un portail qui tourne et un fanion par monde.
+	local worldColors = {}
+	for _, world in GameData.Worlds do
+		if world.index > 0 and not world.vip then
+			table.insert(worldColors, world.portalColor)
+		end
+	end
+	WorldProps.worldsGate(
 		CFrame.lookAt(origin + Vector3.new(0, 0, 228), origin),
-		22,
-		rgb(255, 205, 50),
-		rgb(90, 170, 255),
-		folder,
-		"WORLDS"
+		worldColors,
+		folder
 	)
 	Build.arch(
 		CFrame.lookAt(origin + Vector3.new(0, 0, -228), origin),
@@ -1544,26 +1721,24 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		ancientTree(o + Vector3.new(-90, 0, 70), f)
 	end,
 	champignons = function(o, f)
-		giantMushroom(o + Vector3.new(90, 0, -50), f)
-		giantMushroom(o + Vector3.new(-90, 0, 60), f)
+		-- Maisons champignons en blocs (liste de Nephos du 15/12 : « champi pas cool »).
+		WorldProps.giantMushroom(o + Vector3.new(90, 0, -50), f, 8)
+		WorldProps.giantMushroom(o + Vector3.new(-90, 0, 60), f, 6.5)
+		WorldProps.giantMushroom(o + Vector3.new(-100, 0, -90), f, 4)
 	end,
 	cristaux = function(o, f)
 		crystalArch(o + Vector3.new(-80, 0, -30), f)
 		crystalArch(o + Vector3.new(80, 0, 60), f)
 	end,
 	bonbons = function(o, f)
-		for i = 1, 8 do
-			local side = if i % 2 == 0 then 1 else -1
-			sporeOrb(
-				o
-					+ Vector3.new(
-						side * random:NextNumber(40, 120),
-						random:NextNumber(12, 35),
-						random:NextNumber(-130, 130)
-					),
-				f
-			)
-		end
+		-- Liste de Nephos du 15/12 : « l'île des bonbons à fix ». Avant, il n'y avait que des
+		-- boules de spores et des champignons : maintenant une maison en pain d'épices, des
+		-- sucettes géantes et des beignets.
+		WorldProps.candyHouse(o + Vector3.new(-90, 0, -40), f)
+		WorldProps.lollipop(o + Vector3.new(90, 0, 60), f, 3)
+		WorldProps.lollipop(o + Vector3.new(85, 0, -80), f, 2.4)
+		WorldProps.lollipop(o + Vector3.new(-95, 0, 85), f, 2.8)
+		WorldProps.donut(o + Vector3.new(60, 0, -10), f)
 		balloon(o + Vector3.new(80, 70, 0), Color3.fromRGB(255, 120, 200), f)
 		balloon(o + Vector3.new(-80, 80, -60), Color3.fromRGB(130, 230, 255), f)
 	end,
@@ -1701,6 +1876,11 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 		local accent = info.portalColor
 		for z = -info.half + 30, info.half - 30, 40 do
 			local side = if (z // 40) % 2 == 0 then 1 else -1
+			-- Pas de lampadaire devant le panneau de l'œuf du monde (x = 20, à 30 studs du
+			-- bord) : il en cachait le milieu (test du 16/12, mondes 1 et 20).
+			if side == 1 and math.abs(math.abs(z) - (info.half - 30)) < 12 then
+				continue
+			end
 			local base = origin + Vector3.new(side * 11, 0, z)
 			Build.candyStick(base + Vector3.new(0, 5, 0), 10, 0.9, rgb(255, 255, 255), folder)
 			-- Spirale de couleur autour du poteau (anneaux).
@@ -1724,18 +1904,18 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 			Build.gloss(
 				Build.cylinder(center + Vector3.new(0, 0.6, 0), 1.1, 12, rgb(120, 85, 60), folder)
 			)
-			for i = 1, 10 do
-				local angle = i / 10 * math.pi * 2
-				local r = if i % 2 == 0 then 3 else 4.5
-				Build.candy(
-					center + Vector3.new(math.cos(angle) * r, 1.8, math.sin(angle) * r),
-					Vector3.one * 1.6,
+			-- Fleurs en blocs en rond (avant : boules en étoile, demande de Nephos du 16/12).
+			for i = 1, 8 do
+				local angle = i / 8 * math.pi * 2
+				local r = if i % 2 == 0 then 3 else 4.2
+				WorldProps.blockFlower(
+					center + Vector3.new(math.cos(angle) * r, 1, math.sin(angle) * r),
 					if i % 3 == 0
 						then rgb(255, 255, 255)
 						elseif i % 3 == 1 then accent
 						else rgb(255, 220, 80),
 					folder,
-					false
+					1.3
 				)
 			end
 		end

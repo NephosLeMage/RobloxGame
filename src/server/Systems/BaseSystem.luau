@@ -18,6 +18,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
 local TexturePack = require(Shared:WaitForChild("TexturePack"))
@@ -26,14 +28,32 @@ local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local ChestSystem = require(Systems:WaitForChild("ChestSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
-local GateSystem = require(Systems:WaitForChild("GateSystem"))
-local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local Modules = script.Parent.Parent:WaitForChild("Modules")
+local Build = require(Modules:WaitForChild("Build"))
+local DecoModels = require(Modules:WaitForChild("DecoModels"))
+local CasinoTower = require(Modules:WaitForChild("CasinoTower"))
 
 local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
 local BASE_RADIUS = 165 -- distance des bases au centre
 local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
-local LOCK_COOLDOWN = 60 -- secondes avant de pouvoir reverrouiller
 local BASE_SIZE = 40
+
+-- Places des décorations dans le jardin du casino (repère de la base : -Z = vers la ville).
+-- Les 4 premières sont libres dès le début, les autres arrivent avec "Casino Upgrade"
+-- (2 par niveau, voir GameData.getDecoSpots).
+local DECO_SPOTS: { Vector2 } = {
+	Vector2.new(-9, -8),
+	Vector2.new(9, -8),
+	Vector2.new(-15, -8),
+	Vector2.new(15, -8),
+	Vector2.new(-9, -13.5),
+	Vector2.new(9, -13.5),
+	Vector2.new(-15, -13.5),
+	Vector2.new(15, -13.5),
+	Vector2.new(-17.6, 16),
+	Vector2.new(17.6, 16),
+}
+local PEDESTAL_HEIGHT = 0.55
 
 local BaseSystem = {}
 
@@ -43,7 +63,6 @@ type Bench = {
 	slot: string, -- "1" à "8" (clé dans data.benches)
 	part: BasePart,
 	prompt: ProximityPrompt,
-	stealPrompt: ProximityPrompt,
 	status: TextLabel,
 	bar: Frame, -- barre de progression du craquage
 	display: Model?, -- coffre posé sur l'établi
@@ -60,19 +79,16 @@ type Base = {
 	benches: { Bench },
 	extension: Model?, -- agrandissement (sol + établis du jardin)
 	extensionLevel: number,
-	lockUntil: number, -- heure os.clock() de fin du verrou
-	lockReadyAt: number, -- heure os.clock() où le verrou peut resservir
-	barrier: BasePart, -- mur laser de la porte
-	lockPrompt: ProximityPrompt,
-	lockLabel: TextLabel,
-	dome: BasePart, -- bulle lumineuse visible quand la base est verrouillée
-	lockBanner: TextLabel, -- gros panneau "LOCKED" au-dessus de la maison
 	marquee: TextLabel, -- texte de la grande enseigne (change avec le skin)
 	marqueeBoard: BasePart, -- panneau de l'enseigne (sa couleur change avec le skin)
 	marqueeStroke: UIStroke, -- contour des lettres de l'enseigne
 	protection: Model?, -- liseré de la zone protégée autour du terrain
 	protectionHalf: number,
 	appliedSkin: string, -- skin de maison affiché en ce moment
+	decoModel: Model?, -- socles et décorations du jardin
+	decoSignature: string, -- ce qui est affiché (pour ne reconstruire que si ça change)
+	tower: Model?, -- tour d'hôtel de l'amélioration "Casino Upgrade"
+	towerSignature: string,
 }
 
 local bases: { Base } = {}
@@ -160,23 +176,13 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = bench
 
-	-- Invite pour les autres joueurs : voler le coffre (le client la cache sur sa propre base).
-	local stealPrompt = Instance.new("ProximityPrompt")
-	stealPrompt.Name = "Voler"
-	stealPrompt.ActionText = "Steal chest"
-	stealPrompt.ObjectText = `Workbench {slot}`
-	stealPrompt.HoldDuration = 2
-	stealPrompt.MaxActivationDistance = 8
-	stealPrompt.RequiresLineOfSight = false
-	stealPrompt.KeyboardKeyCode = Enum.KeyCode.F
-	stealPrompt.Enabled = false
-	stealPrompt.Parent = bench
-
 	-- Gros minuteur au-dessus du coffre, toujours visible (même à travers la porte).
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(240, 86)
 	billboard.StudsOffset = Vector3.new(0, 8, 0) -- au-dessus des plus gros coffres
-	billboard.MaxDistance = 60
+	-- 35 studs (au lieu de 60) : sur téléphone, les textes des établis de toutes les bases
+	-- se voyaient à travers les murs et s'empilaient en haut de l'écran (capture du 15/12).
+	billboard.MaxDistance = 35
 	billboard.AlwaysOnTop = true
 	billboard.Parent = bench
 	local status = Instance.new("TextLabel")
@@ -210,7 +216,6 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 		slot = slot,
 		part = bench,
 		prompt = prompt,
-		stealPrompt = stealPrompt,
 		status = status,
 		bar = bar,
 		display = nil,
@@ -426,7 +431,7 @@ local function buildBase(index: number, folder: Folder): Base
 	marqueeText.Font = Enum.Font.FredokaOne
 	marqueeText.TextScaled = true
 	marqueeText.TextColor3 = SIGN_TEXT
-	marqueeText.Text = "★ CASINO ★"
+	marqueeText.Text = "BASE"
 	marqueeText.Parent = marqueeGui
 	local marqueeStroke = Instance.new("UIStroke")
 	marqueeStroke.Color = SIGN_STROKE
@@ -678,15 +683,11 @@ local function buildBase(index: number, folder: Folder): Base
 			(center:Inverse() * base * CFrame.new(1.5, 4.7, 0)).Position
 		)
 	end
-	slotMachine(Vector3.new(11, 1, -16), 0)
-	slotMachine(Vector3.new(-11, 1, -16), 0)
+	slotMachine(Vector3.new(12, 1, -17.5), 0)
+	slotMachine(Vector3.new(-12, 1, -17.5), 0)
 	slotMachine(Vector3.new(-13, 1, 2.5), math.rad(-90))
 	slotMachine(Vector3.new(13, 1, 2.5), math.rad(90))
-	-- Buissons ronds dans le jardin.
-	for _, side in { -1, 1 } do
-		knob(3.4, Color3.fromRGB(80, 195, 95), Vector3.new(side * 12, 2.4, -6))
-		knob(2.4, Color3.fromRGB(110, 220, 110), Vector3.new(side * 13.5, 2, -4.5))
-	end
+	-- (Plus de buissons ronds dans le jardin : ce sont les places des décorations.)
 	-- Lumière chaude à l'intérieur.
 	local lamp = part({
 		Name = "Lampe",
@@ -807,9 +808,10 @@ local function buildBase(index: number, folder: Folder): Base
 		for i = 0, 3 do
 			local flower = part({
 				Name = "Fleur",
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.one * 1.4,
-				CFrame = center * CFrame.new(side * 16.5, 2.4, -16 + i * 3.5),
+				Size = Vector3.new(1.3, 0.7, 1.3),
+				CFrame = center
+					* CFrame.new(side * 18, 2.4, -16 + i * 3.5)
+					* CFrame.Angles(0, math.rad(45), 0),
 				Color = BASE_COLORS[(index + i) % #BASE_COLORS + 1],
 				CanCollide = false,
 			})
@@ -817,7 +819,7 @@ local function buildBase(index: number, folder: Folder): Base
 			part({
 				Name = "Tige",
 				Size = Vector3.new(0.25, 1.2, 0.25),
-				CFrame = center * CFrame.new(side * 16.5, 1.6, -16 + i * 3.5),
+				CFrame = center * CFrame.new(side * 18, 1.6, -16 + i * 3.5),
 				Color = Color3.fromRGB(80, 170, 70),
 				CanCollide = false,
 			}).Parent =
@@ -834,70 +836,13 @@ local function buildBase(index: number, folder: Folder): Base
 		)
 	end
 
-	-- Verrou de la base : un gros bouton près de la porte et un mur laser dans l'entrée.
-	local barrier = part({
-		Name = "MurLaser",
-		Size = Vector3.new(12, 9, 0.4),
-		CFrame = center * CFrame.new(0, 5.5, houseFront),
-		Color = Color3.fromRGB(255, 60, 80),
-		Material = Enum.Material.ForceField,
-		Transparency = 1,
-		CanCollide = false,
-		CastShadow = false,
-	})
-	barrier.Parent = model
-	wallPart("PiedBouton", Vector3.new(1.2, 3, 1.2), CFrame.new(-11, 2.5, houseFront - 3), trim)
-	local button = part({
-		Name = "BoutonVerrou",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.8, 2.2, 2.2),
-		CFrame = center * CFrame.new(-11, 4.3, houseFront - 3) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 70, 80),
-		Material = Enum.Material.Neon,
-	})
-	button.Parent = model
-	local lockPrompt = Instance.new("ProximityPrompt")
-	lockPrompt.Name = "Verrou"
-	lockPrompt.ActionText = "Lock base"
-	lockPrompt.ObjectText = "Security"
-	lockPrompt.MaxActivationDistance = 8
-	lockPrompt.RequiresLineOfSight = false
-	lockPrompt.KeyboardKeyCode = Enum.KeyCode.R
-	lockPrompt.Parent = button
-	local lockLabel = makeBillboard(button, UDim2.fromOffset(170, 36), Vector3.new(0, 3.2, 0), 40)
-	-- Toujours devant : la colonne dorée de la porte le cachait à moitié.
-	local lockBillboard = lockLabel.Parent
-	if lockBillboard and lockBillboard:IsA("BillboardGui") then
-		lockBillboard.AlwaysOnTop = true
-	end
-	-- Bouclier bien visible quand la base est verrouillée : une bulle lumineuse autour de la
-	-- maison et un gros panneau au-dessus (cachés le reste du temps).
-	local dome = part({
-		Name = "Bouclier",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * 52,
-		CFrame = center * CFrame.new(0, 1, midZ),
-		Color = accent:Lerp(Color3.new(1, 1, 1), 0.3),
-		Material = Enum.Material.ForceField,
-		Transparency = 1,
-		CanCollide = false,
-		CanQuery = false,
-		CanTouch = false,
-		CastShadow = false,
-	})
-	dome.Parent = model
-	local lockBanner = makeBillboard(dome, UDim2.fromOffset(260, 56), Vector3.new(0, 30, 0), 250)
-	lockBanner.TextColor3 = Color3.fromRGB(255, 120, 120)
-	local bannerGui = lockBanner.Parent
-	if bannerGui and bannerGui:IsA("BillboardGui") then
-		bannerGui.Enabled = false
-	end
-
 	-- Panneau avec le nom du propriétaire.
 	local post = part({
 		Name = "Panneau",
 		Size = Vector3.new(12, 4, 0.6),
-		CFrame = center * CFrame.new(0, 14.8, -1.9), -- au-dessus de l'arc d'ampoules
+		-- Au-dessus de l'arc d'ampoules. Un peu en avant du toit : leurs faces avant étaient au
+		-- même endroit et clignotaient (ligne en zigzag vue au test du 15/12).
+		CFrame = center * CFrame.new(0, 14.8, -2.05),
 		Color = Color3.fromRGB(255, 170, 70),
 	})
 	post.Parent = model
@@ -952,19 +897,16 @@ local function buildBase(index: number, folder: Folder): Base
 		benches = benches,
 		extension = nil,
 		extensionLevel = 0,
-		lockUntil = 0,
-		lockReadyAt = 0,
-		barrier = barrier,
-		lockPrompt = lockPrompt,
-		lockLabel = lockLabel,
-		dome = dome,
-		lockBanner = lockBanner,
 		marquee = marqueeText,
 		marqueeBoard = marquee,
 		marqueeStroke = marqueeStroke,
 		protection = nil,
 		protectionHalf = 0,
 		appliedSkin = "cottage",
+		decoModel = nil,
+		decoSignature = "",
+		tower = nil,
+		towerSignature = "",
 	}
 end
 
@@ -1010,18 +952,22 @@ local function crackTimeFor(player: Player, data: Types.PlayerData, chestId: str
 end
 
 -- Affiche (ou enlève) le coffre posé sur un établi.
-local function setDisplay(base: Base, bench: Bench, chestId: string?)
-	if bench.displayedChest == chestId then
+local function setDisplay(base: Base, bench: Bench, chestId: string?, size: number?)
+	local key = if chestId then `{chestId}:{size or GameData.NORMAL_SIZE}` else nil
+	if bench.displayedChest == key then
 		return
 	end
 	if bench.display then
 		bench.display:Destroy()
 		bench.display = nil
 	end
-	bench.displayedChest = chestId
+	bench.displayedChest = key
 	if chestId then
-		-- Posé sur la lumière de l'établi (le pivot est en bas du coffre), pas plus gros que 1,5.
-		local model = ChestSystem.buildChestModel(chestId, 1.5)
+		-- Posé sur la lumière de l'établi (le pivot est en bas du coffre), 5,5 studs au plus
+		-- (6,5 pour les gros coffres).
+		local sizeScale = GameData.getChestSize(size).scale
+		local model =
+			ChestSystem.buildChestModel(chestId, 5.5 * math.max(1, sizeScale * 0.9), sizeScale)
 		model:PivotTo(bench.part.CFrame * CFrame.new(0, 1.62, 0))
 		-- Étincelles pendant le craquage.
 		local body = model.PrimaryPart
@@ -1044,19 +990,11 @@ local function benchCount(data: Types.PlayerData): number
 		+ 2 * DataSystem.getUpgradeLevel(data, "expand")
 end
 
-local function isLocked(base: Base): boolean
-	return os.clock() < base.lockUntil
-end
-
 local onPromptTriggered: (base: Base, bench: Bench, player: Player) -> ()
-local onStealTriggered: (base: Base, bench: Bench, thief: Player) -> ()
 
 local function wireBench(base: Base, bench: Bench)
 	bench.prompt.Triggered:Connect(function(player)
 		onPromptTriggered(base, bench, player)
-	end)
-	bench.stealPrompt.Triggered:Connect(function(player)
-		onStealTriggered(base, bench, player)
 	end)
 end
 
@@ -1234,25 +1172,7 @@ end
 
 local function buildChessDeco(base: Base, deco: Model)
 	local center = base.center
-	-- Sol du terrain en échiquier (8 x 8).
-	local size = BASE_SIZE - 3
-	local cell = size / 8
-	for ix = 0, 7 do
-		for iz = 0, 7 do
-			part({
-				Name = "Case",
-				Size = Vector3.new(cell, 0.05, cell),
-				CFrame = center * CFrame.new(
-					-size / 2 + (ix + 0.5) * cell,
-					1.075,
-					-size / 2 + (iz + 0.5) * cell
-				),
-				Color = if (ix + iz) % 2 == 0 then CHESS_BLACK else CHESS_WHITE,
-				CanCollide = false,
-			}).Parent =
-				deco
-		end
-	end
+	-- (Plus d'échiquier au sol : depuis le 15/12, le sol prend les couleurs du skin.)
 	-- Damier sur le fronton, de chaque côté de l'enseigne.
 	for _, side in { -1, 1 } do
 		for col = 0, 3 do
@@ -1275,7 +1195,7 @@ local function buildChessDeco(base: Base, deco: Model)
 	chessKing(center * CFrame.new(11, roofTop, 16.5), CHESS_BLACK, deco)
 	chessRook(center * CFrame.new(-11, roofTop, 16.5), CHESS_WHITE, deco)
 	-- Pendule d'échecs sur un petit socle dans le jardin.
-	local clock = center * CFrame.new(11, 1.05, -9.5)
+	local clock = center * CFrame.new(12, 1.05, -3.6)
 	Build.gloss(part({
 		Name = "Socle",
 		Size = Vector3.new(1.8, 2.4, 1.8),
@@ -1445,9 +1365,7 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 			Material = Enum.Material.Neon,
 		})
 	end
-	-- Sur la façade (de chaque côté de la porte) : zigzag lumineux jaune au-dessus d'un trait
-	-- rouge en bas, et trait magenta en haut.
-	local yellow = Color3.fromRGB(255, 220, 50)
+	-- Sur la façade (de chaque côté de la porte) : trait rouge en bas et trait magenta en haut.
 	for _, side in { -1, 1 } do
 		add({
 			Name = "Lisere",
@@ -1463,35 +1381,6 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 			Color = magenta,
 			Material = Enum.Material.Neon,
 		})
-		for i = 0, 10 do
-			local x0 = 6.8 + i * 0.7
-			local y0 = if i % 2 == 0 then 2.05 else 2.75
-			local y1 = if i % 2 == 0 then 2.75 else 2.05
-			add({
-				Name = "Zigzag",
-				Size = Vector3.new(1.05, 0.25, 0.15),
-				CFrame = center
-					* CFrame.new(side * (x0 + 0.35), (y0 + y1) / 2, -1.72)
-					* CFrame.Angles(0, 0, math.atan2(y1 - y0, side * 0.7)),
-				Color = yellow,
-				Material = Enum.Material.Neon,
-			})
-		end
-	end
-	-- Fissures de lave en zigzag sur la façade.
-	for _, side in { -1, 1 } do
-		local x = side * 10.5
-		for k, segment in { { 2.0, 25 }, { 3.7, -25 }, { 9.6, 25 }, { 11.1, -30 } } do
-			add({
-				Name = "Fissure",
-				Size = Vector3.new(0.3, 2.2, 0.15),
-				CFrame = center
-					* CFrame.new(x + (if k % 2 == 0 then 0.5 else -0.5) * side, segment[1], -1.66)
-					* CFrame.Angles(0, 0, math.rad(segment[2] * side)),
-				Color = orange,
-				Material = Enum.Material.Neon,
-			})
-		end
 	end
 	-- Fenêtres rondes vert fluo.
 	for _, child in base.model:GetChildren() do
@@ -1506,6 +1395,91 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 			})
 		end
 	end
+	-- Tête de démon (choix de Nephos du 15/12, dessin à nous) : les fenêtres rondes sont les
+	-- yeux (blanc autour, pupille fendue, sourcils en colère), la porte est la bouche (gencive
+	-- rouge, crocs en haut et en bas) et un tapis rose sort comme une langue.
+	local white = Color3.fromRGB(255, 250, 240)
+	local dark = Color3.fromRGB(60, 10, 20)
+	for _, child in base.model:GetChildren() do
+		if child:IsA("BasePart") and child.Name == "Hublot" then
+			local eye = center:PointToObjectSpace(child.Position)
+			local radius = child.Size.Y / 2
+			add({
+				Name = "BlancOeil",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.2, radius * 2 + 1.6, radius * 2 + 1.6),
+				CFrame = center
+					* CFrame.new(eye.X, eye.Y, -1.62)
+					* CFrame.Angles(0, math.rad(90), 0),
+				Color = white,
+			})
+			add({
+				Name = "Pupille",
+				Size = Vector3.new(0.6, radius * 1.5, 0.1),
+				CFrame = center * CFrame.new(eye.X, eye.Y, -1.84),
+				Color = Color3.fromRGB(20, 10, 15),
+			})
+			local sign = if eye.X > 0 then 1 else -1
+			add({
+				Name = "Sourcil",
+				Size = Vector3.new(radius * 2 + 2, 0.9, 0.4),
+				CFrame = center
+					* CFrame.new(eye.X, eye.Y + radius + 1.4, -1.9)
+					* CFrame.Angles(0, 0, math.rad(22 * sign)),
+				Color = dark,
+			})
+		end
+	end
+	-- Gencive au-dessus de la porte : elle cache le haut des crocs (des carrés tournés).
+	local doorTop = 9.6
+	add({
+		Name = "Gencive",
+		Size = Vector3.new(12, 1, 0.2),
+		CFrame = center * CFrame.new(0, doorTop + 0.5, -1.95),
+		Color = Color3.fromRGB(170, 20, 50),
+	})
+	for _, tooth in
+		{ { -4.6, 1.9 }, { -2.7, 1.3 }, { -0.9, 1.3 }, { 0.9, 1.3 }, { 2.7, 1.3 }, { 4.6, 1.9 } }
+	do
+		add({
+			Name = "Croc",
+			Size = Vector3.new(tooth[2], tooth[2], 0.3),
+			CFrame = center
+				* CFrame.new(tooth[1], doorTop, -1.85)
+				* CFrame.Angles(0, 0, math.rad(45)),
+			Color = white,
+		})
+	end
+	-- Crocs du bas : la moitié basse est cachée dans le sol.
+	for _, x in { -5.1, 5.1 } do
+		add({
+			Name = "Croc",
+			Size = Vector3.new(1.6, 1.6, 0.3),
+			CFrame = center * CFrame.new(x, 1.05, -1.85) * CFrame.Angles(0, 0, math.rad(45)),
+			Color = white,
+		})
+	end
+	-- Langue : tapis rose qui sort de la porte, bout arrondi et trait plus foncé au milieu.
+	local tongue = Color3.fromRGB(255, 95, 130)
+	add({
+		Name = "Langue",
+		Size = Vector3.new(5, 0.14, 6),
+		CFrame = center * CFrame.new(0, 1.13, -5),
+		Color = tongue,
+	})
+	add({
+		Name = "Langue",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.14, 5, 5),
+		CFrame = center * CFrame.new(0, 1.13, -8) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = tongue,
+	})
+	add({
+		Name = "Langue",
+		Size = Vector3.new(0.3, 0.16, 6.5),
+		CFrame = center * CFrame.new(0, 1.15, -6),
+		Color = Color3.fromRGB(215, 60, 95),
+	})
 	-- Grande porte rouge à deux battants, grands ouverts vers l'extérieur : bande dorée en haut,
 	-- en bas et sur le bord, losange doré (le carreau des cartes) et poignée.
 	for _, side in { -1, 1 } do
@@ -1713,10 +1687,46 @@ local function applySkin(base: Base, skinId: string)
 			elseif typeof(origMaterial) == "string" then
 				child.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
 			end
+			-- Pièce au style du pack (picots) : sa texture ne marche que sur du Plastic.
+			if child.MaterialVariant ~= "" then
+				child.Material = Enum.Material.Plastic
+			end
 		end
 	end
-	-- Texte et couleurs de la grande enseigne, puis décor propre au skin (échecs, enfer).
-	base.marquee.Text = skin.sign or "★ CASINO ★"
+	-- Le skin change aussi le sol du terrain (demande de Nephos du 15/12 : « que les skins
+	-- affectent les plaques aussi ») : bord aux couleurs du toit, dessus aux couleurs des murs.
+	for _, name in { "Sol", "Dessus" } do
+		local plate = base.model:FindFirstChild(name)
+		if plate and plate:IsA("BasePart") then
+			if plate:GetAttribute("OrigColor") == nil then
+				plate:SetAttribute("OrigColor", plate.Color)
+				plate:SetAttribute("OrigMaterial", plate.Material.Name)
+			end
+			local skinColor = if name == "Sol"
+				then (if skin.roof then skin.roof:Lerp(Color3.new(0, 0, 0), 0.25) else nil)
+				else (if skin.wall then skin.wall:Lerp(Color3.new(1, 1, 1), 0.3) else nil)
+			local origColor = plate:GetAttribute("OrigColor")
+			local origMaterial = plate:GetAttribute("OrigMaterial")
+			if skinColor then
+				plate.Color = skinColor
+				plate.Material = if plate.MaterialVariant ~= ""
+					then Enum.Material.Plastic
+					else Enum.Material.SmoothPlastic
+			else
+				plate.Color = if typeof(origColor) == "Color3" then origColor else plate.Color
+				if plate.MaterialVariant ~= "" then
+					-- Texture du pack (picots ou bois) : elle ne marche que sur du Plastic.
+					plate.Material = Enum.Material.Plastic
+				elseif typeof(origMaterial) == "string" then
+					plate.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
+				end
+			end
+		end
+	end
+	-- Texte et couleurs de la grande enseigne, puis décor propre au skin. Depuis le 15/12
+	-- (demande de Nephos), seuls Devil Jackpot et Levy (pièces d'échecs) gardent un décor en
+	-- plus : les autres skins changent seulement les couleurs.
+	base.marquee.Text = skin.sign or "BASE"
 	base.marquee.TextColor3 = skin.signText or SIGN_TEXT
 	base.marqueeStroke.Color = skin.signStroke or SIGN_STROKE
 	base.marqueeBoard.Color = skin.signBoard or SIGN_BOARD
@@ -1728,6 +1738,7 @@ local function applySkin(base: Base, skinId: string)
 		local deco = Instance.new("Model")
 		deco.Name = "DecoSkin"
 		if skin.id == "levy" then
+			-- Nephos (15/12) : « tu peux garder les pièces d'échecs au-dessus ».
 			buildChessDeco(base, deco)
 		else
 			buildDevilJackpotDeco(base, deco)
@@ -1736,66 +1747,162 @@ local function applySkin(base: Base, skinId: string)
 	end
 end
 
--- Pousse hors de la maison les autres joueurs quand la base est verrouillée.
-local function pushIntruders(base: Base)
-	for _, other in Players:GetPlayers() do
-		if other ~= base.owner then
-			local character = other.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if character and root then
-				local localPos = base.center:PointToObjectSpace(root.Position)
-				if
-					math.abs(localPos.X) < 15
-					and localPos.Z > -1
-					and localPos.Z < 19
-					and localPos.Y < 20
-				then
-					character:PivotTo(base.center * CFrame.new(0, 4, -12))
-					Remotes.Notify:FireClient(other, "🔒 This base is locked!")
-				end
+-- Socles et décorations du jardin : une place par niveau débloqué, la déco posée dessus et
+-- son nom (avec son bonus). Reconstruit seulement quand quelque chose change.
+local function updateDecos(base: Base, data: Types.PlayerData?)
+	local spots = if data
+		then GameData.getDecoSpots(DataSystem.getUpgradeLevel(data, "casino"))
+		else 0
+	local placed: { string } = if data then data.placedDecos else {}
+	local signature = `{spots}|{table.concat(placed, ",")}`
+	if signature == base.decoSignature then
+		return
+	end
+	base.decoSignature = signature
+	if base.decoModel then
+		base.decoModel:Destroy()
+		base.decoModel = nil
+	end
+	if spots <= 0 then
+		return
+	end
+	local accent = base.model:GetAttribute("Accent")
+	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
+	local model = Instance.new("Model")
+	model.Name = "Decos"
+	for index = 1, math.min(spots, #DECO_SPOTS) do
+		local spot = DECO_SPOTS[index]
+		-- Socle carré (un peu enfoncé dans le sol) avec 4 coins à la couleur de la base.
+		local at = base.center * CFrame.new(spot.X, 1, spot.Y)
+		local pedestal = part({
+			Name = "Socle",
+			Size = Vector3.new(4.2, PEDESTAL_HEIGHT, 4.2),
+			CFrame = at * CFrame.new(0, PEDESTAL_HEIGHT / 2, 0),
+			Color = Color3.fromRGB(240, 232, 215),
+		})
+		pedestal.Parent = model
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				part({
+					Name = "CoinSocle",
+					Size = Vector3.new(0.6, PEDESTAL_HEIGHT + 0.15, 0.6),
+					CFrame = at * CFrame.new(sx * 2.1, (PEDESTAL_HEIGHT + 0.15) / 2, sz * 2.1),
+					Color = color,
+					CanCollide = false,
+				}).Parent =
+					model
+			end
+		end
+		local decoId = placed[index]
+		local deco = decoId and GameData.Decos[decoId]
+		if decoId and deco then
+			local _, height = DecoModels.build(
+				decoId,
+				at * CFrame.new(0, PEDESTAL_HEIGHT, 0),
+				model,
+				index * 7919 + #decoId
+			)
+			local billboard = Instance.new("BillboardGui")
+			billboard.Size = UDim2.fromOffset(170, 44)
+			billboard.StudsOffset = Vector3.new(0, PEDESTAL_HEIGHT / 2 + height + 1, 0)
+			billboard.MaxDistance = 35
+			billboard.LightInfluence = 0
+			billboard.Parent = pedestal
+			local name = Instance.new("TextLabel")
+			name.Size = UDim2.fromScale(1, 0.58)
+			name.BackgroundTransparency = 1
+			name.Font = Enum.Font.FredokaOne
+			name.TextScaled = true
+			name.Text = deco.name
+			name.TextColor3 = GameData.Rarities[deco.rarity].color
+			name.TextStrokeTransparency = 0.2
+			name.Parent = billboard
+			local bonus = Instance.new("TextLabel")
+			bonus.Position = UDim2.fromScale(0, 0.58)
+			bonus.Size = UDim2.fromScale(1, 0.42)
+			bonus.BackgroundTransparency = 1
+			bonus.Font = Enum.Font.FredokaOne
+			bonus.TextScaled = true
+			bonus.Text = `+{deco.bonus}% coins`
+			bonus.TextColor3 = Color3.fromRGB(255, 225, 90)
+			bonus.TextStrokeTransparency = 0.2
+			bonus.Parent = billboard
+		else
+			-- Place libre : une croix « + » lumineuse sur le socle.
+			for _, size in { Vector3.new(1.4, 0.06, 0.3), Vector3.new(0.3, 0.06, 1.4) } do
+				part({
+					Name = "PlaceLibre",
+					Size = size,
+					CFrame = at * CFrame.new(0, PEDESTAL_HEIGHT + 0.03, 0),
+					Color = color:Lerp(Color3.new(1, 1, 1), 0.4),
+					Material = Enum.Material.Neon,
+					Transparency = 0.3,
+					CanCollide = false,
+					CastShadow = false,
+				}).Parent =
+					model
 			end
 		end
 	end
+	model.Parent = base.model
+	base.decoModel = model
 end
 
-local function setBannerVisible(base: Base, visible: boolean)
-	local gui = base.lockBanner.Parent
-	if gui and gui:IsA("BillboardGui") then
-		gui.Enabled = visible
+-- Tour d'hôtel derrière le casino ("Casino Upgrade"), aux couleurs du skin porté.
+local function updateTower(base: Base, level: number, skinId: string)
+	local signature = if level > 0 then `{level}|{skinId}` else ""
+	if signature == base.towerSignature then
+		return
 	end
+	base.towerSignature = signature
+	if base.tower then
+		base.tower:Destroy()
+		base.tower = nil
+	end
+	if level <= 0 then
+		return
+	end
+	local accent = base.model:GetAttribute("Accent")
+	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
+	local h, sat = color:ToHSV()
+	local skin = GameData.getHouseSkin(skinId)
+	local index = tonumber(string.match(base.model.Name, "%d+")) or 1
+	base.tower = CasinoTower.build(base.center, level, {
+		wall = if skin and skin.wall then skin.wall else Color3.fromHSV(h, sat * 0.45, 1),
+		wallMaterial = TexturePack.material(
+			if skin and skin.wallMaterial then skin.wallMaterial else Enum.Material.Marble
+		),
+		roof = if skin and skin.roof then skin.roof else color,
+		accent = color,
+	}, base.model, index * 101 + level)
 end
 
--- Met à jour les établis, le verrou et l'agrandissement d'une base.
+-- Met à jour les établis et l'agrandissement d'une base.
+-- (Plus de verrou ni de vol sur les établis depuis le 16/12 : la ville est une zone sûre.)
 local function refreshBase(base: Base)
 	local owner = base.owner
 	local data = owner and DataSystem.get(owner)
-	local now = os.clock()
 	if not owner or not data then
 		buildExtension(base, 0)
 		applySkin(base, "cottage")
+		updateDecos(base, nil)
+		updateTower(base, 0, "cottage")
 		for _, bench in base.benches do
 			bench.status.Text = ""
 			local barBack = bench.bar.Parent :: Frame
 			barBack.Visible = false
 			bench.prompt.Enabled = false
 			bench.prompt:SetAttribute("Active", false)
-			bench.stealPrompt.Enabled = false
 			setDisplay(base, bench, nil)
 		end
-		base.lockUntil = 0
-		base.lockReadyAt = 0
-		base.barrier.Transparency = 1
-		base.barrier.CanCollide = false
-		base.dome.Transparency = 1
-		setBannerVisible(base, false)
-		base.lockPrompt.Enabled = false
-		base.lockLabel.Text = ""
 		updateProtection(base, false)
 		return
 	end
 	buildExtension(base, DataSystem.getUpgradeLevel(data, "expand"))
 	updateProtection(base, true)
 	applySkin(base, data.houseSkin)
+	updateDecos(base, data)
+	updateTower(base, DataSystem.getUpgradeLevel(data, "casino"), data.houseSkin)
 	local count = benchCount(data)
 	local houseOpen = 1 + DataSystem.getUpgradeLevel(data, "benches")
 
@@ -1815,36 +1922,38 @@ local function refreshBase(base: Base)
 		end
 	end
 
-	local locked = isLocked(base)
 	for index, bench in base.benches do
 		local barBack = bench.bar.Parent :: Frame
 		local usable = if bench.inside then index <= houseOpen else index <= count
 		bench.prompt.Enabled = usable
 		bench.prompt:SetAttribute("Active", usable)
 		if not usable then
-			bench.stealPrompt.Enabled = false
 			setDisplay(base, bench, nil)
-			bench.status.Text = "🔒 Buy a Workbench upgrade"
+			bench.status.Text = "Buy a Workbench upgrade"
 			bench.status.TextColor3 = Color3.fromRGB(200, 200, 210)
 			barBack.Visible = false
 			continue
 		end
 		local cracking = data.benches[bench.slot]
-		bench.stealPrompt.Enabled = cracking ~= nil
-			and cracking.chest ~= "legendaire"
-			and not (locked and bench.inside)
 		if cracking then
-			setDisplay(base, bench, cracking.chest)
+			setDisplay(base, bench, cracking.chest, cracking.size)
 			local remaining = cracking.finishAt - os.time()
 			if remaining > 0 then
 				local total = math.max(remaining, crackTimeFor(owner, data, cracking.chest))
-				bench.status.Text = `⏳ {Format.duration(remaining)}`
+				-- Revenu réel de ce coffre (avec le pass x2, le boost et "Shiny Treasure"),
+				-- le même que celui du HUD.
+				local income = GameData.getChestIncome(
+					cracking.chest,
+					DataSystem.getBestWorld(data),
+					cracking.size
+				) * DataSystem.getIncomeMultiplier(owner, data)
+				bench.status.Text = `{Format.duration(remaining)}  ·  +{Format.number(income)}/s`
 				bench.status.TextColor3 = Color3.fromRGB(255, 230, 120)
 				bench.prompt.ActionText = "Please wait..."
 				barBack.Visible = true
 				bench.bar.Size = UDim2.fromScale(1 - remaining / total, 1)
 			else
-				bench.status.Text = "✅ Cracked! Press E"
+				bench.status.Text = "Cracked! Press E"
 				bench.status.TextColor3 = Color3.fromRGB(120, 255, 140)
 				bench.prompt.ActionText = "Open chest"
 				barBack.Visible = false
@@ -1857,87 +1966,68 @@ local function refreshBase(base: Base)
 			barBack.Visible = false
 		end
 	end
-
-	-- Le verrou.
-	base.lockPrompt.Enabled = true
-	if locked then
-		base.lockLabel.Text = `🔒 Locked {math.ceil(base.lockUntil - now)}s`
-		base.lockLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
-		base.lockPrompt.ActionText = "Locked"
-		base.barrier.Transparency = 0.2
-		base.barrier.CanCollide = true
-		base.dome.Transparency = 0.35
-		base.lockBanner.Text = `🔒 LOCKED {math.ceil(base.lockUntil - now)}s`
-		setBannerVisible(base, true)
-		pushIntruders(base)
-	else
-		base.barrier.Transparency = 1
-		base.barrier.CanCollide = false
-		base.dome.Transparency = 1
-		setBannerVisible(base, false)
-		if now < base.lockReadyAt then
-			base.lockLabel.Text = `Recharging {math.ceil(base.lockReadyAt - now)}s`
-			base.lockLabel.TextColor3 = Color3.fromRGB(200, 200, 210)
-			base.lockPrompt.ActionText = "Recharging..."
-		else
-			base.lockLabel.Text = "🔓 Lock ready!"
-			base.lockLabel.TextColor3 = Color3.fromRGB(120, 255, 140)
-			base.lockPrompt.ActionText = "Lock base"
-		end
-	end
 end
 
-local function onLockTriggered(base: Base, player: Player)
-	if base.owner ~= player then
-		return
-	end
-	local data = DataSystem.get(player)
-	local now = os.clock()
-	if not data or isLocked(base) then
-		return
-	end
-	if now < base.lockReadyAt then
-		Remotes.Notify:FireClient(
-			player,
-			`The lock is recharging ({math.ceil(base.lockReadyAt - now)}s)`
-		)
-		return
-	end
-	local seconds = 20 + 10 * DataSystem.getUpgradeLevel(data, "security")
-	base.lockUntil = now + seconds
-	base.lockReadyAt = base.lockUntil + LOCK_COOLDOWN
-	Remotes.Notify:FireClient(
-		player,
-		`🔒 Base locked for {seconds}s! Workbenches inside are safe.`
-	)
-	refreshBase(base)
-end
-
--- Tire au sort la récompense d'un coffre et la donne au joueur.
-local function giveReward(player: Player, data: Types.PlayerData, chestId: string): Types.Reward
+-- Tire au sort la récompense d'un coffre et la donne au joueur : toujours un bonus de
+-- pièces, peut-être un pet (surtout le pet exclusif du coffre) et peut-être une décoration
+-- pour le casino. La chance des pets équipés augmente les deux (GameData.getPetChance et
+-- GameData.getDecoChance).
+local function giveReward(
+	player: Player,
+	data: Types.PlayerData,
+	chestId: string,
+	size: number?
+): Types.Reward
 	local chest = GameData.Chests[chestId]
-	if random:NextNumber() < chest.itemChance and #data.pets < GameData.MAX_INVENTORY then
-		local drops = chest.drops
-		if chest.dynamic then
-			local bestEgg = GameData.getBestEgg(function(world)
-				return GateSystem.canEnter(player, world)
-			end)
-			drops = GameData.getBoostedDrops(bestEgg.drops, "big")
-		end
-		local petId = GameData.roll(drops, random)
-		DataSystem.addPet(player, data, petId)
-		return { chest = chestId, pet = petId }
+	local best = DataSystem.getBestWorld(data)
+	local multiplier = DataSystem.getIncomeMultiplier(player, data)
+	local coins = math.floor(
+		GameData.getChestIncome(chestId, best, size)
+			* chest.crackTime
+			* chest.bonusShare
+			* random:NextNumber(0.5, 1.5)
+			* multiplier
+	)
+	-- Amélioration Double Loot : parfois les pièces du coffre x2.
+	local doubleChance = GameData.DOUBLE_LOOT_PER_LEVEL
+		* DataSystem.getUpgradeLevel(data, "doubleLoot")
+	if random:NextNumber() < doubleChance then
+		coins *= 2
+		Remotes.Notify:FireClient(player, "DOUBLE LOOT! x2 coins from this chest!")
 	end
-	local coins = random:NextInteger(chest.coinsMin, chest.coinsMax)
-	if chest.incomeSeconds then
-		coins = math.max(coins, DataSystem.getIncome(data) * chest.incomeSeconds)
-	end
-	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
-		* DataSystem.getCoinMultiplier(player, data)
-	coins = math.floor(coins * multiplier)
 	data.coins += coins
 	data.totalEarned += coins
-	return { chest = chestId, coins = coins }
+	local reward: Types.Reward = { chest = chestId, coins = coins }
+	QuestEvents.fire(player, "chest")
+	if string.sub(chestId, 1, #GameData.MYTHIC_PREFIX) == GameData.MYTHIC_PREFIX then
+		QuestEvents.fire(player, "mythic")
+	end
+	local luck = DataSystem.getLuckMultiplier(data)
+	local chance = GameData.getPetChance(chestId, best, luck)
+	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then
+		local petId = GameData.roll(GameData.getChestDrops(chestId, best), random)
+		if DataSystem.addPet(player, data, petId) then
+			reward.pet = petId
+		end
+	end
+	local decoId = chest.deco
+	if decoId and random:NextNumber() < GameData.getDecoChance(chestId, luck) then
+		if DataSystem.addDeco(data, decoId) then
+			reward.deco = decoId
+			-- Annonce pour tout le serveur pour les décos Légendaires et Secrètes.
+			local deco = GameData.Decos[decoId]
+			local rarity = GameData.Rarities[deco.rarity]
+			if rarity.order >= GameData.Rarities.Legendary.order then
+				task.delay(2, function()
+					Remotes.Announce:FireAllClients(
+						`{player.DisplayName} found a {string.upper(deco.rarity)} {deco.name} decoration!`,
+						rarity.color
+					)
+				end)
+			end
+		end
+	end
+	return reward
 end
 
 function onPromptTriggered(base: Base, bench: Bench, player: Player)
@@ -1958,56 +2048,28 @@ function onPromptTriggered(base: Base, bench: Bench, player: Player)
 			return
 		end
 		data.benches[bench.slot] = nil
-		local reward = giveReward(player, data, cracking.chest)
+		local reward = giveReward(player, data, cracking.chest, cracking.size)
 		DataSystem.replicate(player)
 		Remotes.RewardGiven:FireClient(player, reward)
 		refreshBase(base)
 		return
 	end
 
-	local chestId = ChestSystem.takeCarried(player)
+	local chestId, size = ChestSystem.takeCarried(player)
 	if not chestId then
 		Remotes.Notify:FireClient(player, "Go find a chest out in the worlds! Farther = better.")
 		return
 	end
-	data.benches[bench.slot] =
-		{ chest = chestId, finishAt = os.time() + crackTimeFor(player, data, chestId) }
+	data.benches[bench.slot] = {
+		chest = chestId,
+		finishAt = os.time() + crackTimeFor(player, data, chestId),
+		size = size,
+	}
 	refreshBase(base)
-end
-
--- Un autre joueur vole le coffre posé sur un établi.
-function onStealTriggered(base: Base, bench: Bench, thief: Player)
-	local owner = base.owner
-	if not owner or owner == thief then
-		return
-	end
-	if isLocked(base) and bench.inside then
-		Remotes.Notify:FireClient(thief, "🔒 This base is locked!")
-		return
-	end
-	local data = DataSystem.get(owner)
-	local cracking = data and data.benches[bench.slot]
-	if not data or not cracking or cracking.chest == "legendaire" then
-		return
-	end
-	if ChestSystem.isCarrying(thief) then
-		Remotes.Notify:FireClient(thief, "You are already carrying a chest!")
-		return
-	end
-	if not BaseSystem.getBase(thief) then
-		return
-	end
-	data.benches[bench.slot] = nil
-	refreshBase(base)
-	ChestSystem.giveCarried(thief, cracking.chest, owner)
-	Remotes.Notify:FireClient(
-		owner,
-		`🚨 {thief.DisplayName} stole your chest! Catch them (touch them) to get it back!`
-	)
 end
 
 -- Remet un coffre volé sur un établi libre de son propriétaire.
-local function returnToBase(owner: Player, chestId: string): boolean
+local function returnToBase(owner: Player, chestId: string, size: number?): boolean
 	local base = BaseSystem.getBase(owner)
 	local data = DataSystem.get(owner)
 	if not base or not data then
@@ -2016,8 +2078,11 @@ local function returnToBase(owner: Player, chestId: string): boolean
 	for i = 1, benchCount(data) do
 		local slot = tostring(i)
 		if not data.benches[slot] then
-			data.benches[slot] =
-				{ chest = chestId, finishAt = os.time() + crackTimeFor(owner, data, chestId) }
+			data.benches[slot] = {
+				chest = chestId,
+				finishAt = os.time() + crackTimeFor(owner, data, chestId),
+				size = size,
+			}
 			refreshBase(base)
 			Remotes.Notify:FireClient(owner, "Your stolen chest is back on a workbench!")
 			return true
@@ -2072,9 +2137,6 @@ function BaseSystem.start()
 		for _, bench in base.benches do
 			wireBench(base, bench)
 		end
-		base.lockPrompt.Triggered:Connect(function(player)
-			onLockTriggered(base, player)
-		end)
 		table.insert(bases, base)
 	end
 	folder.Parent = Workspace

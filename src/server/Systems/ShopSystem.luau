@@ -27,8 +27,11 @@ local PassSystem = require(Systems:WaitForChild("PassSystem"))
 local GateSystem = require(Systems:WaitForChild("GateSystem"))
 
 local BOOST_DURATION = 30 * 60
-local OFFLINE_MAX = 12 * 3600
-local OFFLINE_RATE = 0.5
+-- Revenu hors ligne (les coffres continuent de craquer) : 6 h au plus, 24 h avec le pass
+-- "Offline Earnings", 72 h avec le pass "Super Offline" (liste de Nephos du 15/12).
+local OFFLINE_HOURS = 6
+local OFFLINE_PASS_HOURS = 24
+local SUPER_OFFLINE_HOURS = 72
 local STARTER_COINS = 5000
 local MAX_RECEIPTS = 50
 
@@ -47,15 +50,43 @@ end
 ------------------------------------------------------------------------
 
 -- Ajoute un pet même si l'inventaire est plein (un achat Robux doit toujours être livré).
-local function forceAddPet(player: Player, data: Types.PlayerData, petId: string)
-	if not DataSystem.addPet(player, data, petId) then
+-- silent = pas d'annonce automatique pour tout le serveur.
+function ShopSystem.forceAddPet(
+	player: Player,
+	data: Types.PlayerData,
+	petId: string,
+	silent: boolean?
+)
+	if not DataSystem.addPet(player, data, petId, silent) then
 		table.insert(data.pets, { uid = data.nextUid, id = petId, equipped = false })
 		data.nextUid += 1
+		data.index[petId] = true
 	end
 end
+local forceAddPet = ShopSystem.forceAddPet
 
-local function addBoost(data: Types.PlayerData)
+-- Boost x2 de 30 minutes (ajouté au boost en cours).
+function ShopSystem.addBoost(data: Types.PlayerData)
 	data.boostUntil = math.max(os.time(), data.boostUntil) + BOOST_DURATION
+end
+local addBoost = ShopSystem.addBoost
+
+-- Un pet tiré dans le meilleur œuf ouvert, avec les chances d'un œuf Robux.
+function ShopSystem.rollRobuxEggPet(player: Player, size: string): string
+	local bestEgg = GameData.getBestEgg(function(world)
+		return GateSystem.canEnter(player, world)
+	end)
+	return GameData.roll(GameData.getBoostedDrops(bestEgg.drops, size), random)
+end
+
+-- Revenu de référence pour les gains en pièces achetés : au moins le revenu d'un coffre du
+-- meilleur monde ouvert (même sans coffre posé).
+function ShopSystem.coinReference(player: Player, data: Types.PlayerData): number
+	local best = DataSystem.getBestWorld(data)
+	return math.max(
+		DataSystem.getEffectiveIncome(player, data),
+		GameData.getWorldChest(best).income
+	)
 end
 
 local function grantProduct(
@@ -65,18 +96,28 @@ local function grantProduct(
 )
 	local key = product.key
 	if key == "eggSmall" or key == "eggBig" then
-		local bestEgg = GameData.getBestEgg(function(world)
-			return GateSystem.canEnter(player, world)
-		end)
-		local drops =
-			GameData.getBoostedDrops(bestEgg.drops, if key == "eggBig" then "big" else "small")
-		local petId = GameData.roll(drops, random)
+		local petId = ShopSystem.rollRobuxEggPet(player, if key == "eggBig" then "big" else "small")
 		forceAddPet(player, data, petId)
 		local reward: Types.Reward = { pet = petId, source = product.name }
 		Remotes.RewardGiven:FireClient(player, reward)
+	elseif key == "spin1" or key == "spin5" then
+		local count = if key == "spin5" then 5 else 1
+		data.spins += count
+		Remotes.Notify:FireClient(
+			player,
+			`+{count} Lucky Spin{if count > 1 then "s" else ""}! Spin the wheel!`
+		)
+	elseif Monetization.kindOf(key) == "donate" then
+		Remotes.Notify:FireClient(player, "Thank you so much for your donation!")
+		if product.price >= 100 then
+			Remotes.Announce:FireAllClients(
+				`{player.DisplayName} donated {product.price} Robux! Thank you!`,
+				Color3.fromRGB(255, 120, 200)
+			)
+		end
 	elseif key == "coinsSmall" or key == "coinsMedium" or key == "coinsLarge" then
-		local amount =
-			Monetization.getCoinPackAmount(key, DataSystem.getEffectiveIncome(player, data))
+		local reference = ShopSystem.coinReference(player, data)
+		local amount = Monetization.getCoinPackAmount(key, reference)
 		data.coins += amount
 		data.totalEarned += amount
 		local reward: Types.Reward = { coins = amount, source = product.name }
@@ -86,7 +127,7 @@ local function grantProduct(
 		Remotes.Notify:FireClient(player, "Legendary chest delivered to your workbench!")
 	elseif key == "boost" then
 		addBoost(data)
-		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes ⚡")
+		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes")
 	else
 		-- Skin de maison acheté en Robux : gardé pour toujours et mis tout de suite.
 		for _, skin in GameData.HouseSkins do
@@ -95,7 +136,7 @@ local function grantProduct(
 					table.insert(data.skins, skin.id)
 				end
 				data.houseSkin = skin.id
-				Remotes.Notify:FireClient(player, `🏠 New house skin: {skin.name}!`)
+				Remotes.Notify:FireClient(player, `New house skin: {skin.name}!`)
 			end
 		end
 	end
@@ -119,20 +160,46 @@ local function claimStarter(player: Player)
 	)
 end
 
+local function offlineHours(player: Player): number
+	if PassSystem.owns(player, "superOffline") then
+		return SUPER_OFFLINE_HOURS
+	elseif PassSystem.owns(player, "offline") then
+		return OFFLINE_PASS_HOURS
+	end
+	return OFFLINE_HOURS
+end
+
+-- Pendant l'absence, chaque coffre posé a continué de craquer et de rapporter des pièces,
+-- jusqu'à la fin de son craquage, et pendant offlineHours() au plus.
 local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
-	if not PassSystem.owns(player, "offline") or data.lastOnline <= 0 then
+	if data.lastOnline <= 0 then
 		return
 	end
-	local seconds = math.clamp(os.time() - data.lastOnline, 0, OFFLINE_MAX)
-	local multiplier = if PassSystem.owns(player, "coins2x") then 2 else 1
-	local amount = math.floor(DataSystem.getIncome(data) * multiplier * seconds * OFFLINE_RATE)
+	local now = os.time()
+	local hours = offlineHours(player)
+	local limit = math.min(now, data.lastOnline + hours * 3600)
+	local best = DataSystem.getBestWorld(data)
+	local earned = 0
+	for _, cracking in data.benches do
+		local seconds = math.min(cracking.finishAt, limit) - data.lastOnline
+		if seconds > 0 then
+			earned += GameData.getChestIncome(cracking.chest, best, cracking.size) * seconds
+		end
+	end
+	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+		* DataSystem.getDecoMultiplier(data)
+		* (if PassSystem.owns(player, "coins2x") then 2 else 1)
+	local amount = math.floor(earned * multiplier)
 	if amount > 0 then
 		data.coins += amount
 		data.totalEarned += amount
 		DataSystem.replicate(player)
+		local tip = if hours < OFFLINE_PASS_HOURS
+			then " (6h max: get Offline Earnings for 24h!)"
+			else ""
 		Remotes.Notify:FireClient(
 			player,
-			`While you were away, your pets earned {Format.number(amount)} coins!`
+			`While you were away, your chests made {Format.number(amount)} coins!{tip}`
 		)
 	end
 end
@@ -154,6 +221,15 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	grantProduct(player, data, product)
+	-- Robux vraiment dépensés (classement des donateurs). Les achats de test de Studio ne
+	-- comptent pas.
+	if
+		not RunService:IsStudio()
+		and receipt.CurrencyType == Enum.CurrencyType.Robux
+		and typeof(receipt.CurrencySpent) == "number"
+	then
+		data.robuxSpent += math.max(0, receipt.CurrencySpent)
+	end
 	table.insert(data.receipts, purchaseId)
 	while #data.receipts > MAX_RECEIPTS do
 		table.remove(data.receipts, 1)
@@ -161,6 +237,24 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	DataSystem.replicate(player)
 	DataSystem.saveNow(player)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- Propose un Game Pass (boutique, raccourcis du HUD, plaques de la ville).
+function ShopSystem.promptPass(player: Player, key: string)
+	local pass = Monetization.getPass(key)
+	if not pass then
+		return
+	end
+	if PassSystem.owns(player, key) then
+		Remotes.Notify:FireClient(player, "You already own this pass!")
+	elseif pass.id ~= 0 then
+		MarketplaceService:PromptGamePassPurchase(player, pass.id)
+	elseif studioTest() then
+		PassSystem.grant(player, key)
+		Remotes.Notify:FireClient(player, `(Studio test) Pass "{pass.name}" given for free.`)
+	else
+		Remotes.Notify:FireClient(player, "Coming soon!")
+	end
 end
 
 local function onRequestPurchase(player: Player, kind: any, key: any)
@@ -174,20 +268,7 @@ local function onRequestPurchase(player: Player, kind: any, key: any)
 	lastRequest[player] = now
 
 	if kind == "pass" then
-		local pass = Monetization.getPass(key)
-		if not pass then
-			return
-		end
-		if PassSystem.owns(player, key) then
-			Remotes.Notify:FireClient(player, "You already own this pass!")
-		elseif pass.id ~= 0 then
-			MarketplaceService:PromptGamePassPurchase(player, pass.id)
-		elseif studioTest() then
-			PassSystem.grant(player, key)
-			Remotes.Notify:FireClient(player, `(Studio test) Pass "{pass.name}" given for free.`)
-		else
-			Remotes.Notify:FireClient(player, "Coming soon!")
-		end
+		ShopSystem.promptPass(player, key)
 	elseif kind == "product" then
 		local product = Monetization.getProduct(key)
 		local data = DataSystem.get(player)

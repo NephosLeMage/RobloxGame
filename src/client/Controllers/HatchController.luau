@@ -5,6 +5,7 @@
 -- Gère aussi le bouton "Auto Hatch" (pass Auto Hatch).
 
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,10 +14,10 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
+local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local player = Players.LocalPlayer
 local DARK = Color3.fromRGB(35, 25, 45)
@@ -125,7 +126,7 @@ local function playOne(parent: Frame, index: number, total: number, eggColor: Co
 	rarityLabel.Position = UDim2.fromScale(0.5, 0.95)
 	rarityLabel.Size = UDim2.fromScale(1.2, 0.1)
 	rarityLabel.TextColor3 = rarityColor
-	rarityLabel.Text = `{pet.rarity}  +{Format.number(pet.income)}/s`
+	rarityLabel.Text = `{pet.rarity}  ·  +{pet.luck}% luck`
 	rarityLabel.Parent = viewport
 end
 
@@ -183,9 +184,17 @@ local function setupAutoButton()
 	local lastEgg: string? = nil
 	local buttonGui = Instance.new("TextButton")
 	buttonGui.Name = "AutoHatch"
-	buttonGui.AnchorPoint = Vector2.new(1, 1)
-	buttonGui.Position = UDim2.new(1, -16, 1, -90)
-	buttonGui.Size = UDim2.fromOffset(190, 46)
+	-- En bas au centre, au-dessus de la barre d'objets (à droite, il cachait « Passes »).
+	buttonGui.AnchorPoint = Vector2.new(0.5, 1)
+	buttonGui.Position = UDim2.new(0.5, 0, 1, -100)
+	buttonGui.Size = UDim2.fromOffset(170, 40)
+	if UserInputService.TouchEnabled then
+		-- Sur téléphone, les boutons des œufs prennent le milieu : Auto Hatch va à droite,
+		-- à côté de la colonne des boutons (test du 15/12).
+		buttonGui.AnchorPoint = Vector2.new(1, 0.5)
+		buttonGui.Position = UDim2.new(1, -100, 0.74, 0)
+		buttonGui.Size = UDim2.fromOffset(150, 36)
+	end
 	buttonGui.Font = Enum.Font.FredokaOne
 	buttonGui.TextScaled = true
 	buttonGui.TextColor3 = Color3.new(1, 1, 1)
@@ -202,8 +211,11 @@ local function setupAutoButton()
 
 	local function refresh()
 		local on = player:GetAttribute("AutoHatch") ~= nil
-		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true and (lastEgg ~= nil or on)
-		buttonGui.Text = if on then "🔁 Auto Hatch: ON" else "🔁 Auto Hatch: OFF"
+		-- Caché quand une fenêtre est ouverte (test du 15/12 : il cachait des boutons).
+		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true
+			and (lastEgg ~= nil or on)
+			and not UIController.isPanelOpen()
+		buttonGui.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
 		buttonGui.BackgroundColor3 = if on
 			then Color3.fromRGB(60, 190, 90)
 			else Color3.fromRGB(120, 120, 140)
@@ -225,6 +237,12 @@ local function setupAutoButton()
 	player:GetAttributeChangedSignal("AutoHatch"):Connect(refresh)
 	player:GetAttributeChangedSignal("Pass_autoHatch"):Connect(refresh)
 	refresh()
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			refresh()
+		end
+	end)
 end
 
 function HatchController.start()

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -20,6 +21,16 @@ local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
 local Icons = require(Shared:WaitForChild("Icons"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
+local LuckyWheel = require(Shared:WaitForChild("LuckyWheel"))
+local Rewards = require(Shared:WaitForChild("Rewards"))
+local Settings = require(Shared:WaitForChild("Settings"))
+local Animations = require(Shared:WaitForChild("Animations"))
+local Quests = require(Shared:WaitForChild("Quests"))
+local Levels = require(Shared:WaitForChild("Levels"))
+local BattlePass = require(Shared:WaitForChild("BattlePass"))
+local PetIndex = require(Shared:WaitForChild("PetIndex"))
+local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local Titles = require(Shared:WaitForChild("Titles"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 
@@ -46,7 +57,26 @@ local state: Types.ClientState = {
 	pendingChests = 0,
 	skins = { "cottage" },
 	houseSkin = "cottage",
+	spins = 0,
+	robuxSpent = 0,
+	decos = {},
+	placedDecos = {},
+	dailyStreak = 0,
+	lastDailyDay = 0,
+	quests = {},
+	questsDone = 0,
+	level = 1,
+	xp = 0,
+	passXp = 0,
+	passClaimed = {},
+	index = {},
+	indexClaimed = {},
+	titles = {},
+	title = "newbie",
+	stats = {},
+	totalEarned = 0,
 }
+local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
 local panels: { [string]: Frame } = {}
 local panelLists: { [string]: ScrollingFrame } = {}
@@ -56,6 +86,32 @@ local toastLabel: TextLabel
 local toastToken = 0
 -- Boutons d'achat affichés, pour les recolorer quand l'argent change.
 local priceButtons: { { button: TextButton, price: number } } = {}
+-- Colonne de droite (roue, admin, raccourcis des Game Pass) : redessinée quand ça change.
+local refreshSideBar: () -> () = function() end
+
+-- Roue Robux (Lucky Wheel) : petite scène 3D dans la fenêtre, et ce qui change à l'écran.
+local WHEEL_PIXELS = 250 -- taille de la roue à l'écran
+local WHEEL_RADIUS = 5 -- rayon de la roue dans sa scène 3D (studs)
+local WHEEL_HALF_VIEW = 6.3 -- demi-hauteur de la scène vue par la caméra (studs)
+local WHEEL_FOV = 12 -- petit angle : presque pas de perspective, les icônes collent à la roue
+local WHEEL_ICON_RADIUS = WHEEL_RADIUS * 0.64 * (WHEEL_PIXELS / 2) / WHEEL_HALF_VIEW
+local wheelModel: Model? = nil
+local wheelBase = CFrame.new()
+local wheelAngle = 0 -- rotation actuelle, en degrés, dans le sens des aiguilles d'une montre
+local wheelIcons: { GuiObject } = {}
+local wheelBusy = false -- un tour est demandé ou la roue tourne
+local wheelSpinButton: TextButton? = nil
+local wheelSpinsLabel: TextLabel? = nil
+local wheelLockedLabel: TextLabel? = nil
+local wheelParts: { GuiObject } = {} -- caché si la roue est interdite dans le pays du joueur
+local wheelRandom = Random.new()
+
+-- Fenêtre admin.
+local adminTarget: TextBox? = nil
+local adminSearch: TextBox? = nil
+local adminCount: TextBox? = nil
+local adminTier = 0
+local adminPetList: Frame? = nil
 
 -- Petit utilitaire : crée une instance avec ses propriétés et ses enfants.
 local function create(className: string, props: { [string]: any }, children: { Instance }?): any
@@ -187,11 +243,35 @@ local function icon(name: string, emoji: string, props: { [string]: any }): GuiO
 		end
 		return create("ImageLabel", base)
 	end
-	base = { Text = emoji }
+	-- Pas encore d'image pour cette icône : une pastille ronde colorée avec l'initiale
+	-- (demande de Nephos du 15/12 : plus aucun emoji dans le jeu).
+	local _ = emoji
+	local hue = 0
+	for i = 1, #name do
+		hue = (hue * 31 + string.byte(name, i)) % 360
+	end
+	base = {
+		BackgroundColor3 = Color3.fromHSV(hue / 360, 0.55, 0.95),
+		BackgroundTransparency = 0,
+	}
 	for key, value in props do
 		base[key] = value
 	end
-	return label(base)
+	local badge = create("Frame", base, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = DARK, Thickness = 2 }),
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 210)),
+			Rotation = 90,
+		}),
+	})
+	label({
+		Text = string.upper(string.sub(name, 1, 1)),
+		Size = UDim2.fromScale(0.7, 0.7),
+		Position = UDim2.fromScale(0.15, 0.15),
+		Parent = badge,
+	})
+	return badge
 end
 
 ------------------------------------------------------------------------
@@ -220,8 +300,14 @@ local function showToast(message: string)
 		if stroke then
 			TweenService:Create(stroke, info, { Transparency = 1 }):Play()
 		end
+		task.wait(0.45)
+		if token == toastToken then
+			toastLabel.Visible = false
+		end
 	end)
 end
+
+local showPopup: (source: string, title: string, detail: string, color: Color3) -> ()
 
 local function showReward(reward: Types.Reward)
 	local source = reward.source or ""
@@ -243,14 +329,38 @@ local function showReward(reward: Types.Reward)
 		else
 			title = "Gift!"
 		end
-		detail = `{pet.name} ({pet.rarity}) +{Format.number(pet.income)}/s`
+		detail = `{pet.name} ({pet.rarity}) +{pet.luck}% luck`
+		if reward.coins and reward.coins > 0 then
+			detail ..= `\n+{Format.number(reward.coins)} coins`
+		end
+		local extra = reward.deco and GameData.Decos[reward.deco]
+		if extra then
+			detail ..= `\n+ {extra.name} decoration`
+		end
 		color = GameData.Rarities[pet.rarity].color
+	elseif reward.deco and GameData.Decos[reward.deco] then
+		local deco = GameData.Decos[reward.deco]
+		title = "A decoration!"
+		detail = `{deco.name} ({deco.rarity}) +{deco.bonus}% coins`
+		if reward.coins and reward.coins > 0 then
+			detail ..= `\n+{Format.number(reward.coins)} coins`
+		end
+		color = GameData.Rarities[deco.rarity].color
 	else
 		title = if reward.chest then "Code cracked!" else "Thank you!"
 		detail = `+{Format.number(reward.coins or 0)} coins`
 		color = GOLD
 	end
+	showPopup(source, title, detail, color)
+	if reward.deco then
+		task.delay(1.5, function()
+			showToast("New decoration! Open My Base to place it.")
+		end)
+	end
+end
 
+-- Fenêtre de gain au milieu de l'écran : d'où ça vient, un titre et le détail.
+function showPopup(source: string, title: string, detail: string, color: Color3)
 	local popup = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.42),
@@ -349,8 +459,10 @@ local function renderPets()
 			equipped += 1
 		end
 	end
+	local luck = player:GetAttribute("Luck")
+	local luckText = Format.multiplier(if typeof(luck) == "number" then luck else 1)
 	petsHeader.Text =
-		`Equipped: {equipped}/{state.maxEquipped}   ·   Inventory: {#state.pets}/{GameData.MAX_INVENTORY}`
+		`Equipped: {equipped}/{state.maxEquipped}   ·   Luck x{luckText}   ·   Inventory: {#state.pets}/{GameData.MAX_INVENTORY}`
 
 	-- Les équipés d'abord, puis les meilleurs revenus.
 	local sorted = table.clone(state.pets)
@@ -358,7 +470,7 @@ local function renderPets()
 		if a.equipped ~= b.equipped then
 			return a.equipped
 		end
-		return GameData.getPetIncome(a.id, a.tier) > GameData.getPetIncome(b.id, b.tier)
+		return GameData.getPetLuck(a.id, a.tier) > GameData.getPetLuck(b.id, b.tier)
 	end)
 	-- Combien de pets identiques (même pet, même niveau) : à 10, on peut les fusionner.
 	local groupCount: { [string]: number } = {}
@@ -382,7 +494,7 @@ local function renderPets()
 		local tier = owned.tier or 0
 		local tierName = GameData.PetTiers[tier].name
 		local groupKey = `{owned.id}:{tier}`
-		-- Bouton "Fuse" sur la première carte d'un groupe de 10 pets identiques.
+		-- Rappel "Fuse at the machine" sur la première carte d'un groupe de 10 pets identiques.
 		local canFuse = tier < GameData.MAX_TIER
 			and (groupCount[groupKey] or 0) >= GameData.FUSE_COUNT
 			and not fuseShown[groupKey]
@@ -395,21 +507,18 @@ local function renderPets()
 			Parent = card,
 		})
 		if canFuse then
+			-- On fusionne à la machine de fusion (place de la ville) : ici, juste un rappel.
 			fuseShown[groupKey] = true
-			local nextName = GameData.PetTiers[tier + 1].name
-			local fuseButton = button({
-				Text = `Fuse 10 → {nextName}`,
-				BackgroundColor3 = GameData.PetTiers[tier + 1].color:Lerp(DARK, 0.15),
+			label({
+				Text = "Fuse at the machine!",
+				TextColor3 = GameData.PetTiers[tier + 1].color,
 				Size = UDim2.fromScale(0.2, 0.42),
 				Position = UDim2.fromScale(0.35, 0.06),
 				Parent = card,
 			})
-			fuseButton.Activated:Connect(function()
-				Remotes.FusePet:FireServer(owned.id, tier)
-			end)
 		end
 		label({
-			Text = `{pet.rarity}  ·  +{Format.number(GameData.getPetIncome(owned.id, owned.tier))}/s`,
+			Text = `{pet.rarity}  ·  +{GameData.getPetLuck(owned.id, owned.tier)}% luck`,
 			TextColor3 = GameData.Rarities[pet.rarity].color,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(0.4, 0, 0.35, 0),
@@ -435,6 +544,90 @@ local function renderPets()
 		})
 		sellButton.Activated:Connect(function()
 			Remotes.SellPet:FireServer(owned.uid)
+		end)
+	end
+end
+
+-- Fenêtre de la machine de fusion (place de la ville) : un groupe par pet et par niveau,
+-- avec combien on en a et le bouton pour en fusionner 10. Le serveur prend d'abord les pets
+-- rangés, puis les équipés, et vérifie qu'on est bien devant la machine.
+type FuseGroup = { id: string, tier: number, count: number }
+
+local function renderFuse()
+	local list = panelLists.fuse
+	if not list then
+		return
+	end
+	clearList(list)
+	local groups: { [string]: FuseGroup } = {}
+	local order: { FuseGroup } = {}
+	for _, owned in state.pets do
+		local tier = owned.tier or 0
+		if tier < GameData.MAX_TIER then
+			local key = `{owned.id}:{tier}`
+			local group = groups[key]
+			if not group then
+				group = { id = owned.id, tier = tier, count = 0 }
+				groups[key] = group
+				table.insert(order, group)
+			end
+			group.count += 1
+		end
+	end
+	-- Ceux qu'on peut fusionner d'abord, puis ceux dont on a le plus, puis les meilleurs.
+	table.sort(order, function(a, b)
+		local readyA = a.count >= GameData.FUSE_COUNT
+		local readyB = b.count >= GameData.FUSE_COUNT
+		if readyA ~= readyB then
+			return readyA
+		end
+		if a.count ~= b.count then
+			return a.count > b.count
+		end
+		return GameData.getPetLuck(a.id, a.tier) > GameData.getPetLuck(b.id, b.tier)
+	end)
+	if #order == 0 then
+		label({
+			Text = "No pets to fuse yet. Hatch some eggs first!",
+			Size = UDim2.new(1, -8, 0, 50),
+			Parent = list,
+		})
+	end
+	for index, group in order do
+		local pet = GameData.Pets[group.id]
+		local tierInfo = GameData.PetTiers[group.tier]
+		local nextTier = GameData.PetTiers[group.tier + 1]
+		local ready = group.count >= GameData.FUSE_COUNT
+		local card = row(list, index)
+		petIcon(group.id, card, group.tier)
+		label({
+			Text = if group.tier > 0 then `{tierInfo.name} {pet.name}` else pet.name,
+			TextColor3 = if group.tier > 0 then tierInfo.color else Color3.new(1, 1, 1),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.5, 0, 0.45, 0),
+			Position = UDim2.new(0, 70, 0.08, 0),
+			Parent = card,
+		})
+		local luck = GameData.getPetLuck(group.id, group.tier + 1)
+		label({
+			Text = `{group.count}/{GameData.FUSE_COUNT}  ·  {nextTier.name}: +{luck}% luck`,
+			TextColor3 = nextTier.color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.55, 0, 0.35, 0),
+			Position = UDim2.new(0, 70, 0.55, 0),
+			Parent = card,
+		})
+		local fuseButton = button({
+			Text = if ready then `Fuse > {nextTier.name}` else `Need {GameData.FUSE_COUNT}`,
+			BackgroundColor3 = if ready then nextTier.color:Lerp(DARK, 0.15) else GREY,
+			Size = UDim2.fromScale(0.26, 0.6),
+			Position = UDim2.fromScale(0.72, 0.2),
+			Parent = card,
+		})
+		fuseButton.Activated:Connect(function()
+			if ready then
+				Remotes.FusePet:FireServer(group.id, group.tier)
+			end
 		end)
 	end
 end
@@ -466,7 +659,7 @@ local function renderUpgrades()
 			Parent = card,
 		})
 		local buy = button({
-			Text = if isMax then "MAX" else `💰 {Format.number(price)}`,
+			Text = if isMax then "MAX" else `{Format.number(price)}`,
 			BackgroundColor3 = if isMax then GOLD elseif coins() >= price then GREEN else GREY,
 			Size = UDim2.fromScale(0.32, 0.6),
 			Position = UDim2.fromScale(0.66, 0.2),
@@ -531,6 +724,20 @@ local function sectionTitle(list: ScrollingFrame, order: number, text: string)
 	})
 end
 
+-- Définies plus bas (la boutique a des boutons qui ouvrent la roue et les dons).
+local renderWheel: () -> ()
+local openWheel: () -> ()
+local openDonate: () -> ()
+
+-- Chances de la roue en une ligne (affichées avant l'achat, comme Roblox le demande).
+local function wheelOddsText(): string
+	local parts = {}
+	for _, segment in LuckyWheel.Segments do
+		table.insert(parts, `{segment.name} {LuckyWheel.percent(segment)}`)
+	end
+	return table.concat(parts, "  ")
+end
+
 -- Chances affichées pour les œufs Robux (calculées comme sur le serveur).
 local function robuxEggOdds(key: string): string
 	local vip = player:GetAttribute("Pass_vipWorld") == true
@@ -544,7 +751,7 @@ local function robuxEggOdds(key: string): string
 		GameData.getBoostedDrops(bestEgg.drops, if key == "eggBig" then "big" else "small")
 	local parts = {}
 	for _, odd in GameData.getOdds(drops) do
-		table.insert(parts, `{GameData.Pets[odd.pet].name} {string.format("%.1f", odd.percent)} %`)
+		table.insert(parts, `{GameData.Pets[odd.pet].name} {Format.odds(odd.percent)}`)
 	end
 	return `{bestEgg.name} : ` .. table.concat(parts, ", ")
 end
@@ -572,21 +779,21 @@ local function renderSkins()
 		local priceText = if skin.adminOnly
 			then "Admin"
 			elseif product then `R$ {product.price}`
-			elseif skin.price > 0 then `💰 {Format.number(skin.price)}`
+			elseif skin.price > 0 then `{Format.number(skin.price)}`
 			else "Free"
 		local card = shopRow(
 			list,
 			nextOrder(),
 			"base",
-			"🎰",
+			"",
 			skin.name,
 			if skin.adminOnly
-				then "Admin-only casino skin"
-				elseif product then "Robux skin for your casino"
-				else "Coin skin for your casino"
+				then "Admin-only base skin"
+				elseif product then "Robux skin for your base"
+				else "Coin skin for your base"
 		)
 		local buy = button({
-			Text = if wearing then "✓ Wearing" elseif owned then "Wear" else priceText,
+			Text = if wearing then "Wearing" elseif owned then "Wear" else priceText,
 			BackgroundColor3 = if wearing
 				then GREY
 				elseif owned then Color3.fromRGB(70, 150, 255)
@@ -609,6 +816,162 @@ local function renderSkins()
 	end
 end
 
+-- Colore le nom d'une ligne de shopRow (couleur de la rareté).
+local function tintName(card: Frame, text: string, color: Color3)
+	for _, child in card:GetChildren() do
+		if child:IsA("TextLabel") and child.Text == text then
+			child.TextColor3 = color
+			return
+		end
+	end
+end
+
+-- Fenêtre Casino (liste de Nephos du 15/12) : amélioration du casino (tour d'hôtel et places
+-- de déco), décorations posées et décorations à poser.
+local function renderCasino()
+	local list = panelLists.casino
+	if not list then
+		return
+	end
+	clearList(list)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	local upgrade = GameData.getUpgrade("casino")
+	local level = state.upgrades.casino or 0
+	local spots = GameData.getDecoSpots(level)
+	local placed = state.placedDecos
+	local bonus = GameData.getDecoBonus(placed)
+
+	-- Résumé et bouton d'amélioration.
+	if upgrade then
+		local isMax = level >= upgrade.maxLevel
+		local price = GameData.getUpgradePrice(upgrade, level)
+		local card = shopRow(
+			list,
+			nextOrder(),
+			"casino",
+			"",
+			`Base level {level}/{upgrade.maxLevel}`,
+			`{#placed}/{spots} decorations placed · +{bonus}% coins from chests`
+		)
+		local buy = button({
+			Text = if isMax then "MAX" else `{Format.number(price)}`,
+			BackgroundColor3 = if isMax then GOLD elseif coins() >= price then GREEN else GREY,
+			Size = UDim2.new(0.3, 0, 0.56, 0),
+			Position = UDim2.new(0.68, 0, 0.22, 0),
+			Parent = card,
+		})
+		if not isMax then
+			table.insert(priceButtons, { button = buy, price = price })
+		end
+		buy.Activated:Connect(function()
+			if not isMax then
+				Remotes.BuyUpgrade:FireServer("casino")
+			end
+		end)
+		if not isMax then
+			label({
+				Text = "Next level: a taller hotel tower behind your base and +2 decoration spots",
+				TextColor3 = Color3.fromRGB(235, 245, 255),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.new(1, -8, 0, 22),
+				LayoutOrder = nextOrder(),
+				Parent = list,
+			})
+		end
+	end
+
+	-- Décorations posées (dans l'ordre des places).
+	if #placed > 0 then
+		sectionTitle(list, nextOrder(), "At your base")
+		for index, decoId in placed do
+			local deco = GameData.Decos[decoId]
+			if deco then
+				local card = shopRow(
+					list,
+					nextOrder(),
+					"",
+					deco.emoji,
+					deco.name,
+					`Spot {index} · +{deco.bonus}% coins`
+				)
+				tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+				local remove = button({
+					Text = "Remove",
+					BackgroundColor3 = RED,
+					Size = UDim2.new(0.24, 0, 0.56, 0),
+					Position = UDim2.new(0.74, 0, 0.22, 0),
+					Parent = card,
+				})
+				remove.Activated:Connect(function()
+					Remotes.DecoAction:FireServer("remove", index)
+				end)
+			end
+		end
+	end
+
+	-- Décorations possédées.
+	local owned = 0
+	for _ in state.decos do
+		owned += 1
+	end
+	sectionTitle(list, nextOrder(), `Your decorations ({owned}/{#GameData.DecoOrder} found)`)
+	if owned == 0 then
+		label({
+			Text = "Crack chests to find decorations! Each world has its own. Luck helps.",
+			TextColor3 = Color3.fromRGB(235, 245, 255),
+			TextWrapped = true,
+			TextScaled = false,
+			TextSize = 18,
+			Size = UDim2.new(1, -8, 0, 48),
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		})
+		return
+	end
+	local freeSpot = #placed < spots
+	for _, decoId in GameData.DecoOrder do
+		local count = state.decos[decoId] or 0
+		local deco = GameData.Decos[decoId]
+		if count > 0 and deco then
+			local used = 0
+			for _, id in placed do
+				if id == decoId then
+					used += 1
+				end
+			end
+			local available = count - used
+			local card = shopRow(
+				list,
+				nextOrder(),
+				"deco",
+				"",
+				deco.name,
+				`{deco.rarity} · +{deco.bonus}% coins · {available} to place (x{count})`
+			)
+			tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+			local canPlace = freeSpot and available > 0
+			local place = button({
+				Text = if available <= 0 then "Placed" elseif freeSpot then "Place" else "No spot",
+				BackgroundColor3 = if canPlace then GREEN else GREY,
+				Size = UDim2.new(0.24, 0, 0.56, 0),
+				Position = UDim2.new(0.74, 0, 0.22, 0),
+				Parent = card,
+			})
+			place.Activated:Connect(function()
+				if canPlace then
+					Remotes.DecoAction:FireServer("place", decoId)
+				elseif available > 0 then
+					showToast("No free spot! Remove a decoration or upgrade your base.")
+				end
+			end)
+		end
+	end
+end
+
 local function renderShop()
 	local list = panelLists.shop
 	if not list then
@@ -623,10 +986,10 @@ local function renderShop()
 
 	sectionTitle(list, nextOrder(), "Game Pass (forever)")
 	for _, pass in Monetization.GamePasses do
-		local card = shopRow(list, nextOrder(), pass.icon, "⭐", pass.name, pass.description)
+		local card = shopRow(list, nextOrder(), pass.icon, "", pass.name, pass.description)
 		local owned = player:GetAttribute(`Pass_{pass.key}`) == true
 		local buy = button({
-			Text = if owned then "✓ Owned" else `R$ {pass.price}`,
+			Text = if owned then "Owned" else `R$ {pass.price}`,
 			BackgroundColor3 = if owned then GREY else Color3.fromRGB(40, 180, 90),
 			Size = UDim2.new(0.26, 0, 0.56, 0),
 			Position = UDim2.new(0.72, 0, 0.22, 0),
@@ -642,8 +1005,8 @@ local function renderShop()
 	sectionTitle(list, nextOrder(), "Purchases")
 	local randomAllowed = player:GetAttribute("RandomItemsRestricted") == false
 	for _, product in Monetization.Products do
-		if string.sub(product.key, 1, 4) == "skin" then
-			continue -- les skins sont dans la section "Casino Skins"
+		if Monetization.kindOf(product.key) ~= "" then
+			continue -- skins, roue et dons ont leur propre fenêtre ou partie
 		end
 		if product.randomItem and not randomAllowed then
 			continue -- interdit dans le pays du joueur : on n'affiche pas
@@ -654,7 +1017,7 @@ local function renderShop()
 		elseif product.key == "legendaryChest" and state.pendingChests > 0 then
 			description ..= ` ({state.pendingChests} waiting)`
 		end
-		local card = shopRow(list, nextOrder(), product.icon, "🛒", product.name, description)
+		local card = shopRow(list, nextOrder(), product.icon, "", product.name, description)
 		local buy = button({
 			Text = `R$ {product.price}`,
 			BackgroundColor3 = Color3.fromRGB(40, 180, 90),
@@ -664,6 +1027,1002 @@ local function renderShop()
 		})
 		buy.Activated:Connect(function()
 			Remotes.RequestPurchase:FireServer("product", product.key)
+		end)
+	end
+
+	-- Roue Robux : un achat au hasard, donc chances affichées et cachée si c'est interdit.
+	if randomAllowed then
+		sectionTitle(list, nextOrder(), "Lucky Wheel")
+		for _, key in { "spin1", "spin5" } do
+			local product = Monetization.getProduct(key)
+			if product then
+				local card = shopRow(
+					list,
+					nextOrder(),
+					product.icon,
+					"",
+					product.name,
+					`{product.description}\nOdds: {wheelOddsText()}`
+				)
+				local buy = button({
+					Text = `R$ {product.price}`,
+					BackgroundColor3 = Color3.fromRGB(40, 180, 90),
+					Size = UDim2.new(0.26, 0, 0.56, 0),
+					Position = UDim2.new(0.72, 0, 0.22, 0),
+					Parent = card,
+				})
+				buy.Activated:Connect(function()
+					Remotes.RequestPurchase:FireServer("product", key)
+				end)
+			end
+		end
+		local open = shopRow(
+			list,
+			nextOrder(),
+			"wheel",
+			"",
+			"See the wheel",
+			"All the rewards and their odds"
+		)
+		local openButton = button({
+			Text = "Open",
+			BackgroundColor3 = Color3.fromRGB(255, 120, 200),
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = open,
+		})
+		openButton.Activated:Connect(function()
+			openWheel()
+		end)
+	end
+
+	sectionTitle(list, nextOrder(), "Support the game")
+	local donate =
+		shopRow(list, nextOrder(), "gift", "", "Donations", "From 10 to 1000 Robux. Thank you!")
+	local donateButton = button({
+		Text = "Donate",
+		BackgroundColor3 = Color3.fromRGB(255, 110, 190),
+		Size = UDim2.new(0.26, 0, 0.56, 0),
+		Position = UDim2.new(0.72, 0, 0.22, 0),
+		Parent = donate,
+	})
+	donateButton.Activated:Connect(function()
+		openDonate()
+	end)
+end
+
+------------------------------------------------------------------------
+-- Roue Robux, dons et admin : contenu qui change
+------------------------------------------------------------------------
+
+local function wheelAllowed(): boolean
+	return player:GetAttribute("RandomItemsRestricted") == false
+end
+
+-- Met à jour la fenêtre de la roue (tours restants, bouton, pays où c'est interdit).
+function renderWheel()
+	local allowed = wheelAllowed()
+	for _, item in wheelParts do
+		item.Visible = allowed
+	end
+	if wheelLockedLabel then
+		wheelLockedLabel.Visible = not allowed
+	end
+	if wheelSpinsLabel then
+		wheelSpinsLabel.Text = if state.spins == 1
+			then "You have 1 spin"
+			else `You have {state.spins} spins`
+	end
+	if wheelSpinButton then
+		wheelSpinButton.Text = if wheelBusy then "Spinning..." else "SPIN!"
+		wheelSpinButton.BackgroundColor3 = if state.spins > 0 and not wheelBusy then GREEN else GREY
+	end
+end
+
+local DONATIONS = { "donate10", "donate50", "donate100", "donate500", "donate1000" }
+
+local function renderDonate()
+	local list = panelLists.donate
+	if not list then
+		return
+	end
+	clearList(list)
+	label({
+		Text = "Donations give nothing in the game: they help us make it even better. Thank you!",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 52),
+		LayoutOrder = 1,
+		Parent = list,
+	})
+	local grid = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 136),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = list,
+	}, {
+		create("UIGridLayout", {
+			CellSize = UDim2.new(0.3, 0, 0, 58),
+			CellPadding = UDim2.new(0.03, 0, 0, 12),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	for index, key in DONATIONS do
+		local product = Monetization.getProduct(key)
+		if product then
+			local b = button({
+				Text = `R$ {product.price}`,
+				BackgroundColor3 = Color3.fromRGB(255, 110, 190),
+				LayoutOrder = index,
+				Parent = grid,
+			})
+			b.Activated:Connect(function()
+				Remotes.RequestPurchase:FireServer("product", key)
+			end)
+		end
+	end
+	label({
+		Text = `You have spent R$ {Format.number(state.robuxSpent)} in the game. The top donators are on the big board in town!`,
+		TextColor3 = GOLD,
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 52),
+		LayoutOrder = 3,
+		Parent = list,
+	})
+end
+
+local function adminSend(command: string)
+	Remotes.AdminCommand:FireServer(command)
+end
+
+-- Joueur visé par la fenêtre admin : "me" si la case est vide.
+local function adminTargetName(): string
+	local box = adminTarget
+	local name = if box then (string.gsub(box.Text, "%s", "")) else ""
+	return if name == "" then "me" else name
+end
+
+local function tierName(tier: number): string
+	return if tier > 0 then GameData.PetTiers[tier].name else "Normal"
+end
+
+-- Liste des pets de la fenêtre admin (filtrée par la recherche).
+local function renderAdminPets()
+	local holder = adminPetList
+	if not holder then
+		return
+	end
+	for _, child in holder:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local query = if adminSearch then string.lower(adminSearch.Text) else ""
+	local ids: { string } = {}
+	for id, info in GameData.Pets do
+		if
+			query == ""
+			or string.find(string.lower(info.name), query, 1, true)
+			or string.find(id, query, 1, true)
+		then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids, function(a: string, b: string): boolean
+		local orderA = GameData.Rarities[GameData.Pets[a].rarity].order
+		local orderB = GameData.Rarities[GameData.Pets[b].rarity].order
+		if orderA ~= orderB then
+			return orderA > orderB
+		end
+		return GameData.Pets[a].name < GameData.Pets[b].name
+	end)
+	for index = 1, math.min(#ids, 60) do
+		local id = ids[index]
+		local info = GameData.Pets[id]
+		local card = create("Frame", {
+			Size = UDim2.new(1, 0, 0, 46),
+			BackgroundColor3 = CARD,
+			LayoutOrder = index,
+			Parent = holder,
+		}, { corner(10) })
+		petIcon(id, card, adminTier)
+		label({
+			Text = `{info.name}  ·  {info.rarity}  ·  +{GameData.getPetLuck(id, adminTier)}%`,
+			TextColor3 = GameData.Rarities[info.rarity].color:Lerp(Color3.new(1, 1, 1), 0.3),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.74, -52, 0.62, 0),
+			Position = UDim2.new(0, 52, 0.19, 0),
+			Parent = card,
+		})
+		local give = button({
+			Text = "Give",
+			Size = UDim2.new(0.22, 0, 0.74, 0),
+			Position = UDim2.new(0.76, 0, 0.13, 0),
+			Parent = card,
+		})
+		give.Activated:Connect(function()
+			local count = tonumber(if adminCount then adminCount.Text else "1") or 1
+			count = math.clamp(math.floor(count), 1, 50)
+			adminSend(`!pet {adminTargetName()} {id} {count} {adminTier}`)
+		end)
+	end
+	if #ids == 0 then
+		label({
+			Text = "No pet found",
+			Size = UDim2.new(1, 0, 0, 30),
+			Parent = holder,
+		})
+	end
+end
+
+------------------------------------------------------------------------
+-- Daily, Codes, Rewards, Settings (liste de Nephos du 15/12, façon « Free Main HUD Kit »)
+------------------------------------------------------------------------
+
+local function serverNow(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function clock(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	local h = seconds // 3600
+	local m = (seconds % 3600) // 60
+	local sec = seconds % 60
+	if h > 0 then
+		return string.format("%d:%02d:%02d", h, m, sec)
+	end
+	return string.format("%d:%02d", m, sec)
+end
+
+-- Le cadeau du jour est-il prêt ? Et quel jour (1 à 7) recevra-t-on ?
+local function dailyStatus(): (boolean, number)
+	local today = Rewards.dayNumber(serverNow())
+	local ready = state.lastDailyDay ~= today
+	return ready, Rewards.nextDailyIndex(state.dailyStreak, state.lastDailyDay, today)
+end
+
+local function giftsClaimed(): { [number]: boolean }
+	local claimed = {}
+	local value = player:GetAttribute("GiftsClaimed")
+	if typeof(value) == "string" then
+		for _, piece in string.split(value, ",") do
+			local index = tonumber(piece)
+			if index then
+				claimed[index] = true
+			end
+		end
+	end
+	return claimed
+end
+
+local function sessionSeconds(): number
+	local started = player:GetAttribute("SessionStart")
+	if typeof(started) ~= "number" then
+		return 0
+	end
+	return serverNow() - started
+end
+
+-- Nombre de cadeaux de temps de jeu prêts à ouvrir.
+local function readyGifts(): number
+	local claimed = giftsClaimed()
+	local elapsed = sessionSeconds()
+	local count = 0
+	for index, gift in Rewards.GIFTS do
+		if not claimed[index] and elapsed >= gift.minutes * 60 then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Textes qui changent chaque seconde (comptes à rebours), mis à jour par une boucle.
+local dailyTimer: TextLabel? = nil
+local giftButtons: { [number]: TextButton } = {}
+
+local function refreshTimers()
+	if dailyTimer and dailyTimer.Parent then
+		local ready = dailyStatus()
+		if ready then
+			dailyTimer.Text = "Your gift is ready!"
+		else
+			local nextDay = (Rewards.dayNumber(serverNow()) + 1) * 86400
+			dailyTimer.Text = `Next gift in {clock(nextDay - serverNow())}`
+		end
+	end
+	local claimed = giftsClaimed()
+	local elapsed = sessionSeconds()
+	for index, b in giftButtons do
+		local gift = Rewards.GIFTS[index]
+		if b.Parent and gift then
+			local left = gift.minutes * 60 - elapsed
+			if claimed[index] then
+				b.Text = "Done"
+				b.BackgroundColor3 = GREY
+			elseif left <= 0 then
+				b.Text = "Claim!"
+				b.BackgroundColor3 = GREEN
+			else
+				b.Text = clock(left)
+				b.BackgroundColor3 = GREY
+			end
+		end
+	end
+end
+
+local function renderDaily()
+	local list = panelLists.daily
+	if not list then
+		return
+	end
+	clearList(list)
+	local ready, nextIndex = dailyStatus()
+	-- Jours déjà pris dans la semaine en cours.
+	local claimedUpTo = if ready then nextIndex - 1 else nextIndex
+	local grid = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 150),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+		Parent = list,
+	}, {
+		create("UIGridLayout", {
+			CellSize = UDim2.new(1 / 7, -6, 1, 0),
+			CellPadding = UDim2.fromOffset(6, 0),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	for day, info in Rewards.DAILY do
+		local emoji, text = Rewards.describe(info)
+		local taken = day <= claimedUpTo
+		local today = ready and day == nextIndex
+		-- Test sur téléphone du 15/12 : on touche directement le jour du cadeau pour le prendre.
+		local tile = create("TextButton", {
+			Text = "",
+			AutoButtonColor = today,
+			BackgroundColor3 = if today then GOLD elseif taken then GREEN else CARD,
+			LayoutOrder = day,
+			Parent = grid,
+		}, {
+			corner(10),
+			create(
+				"UIStroke",
+				{ Color = if today then Color3.new(1, 1, 1) else DARK, Thickness = 3 }
+			),
+		})
+		label({
+			Text = `Day {day}`,
+			Size = UDim2.new(1, -6, 0, 22),
+			Position = UDim2.fromOffset(3, 4),
+			Parent = tile,
+		})
+		if today then
+			tile.Activated:Connect(function()
+				bounce(tile)
+				Remotes.ClaimDaily:FireServer()
+			end)
+		end
+		icon(if taken then "accept" else emoji, "", {
+			Size = UDim2.fromOffset(38, 38),
+			Position = UDim2.new(0.5, -19, 0, 28),
+			Parent = tile,
+		})
+		if today then
+			label({
+				Text = "TAP!",
+				TextColor3 = RED,
+				Size = UDim2.new(1, -6, 0, 18),
+				-- Sous le texte du cadeau (il le cachait sur téléphone).
+				Position = UDim2.fromOffset(3, 126),
+				ZIndex = 3,
+				Parent = tile,
+			})
+		end
+		label({
+			Text = text,
+			TextWrapped = true,
+			Size = UDim2.new(1, -6, 0, 44),
+			Position = UDim2.fromOffset(3, 76),
+			Parent = tile,
+		})
+	end
+	dailyTimer = label({
+		Text = "",
+		TextColor3 = GOLD,
+		Size = UDim2.new(1, -8, 0, 30),
+		LayoutOrder = 2,
+		Parent = list,
+	})
+	local claim = button({
+		Text = if ready then "Claim!" else "Come back tomorrow",
+		BackgroundColor3 = if ready then GREEN else GREY,
+		Size = UDim2.new(0.5, 0, 0, 52),
+		LayoutOrder = 3,
+		Parent = list,
+	})
+	claim.Activated:Connect(function()
+		if dailyStatus() then
+			Remotes.ClaimDaily:FireServer()
+		end
+	end)
+	label({
+		Text = "Come back every day! Miss a day and you start again from day 1.",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -8, 0, 24),
+		LayoutOrder = 4,
+		Parent = list,
+	})
+	refreshTimers()
+end
+
+local function renderGifts()
+	local list = panelLists.gifts
+	if not list then
+		return
+	end
+	clearList(list)
+	table.clear(giftButtons)
+	for index, gift in Rewards.GIFTS do
+		local emoji, text = Rewards.describe(gift)
+		local card = shopRow(list, index, emoji, "", text, `After {gift.minutes} minutes of play`)
+		local b = button({
+			Text = "",
+			BackgroundColor3 = GREY,
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = card,
+		})
+		b.Activated:Connect(function()
+			Remotes.ClaimGift:FireServer(index)
+		end)
+		giftButtons[index] = b
+	end
+	refreshTimers()
+end
+
+local codeDraft = ""
+
+local function renderCodes()
+	local list = panelLists.codes
+	if not list then
+		return
+	end
+	clearList(list)
+	local row = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 64),
+		BackgroundColor3 = CARD,
+		LayoutOrder = 1,
+		Parent = list,
+	}, { corner(10) })
+	local box = create("TextBox", {
+		Text = codeDraft,
+		PlaceholderText = "Enter a code...",
+		ClearTextOnFocus = false,
+		Font = FONT,
+		TextScaled = true,
+		TextColor3 = DARK,
+		PlaceholderColor3 = Color3.fromRGB(130, 130, 150),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.new(0.66, -12, 1, -16),
+		Position = UDim2.fromOffset(8, 8),
+		Parent = row,
+	}, {
+		corner(10),
+		create("UIStroke", {
+			Color = DARK,
+			Thickness = 3,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}),
+		create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+	}) :: TextBox
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		codeDraft = string.sub(box.Text, 1, 40)
+	end)
+	local redeem = button({
+		Text = "Redeem",
+		Size = UDim2.new(0.34, -12, 1, -16),
+		Position = UDim2.new(0.66, 4, 0, 8),
+		Parent = row,
+	})
+	local function send()
+		if box.Text ~= "" then
+			Remotes.RedeemCode:FireServer(string.sub(box.Text, 1, 40))
+			box.Text = ""
+		end
+	end
+	redeem.Activated:Connect(send)
+	box.FocusLost:Connect(function(enter)
+		if enter then
+			send()
+		end
+	end)
+	label({
+		Text = "Join the group and watch for new codes in updates!",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -8, 0, 26),
+		LayoutOrder = 2,
+		Parent = list,
+	})
+end
+
+local function renderSettings()
+	local list = panelLists.settings
+	if not list then
+		return
+	end
+	clearList(list)
+	for index, info in Settings.List do
+		local on = Settings.get(player, info.id)
+		local description = info.description
+		if info.id == "bestRun" and (Animations.RUN or 0) == 0 then
+			description ..= " (coming soon)"
+		end
+		local card = shopRow(list, index, "gear", "", info.name, description)
+		local toggle = button({
+			Text = if on then "ON" else "OFF",
+			BackgroundColor3 = if on then GREEN else RED,
+			Size = UDim2.new(0.2, 0, 0.56, 0),
+			Position = UDim2.new(0.78, 0, 0.22, 0),
+			Parent = card,
+		})
+		toggle.Activated:Connect(function()
+			local value = not Settings.get(player, info.id)
+			-- Tout de suite chez le joueur, puis sauvegardé par le serveur.
+			player:SetAttribute(`Setting_{info.id}`, value)
+			Remotes.SetSetting:FireServer(info.id, value)
+			renderSettings()
+		end)
+	end
+end
+
+-- Quêtes (demande de Nephos du 15/12) : 3 quêtes, une barre de progression et Claim.
+local function questsReady(): number
+	local count = 0
+	for _, quest in state.quests do
+		if quest.progress >= quest.goal then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function renderQuests()
+	local list = panelLists.quests
+	if not list then
+		return
+	end
+	clearList(list)
+	for index, questState in state.quests do
+		local quest = Quests.get(questState.id)
+		if quest then
+			local done = questState.progress >= questState.goal
+			local _, rewardText = Rewards.describe(quest.reward)
+			local card = shopRow(
+				list,
+				index,
+				quest.icon,
+				"",
+				Quests.describe(quest, questState.goal),
+				`Reward: {rewardText}`
+			)
+			-- Carte plus haute : la barre de progression cachait le texte de la récompense.
+			card.Size = UDim2.new(1, -8, 0, 100)
+			for _, child in card:GetChildren() do
+				if child:IsA("TextLabel") then
+					if string.sub(child.Text, 1, 7) == "Reward:" then
+						child.Position = UDim2.new(0, 74, 0.38, 0)
+						child.Size = UDim2.new(0.66, -70, 0.28, 0)
+					else
+						child.Position = UDim2.new(0, 74, 0.06, 0)
+						child.Size = UDim2.new(0.66, -70, 0.3, 0)
+					end
+				end
+			end
+			-- Barre de progression sous le texte.
+			local bar = create("Frame", {
+				BackgroundColor3 = Color3.fromRGB(40, 60, 110),
+				Size = UDim2.new(0.42, 0, 0, 12),
+				Position = UDim2.new(0, 74, 1, -16),
+				Parent = card,
+			}, { corner(6) })
+			create("Frame", {
+				BackgroundColor3 = if done then GREEN else GOLD,
+				Size = UDim2.fromScale(math.clamp(questState.progress / questState.goal, 0, 1), 1),
+				Parent = bar,
+			}, { corner(6) })
+			label({
+				Text = `{Format.number(questState.progress)}/{Format.number(questState.goal)}`,
+				Size = UDim2.new(0.14, 0, 0, 18),
+				Position = UDim2.new(0.42, 80, 1, -19),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = card,
+			})
+			local claim = button({
+				Text = if done then "Claim!" else "In progress",
+				BackgroundColor3 = if done then GREEN else GREY,
+				Size = UDim2.new(0.24, 0, 0.5, 0),
+				Position = UDim2.new(0.74, 0, 0.25, 0),
+				Parent = card,
+			})
+			claim.Activated:Connect(function()
+				if done then
+					Remotes.ClaimQuest:FireServer(index)
+				end
+			end)
+		end
+	end
+	label({
+		Text = `Quests done: {state.questsDone}. Goals get bigger as you go!`,
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -8, 0, 26),
+		LayoutOrder = 10,
+		Parent = list,
+	})
+end
+
+-- Nombre de récompenses du battle pass prêtes à prendre (pastille du bouton).
+local function passReady(): number
+	local reached = BattlePass.tierFor(state.passXp)
+	local premium = player:GetAttribute(`Pass_{BattlePass.PASS_KEY}`) == true
+	local count = 0
+	for tier = 1, reached do
+		if not table.find(state.passClaimed, BattlePass.key(tier, false)) then
+			count += 1
+		end
+		if premium and not table.find(state.passClaimed, BattlePass.key(tier, true)) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Fenêtre du battle pass : un palier par ligne, gratuit à gauche, Premium à droite.
+local function renderBattlePass()
+	local list = panelLists.battlepass
+	if not list then
+		return
+	end
+	clearList(list)
+	local reached = BattlePass.tierFor(state.passXp)
+	local premium = player:GetAttribute(`Pass_{BattlePass.PASS_KEY}`) == true
+	local pass = Monetization.getPass(BattlePass.PASS_KEY)
+
+	-- En-tête : palier atteint, barre d'XP vers le prochain palier, bouton Premium.
+	local header = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 74),
+		BackgroundColor3 = Color3.fromRGB(80, 60, 170),
+		LayoutOrder = 0,
+		Parent = list,
+	}, { corner(10) })
+	local tiers = #BattlePass.Tiers
+	label({
+		Text = `{BattlePass.NAME}: tier {reached}/{tiers}`,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.6, -12, 0, 30),
+		Position = UDim2.fromOffset(12, 6),
+		Parent = header,
+	})
+	local into = if reached >= tiers
+		then BattlePass.XP_PER_TIER
+		else state.passXp - reached * BattlePass.XP_PER_TIER
+	local bar = create("Frame", {
+		BackgroundColor3 = Color3.fromRGB(40, 30, 90),
+		Size = UDim2.new(0.6, -12, 0, 16),
+		Position = UDim2.fromOffset(12, 44),
+		Parent = header,
+	}, { corner(8) })
+	create("Frame", {
+		BackgroundColor3 = GOLD,
+		Size = UDim2.fromScale(math.clamp(into / BattlePass.XP_PER_TIER, 0, 1), 1),
+		Parent = bar,
+	}, { corner(8) })
+	label({
+		Text = if reached >= tiers
+			then "MAX"
+			else `{Format.number(into)}/{Format.number(BattlePass.XP_PER_TIER)} XP`,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
+		Parent = bar,
+	})
+	local buy = button({
+		Text = if premium then "Premium" elseif pass then `Premium R$ {pass.price}` else "Premium",
+		BackgroundColor3 = if premium then GREY else GOLD,
+		Size = UDim2.new(0.36, 0, 0, 50),
+		Position = UDim2.new(0.62, 0, 0, 12),
+		Parent = header,
+	})
+	buy.Activated:Connect(function()
+		if not premium then
+			Remotes.RequestPurchase:FireServer("pass", BattlePass.PASS_KEY)
+		end
+	end)
+
+	for tier, info in BattlePass.Tiers do
+		local row = create("Frame", {
+			Size = UDim2.new(1, -8, 0, 66),
+			BackgroundColor3 = if tier <= reached then CARD else Color3.fromRGB(95, 120, 170),
+			LayoutOrder = tier,
+			Parent = list,
+		}, { corner(10) })
+		label({
+			Text = tostring(tier),
+			Size = UDim2.new(0.1, 0, 1, 0),
+			Parent = row,
+		})
+		for index, isPremium in { false, true } do
+			local reward = if isPremium then info.premium else info.free
+			local cell = create("Frame", {
+				BackgroundColor3 = if isPremium
+					then Color3.fromRGB(255, 190, 70)
+					else Color3.fromRGB(90, 200, 120),
+				BackgroundTransparency = 0.25,
+				Size = UDim2.new(0.44, -4, 1, -10),
+				Position = UDim2.new(0.1 + 0.45 * (index - 1), 0, 0, 5),
+				Parent = row,
+			}, { corner(8) })
+			local iconName, text = Rewards.describe(reward)
+			local petInfo = if reward.pet then GameData.Pets[reward.pet] else nil
+			if petInfo then
+				text = petInfo.name
+			end
+			icon(iconName, "", {
+				Size = UDim2.fromOffset(38, 38),
+				Position = UDim2.new(0, 6, 0.5, -19),
+				Parent = cell,
+			})
+			label({
+				Text = text,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.new(0.6, -48, 1, -6),
+				Position = UDim2.new(0, 48, 0, 3),
+				Parent = cell,
+			})
+			local taken = table.find(state.passClaimed, BattlePass.key(tier, isPremium)) ~= nil
+			local locked = tier > reached or (isPremium and not premium)
+			local claim = button({
+				Text = if taken then "Done" elseif locked then "Locked" else "Claim!",
+				BackgroundColor3 = if taken or locked then GREY else GREEN,
+				Size = UDim2.new(0.38, -6, 0.7, 0),
+				Position = UDim2.new(0.62, 0, 0.15, 0),
+				Parent = cell,
+			})
+			claim.Activated:Connect(function()
+				if not taken and not locked then
+					Remotes.ClaimPassTier:FireServer(tier, isPremium)
+				end
+			end)
+		end
+	end
+end
+
+-- Paliers de l'Index prêts à prendre (pastille du bouton).
+local function indexReady(): number
+	local found = PetIndex.count(state.index)
+	local count = 0
+	for number, milestone in PetIndex.Milestones do
+		if found >= milestone.count and not table.find(state.indexClaimed, number) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Fenêtre de l'Index : combien de pets découverts, les paliers, puis tous les pets par
+-- rareté (les pets pas encore trouvés sont des ronds gris avec « ? »).
+local function renderIndex()
+	local list = panelLists.index
+	if not list then
+		return
+	end
+	clearList(list)
+	local found = PetIndex.count(state.index)
+	-- Le pet admin n'est montré qu'aux admins (demande de Nephos du 16/12).
+	local isAdmin = player:GetAttribute("IsAdmin") == true
+	local total = 0
+	for _, petId in PetIndex.Order do
+		if isAdmin or not PetIndex.isAdminPet(petId) then
+			total += 1
+		end
+	end
+
+	local header = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 74),
+		BackgroundColor3 = Color3.fromRGB(80, 60, 170),
+		LayoutOrder = 0,
+		Parent = list,
+	}, { corner(10) })
+	label({
+		Text = `Discovered {found}/{total}   ·   +{PetIndex.luck(state.index)}% luck`,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -24, 0, 30),
+		Position = UDim2.fromOffset(12, 6),
+		Parent = header,
+	})
+	local bar = create("Frame", {
+		BackgroundColor3 = Color3.fromRGB(40, 30, 90),
+		Size = UDim2.new(1, -24, 0, 16),
+		Position = UDim2.fromOffset(12, 44),
+		Parent = header,
+	}, { corner(8) })
+	create("Frame", {
+		BackgroundColor3 = GOLD,
+		Size = UDim2.fromScale(math.clamp(found / math.max(1, PetIndex.FREE_TOTAL), 0, 1), 1),
+		Parent = bar,
+	}, { corner(8) })
+
+	-- Paliers : ceux qu'on peut prendre, puis le prochain (verrouillé).
+	local order = 1
+	local nextShown = false
+	for number, milestone in PetIndex.Milestones do
+		local taken = table.find(state.indexClaimed, number) ~= nil
+		local ready = found >= milestone.count
+		if taken or (not ready and nextShown) then
+			continue
+		end
+		if not ready then
+			nextShown = true
+		end
+		local card = row(list, order)
+		order += 1
+		local iconName, text = Rewards.describe(milestone.reward)
+		icon(iconName, "", {
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.new(0, 10, 0.5, -22),
+			Parent = card,
+		})
+		label({
+			Text = `Discover {milestone.count} pets: {text}`,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.68, -64, 1, -8),
+			Position = UDim2.new(0, 62, 0, 4),
+			Parent = card,
+		})
+		local claim = button({
+			Text = if ready then "Claim!" else `{found}/{milestone.count}`,
+			BackgroundColor3 = if ready then GREEN else GREY,
+			Size = UDim2.fromScale(0.28, 0.66),
+			Position = UDim2.fromScale(0.7, 0.17),
+			Parent = card,
+		})
+		claim.Activated:Connect(function()
+			if ready then
+				Remotes.ClaimIndexReward:FireServer(number)
+			end
+		end)
+	end
+
+	-- Tous les pets, partie par partie.
+	local sections: { [string]: Frame } = {}
+	for rank, name in PetIndex.SECTIONS do
+		local color = if name == "Bonus"
+			then GOLD
+			else (GameData.Rarities[name] and GameData.Rarities[name].color or Color3.new(
+				1,
+				1,
+				1
+			))
+		label({
+			Text = if name == "Bonus" then "Bonus (Robux, not needed for rewards)" else name,
+			TextColor3 = color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -8, 0, 28),
+			LayoutOrder = 100 + rank * 2,
+			Parent = list,
+		})
+		sections[name] = create("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -8, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 101 + rank * 2,
+			Parent = list,
+		}, {
+			create("UIGridLayout", {
+				CellSize = UDim2.fromOffset(84, 100),
+				CellPadding = UDim2.fromOffset(6, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+	end
+	for position, petId in PetIndex.Order do
+		if not isAdmin and PetIndex.isAdminPet(petId) then
+			continue
+		end
+		local pet = GameData.Pets[petId]
+		local known = state.index[petId] == true
+		local cell = create("Frame", {
+			BackgroundColor3 = if known then CARD else Color3.fromRGB(95, 120, 170),
+			LayoutOrder = position,
+			Parent = sections[PetIndex.sectionOf(petId)],
+		}, { corner(10), create("UIStroke", { Color = DARK, Thickness = 2 }) })
+		local disc = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 8),
+			Size = UDim2.fromOffset(54, 54),
+			BackgroundColor3 = if known then pet.color else Color3.fromRGB(60, 65, 90),
+			Parent = cell,
+		}, {
+			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			create("UIStroke", {
+				Color = if known
+					then GameData.Rarities[pet.rarity].color
+					else Color3.fromRGB(40, 40, 60),
+				Thickness = 3,
+			}),
+		})
+		if not known then
+			label({
+				Text = "?",
+				TextColor3 = Color3.fromRGB(150, 155, 185),
+				Size = UDim2.fromScale(1, 1),
+				Parent = disc,
+			})
+		end
+		local name = label({
+			Text = if known then pet.name else "???",
+			TextWrapped = true,
+			Size = UDim2.new(1, -6, 0, 30),
+			Position = UDim2.new(0, 3, 0, 66),
+			Parent = cell,
+		})
+		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
+	end
+end
+
+-- Fenêtre des titres (16/12) : un titre par ligne, avec comment l'avoir et le bouton.
+-- Ils se gagnent en jouant, ou viennent avec un Game Pass (choix de Nephos du 16/12).
+local function renderTitles()
+	local list = panelLists.titles
+	if not list then
+		return
+	end
+	clearList(list)
+	local isAdmin = player:GetAttribute("IsAdmin") == true
+	for index, title in Titles.List do
+		if title.admin and not isAdmin then
+			continue -- titre admin : invisible pour les autres joueurs
+		end
+		local card = row(list, index)
+		local owned = Titles.has(title, state.level, state.titles)
+		local worn = state.title == title.id
+		label({
+			Text = `[ {title.text} ]`,
+			TextColor3 = title.color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.62, -12, 0.5, 0),
+			Position = UDim2.new(0, 14, 0.08, 0),
+			Parent = card,
+		})
+		local pass = if title.pass then Monetization.getPass(title.pass) else nil
+		label({
+			Text = if owned then "Unlocked" else Titles.describe(title, state, pass and pass.name),
+			TextColor3 = Color3.fromRGB(230, 240, 255),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.62, -12, 0.36, 0),
+			Position = UDim2.new(0, 14, 0.56, 0),
+			Parent = card,
+		})
+		local canBuyPass = not owned and pass ~= nil
+		local action = button({
+			Text = if worn
+				then "Worn"
+				elseif owned then "Wear"
+				elseif pass then "Get pass"
+				else "Locked",
+			BackgroundColor3 = if worn then GREY elseif owned or canBuyPass then GREEN else GREY,
+			Size = UDim2.fromScale(0.28, 0.64),
+			Position = UDim2.fromScale(0.69, 0.18),
+			Parent = card,
+		})
+		action.Activated:Connect(function()
+			if worn then
+				return
+			elseif owned then
+				Remotes.TitleAction:FireServer("equip", title.id)
+			elseif pass then
+				Remotes.RequestPurchase:FireServer("pass", pass.key)
+			end
 		end)
 	end
 end
@@ -677,6 +2036,32 @@ local function renderCurrent()
 		renderShop()
 	elseif currentPanel == "skins" then
 		renderSkins()
+	elseif currentPanel == "casino" then
+		renderCasino()
+	elseif currentPanel == "fuse" then
+		renderFuse()
+	elseif currentPanel == "wheel" then
+		renderWheel()
+	elseif currentPanel == "donate" then
+		renderDonate()
+	elseif currentPanel == "admin" then
+		renderAdminPets()
+	elseif currentPanel == "daily" then
+		renderDaily()
+	elseif currentPanel == "gifts" then
+		renderGifts()
+	elseif currentPanel == "codes" then
+		renderCodes()
+	elseif currentPanel == "settings" then
+		renderSettings()
+	elseif currentPanel == "quests" then
+		renderQuests()
+	elseif currentPanel == "battlepass" then
+		renderBattlePass()
+	elseif currentPanel == "index" then
+		renderIndex()
+	elseif currentPanel == "titles" then
+		renderTitles()
 	end
 end
 
@@ -709,8 +2094,13 @@ local function makePanel(name: string, title: string): Frame
 		-- et le bas au-dessus de la barre de la route.
 		-- Sur téléphone le chat est replié : on peut monter le panneau.
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 150 else 285),
-		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -250 else -365),
+		-- Test sur téléphone du 15/12 : la roue était coupée. Sur téléphone, les fenêtres
+		-- prennent presque toute la hauteur.
+		-- Test PC du 15/12 au soir : la liste de l'Index ne montrait que 180 px. Sur PC, la
+		-- fenêtre commence sous la barre de Boost et descend presque en bas (la barre
+		-- d'objets est cachée quand une fenêtre est ouverte).
+		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 70 else 164),
+		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -140 else -185),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
@@ -777,6 +2167,627 @@ local function makePanel(name: string, title: string): Frame
 	panels[name] = panel
 	panelLists[name] = list
 	return panel
+end
+
+function openWheel()
+	if currentPanel ~= "wheel" then
+		openPanel("wheel")
+	end
+end
+
+function openDonate()
+	if currentPanel ~= "donate" then
+		openPanel("donate")
+	end
+end
+
+-- Petit texte d'explication sous le titre d'une fenêtre.
+local function panelHint(panel: Frame, text: string)
+	-- Sur 2 lignes s'il le faut (sur téléphone, la phrase était coupée).
+	label({
+		TextWrapped = true,
+		Text = text,
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 36),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = panel,
+	})
+end
+
+------------------------------------------------------------------------
+-- Roue Robux : la roue en 3D (dans un ViewportFrame) et son animation
+------------------------------------------------------------------------
+
+-- Un WedgePart est un coin. On vérifie une fois de quel côté il est haut (un rayon sur un
+-- coin d'essai, comme Build.cone côté serveur), pour poser les parts de roue à l'endroit.
+local function wedgeHighAtBack(): boolean
+	local probe = Instance.new("WedgePart")
+	probe.Anchored = true
+	probe.Size = Vector3.new(4, 4, 4)
+	probe.CFrame = CFrame.new(0, 5000, 0)
+	probe.Parent = Workspace
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { probe }
+	local function top(z: number): number
+		local hit = Workspace:Raycast(Vector3.new(0, 5010, z), Vector3.new(0, -20, 0), params)
+		return if hit then hit.Position.Y else -math.huge
+	end
+	local back, front = top(1.5), top(-1.5)
+	probe:Destroy()
+	return back >= front
+end
+
+-- Point de la roue : angle en degrés depuis le haut, dans le sens des aiguilles d'une montre.
+local function wheelPoint(degrees: number, radius: number, depth: number): Vector3
+	local a = math.rad(degrees)
+	return Vector3.new(math.sin(a) * radius, math.cos(a) * radius, depth)
+end
+
+-- Triangle plat (un seul coin) avec l'angle droit en m.
+local function wheelTriangle(
+	o: Vector3,
+	m: Vector3,
+	p: Vector3,
+	color: Color3,
+	parent: Instance,
+	highAtBack: boolean
+)
+	local up = (p - m).Unit
+	local back = if highAtBack then (m - o).Unit else (o - m).Unit
+	local wedge = Instance.new("WedgePart")
+	wedge.Anchored = true
+	wedge.CanCollide = false
+	wedge.CastShadow = false
+	wedge.Material = Enum.Material.SmoothPlastic
+	wedge.Color = color
+	wedge.Size = Vector3.new(0.4, (p - m).Magnitude, (m - o).Magnitude)
+	wedge.CFrame = CFrame.fromMatrix((p + o) / 2, up:Cross(back), up)
+	wedge.Parent = parent
+end
+
+local function buildWheelScene(view: ViewportFrame)
+	local model = Instance.new("Model")
+	model.Name = "Roue"
+	local function piece(props: { [string]: any }): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CastShadow = false
+		p.Material = Enum.Material.SmoothPlastic
+		for key, value in props do
+			(p :: any)[key] = value
+		end
+		p.Parent = model
+		return p
+	end
+	-- Cylindre couché face à la caméra.
+	local flat = CFrame.Angles(0, math.rad(90), 0)
+	local hub = piece({
+		Name = "Moyeu",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, 1.5, 1.5),
+		CFrame = CFrame.new(0, 0, 0.32) * flat,
+		Color = GOLD,
+	})
+	piece({
+		Name = "Bord",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, WHEEL_RADIUS * 2 + 1, WHEEL_RADIUS * 2 + 1),
+		CFrame = CFrame.new(0, 0, -0.3) * flat,
+		Color = DARK,
+	})
+	local highAtBack = wedgeHighAtBack()
+	local count = #LuckyWheel.Segments
+	local step = 360 / count
+	local cuts = 3 -- chaque case en 3 morceaux : la roue paraît ronde
+	for index, segment in LuckyWheel.Segments do
+		local center = (index - 1) * step
+		for cut = 0, cuts - 1 do
+			local a1 = center - step / 2 + cut * step / cuts
+			local p1 = wheelPoint(a1, WHEEL_RADIUS, 0)
+			local p2 = wheelPoint(a1 + step / cuts, WHEEL_RADIUS, 0)
+			local m = (p1 + p2) / 2
+			wheelTriangle(Vector3.zero, m, p1, segment.color, model, highAtBack)
+			wheelTriangle(Vector3.zero, m, p2, segment.color, model, highAtBack)
+		end
+		-- Séparation blanche entre deux cases.
+		piece({
+			Size = Vector3.new(0.14, WHEEL_RADIUS, 0.06),
+			CFrame = CFrame.Angles(0, 0, -math.rad(center - step / 2))
+				* CFrame.new(0, WHEEL_RADIUS / 2, 0.24),
+			Color = Color3.new(1, 1, 1),
+		})
+	end
+	for k = 0, 15 do
+		piece({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 0.42,
+			CFrame = CFrame.new(wheelPoint(k * 22.5, WHEEL_RADIUS + 0.2, 0.25)),
+			Color = if k % 2 == 0 then GOLD else Color3.new(1, 1, 1),
+			Material = Enum.Material.Neon,
+		})
+	end
+	model.PrimaryPart = hub
+	model.Parent = view
+	wheelModel = model
+	wheelBase = model:GetPivot()
+end
+
+-- Place la roue et ses icônes selon wheelAngle.
+local function placeWheel()
+	local model = wheelModel
+	if model then
+		model:PivotTo(CFrame.Angles(0, 0, -math.rad(wheelAngle)) * wheelBase)
+	end
+	local step = 360 / #LuckyWheel.Segments
+	for index, icon in wheelIcons do
+		local angle = (index - 1) * step + wheelAngle
+		local a = math.rad(angle)
+		icon.Position =
+			UDim2.new(0.5, math.sin(a) * WHEEL_ICON_RADIUS, 0.5, -math.cos(a) * WHEEL_ICON_RADIUS)
+		icon.Rotation = angle
+	end
+end
+
+-- Fait tourner la roue (au moins 5 tours) pour s'arrêter sur la case "index", sous la flèche.
+local function spinWheelTo(index: number, onDone: () -> ())
+	local step = 360 / #LuckyWheel.Segments
+	local start = wheelAngle % 360
+	local target = (-(index - 1) * step + wheelRandom:NextNumber(-0.35, 0.35) * step) % 360
+	local finish = start + 360 * 5 + (target - start) % 360
+	local began = os.clock()
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.RenderStepped:Connect(function()
+		local t = math.min(1, (os.clock() - began) / LuckyWheel.SPIN_TIME)
+		wheelAngle = start + (finish - start) * (1 - (1 - t) ^ 4)
+		placeWheel()
+		if t >= 1 then
+			if connection then
+				connection:Disconnect()
+			end
+			wheelAngle = finish % 360
+			onDone()
+		end
+	end)
+end
+
+local function buildWheelPanel()
+	local panel = makePanel("wheel", "Lucky Wheel")
+	panelHint(panel, "Spin for rare rewards! Every reward and its odds are below.")
+	-- Test Studio du 15/12 : sur un écran de 1350 x 662, la roue était coupée et SPIN! caché.
+	-- La fenêtre de la roue monte plus haut que les autres, et les boutons sont à côté de la
+	-- roue (plus en dessous) : tout tient sans faire défiler, même sur téléphone.
+	if not UserInputService.TouchEnabled then
+		panel.Position = UDim2.new(0.5, 0, 0, 200)
+		panel.Size = UDim2.new(0.55, 0, 1, -300)
+	end
+	local list = panelLists.wheel
+	wheelLockedLabel = label({
+		Text = "The Lucky Wheel is not available in your country.",
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 60),
+		LayoutOrder = 0,
+		Visible = false,
+		Parent = list,
+	})
+	local holder = create("Frame", {
+		Size = UDim2.new(1, -8, 0, WHEEL_PIXELS + 16),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+		Parent = list,
+	})
+	local view = create("ViewportFrame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.3, 0, 0, 14),
+		Size = UDim2.fromOffset(WHEEL_PIXELS, WHEEL_PIXELS),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(215, 215, 215),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(0, -0.3, -1),
+		Parent = holder,
+	})
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = WHEEL_FOV
+	camera.CFrame = CFrame.lookAt(
+		Vector3.new(0, 0, WHEEL_HALF_VIEW / math.tan(math.rad(WHEEL_FOV / 2))),
+		Vector3.zero
+	)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	buildWheelScene(view)
+	for index, segment in LuckyWheel.Segments do
+		wheelIcons[index] = icon(segment.icon, "", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(38, 38),
+			ZIndex = 3,
+			Parent = view,
+		})
+	end
+	-- Flèche fixe en haut.
+	-- (Un carré rouge tourné, la pointe en bas : plus de symbole « ▼ ».)
+	create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 2),
+		Size = UDim2.fromOffset(26, 26),
+		Rotation = 45,
+		BackgroundColor3 = RED,
+		ZIndex = 4,
+		Parent = view,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(0, 4) }),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
+	})
+	placeWheel()
+
+	-- Boutons à droite de la roue : SPIN!, tours restants, achats.
+	local controls = create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -4, 0.5, 0),
+		Size = UDim2.new(0.38, 0, 0, 230),
+		BackgroundTransparency = 1,
+		Parent = holder,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+	})
+	local spinRow = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 100),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+		Parent = controls,
+	})
+	local spinButton = button({
+		Text = "SPIN!",
+		Size = UDim2.new(1, 0, 0, 64),
+		Parent = spinRow,
+	})
+	wheelSpinButton = spinButton
+	wheelSpinsLabel = label({
+		Text = "",
+		Size = UDim2.new(1, 0, 0, 28),
+		Position = UDim2.fromOffset(0, 70),
+		Parent = spinRow,
+	})
+	spinButton.Activated:Connect(function()
+		if wheelBusy then
+			return
+		end
+		if state.spins <= 0 then
+			showToast("No spins left: get more with the buttons below!")
+			return
+		end
+		wheelBusy = true
+		renderWheel()
+		Remotes.Spin:FireServer()
+		-- Si le serveur refuse (pas de réponse), on débloque le bouton.
+		task.delay(3, function()
+			if wheelBusy and not spinButton:GetAttribute("Spinning") then
+				wheelBusy = false
+				renderWheel()
+			end
+		end)
+	end)
+
+	local buyRow = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 104),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = controls,
+	})
+	for index, key in { "spin1", "spin5" } do
+		local product = Monetization.getProduct(key)
+		if product then
+			local buy = button({
+				Text = `{if key == "spin5" then "5 Spins" else "1 Spin"}  ·  R$ {product.price}`,
+				BackgroundColor3 = Color3.fromRGB(40, 180, 90),
+				Size = UDim2.new(1, 0, 0, 46),
+				Position = UDim2.fromOffset(0, (index - 1) * 54),
+				Parent = buyRow,
+			})
+			buy.Activated:Connect(function()
+				Remotes.RequestPurchase:FireServer("product", key)
+			end)
+		end
+	end
+
+	local oddsTitle = label({
+		Text = "Rewards and odds",
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -8, 0, 30),
+		LayoutOrder = 4,
+		Parent = list,
+	})
+	wheelParts = { holder, oddsTitle }
+	-- Les cases de la plus fréquente à la plus rare.
+	local sorted = table.clone(LuckyWheel.Segments)
+	table.sort(sorted, function(a: LuckyWheel.Segment, b: LuckyWheel.Segment): boolean
+		return a.weight > b.weight
+	end)
+	for index, segment in sorted do
+		local line = create("Frame", {
+			Size = UDim2.new(1, -8, 0, 40),
+			BackgroundColor3 = CARD,
+			LayoutOrder = 4 + index,
+			Parent = list,
+		}, { corner(10) })
+		create("Frame", {
+			Size = UDim2.fromOffset(14, 28),
+			Position = UDim2.fromOffset(8, 6),
+			BackgroundColor3 = segment.color,
+			Parent = line,
+		}, { corner(6), create("UIStroke", { Color = DARK, Thickness = 2 }) })
+		local detail = segment.detail
+		if segment.id == "luckyCat" or segment.id == "jackpot" then
+			local petId = if segment.id == "jackpot"
+				then LuckyWheel.JACKPOT_PET
+				else LuckyWheel.LUCKY_PET
+			detail ..= `, +{GameData.Pets[petId].luck}% luck`
+		end
+		label({
+			Text = `{segment.name}: {detail}`,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.78, -30, 0.7, 0),
+			Position = UDim2.new(0, 30, 0.15, 0),
+			Parent = line,
+		})
+		label({
+			Text = LuckyWheel.percent(segment),
+			TextColor3 = GOLD,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Size = UDim2.new(0.2, -8, 0.7, 0),
+			Position = UDim2.new(0.8, 0, 0.15, 0),
+			Parent = line,
+		})
+		table.insert(wheelParts, line)
+	end
+
+	-- Le serveur a tiré la case : la roue tourne jusqu'à elle, puis on montre le gain.
+	Remotes.SpinResult.OnClientEvent:Connect(function(index: any, text: any, petId: any)
+		if typeof(index) ~= "number" or not LuckyWheel.Segments[index] then
+			return
+		end
+		openWheel()
+		wheelBusy = true
+		spinButton:SetAttribute("Spinning", true)
+		renderWheel()
+		spinWheelTo(index, function()
+			spinButton:SetAttribute("Spinning", false)
+			wheelBusy = false
+			renderWheel()
+			local segment = LuckyWheel.Segments[index]
+			local title = if typeof(petId) == "string" then "New pet!" else "You won!"
+			showPopup(
+				"Lucky Wheel",
+				title,
+				if typeof(text) == "string" then text else segment.name,
+				segment.color
+			)
+			AmbientController.burst(segment.color)
+		end)
+	end)
+	renderWheel()
+end
+
+------------------------------------------------------------------------
+-- Fenêtres admin et dons
+------------------------------------------------------------------------
+
+local function buildDonatePanel()
+	local panel = makePanel("donate", "Donations")
+	panelHint(panel, "Support Steal a Chest and climb the Top Donators board!")
+end
+
+local function buildAdminPanel()
+	local panel = makePanel("admin", "Admin")
+	panelHint(panel, "Same as the ! chat commands. Player: me, all, or a name.")
+	local list = panelLists.admin
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	local function rowFrame(height: number): Frame
+		return create("Frame", {
+			Size = UDim2.new(1, -8, 0, height),
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		})
+	end
+	local function textBox(props: { [string]: any }): TextBox
+		local base: { [string]: any } = {
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			TextColor3 = DARK,
+			PlaceholderColor3 = GREY,
+			Font = FONT,
+			TextScaled = true,
+			ClearTextOnFocus = false,
+			Text = "",
+		}
+		for key, value in props do
+			base[key] = value
+		end
+		return create("TextBox", base, {
+			corner(10),
+			create("UIStroke", {
+				Color = DARK,
+				Thickness = 2,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			}),
+			create("UIPadding", {
+				PaddingLeft = UDim.new(0, 8),
+				PaddingRight = UDim.new(0, 8),
+				PaddingTop = UDim.new(0, 4),
+				PaddingBottom = UDim.new(0, 4),
+			}),
+		})
+	end
+	local function title(text: string)
+		label({
+			Text = text,
+			TextColor3 = GOLD,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -8, 0, 28),
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		})
+	end
+	local function grid(cellWidth: number): Frame
+		local frame = create("Frame", {
+			Size = UDim2.new(1, -8, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		}, {
+			create("UIGridLayout", {
+				CellSize = UDim2.fromOffset(cellWidth, 40),
+				CellPadding = UDim2.fromOffset(6, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+		return frame
+	end
+	local function commandButton(
+		parent: Instance,
+		text: string,
+		color: Color3,
+		command: () -> string,
+		layout: number?
+	): TextButton
+		local b = button({
+			Text = text,
+			BackgroundColor3 = color,
+			LayoutOrder = layout or 0,
+			Parent = parent,
+		})
+		-- Même taille de texte pour tous (capture du 15/12 : « Town » petit, « VIP » énorme).
+		create("UITextSizeConstraint", { MaxTextSize = 18, Parent = b })
+		b.Activated:Connect(function()
+			adminSend(command())
+		end)
+		return b
+	end
+
+	-- Joueur visé.
+	local targetRow = rowFrame(44)
+	label({
+		Text = "Player:",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.24, 0, 0.8, 0),
+		Position = UDim2.new(0, 0, 0.1, 0),
+		Parent = targetRow,
+	})
+	adminTarget = textBox({
+		Text = "me",
+		PlaceholderText = "me / all / name",
+		Size = UDim2.new(0.74, 0, 1, 0),
+		Position = UDim2.new(0.26, 0, 0, 0),
+		Parent = targetRow,
+	})
+
+	-- Pièces.
+	local coinsRow = rowFrame(44)
+	local amountBox = textBox({
+		Text = "1000000",
+		PlaceholderText = "amount",
+		Size = UDim2.new(0.48, 0, 1, 0),
+		Parent = coinsRow,
+	})
+	local giveCoins = commandButton(coinsRow, "Give coins", GOLD, function()
+		local amount = (string.gsub(amountBox.Text, "[^%d]", ""))
+		return `!coins {adminTargetName()} {if amount == "" then "0" else amount}`
+	end)
+	giveCoins.Size = UDim2.new(0.5, 0, 1, 0)
+	giveCoins.Position = UDim2.new(0.5, 0, 0, 0)
+
+	-- Cadeaux rapides.
+	title("Quick gifts")
+	local quick = grid(150)
+	commandButton(quick, "5 spins", Color3.fromRGB(255, 120, 200), function()
+		return `!spins {adminTargetName()} 5`
+	end, 1)
+	commandButton(quick, "All skins", Color3.fromRGB(170, 130, 255), function()
+		return `!skins {adminTargetName()}`
+	end, 2)
+	commandButton(quick, "All passes", Color3.fromRGB(90, 200, 120), function()
+		return `!pass {adminTargetName()} all`
+	end, 3)
+	commandButton(quick, "All decos", Color3.fromRGB(255, 150, 90), function()
+		return `!deco {adminTargetName()} all`
+	end, 4)
+
+	-- Téléportation.
+	title("Teleport")
+	local teleport = grid(62)
+	commandButton(teleport, "Town", Color3.fromRGB(120, 100, 200), function()
+		return `!tp town {adminTargetName()}`
+	end, 0)
+	commandButton(teleport, "VIP", Color3.fromRGB(255, 110, 200), function()
+		return `!tp vip {adminTargetName()}`
+	end, 1)
+	for index = 1, GameData.WORLD_COUNT do
+		commandButton(teleport, tostring(index), Color3.fromRGB(70, 150, 255), function()
+			return `!tp {index} {adminTargetName()}`
+		end, 1 + index)
+	end
+
+	-- Game Pass.
+	title("Give a Game Pass")
+	local passes = grid(150)
+	for index, pass in Monetization.GamePasses do
+		commandButton(passes, pass.name, Color3.fromRGB(90, 200, 120), function()
+			return `!pass {adminTargetName()} {pass.key}`
+		end, index)
+	end
+
+	-- Pets : recherche, nombre et niveau de fusion.
+	title("Give pets")
+	local petRow = rowFrame(44)
+	local search = textBox({
+		PlaceholderText = "Search a pet...",
+		Size = UDim2.new(0.44, 0, 1, 0),
+		Parent = petRow,
+	})
+	adminSearch = search
+	adminCount = textBox({
+		Text = "1",
+		PlaceholderText = "count",
+		Size = UDim2.new(0.16, 0, 1, 0),
+		Position = UDim2.new(0.46, 0, 0, 0),
+		Parent = petRow,
+	})
+	local tierButton = button({
+		Text = "Normal",
+		BackgroundColor3 = Color3.fromRGB(255, 200, 50),
+		Size = UDim2.new(0.36, 0, 1, 0),
+		Position = UDim2.new(0.64, 0, 0, 0),
+		Parent = petRow,
+	})
+	tierButton.Activated:Connect(function()
+		adminTier = (adminTier + 1) % (GameData.MAX_TIER + 1)
+		tierButton.Text = tierName(adminTier)
+		renderAdminPets()
+	end)
+	search:GetPropertyChangedSignal("Text"):Connect(renderAdminPets)
+	adminPetList = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = nextOrder(),
+		Parent = list,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
 end
 
 ------------------------------------------------------------------------
@@ -917,124 +2928,493 @@ local function build()
 	local leftColumn = create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 12, 1, -20),
-		Size = UDim2.fromOffset(320, 290),
+		Size = UDim2.fromOffset(320, 372),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	})
 
-	-- Boutons carrés avec leur nom en dessous.
+	-- Boutons du menu, façon « Free Main HUD Kit » (liste de Nephos du 15/12) : deux rangées
+	-- de gros boutons carrés, avec leur nom en dessous et une pastille rouge quand quelque
+	-- chose attend le joueur (cadeau prêt, tours de roue).
+	-- Sur PC, 3 colonnes de boutons (capture annotée de Nephos du 15/12 : les boutons de
+	-- droite « au-dessus »). Sur téléphone, 2 rangées et le bouton « More ».
+	local menuWide = UserInputService.TouchEnabled
 	local menu = create("Frame", {
-		Position = UDim2.fromOffset(4, 0),
-		Size = UDim2.fromOffset(290, 92),
+		Position = if menuWide then UDim2.fromOffset(4, 0) else UDim2.fromOffset(4, -176),
+		Size = if menuWide then UDim2.fromOffset(312, 172) else UDim2.fromOffset(200, 348),
 		BackgroundTransparency = 1,
 		Parent = leftColumn,
 	}, {
-		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 8),
+		create("UIGridLayout", {
+			CellSize = UDim2.fromOffset(57, 84),
+			CellPadding = if menuWide then UDim2.fromOffset(6, 4) else UDim2.fromOffset(12, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			-- Les rangées partent du bas : la 1re rangée est juste au-dessus des pièces.
+			StartCorner = Enum.StartCorner.BottomLeft,
 		}),
 	})
-	for _, entry in
+	-- Test sur téléphone du 15/12 : les 10 boutons prenaient un quart de l'écran. Sur
+	-- téléphone, seuls les 4 principaux restent, les autres sont derrière « More ».
+	local compact = UserInputService.TouchEnabled
+	local SECONDARY = {
+		index = true,
+		titles = true,
+		skins = true,
+		wheel = true,
+		daily = true,
+		codes = true,
+		gifts = true,
+		settings = true,
+	}
+	local menuExpanded = false
+	local menuCells: { [string]: Frame } = {}
+	local menuBadges: { [string]: TextLabel } = {}
+	for order, entry in
 		{
 			{
 				name = "pets",
 				iconName = "pets",
-				emoji = "🐾",
+				emoji = "",
 				text = "Pets",
 				color = Color3.fromRGB(255, 150, 200),
 			},
 			{
 				name = "upgrades",
 				iconName = "upgrades",
-				emoji = "⬆️",
+				emoji = "",
 				text = "Upgrades",
 				color = Color3.fromRGB(255, 200, 90),
 			},
 			{
 				name = "shop",
 				iconName = "shop",
-				emoji = "🛒",
+				emoji = "",
 				text = "Shop",
 				color = Color3.fromRGB(120, 220, 140),
 			},
 			{
-				name = "skins",
+				name = "casino",
 				iconName = "base",
-				emoji = "🎰",
+				emoji = "",
+				text = "Base",
+				color = Color3.fromRGB(255, 120, 120),
+			},
+			{
+				name = "index",
+				iconName = "star",
+				emoji = "",
+				text = "Index",
+				color = Color3.fromRGB(255, 215, 80),
+			},
+			{
+				name = "titles",
+				iconName = "crown",
+				emoji = "",
+				text = "Titles",
+				color = Color3.fromRGB(255, 140, 90),
+			},
+			{
+				name = "skins",
+				iconName = "gem",
+				emoji = "",
 				text = "Skins",
 				color = Color3.fromRGB(170, 130, 255),
 			},
+			{
+				name = "wheel",
+				iconName = "wheel",
+				emoji = "",
+				text = "Spin",
+				color = Color3.fromRGB(255, 120, 200),
+			},
+			{
+				name = "daily",
+				iconName = "calendar",
+				emoji = "",
+				text = "Daily",
+				color = Color3.fromRGB(90, 190, 255),
+			},
+			{
+				name = "codes",
+				iconName = "codes",
+				emoji = "",
+				text = "Codes",
+				color = Color3.fromRGB(80, 210, 200),
+			},
+			{
+				name = "gifts",
+				iconName = "gift",
+				emoji = "",
+				text = "Rewards",
+				color = Color3.fromRGB(255, 170, 70),
+			},
+			{
+				name = "settings",
+				iconName = "gear",
+				emoji = "",
+				text = "Settings",
+				color = Color3.fromRGB(160, 170, 190),
+			},
 		}
 	do
-		local cell = create(
-			"Frame",
-			{ Size = UDim2.fromOffset(64, 92), BackgroundTransparency = 1, Parent = menu }
-		)
+		local cell = create("Frame", {
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = menu,
+		})
 		local b = button({
 			Text = "",
 			BackgroundColor3 = entry.color,
-			Size = UDim2.fromOffset(64, 64),
+			Size = UDim2.fromOffset(57, 57),
 			Parent = cell,
 		})
-		icon(entry.iconName, entry.emoji, {
-			Size = UDim2.fromOffset(48, 48),
-			Position = UDim2.new(0.5, -24, 0.5, -24),
+		-- Reflet clair en haut du bouton (style du kit).
+		create("Frame", {
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.7,
+			Size = UDim2.new(1, -10, 0.32, 0),
+			Position = UDim2.fromOffset(5, 3),
+			Parent = b,
+		}, { corner(8) })
+		local picture = icon(entry.iconName, entry.emoji, {
+			Size = UDim2.fromOffset(42, 42),
+			Position = UDim2.new(0.5, -21, 0.5, -21),
 			Parent = b,
 		})
-		label({
+		-- Nom à peine plus large que le bouton, même taille de texte pour tous (capture du
+		-- 15/12 : « Upgrades » plus petit, « Rewards » et « Settings » qui se touchaient).
+		local name = label({
 			Text = entry.text,
-			Size = UDim2.new(1, 16, 0, 22),
-			Position = UDim2.new(0, -8, 1, -20),
+			Size = UDim2.new(1, 4, 0, 20),
+			Position = UDim2.new(0, -2, 0, 59),
 			Parent = cell,
 		})
+		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
+		local badge = label({
+			Text = "!",
+			BackgroundTransparency = 0,
+			BackgroundColor3 = RED,
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.fromOffset(40, -6),
+			ZIndex = 5,
+			Visible = false,
+			Parent = cell,
+		})
+		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
+		-- L'icône penche un peu quand la souris passe dessus.
+		b.MouseEnter:Connect(function()
+			TweenService:Create(picture, TweenInfo.new(0.15), { Rotation = -10 }):Play()
+		end)
+		b.MouseLeave:Connect(function()
+			TweenService:Create(picture, TweenInfo.new(0.15), { Rotation = 0 }):Play()
+		end)
 		b.Activated:Connect(function()
 			openPanel(entry.name)
 		end)
+		menuCells[entry.name] = cell
+		menuBadges[entry.name] = badge
+		if compact and SECONDARY[entry.name] then
+			cell.LayoutOrder = order + 10
+		end
 	end
+	local spinsBadge = menuBadges.wheel
+
+	-- Bouton « More » (téléphone seulement) : montre ou cache les boutons secondaires.
+	local moreBadge: TextLabel? = nil
+	local function applyMenu()
+		-- Téléphone : « More » ouvert = 7 colonnes au lieu de 3, sur 2 rangées, pour que les
+		-- boutons en plus ne descendent pas sur le joystick.
+		if compact then
+			menu.Size = if menuExpanded
+				then UDim2.fromOffset(460, 260)
+				else UDim2.fromOffset(200, 260)
+		end
+		for name, cell in menuCells do
+			local shown = not compact or not SECONDARY[name] or menuExpanded
+			if name == "wheel" then
+				shown = shown and wheelAllowed()
+			end
+			cell.Visible = shown
+		end
+	end
+	if compact then
+		local cell = create("Frame", { BackgroundTransparency = 1, LayoutOrder = 5, Parent = menu })
+		local b = button({
+			Text = "",
+			BackgroundColor3 = Color3.fromRGB(120, 130, 160),
+			Size = UDim2.fromOffset(57, 57),
+			Parent = cell,
+		})
+		local sign = icon("more", "", {
+			Size = UDim2.fromOffset(42, 42),
+			Position = UDim2.new(0.5, -21, 0.5, -21),
+			Parent = b,
+		})
+		label({
+			Text = "More",
+			Size = UDim2.new(1, 4, 0, 20),
+			Position = UDim2.new(0, -2, 0, 59),
+			Parent = cell,
+		})
+		local badge = label({
+			Text = "!",
+			BackgroundTransparency = 0,
+			BackgroundColor3 = RED,
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.fromOffset(40, -6),
+			ZIndex = 5,
+			Visible = false,
+			Parent = cell,
+		})
+		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
+		moreBadge = badge
+		b.Activated:Connect(function()
+			menuExpanded = not menuExpanded
+			sign.Rotation = if menuExpanded then 90 else 0
+			applyMenu()
+		end)
+	end
+	applyMenu()
+
+	-- Pastilles « ! » du Daily et des Rewards, et comptes à rebours des fenêtres ouvertes.
+	task.spawn(function()
+		while true do
+			if synced then
+				local dailyReady = dailyStatus()
+				menuBadges.daily.Visible = dailyReady
+				local gifts = readyGifts()
+				menuBadges.gifts.Visible = gifts > 0
+				menuBadges.gifts.Text = tostring(gifts)
+				local indexCount = indexReady()
+				menuBadges.index.Visible = indexCount > 0
+				menuBadges.index.Text = tostring(indexCount)
+				-- Sur téléphone, « More » montre une pastille si un bouton caché en a une.
+				local more = moreBadge
+				if more then
+					more.Visible = not menuExpanded
+						and (
+							dailyReady
+							or gifts > 0
+							or indexCount > 0
+							or (state.spins > 0 and wheelAllowed())
+						)
+				end
+			end
+			refreshTimers()
+			task.wait(1)
+		end
+	end)
+	player:GetAttributeChangedSignal("GiftsClaimed"):Connect(function()
+		if currentPanel == "gifts" then
+			refreshTimers()
+		end
+	end)
 
 	-- Pièces et revenu à gauche, sous les boutons.
 	local coinsLabel = statBar(
-		"💰",
+		"",
 		"coins",
 		Color3.fromRGB(60, 150, 245),
 		GOLD,
-		UDim2.fromOffset(0, 100),
+		UDim2.fromOffset(0, 180),
 		leftColumn
 	)
 	local incomeLabel = statBar(
-		"⏱️",
+		"",
 		"income",
 		Color3.fromRGB(70, 200, 110),
 		Color3.fromRGB(255, 255, 255),
-		UDim2.fromOffset(0, 168),
+		UDim2.fromOffset(0, 248),
 		leftColumn
 	)
 
-	-- Zone actuelle, sous les barres.
+	-- Lucky Hour (16/12) : compte à rebours, à la place du nom de la zone (la barre des
+	-- mondes en haut le montre déjà). Doré pendant l'événement.
 	local zoneLabel = pill({
 		Text = "",
-		Position = UDim2.fromOffset(8, 244),
-		Size = UDim2.fromOffset(300, 30),
+		Position = UDim2.fromOffset(8, 324),
+		Size = UDim2.fromOffset(166, 30),
 		Parent = leftColumn,
 	}, Color3.fromRGB(120, 100, 200))
+	-- Chance totale des pets équipés (meilleurs loots dans les coffres).
+	local luckLabel = pill({
+		Text = "Luck x1",
+		Position = UDim2.fromOffset(218, 324),
+		Size = UDim2.fromOffset(100, 30),
+		Parent = leftColumn,
+	}, Color3.fromRGB(60, 170, 90))
+	-- Trèfle devant le texte (test du 15/12 : « x1.2 » tout seul n'était pas clair).
+	-- Trèfle à gauche de la pastille, en dehors (dedans, il cachait le « L » de « Luck »).
+	local luckClover = icon("luck", "", {
+		Position = UDim2.fromOffset(184, 325),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 3,
+		Parent = leftColumn,
+	})
+	-- Téléphone (capture de Nephos du 15/12 : « le menu est horrible sur tel ») : tout en haut
+	-- à gauche, loin du joystick. Pièces et revenu en haut, la chance dessous, puis les
+	-- boutons du menu sur 3 colonnes. La zone est cachée (la barre des mondes la montre déjà).
+	if UserInputService.TouchEnabled then
+		leftColumn.AnchorPoint = Vector2.new(0, 0)
+		leftColumn.Position = UDim2.fromOffset(8, 4)
+		-- Le cadre de chaque barre est l'enfant direct de la colonne.
+		local function holderOf(item: Instance): GuiObject?
+			local current: Instance? = item
+			while current and current.Parent ~= leftColumn do
+				current = current.Parent
+			end
+			return if current and current:IsA("GuiObject") then current else nil
+		end
+		local coinsHolder = holderOf(coinsLabel)
+		local incomeHolder = holderOf(incomeLabel)
+		if coinsHolder then
+			coinsHolder.Position = UDim2.fromOffset(0, 0)
+		end
+		if incomeHolder then
+			incomeHolder.Position = UDim2.fromOffset(0, 66)
+		end
+		zoneLabel.Position = UDim2.fromOffset(154, 134)
+		zoneLabel.Size = UDim2.fromOffset(150, 30)
+		luckClover.Position = UDim2.fromOffset(10, 135)
+		luckLabel.Position = UDim2.fromOffset(46, 134)
+		menu.Position = UDim2.fromOffset(4, 176)
+		menu.Size = UDim2.fromOffset(200, 260)
+		local grid = menu:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			grid.StartCorner = Enum.StartCorner.TopLeft
+			grid.CellPadding = UDim2.fromOffset(8, 4)
+		end
+		-- Près d'un œuf, le menu se cache : il couvrait le début du premier bouton Hatch.
+		local nearEggs: { [ProximityPrompt]: boolean } = {}
+		ProximityPromptService.PromptShown:Connect(function(prompt)
+			if prompt:GetAttribute("EggId") ~= nil then
+				nearEggs[prompt] = true
+				menu.Visible = false
+			end
+		end)
+		ProximityPromptService.PromptHidden:Connect(function(prompt)
+			nearEggs[prompt] = nil
+			menu.Visible = next(nearEggs) == nil
+		end)
+	end
 
-	-- Boost x2 en cours et coffre porté, en haut au centre.
+	-- Boost x2 en cours et coffre porté, en haut au centre, sous la barre de la route et la
+	-- barre de niveau (demande de Nephos du 15/12 : « ces 2 barres en haut »).
 	local boostLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -284),
-		Size = UDim2.fromOffset(200, 36),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 98),
+		Size = UDim2.fromOffset(200, 32),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(255, 150, 40))
 	local carryLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -238),
-		Size = UDim2.fromOffset(380, 38),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 138),
+		Size = UDim2.fromOffset(380, 36),
 		Visible = false,
 		Parent = screen,
 	}, Color3.fromRGB(190, 120, 60))
+	if UserInputService.TouchEnabled then
+		-- Sur téléphone, à droite (au milieu, il cachait le bouton « More »).
+		carryLabel.AnchorPoint = Vector2.new(1, 0)
+		carryLabel.Position = UDim2.new(1, -100, 0, 98)
+		carryLabel.Size = UDim2.fromOffset(300, 36)
+	end
 
-	-- Barre de progression de la route en bas : un rond par monde, et un repère qui avance
+	-- Barre de niveau, en haut sous la barre de la route (demande de Nephos du 15/12 :
+	-- « un système de level up »). Le badge montre le niveau, la barre l'XP.
+	local levelBar = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 14, 0, 62),
+		Size = UDim2.fromOffset(280, 24),
+		BackgroundColor3 = Color3.fromRGB(60, 40, 110),
+		Parent = screen,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
+	})
+	local levelFill = create("Frame", {
+		BackgroundColor3 = Color3.fromRGB(120, 230, 255),
+		Size = UDim2.fromScale(0, 1),
+		Parent = levelBar,
+	}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	local levelText = label({
+		Text = "0/0 XP",
+		Size = UDim2.new(1, -40, 1, -4),
+		Position = UDim2.fromOffset(34, 2),
+		ZIndex = 3,
+		Parent = levelBar,
+	})
+	local levelBadge = label({
+		Text = "1",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(170, 120, 255),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(40, 40),
+		ZIndex = 4,
+		Parent = levelBar,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = levelBadge })
+	create("UIStroke", {
+		Color = DARK,
+		Thickness = 3,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = levelBadge,
+	})
+	local function refreshLevel()
+		levelBadge.Text = tostring(state.level)
+		if state.level >= Levels.MAX_LEVEL then
+			levelFill.Size = UDim2.fromScale(1, 1)
+			levelText.Text = "MAX LEVEL"
+			return
+		end
+		local need = Levels.xpToNext(state.level)
+		TweenService:Create(levelFill, TweenInfo.new(0.3), {
+			Size = UDim2.fromScale(math.clamp(state.xp / need, 0.04, 1), 1),
+		}):Play()
+		levelText.Text = `Level {state.level}  {Format.number(state.xp)}/{Format.number(need)} XP`
+	end
+	refreshLevel()
+	Remotes.StateUpdated.OnClientEvent:Connect(function()
+		task.defer(refreshLevel)
+	end)
+	-- Grand « LEVEL UP! » au milieu de l'écran.
+	Remotes.LevelUp.OnClientEvent:Connect(function(level: number)
+		local popup = label({
+			-- Juste sous la barre de niveau (au milieu, il cachait les récompenses).
+			Text = `LEVEL UP! Level {level}`,
+			TextColor3 = GOLD,
+			-- Par-dessus la barre de niveau (en dessous, il cachait le Boost).
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 14, 0, 58),
+			Size = UDim2.fromOffset(300, 32),
+			ZIndex = 20,
+			Parent = screen,
+		})
+		local scale = create("UIScale", { Scale = 0.3, Parent = popup })
+		TweenService:Create(
+			scale,
+			TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		):Play()
+		bounce(levelBadge)
+		task.delay(2, function()
+			TweenService
+				:Create(
+					popup,
+					TweenInfo.new(0.4),
+					{ TextTransparency = 1, BackgroundTransparency = 1 }
+				)
+				:Play()
+			task.wait(0.45)
+			popup:Destroy()
+		end)
+	end)
+
+	-- Barre de progression de la route (en haut) : un rond par monde, et un repère qui avance
 	-- avec le joueur (distance depuis la ville en mètres).
 	local routeLength = GameData.WORLD_SIZE * GameData.WORLD_COUNT
 	local function meters(n: number): string
@@ -1043,9 +3423,10 @@ local function build()
 		end
 		return `{math.floor(n)}m`
 	end
+	-- En haut au centre (demande de Nephos du 15/12).
 	local progress = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -34),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 10),
 		Size = UDim2.fromOffset(600, 22),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = screen,
@@ -1062,14 +3443,14 @@ local function build()
 		}),
 	})
 	-- Sur téléphone, le HUD est grossi : on raccourcit la barre pour qu'elle ne touche pas
-	-- la colonne de gauche (qui prend environ 340 unités de chaque côté).
+	-- les pièces (en haut à gauche sur téléphone) ni les boutons de droite.
 	local function fitRoadBar()
 		if not UserInputService.TouchEnabled then
 			return
 		end
 		-- Taille réelle du HUD (sans les encoches des téléphones), pas celle de la caméra.
 		local canvasWidth = screen.AbsoluteSize.X / uiScale.Scale
-		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 680, 220, 600), 22)
+		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 700, 220, 600), 22)
 	end
 	fitRoadBar()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
@@ -1109,22 +3490,45 @@ local function build()
 			table.insert(bubbles, { frame = bubble, text = text, world = world })
 		end
 	end
-	local marker = label({
-		Text = "0m\n▼",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0, 0, 0, -2),
-		Size = UDim2.fromOffset(70, 38),
+	-- Repère du joueur : un rond blanc qui avance sur la barre (plus de flèche « ▼ »
+	-- au-dessus : la barre est tout en haut), et la distance à gauche de la barre.
+	local marker = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(16, 34),
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		ZIndex = 4,
 		Parent = progress,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = DARK, Thickness = 3 }),
 	})
+	local distanceLabel = label({
+		Text = "0m",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(0, -8, 0.5, 0),
+		Size = UDim2.fromOffset(64, 22),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = progress,
+	})
+	-- HUD plus propre (16/12) : les mondes ouverts ont leur numéro, le prochain un « ? », et
+	-- les autres ne sont que des petits points (avant : 20 ronds « ? » en ligne).
 	local function refreshBubbles()
+		local nextShown = false
 		for _, entry in bubbles do
 			local world = entry.world
 			local open = world.unlockPrice <= 0 or state.worlds[world.id] == true
-			entry.text.Text = if open then tostring(world.index) else "?"
+			local isNext = not open and not nextShown
+			if isNext then
+				nextShown = true
+			end
+			local big = open or isNext
+			entry.frame.Size = if big then UDim2.fromOffset(26, 26) else UDim2.fromOffset(10, 10)
+			entry.text.Text = if open then tostring(world.index) elseif isNext then "?" else ""
 			entry.frame.BackgroundColor3 = if open
 				then world.portalColor
-				else Color3.fromRGB(90, 90, 120)
+				elseif isNext then Color3.fromRGB(90, 90, 120)
+				else Color3.fromRGB(120, 120, 150)
 		end
 	end
 	refreshBubbles()
@@ -1137,27 +3541,54 @@ local function build()
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				local distance = math.clamp(root.Position.Z - GameData.CITY_HALF, 0, routeLength)
-				marker.Position = UDim2.new(distance / routeLength, 0, 0, -2)
-				marker.Text = `{meters(distance)}\n▼`
+				marker.Position = UDim2.new(distance / routeLength, 0, 0.5, 0)
+				distanceLabel.Text = meters(distance)
 			end
 			task.wait(0.2)
 		end
 	end)
 
-	-- Bannière de tutoriel (étapes) au-dessus de la barre de progression.
+	-- Bannière de tutoriel (étapes) en bas de l'écran. Elle est dans un cadre qu'on cache sur
+	-- téléphone quand les boutons d'un œuf sont affichés (test du 15/12 : elle cachait le
+	-- bouton du tout premier œuf).
+	local tutorialHolder = create("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	})
+	if UserInputService.TouchEnabled then
+		local shownEggPrompts: { [ProximityPrompt]: boolean } = {}
+		ProximityPromptService.PromptShown:Connect(function(prompt)
+			if prompt:GetAttribute("EggId") ~= nil then
+				shownEggPrompts[prompt] = true
+				tutorialHolder.Visible = false
+			end
+		end)
+		ProximityPromptService.PromptHidden:Connect(function(prompt)
+			shownEggPrompts[prompt] = nil
+			tutorialHolder.Visible = next(shownEggPrompts) == nil
+		end)
+	end
 	local tutorial = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -96),
+		Position = UDim2.new(0.5, 0, 1, -174),
 		Size = UDim2.fromOffset(560, 84),
 		BackgroundColor3 = Color3.fromRGB(255, 150, 200),
 		Visible = false,
-		Parent = screen,
+		Parent = tutorialHolder,
 	}, {
 		create("UICorner", { CornerRadius = UDim.new(0, 16) }),
 		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4 }),
 	})
-	local tutorialIcon = label({
-		Text = "🥚",
+	-- Sur téléphone, la colonne de gauche est plus large (HUD grossi) : la bannière se met
+	-- à droite, contre la colonne des boutons, pour ne pas cacher les pièces.
+	if UserInputService.TouchEnabled then
+		tutorial.AnchorPoint = Vector2.new(1, 1)
+		tutorial.Position = UDim2.new(1, -100, 1, -174)
+		tutorial.Size = UDim2.fromOffset(450, 84)
+	end
+	local tutorialIconName = "egg"
+	local tutorialIcon = icon("egg", "", {
 		Position = UDim2.fromOffset(12, 12),
 		Size = UDim2.fromOffset(60, 60),
 		Parent = tutorial,
@@ -1194,23 +3625,31 @@ local function build()
 			local done = chestOpened or unlockedAny or #state.pets >= 4
 			local step, text, emoji
 			if #state.pets == 0 then
-				step, text, emoji = 1, "Hatch an egg at the start of the Meadow!", "🥚"
+				step, text, emoji = 1, "Hatch an egg at the start of the Meadow!", "egg"
 			elseif carrying then
-				step, text, emoji = 3, "Bring the chest back to your base!", "🏠"
+				step, text, emoji = 3, "Bring the chest back to your base!", "base"
 			elseif hadChest then
-				step, text, emoji = 4, "Put it on your workbench and crack its code!", "🔓"
+				step, text, emoji = 4, "Put it on your workbench and crack its code!", "unlock"
 			else
-				step, text, emoji = 2, "Follow the road and grab a chest!", "📦"
+				step, text, emoji = 2, "Follow the road and grab a chest!", "chest"
 			end
 			tutorial.Visible = not done
 			tutorialStep.Text = `STEP {step}/4`
 			tutorialText.Text = text
-			tutorialIcon.Text = emoji
+			if tutorialIconName ~= emoji then
+				tutorialIconName = emoji
+				tutorialIcon:Destroy()
+				tutorialIcon = icon(emoji, "", {
+					Position = UDim2.fromOffset(12, 12),
+					Size = UDim2.fromOffset(60, 60),
+					Parent = tutorial,
+				})
+			end
 			task.wait(0.5)
 		end
 	end)
 
-	local petsPanel = makePanel("pets", "🐾 My Pets")
+	local petsPanel = makePanel("pets", "My Pets")
 	petsHeader = label({
 		Text = "",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -1219,7 +3658,7 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = petsPanel,
 	})
-	local upgradesPanel = makePanel("upgrades", "⬆️ Upgrades")
+	local upgradesPanel = makePanel("upgrades", "Upgrades")
 	label({
 		Text = "Get faster and earn more from every chest.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -1229,7 +3668,7 @@ local function build()
 		Parent = upgradesPanel,
 	})
 
-	local shopPanel = makePanel("shop", "🛒 Shop")
+	local shopPanel = makePanel("shop", "Shop")
 	label({
 		Text = "Robux purchases. Everything can be earned for free: these just save time.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -1239,20 +3678,340 @@ local function build()
 		Parent = shopPanel,
 	})
 
-	local skinsPanel = makePanel("skins", "🎰 Casino Skins")
+	local fusePanel = makePanel("fuse", "Fusion Machine")
 	label({
-		Text = "Change the look of your casino. Admins get every skin for free.",
+		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend > Soulbound!",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Size = UDim2.new(1, -32, 0, 26),
+		Position = UDim2.new(0, 16, 0, 36),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = fusePanel,
+	})
+
+	local dailyPanel = makePanel("daily", "Daily Gifts")
+	panelHint(dailyPanel, "A free gift every day. Day 7 is the best!")
+	local giftsPanel = makePanel("gifts", "Playtime Rewards")
+	panelHint(giftsPanel, "Free gifts while you play. They come back every time you join!")
+	local codesPanel = makePanel("codes", "Codes")
+	panelHint(codesPanel, "Type a code to get a free reward.")
+	local questsPanel = makePanel("quests", "Quests")
+	panelHint(questsPanel, "Finish quests for free rewards. A new quest comes after each one!")
+	local passPanel = makePanel("battlepass", "Battle Pass")
+	panelHint(passPanel, "Earn XP by playing to reach new tiers. Premium gets the Royal Lion!")
+	local settingsPanel = makePanel("settings", "Settings")
+	local indexPanel = makePanel("index", "Pet Index")
+	local titlesPanel = makePanel("titles", "Titles")
+	panelHint(titlesPanel, "Pick the title shown above your head. Play to unlock more!")
+	panelHint(indexPanel, "Every new pet you find gives +1% luck forever. Collect them all!")
+	panelHint(settingsPanel, "Turn effects on or off. Your choices are saved.")
+
+	local casinoPanel = makePanel("casino", "My Base")
+	panelHint(casinoPanel, "Place decorations at your base: each one gives more coins!")
+
+	local skinsPanel = makePanel("skins", "Base Skins")
+	label({
+		Text = "Change the look of your base. Admins get every skin for free.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = skinsPanel,
 	})
+	buildWheelPanel()
+	buildDonatePanel()
+	buildAdminPanel()
+
+	-- Colonne de droite : roue Robux, admin, et raccourcis des Game Pass qu'on n'a pas encore
+	-- (liste de Nephos du 15/12 : « Game pass sur le HUD »).
+	local rightColumn = create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		-- Sur téléphone, un peu plus haut : la pub de pass touchait le bouton de saut.
+		Position = UDim2.new(1, -10, if UserInputService.TouchEnabled then 0.36 else 0.48, 0),
+		Size = UDim2.fromOffset(84, 460),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	local function sideButton(
+		order: number,
+		iconName: string,
+		emoji: string,
+		text: string,
+		color: Color3
+	): (Frame, TextButton)
+		local cell = create("Frame", {
+			Size = UDim2.fromOffset(84, 74),
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = rightColumn,
+		})
+		local b = button({
+			Text = "",
+			BackgroundColor3 = color,
+			Size = UDim2.fromOffset(54, 54),
+			Position = UDim2.new(0.5, -27, 0, 0),
+			Parent = cell,
+		})
+		-- Même style que les boutons du menu de gauche : reflet clair en haut.
+		create("Frame", {
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.7,
+			Size = UDim2.new(1, -10, 0.32, 0),
+			Position = UDim2.fromOffset(5, 3),
+			Parent = b,
+		}, { corner(8) })
+		icon(iconName, emoji, {
+			Size = UDim2.fromOffset(40, 40),
+			Position = UDim2.new(0.5, -20, 0.5, -20),
+			Parent = b,
+		})
+		local name = label({
+			Text = text,
+			Size = UDim2.new(1, 0, 0, 18),
+			Position = UDim2.new(0, 0, 1, -18),
+			Parent = cell,
+		})
+		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
+		return cell, b
+	end
+	-- (La roue est maintenant dans le menu de gauche, comme dans le kit.)
+	-- Quêtes en haut de la colonne de droite (visible aussi sur téléphone).
+	local questCell, questButton =
+		sideButton(1, "quests", "", "Quests", Color3.fromRGB(120, 200, 255))
+	questButton.Activated:Connect(function()
+		openPanel("quests")
+	end)
+	local questBadge = label({
+		Text = "!",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = RED,
+		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(0.5, 14, 0, -6),
+		ZIndex = 5,
+		Visible = false,
+		Parent = questCell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = questBadge })
+	Remotes.StateUpdated.OnClientEvent:Connect(function()
+		task.defer(function()
+			local ready = questsReady()
+			questBadge.Visible = ready > 0
+			questBadge.Text = tostring(ready)
+		end)
+	end)
+	-- Battle pass, sous les quêtes (demande de Nephos du 15/12).
+	local passCell, passButton = sideButton(2, "trophy", "", "Pass", Color3.fromRGB(170, 120, 255))
+	passButton.Activated:Connect(function()
+		openPanel("battlepass")
+	end)
+	local passBadge = label({
+		Text = "!",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = RED,
+		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(0.5, 14, 0, -6),
+		ZIndex = 5,
+		Visible = false,
+		Parent = passCell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = passBadge })
+	local function refreshPassBadge()
+		local ready = passReady()
+		passBadge.Visible = ready > 0
+		passBadge.Text = tostring(ready)
+	end
+	Remotes.StateUpdated.OnClientEvent:Connect(function()
+		task.defer(refreshPassBadge)
+	end)
+	player:GetAttributeChangedSignal(`Pass_{BattlePass.PASS_KEY}`):Connect(function()
+		refreshPassBadge()
+		if currentPanel == "battlepass" then
+			renderBattlePass()
+		end
+	end)
+	local adminCell, adminButton = sideButton(3, "admin", "", "Admin", Color3.fromRGB(240, 80, 80))
+	adminButton.Activated:Connect(function()
+		openPanel("admin")
+	end)
+	local moreCell, moreButton = sideButton(50, "vip", "", "Passes", Color3.fromRGB(255, 200, 60))
+	moreButton.Activated:Connect(function()
+		openPanel("shop")
+	end)
+	-- Pub de Game Pass (demande de Nephos du 15/12 : « des pubs de pass sur le HUD ») : une
+	-- carte dorée dans la colonne de droite, qui montre tour à tour les pass que le joueur
+	-- n'a pas encore (toutes les 6 s), avec son prix. Un clic ouvre l'achat Roblox.
+	-- Elle remplace les anciens raccourcis (2 boutons verts) : moins de boutons, plus propre.
+	local PASS_ADS = {
+		"coins2x",
+		"vipWorld",
+		"autoHatch",
+		"superOffline",
+		"tenHatch",
+		"tripleHatch",
+		"fastCrack",
+		"slots",
+		"carrier",
+		"offline",
+		"starter",
+	}
+	-- Le haut de la case est vide (12 px) : l'étiquette « PASS » ne cache plus le nom du
+	-- bouton au-dessus (test PC du 15/12 au soir).
+	local adCell = create("Frame", {
+		Size = UDim2.fromOffset(84, 124),
+		BackgroundTransparency = 1,
+		LayoutOrder = 10,
+		Parent = rightColumn,
+	})
+	local adCard = create("TextButton", {
+		Text = "",
+		AutoButtonColor = true,
+		BackgroundColor3 = Color3.fromRGB(255, 200, 60),
+		Size = UDim2.new(1, 0, 1, -12),
+		Position = UDim2.fromOffset(0, 12),
+		Parent = adCell,
+	}, {
+		corner(14),
+		create("UIStroke", {
+			Color = DARK,
+			Thickness = 3,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}),
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 170, 60)),
+			Rotation = 90,
+		}),
+	})
+	local adTag = label({
+		Text = "PASS",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = RED,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(50, 18),
+		Position = UDim2.new(0.5, 0, 0, 12),
+		ZIndex = 5,
+		Parent = adCell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = adTag })
+	create("UITextSizeConstraint", { MaxTextSize = 13, Parent = adTag })
+	local adIconHolder = create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.new(0.5, -22, 0, 12),
+		Parent = adCard,
+	})
+	local adName = label({
+		Text = "",
+		TextWrapped = true,
+		Size = UDim2.new(1, -6, 0, 28),
+		Position = UDim2.new(0, 3, 0, 56),
+		Parent = adCard,
+	})
+	create("UITextSizeConstraint", { MaxTextSize = 13, Parent = adName })
+	local adPrice = label({
+		Text = "",
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(40, 170, 80),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(1, -12, 0, 20),
+		Position = UDim2.new(0.5, 0, 1, -5),
+		Parent = adCard,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = adPrice })
+	create("UITextSizeConstraint", { MaxTextSize = 14, Parent = adPrice })
+	local adScale = create("UIScale", { Parent = adCell })
+	local adKey: string? = nil
+	local adStep = 0
+	-- Montre le pass suivant que le joueur n'a pas (ou cache la carte s'il les a tous).
+	local function showNextAd(animate: boolean)
+		local missing: { string } = {}
+		for _, key in PASS_ADS do
+			local pass = Monetization.getPass(key)
+			if pass and player:GetAttribute(`Pass_{key}`) ~= true then
+				table.insert(missing, key)
+			end
+		end
+		adCell.Visible = #missing > 0
+		if #missing == 0 then
+			adKey = nil
+			return
+		end
+		adStep = adStep % #missing + 1
+		local key = missing[adStep]
+		local pass = Monetization.getPass(key)
+		if not pass then
+			return
+		end
+		adKey = key
+		for _, child in adIconHolder:GetChildren() do
+			child:Destroy()
+		end
+		icon(pass.icon, "", { Size = UDim2.fromScale(1, 1), Parent = adIconHolder })
+		adName.Text = pass.name
+		adPrice.Text = `R$ {pass.price}`
+		if animate then
+			adScale.Scale = 0.8
+			TweenService:Create(
+				adScale,
+				TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			):Play()
+		end
+	end
+	adCard.Activated:Connect(function()
+		if adKey then
+			Remotes.RequestPurchase:FireServer("pass", adKey)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(6)
+			showNextAd(true)
+		end
+	end)
+	refreshSideBar = function()
+		applyMenu()
+		spinsBadge.Visible = state.spins > 0
+		spinsBadge.Text = tostring(math.min(state.spins, 99))
+		adminCell.Visible = player:GetAttribute("IsAdmin") == true
+		-- Pass acheté : la pub passe tout de suite au suivant.
+		if adKey == nil or player:GetAttribute(`Pass_{adKey}`) == true then
+			adStep = math.max(0, adStep - 1)
+			showNextAd(false)
+		end
+		-- Sur téléphone, pas de bouton « Passes » (test du 15/12 au soir : avec la pub de pass,
+		-- il descendait sous le bouton de saut). La carte de pub et le Shop font la même chose.
+		moreCell.Visible = not UserInputService.TouchEnabled
+	end
+	refreshSideBar()
+	player.AttributeChanged:Connect(function(name)
+		if
+			string.sub(name, 1, 5) == "Pass_"
+			or name == "IsAdmin"
+			or name == "RandomItemsRestricted"
+		then
+			refreshSideBar()
+			if currentPanel == "wheel" then
+				renderWheel()
+			end
+		end
+	end)
 
 	-- Petits messages, en bas au centre au-dessus du tutoriel (le chat occupe le haut à gauche).
+	-- Text vide et caché au départ : sinon le contour du texte par défaut (« Label ») restait
+	-- visible au milieu de l'écran (capture de Nephos du 15/12).
 	toastLabel = label({
+		Text = "",
+		Visible = false,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -190),
+		-- Au-dessus de la bannière du tutoriel (test PC du 15/12 au soir : le message
+		-- « You need level 7... » cachait le texte de l'étape 2/4).
+		Position = UDim2.new(0.5, 0, 1, -272),
 		Size = UDim2.fromOffset(520, 40),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		TextColor3 = Color3.new(1, 1, 1),
@@ -1261,6 +4020,13 @@ local function build()
 		Parent = screen,
 	})
 	toastLabel.BackgroundColor3 = Color3.fromRGB(70, 60, 120)
+	if UserInputService.TouchEnabled then
+		-- Comme le tutoriel : à droite, pour ne pas cacher les pièces sur téléphone.
+		-- En haut à droite : en bas, il cachait les boutons des œufs.
+		toastLabel.AnchorPoint = Vector2.new(1, 0)
+		toastLabel.Position = UDim2.new(1, -100, 0, 150)
+		toastLabel.Size = UDim2.fromOffset(440, 40)
+	end
 	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = toastLabel })
 	create("UIPadding", {
 		PaddingLeft = UDim.new(0, 16),
@@ -1283,11 +4049,16 @@ local function build()
 		local income = player:GetAttribute("Income")
 		incomeLabel.Text = `+{Format.number(if typeof(income) == "number" then income else 0)} / s`
 	end
+	local function updateLuck()
+		local luck = player:GetAttribute("Luck")
+		local value = if typeof(luck) == "number" then luck else 1
+		luckLabel.Text = `Luck x{Format.multiplier(value)}`
+	end
 	local function updateCarry()
 		local carried = player:GetAttribute("Carrying")
 		carryLabel.Visible = carried ~= nil
 		if typeof(carried) == "string" then
-			carryLabel.Text = `📦 {carried}: bring it back to your base!`
+			carryLabel.Text = `{carried}: bring it back to your base!`
 		end
 	end
 	-- Le boost x2 : compte à rebours.
@@ -1298,7 +4069,7 @@ local function build()
 			boostLabel.Visible = remaining > 0
 			if remaining > 0 then
 				boostLabel.Text =
-					string.format("⚡ Boost x2: %d:%02d", remaining // 60, remaining % 60)
+					string.format("Boost x2: %d:%02d", remaining // 60, remaining % 60)
 			end
 			task.wait(1)
 		end
@@ -1312,31 +4083,55 @@ local function build()
 			renderShop()
 		elseif currentPanel == "skins" and name == "IsAdmin" then
 			renderSkins()
+		elseif (currentPanel == "index" or currentPanel == "titles") and name == "IsAdmin" then
+			renderCurrent()
 		end
 	end)
 
 	player:GetAttributeChangedSignal("Coins"):Connect(updateCoins)
 	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
+	player:GetAttributeChangedSignal("Luck"):Connect(updateLuck)
+	updateLuck()
 	player:GetAttributeChangedSignal("Carrying"):Connect(updateCarry)
 	updateCoins()
 	updateIncome()
 	updateCarry()
 
-	-- Zone actuelle, vérifiée 2 fois par seconde.
+	-- Lucky Hour : « Lucky Hour 12:34 » avant, « LUCK x2 4:12 » pendant (doré).
+	local normalColor = zoneLabel.BackgroundColor3
 	task.spawn(function()
+		while true do
+			local left = LuckyHour.secondsLeft()
+			local clock = string.format("%d:%02d", left // 60, left % 60)
+			if LuckyHour.isActive() then
+				zoneLabel.Text = `LUCK x{LuckyHour.MULTIPLIER}  {clock}`
+				zoneLabel.BackgroundColor3 = Color3.fromRGB(235, 170, 30)
+			else
+				zoneLabel.Text = `Lucky Hour  {clock}`
+				zoneLabel.BackgroundColor3 = normalColor
+			end
+			zoneLabel.Visible = true
+			task.wait(1)
+		end
+	end)
+
+	-- Ville = zone sûre (16/12) : un petit message quand on entre dans la ville ou qu'on en sort.
+	task.spawn(function()
+		local wasTown: boolean? = nil
 		while true do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				local world = GameData.getZoneAt(root.Position)
-				if world and world.index > 0 then
-					zoneLabel.Text = `📍 World {world.index} · {world.name}`
-				elseif world then
-					zoneLabel.Text = `📍 {world.name}`
-				else
-					zoneLabel.Text = ""
+			local world = root and GameData.getZoneAt(root.Position)
+			if world then
+				local town = world.index == 0
+				if wasTown ~= nil and town ~= wasTown then
+					showToast(
+						if town
+							then "Safe zone: no bonking in town."
+							else "PvP zone: players can bonk you and make you drop your chest!"
+					)
 				end
-				zoneLabel.Visible = zoneLabel.Text ~= ""
+				wasTown = town
 			end
 			task.wait(0.5)
 		end
@@ -1365,9 +4160,9 @@ local function refreshGates()
 			local status = panel and panel:FindFirstChild("Etat")
 			if status and status:IsA("TextLabel") then
 				status.Text = if unlocked
-					then "✅ Open"
-					elseif world.vip then "⭐ VIP"
-					else `🔒 {Format.number(world.unlockPrice)} coins`
+					then "Open"
+					elseif world.vip then "VIP"
+					else `{Format.number(world.unlockPrice)} coins`
 			end
 			local prompt = gate:FindFirstChild("Debloquer", true)
 			if prompt and prompt:IsA("ProximityPrompt") then
@@ -1377,11 +4172,30 @@ local function refreshGates()
 	end
 end
 
+-- Une fenêtre est-elle ouverte ? (la barre d'objets se cache pour ne pas couvrir ses boutons)
+function UIController.isPanelOpen(): boolean
+	return currentPanel ~= nil
+end
+
+-- Pour les autres contrôleurs (ex. la case « Pets » de la barre d'objets).
+function UIController.openPanel(name: string)
+	if currentPanel ~= name then
+		openPanel(name)
+	end
+end
+
 function UIController.init()
 	Remotes.StateUpdated.OnClientEvent:Connect(function(newState: Types.ClientState)
+		-- Des tours de roue en plus (achat ou cadeau) : on ouvre la roue.
+		local gainedSpins = synced and newState.spins > state.spins
 		state = newState
+		synced = true
 		renderCurrent()
 		refreshGates()
+		refreshSideBar()
+		if gainedSpins and screen then
+			openWheel()
+		end
 	end)
 	Remotes.Notify.OnClientEvent:Connect(function(message: string)
 		if toastLabel and typeof(message) == "string" then

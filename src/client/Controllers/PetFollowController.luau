@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
 local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
+local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
 
 local PetFollowController = {}
 
@@ -24,13 +25,14 @@ type PetVisual = {
 	yaw: number, -- direction où regarde le pet (lissée)
 	last: Vector3, -- position à l'image précédente (pour savoir s'il avance)
 	feet: number, -- distance entre le centre de la tête et le bas des pattes
+	width: number, -- largeur à garder libre (pour ne pas coller les pets entre eux)
 }
 
 local visuals: { [Player]: { PetVisual } } = {}
 local folder: Folder
 
 -- Taille de la tête selon la rareté.
-local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4 }
+local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7 }
 local DARK = Color3.fromRGB(35, 25, 45)
 local WHITE = Color3.new(1, 1, 1)
 
@@ -57,6 +59,34 @@ end
 -- Chaque pet a ses propres signes distinctifs (oreilles, chapeau, motifs...),
 -- pour qu'aucun pet ne ressemble à un autre.
 local PET_LOOKS: { [string]: { string } } = {
+	-- Pets Célestes (16/12) : les plus beaux du jeu.
+	aubeceleste = { "halo", "wings", "sunRays", "sparkle" },
+	lunaire = { "crownBig", "wings", "orbitRing", "sparkle" },
+	solaire = { "fireMane", "wings", "halo", "sparkle" },
+	cosmos = { "dragonHorns", "wings", "nebulaSpots", "orbitRing", "sparkle" },
+	chiotpass = { "roundEars", "star" },
+	lionroyal = { "mane", "star", "sparkle" },
+	-- Les 20 Légendaires ajoutés le 15/12 (un par monde).
+	bourdonor = { "antennae", "stripes", "wings" },
+	cerfaurore = { "smallHorns", "leafCrown", "spots" },
+	dauphinou = { "topFin", "sideFins", "bubbles" },
+	scarabor = { "shell", "antennae", "sparkle" },
+	bisonroc = { "tusks", "fluff", "rockChunks" },
+	yetiou = { "fluff", "snowflake", "roundEars" },
+	pinglace = { "beak", "iceBody", "icicles" },
+	salamousse = { "spikeRow", "sprout", "spots" }, -- sans frogEyes : visage vide (test 15/12)
+	fongelin = { "mushroomCap", "glowCap", "sleepy" },
+	geodragon = { "dragonHorns", "crystals", "wings" },
+	licorbon = { "unicornHorn", "lollipop", "mane" },
+	pharaochat = { "nemes", "catEars", "foreheadGem" },
+	phenixcendre = { "fireMane", "wings", "smokePuff" },
+	golemagma = { "lavaCracks", "rockChunks", "volcanoTop" },
+	cometeon = { "cometTail", "star", "sparkle" },
+	jaguarou = { "spots", "whiskers", "roundEars" },
+	hippocampo = { "topFin", "snout", "bubbles" },
+	prismouton = { "fluff", "rainbowHalo", "smallHorns" },
+	cyberchat = { "visor", "catEars", "glitch" },
+	nebulion = { "mane", "nebulaSpots", "orbitRing" },
 	-- Prairie
 	gloupi = { "slime", "drip" },
 	brindille = { "leafEars", "sprout" },
@@ -147,6 +177,31 @@ local PET_LOOKS: { [string]: { string } } = {
 	roicanyon = { "dragonHorns", "crownBig" },
 	fantome = { "iceBody", "crystals" },
 	empereur = { "nebulaSpots", "crownBig", "halo" },
+	-- Pets exclusifs des coffres (un par monde, et un dans le coffre du Jardin céleste).
+	trefloup = { "wolfEars", "leafCrown", "sparkle" },
+	moussou = { "leafEars", "spots", "sprout" },
+	coquelapin = { "shell", "roundEars" },
+	renarddune = { "wolfEars", "bigTail", "sunRays" },
+	fauconmesa = { "bigBeak", "feather", "owlTufts" },
+	givrelapin = { "roundEars", "snowflake", "fluff" },
+	phoqueglace = { "whiskers", "icicles", "sideFins" },
+	tritonmarais = { "frogEyes", "spikeRow", "slime" },
+	sporechap = { "glowCap", "sleepy" },
+	chauvegeode = { "catEars", "crystals", "wings" },
+	oursgomme = { "roundEars", "lollipop", "drip" },
+	hiboureliq = { "owlTufts", "beak", "runes" },
+	chatbraise = { "catEars", "whiskers", "smokePuff" },
+	wyrmmagma = { "dragonHorns", "lavaCracks", "flame" },
+	renardcomete = { "wolfEars", "cometTail", "star" },
+	singeliane = { "roundEars", "banana", "leafCrown" },
+	raiecorail = { "sideFins", "tentacles", "bubbles" },
+	poneyprisme = { "unicornHorn", "mane", "rainbowHalo" },
+	lynxneon = { "catEars", "visor", "glitch" },
+	baleinebuleuse = { "topFin", "nebulaSpots", "orbitRing" },
+	agneauhalo = { "fluff", "halo", "wings" },
+	-- Pets de la roue Robux (Lucky Wheel).
+	chatchance = { "catEars", "whiskers", "foreheadGem", "sparkle" },
+	dragonjackpot = { "dragonHorns", "wings", "crownBig", "sparkle" },
 }
 
 -- Les pets sont des têtes carrées cartoon (aucune image) : gros yeux brillants, joues roses,
@@ -194,7 +249,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		}, CFrame.new(x, y, -s / 2 - depth) * CFrame.Angles(0, math.rad(90), 0))
 	end
 
-	local isSecret = info.rarity == "Secret"
+	local isSecret = info.rarity == "Secret" or info.rarity == "Celestial"
 	-- Les formes spéciales (chien, télé...) gardent la tête carrée.
 	local shape = if info.style then "cube" else shapeOf(petId)
 	local head: BasePart
@@ -268,12 +323,43 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	if not noMouth and not isSecret and (#petId % 2 == 0) then
 		disc(s * 0.42, info.color:Lerp(WHITE, 0.55), 0, -s * 0.17, 0.005)
 	end
-	-- La bouche.
+	-- La bouche : un petit sourire en U (demande de Nephos du 15/12 : « pets plus beaux »).
 	if not noMouth then
 		add(
-			{ Size = Vector3.new(s * 0.16, s * 0.05, 0.08), Color = DARK },
-			CFrame.new(0, -s * 0.16, -s / 2 - 0.02)
+			{ Size = Vector3.new(s * 0.1, s * 0.05, 0.08), Color = DARK },
+			CFrame.new(0, -s * 0.19, -s / 2 - 0.02)
 		)
+		for _, side in { -1, 1 } do
+			add(
+				{ Size = Vector3.new(s * 0.09, s * 0.05, 0.08), Color = DARK },
+				CFrame.new(side * s * 0.075, -s * 0.165, -s / 2 - 0.02)
+					* CFrame.Angles(0, 0, math.rad(side * 35))
+			)
+		end
+		-- Petite langue rose un pet sur trois.
+		if #petId % 3 == 0 then
+			add({
+				Size = Vector3.new(s * 0.07, s * 0.06, 0.06),
+				Color = Color3.fromRGB(255, 120, 140),
+			}, CFrame.new(0, -s * 0.225, -s / 2 - 0.02))
+		end
+	end
+	-- Reflet brillant en haut de la tête (effet cartoon).
+	if shape ~= "cube" then
+		local shine = add(
+			{
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(s * 0.22, s * 0.12, s * 0.22),
+				Color = WHITE,
+				Transparency = 0.35,
+			},
+			CFrame.new(
+				-s * 0.22,
+				s * (if shape == "egg" then 0.46 elseif shape == "bun" then 0.3 else 0.42),
+				-s * 0.3
+			)
+		)
+		shine.CastShadow = false
 	end
 
 	-- Les oreilles (forme selon le pet).
@@ -291,21 +377,37 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 				CFrame.new(side * s * 0.05, s * 0.55, 0) * CFrame.Angles(0, 0, math.rad(45))
 			)
 		elseif variant == 0 then
-			-- Oreilles de chat (cubes tournés, à moitié dans la tête).
+			-- Oreilles de chat (cubes tournés, à moitié dans la tête), intérieur rose.
 			add(
 				{ Size = Vector3.new(s * 0.3, s * 0.3, s * 0.15), Color = earColor },
 				CFrame.new(side * s * 0.3, s * 0.5, 0) * CFrame.Angles(0, 0, math.rad(45))
 			)
+			add({
+				Size = Vector3.new(s * 0.17, s * 0.17, 0.05),
+				Color = Color3.fromRGB(255, 160, 185),
+			}, CFrame.new(side * s * 0.3, s * 0.52, -s * 0.09) * CFrame.Angles(
+				0,
+				0,
+				math.rad(45)
+			))
 		elseif variant == 1 then
 			add(
 				{ Shape = Enum.PartType.Ball, Size = Vector3.one * s * 0.38, Color = earColor },
 				CFrame.new(side * s * 0.42, s * 0.45, 0)
 			)
 		elseif variant == 2 then
-			-- Grandes oreilles de lapin.
+			-- Grandes oreilles de lapin, intérieur rose.
 			add(
 				{ Size = Vector3.new(s * 0.18, s * 0.6, s * 0.12), Color = earColor },
 				CFrame.new(side * s * 0.22, s * 0.75, 0) * CFrame.Angles(0, 0, math.rad(side * -10))
+			)
+			add(
+				{
+					Size = Vector3.new(s * 0.09, s * 0.42, 0.05),
+					Color = Color3.fromRGB(255, 160, 185),
+				},
+				CFrame.new(side * s * 0.22, s * 0.75, -s * 0.07)
+					* CFrame.Angles(0, 0, math.rad(side * -10))
 			)
 		else
 			-- Antenne avec une boule.
@@ -1391,8 +1493,8 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		if order >= 4 then
 			local glow = Instance.new("PointLight")
 			glow.Color = color
-			glow.Range = 8
-			glow.Brightness = 1.5
+			glow.Range = 5
+			glow.Brightness = 0.6
 			glow.Parent = head
 		end
 	end
@@ -1462,27 +1564,30 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	-- Pets fusionnés (10 pets identiques = 1 pet du niveau au-dessus). La teinte vient de
 	-- GameData.PetTiers : 1 Golden (doré), 2 Shiny (nacré, étincelles arc-en-ciel),
 	-- 3 God-like (blanc doré, orbes de lumière qui tournent autour),
-	-- 4 Best Friend (rose, cœur néon qui tourne au-dessus de la tête).
+	-- 4 Best Friend (rose, cœur néon qui tourne au-dessus de la tête),
+	-- 5 Soulbound (violet, anneau de 8 cubes néon violets et bleus qui tourne, étincelles
+	-- arc-en-ciel).
 	-- Les yeux (noir et blanc) et les parties néon gardent leur couleur. Matière lisse.
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	if tier and tierInfo then
 		local tint = tierInfo.color
-		local strength = ({ 0.85, 0.7, 0.75, 0.6 })[tier] or 0.7
+		local strength = ({ 0.85, 0.7, 0.75, 0.6, 0.55 })[tier] or 0.7
 		for _, entry in parts do
 			local p = entry.part
 			if p.Material ~= Enum.Material.Neon and p.Color ~= DARK and p.Color ~= WHITE then
 				p.Color = p.Color:Lerp(tint, strength)
 				p.Material = Enum.Material.SmoothPlastic
-				p.Reflectance = if tier >= 3 then 0.15 else 0.1
+				p.Reflectance = 0.05
 			end
 		end
 		local glow = Instance.new("PointLight")
 		glow.Color = tint
-		glow.Range = 5 + tier * 2
-		glow.Brightness = 1 + tier * 0.3
+		-- Lumière douce (test du 16/12 : 12 pets Soulbound blanchissaient tout le sol).
+		glow.Range = 3 + tier
+		glow.Brightness = 0.4 + tier * 0.08
 		glow.Parent = head
 		local shine = Instance.new("ParticleEmitter")
-		shine.Color = if tier == 2
+		shine.Color = if tier == 2 or tier == 5
 			then ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 200)),
 				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 230, 255)),
@@ -1490,7 +1595,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 			})
 			else ColorSequence.new(WHITE, tint)
 		shine.LightEmission = 1
-		shine.Rate = ({ 12, 18, 24, 24 })[tier] or 12
+		shine.Rate = ({ 10, 14, 18, 18, 20 })[tier] or 10
 		shine.Lifetime = NumberRange.new(0.5, 1)
 		shine.Speed = NumberRange.new(1, 2)
 		shine.SpreadAngle = Vector2.new(180, 180)
@@ -1537,6 +1642,64 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 				)
 				parts[#parts].orbit = 2
 			end
+		elseif tier == 5 then
+			-- Soulbound : anneau de 8 cubes néon (violet et bleu) qui tourne autour du pet.
+			for i = 0, 7 do
+				local angle = i * math.pi / 4
+				add(
+					{
+						Size = Vector3.one * s * 0.15,
+						Color = if i % 2 == 0
+							then Color3.fromRGB(170, 120, 255)
+							else Color3.fromRGB(110, 220, 255),
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(math.cos(angle) * s * 0.95, s * 0.35, math.sin(angle) * s * 0.95)
+						* CFrame.Angles(math.rad(45), math.rad(45), 0)
+				)
+				parts[#parts].orbit = 1.4
+			end
+		end
+	end
+
+	-- Pets plus beaux (16/12, « inspire-toi des jeux populaires ») : sans fusion, les pets rares
+	-- brillent selon leur rareté. Épique : quelques étincelles. Légendaire et Exclusif : plus
+	-- d'étincelles et une lumière. Secret : en plus, 3 étoiles qui tournent autour de la tête.
+	if not tierInfo and order >= 3 then
+		local rarityColor = GameData.Rarities[info.rarity].color
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(WHITE, rarityColor)
+		sparkle.LightEmission = 1
+		sparkle.Rate = if order >= 5 then 14 elseif order >= 4 then 8 else 3
+		sparkle.Lifetime = NumberRange.new(0.6, 1.1)
+		sparkle.Speed = NumberRange.new(0.6, 1.4)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkle.Parent = head
+		if order >= 4 then
+			local rarityLight = Instance.new("PointLight")
+			rarityLight.Color = rarityColor
+			rarityLight.Range = 5
+			rarityLight.Brightness = 0.5
+			rarityLight.Parent = head
+		end
+		if order >= 5 then
+			for i = 0, 2 do
+				local angle = i * math.pi * 2 / 3
+				add(
+					{
+						Size = Vector3.new(s * 0.18, s * 0.18, s * 0.06),
+						Color = rarityColor,
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(math.cos(angle) * s * 0.85, s * 0.55, math.sin(angle) * s * 0.85)
+						* CFrame.Angles(0, 0, math.rad(45))
+				)
+				parts[#parts].orbit = 1.4
+			end
 		end
 	end
 
@@ -1551,7 +1714,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 	end
 
 	-- Pack de textures lisses : comme le reste du jeu, pas de matière à texture.
-	TexturePack.apply(model)
+	TexturePack.apply(model, true) -- pets lisses (pas de picots sur les visages)
 
 	model.PrimaryPart = head
 	model.Parent = folder
@@ -1563,6 +1726,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		last = Vector3.new(0, 1e6, 0),
 		-- Le fantôme flotte un peu plus haut ; les autres marchent sur le sol.
 		feet = if style == "ghost" then s * 0.7 - 1 elseif plainCube then s * 0.5 else s * 1.1,
+		width = s * 1.45,
 	}
 end
 
@@ -1576,10 +1740,54 @@ local function clearPets(player: Player)
 	visuals[player] = nil
 end
 
+-- Étiquette au-dessus du pet (demande de Nephos du 16/12) : son rang de fusion (Golden,
+-- God-like...), son nom et sa rareté, en couleurs. Visible de près seulement (35 studs).
+local function addTag(visual: PetVisual, petId: string, tier: number?)
+	local info = GameData.Pets[petId]
+	local order = GameData.Rarities[info.rarity].order
+	local s = SIZES[order] or 1.6
+	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EtiquettePet"
+	gui.Size = UDim2.fromScale(4.2, if tierInfo then 1.5 else 1.05) -- en studs
+	gui.StudsOffset = Vector3.new(0, s * 0.75 + (if tierInfo then 1 else 0.75), 0)
+	gui.MaxDistance = 35
+	gui.LightInfluence = 0
+	gui.Parent = visual.root
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = gui
+	local function line(text: string, color: Color3, height: number, order: number)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, 0, height, 0)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = color
+		label.TextStrokeTransparency = 0.2
+		label.Text = text
+		label.LayoutOrder = order
+		label.Parent = gui
+	end
+	if tierInfo then
+		line(tierInfo.name, tierInfo.color, 0.3, 1)
+		line(info.name, WHITE, 0.38, 2)
+		line(info.rarity, GameData.Rarities[info.rarity].color, 0.3, 3)
+	else
+		line(info.name, WHITE, 0.55, 2)
+		line(info.rarity, GameData.Rarities[info.rarity].color, 0.43, 3)
+	end
+end
+
 local function rebuildPets(player: Player)
 	clearPets(player)
 	local value = player:GetAttribute("EquippedPets")
 	if typeof(value) ~= "string" or value == "" then
+		return
+	end
+	-- Réglage « Other players' pets » : on peut cacher les pets des autres (moins de lag).
+	if player ~= Players.LocalPlayer and not Settings.get(Players.LocalPlayer, "otherPets") then
 		return
 	end
 	local list = {}
@@ -1589,7 +1797,9 @@ local function rebuildPets(player: Player)
 		local petId = pieces[1]
 		local tier = tonumber(pieces[2])
 		if GameData.Pets[petId] then
-			table.insert(list, makePet(petId, player == Players.LocalPlayer, tier))
+			local visual = makePet(petId, player == Players.LocalPlayer, tier)
+			addTag(visual, petId, tier)
+			table.insert(list, visual)
 		end
 	end
 	visuals[player] = list
@@ -1613,17 +1823,21 @@ local function update(dt: number)
 			-- Hauteur du sol sous le joueur (par rapport au centre de son HumanoidRootPart).
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local ground = -(root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2))
+			-- Place prise sur chaque côté et chaque rangée (test du 16/12 : avec beaucoup de
+			-- pets, les gros se chevauchaient). 4 pets par côté et par rangée au plus.
+			local used: { [string]: number } = {}
 			for index, visual in list do
 				-- Les pets se placent sur les côtés du joueur (gauche, droite, gauche...),
 				-- jamais entre la caméra et le personnage.
 				local side = if index % 2 == 1 then 1 else -1
 				local rank = math.ceil(index / 2)
+				local row = (rank - 1) // 4
+				local key = `{side}:{row}`
+				local start = used[key] or 2
+				used[key] = start + visual.width + 0.5
+				local x = start + visual.width / 2
 				local target = root.CFrame
-					* CFrame.new(
-						side * (2.5 + rank * 2),
-						ground + visual.feet + 0.05,
-						0.5 + rank * 0.8
-					)
+					* CFrame.new(side * x, ground + visual.feet + 0.05, 0.8 + x * 0.25 + row * 4)
 				local current = visual.last
 				-- Après un portail, le pet se téléporte aussi au lieu de traverser la carte.
 				local alpha = if (current - target.Position).Magnitude > 100 then 1 else 0.15
@@ -1690,6 +1904,13 @@ function PetFollowController.start()
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
 	end
+	Players.LocalPlayer:GetAttributeChangedSignal("Setting_otherPets"):Connect(function()
+		for _, other in Players:GetPlayers() do
+			if other ~= Players.LocalPlayer then
+				rebuildPets(other)
+			end
+		end
+	end)
 	RunService.RenderStepped:Connect(update)
 end
 

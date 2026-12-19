@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 
@@ -43,10 +45,12 @@ local function onBuyUpgrade(player: Player, upgradeId: any)
 	local price = GameData.getUpgradePrice(upgrade, level)
 	if data.coins < price then
 		Remotes.Notify:FireClient(player, "Not enough coins!")
+		Remotes.Offer:FireClient(player, "coins", price - data.coins)
 		return
 	end
 	data.coins -= price
 	data.upgrades[upgrade.id] = level + 1
+	QuestEvents.fire(player, "upgrade")
 	applyWalkSpeed(player)
 	DataSystem.replicate(player)
 	Remotes.Notify:FireClient(player, `{upgrade.name} level {level + 1}!`)

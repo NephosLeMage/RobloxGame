@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
 
 local player = Players.LocalPlayer
 
@@ -286,6 +287,16 @@ local function updateSky(worldId: string)
 	if correction then
 		TweenService:Create(correction, SKY_TWEEN, { TintColor = style.tint }):Play()
 	end
+	-- Mondes de nuit ou de soir (test du 16/12 : Black Hole et Star Kingdom presque noirs
+	-- depuis la lumière plus douce) : plus d'exposition et une lumière ambiante plus claire.
+	local night = style.clock >= 18.5 or style.clock <= 5
+	TweenService:Create(Lighting, SKY_TWEEN, {
+		ExposureCompensation = if night then 0.35 else -0.45,
+		OutdoorAmbient = if night
+			then Color3.fromRGB(155, 150, 190)
+			else Color3.fromRGB(100, 100, 110),
+		Ambient = if night then Color3.fromRGB(120, 115, 150) else Color3.fromRGB(88, 88, 95),
+	}):Play()
 	if not skyObject then
 		local created = Instance.new("Sky")
 		created.Name = "CielDuMonde"
@@ -329,6 +340,10 @@ local function updateWeather()
 		updateSky(world.id)
 	end
 	local key = if zone and WEATHER[zone.id] then zone.id else ""
+	-- Réglage « Weather effects » coupé : pas de météo.
+	if not Settings.get(player, "weather") then
+		key = ""
+	end
 	local weather = WEATHER[key]
 	if key ~= currentWeather then
 		currentWeather = key

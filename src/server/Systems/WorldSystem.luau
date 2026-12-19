@@ -11,7 +11,6 @@
 -- collines, décors et détails du sol, chacun sur une place libre (rien ne se superpose).
 -- Le monde est le même à chaque partie (graine aléatoire fixe).
 
-local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -20,6 +19,7 @@ local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
 local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Landmarks"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local WorldProps = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("WorldProps"))
 
 local SEED = 2026
 local GROUND_THICKNESS = 4
@@ -48,6 +48,17 @@ local function part(props: { [string]: any }, parent: Instance?): Part
 		p.Parent = parent
 	end
 	return p
+end
+
+-- Matière d'une pièce du décor : texture du « Stud pack V1 » si la matière en a une
+-- (herbe, terre, roche, bois), sinon la matière lisse du pack de textures.
+local function styled(p: BasePart, material: Enum.Material)
+	local variant = TexturePack.VARIANTS[material]
+	if variant then
+		TexturePack.stud(p, variant)
+	else
+		p.Material = TexturePack.material(material)
+	end
 end
 
 local function vary(color: Color3, amount: number): Color3
@@ -297,28 +308,9 @@ local function bush(position: Vector3, parent: Instance)
 	end
 end
 
+-- Fleur en blocs du pack (WorldProps.blockFlower), plus de pétales en boules.
 local function flower(position: Vector3, parent: Instance)
-	local color = pick(FLOWER_COLORS)
-	stick(position + Vector3.new(0, 1, 0), 2, 0.35, Color3.fromRGB(80, 180, 70), parent).CanCollide =
-		false
-	-- 4 pétales ronds et un cœur jaune.
-	for i = 0, 3 do
-		local angle = i * math.pi / 2
-		candy(
-			position + Vector3.new(math.cos(angle) * 0.6, 2.2, math.sin(angle) * 0.6),
-			Vector3.new(0.9, 0.5, 0.9),
-			color,
-			parent,
-			false
-		)
-	end
-	candy(
-		position + Vector3.new(0, 2.3, 0),
-		Vector3.one * 0.6,
-		Color3.fromRGB(255, 220, 60),
-		parent,
-		false
-	)
+	WorldProps.blockFlower(position, pick(FLOWER_COLORS), parent)
 end
 
 local function cactus(position: Vector3, worldParent: Instance)
@@ -491,42 +483,6 @@ local function rock(position: Vector3, parent: Instance)
 	end
 end
 
-local function mushroom(position: Vector3, parent: Instance)
-	local height = random:NextInteger(8, 16)
-	stick(
-		position + Vector3.new(0, height / 2, 0),
-		height,
-		height * 0.22,
-		Color3.fromRGB(255, 240, 220),
-		parent
-	)
-	local capColor = pick({
-		Color3.fromRGB(240, 70, 100),
-		Color3.fromRGB(180, 100, 255),
-		Color3.fromRGB(255, 130, 200),
-	})
-	-- Chapeau en demi-boule brillante, avec des pois blancs.
-	local capSize = height * 1.1
-	candy(
-		position + Vector3.new(0, height + capSize * 0.1, 0),
-		Vector3.new(capSize, capSize * 0.55, capSize),
-		capColor,
-		parent
-	)
-	for _ = 1, 5 do
-		local angle = random:NextNumber(0, math.pi * 2)
-		local r = random:NextNumber(0.1, 0.32) * capSize
-		candy(
-			position
-				+ Vector3.new(math.cos(angle) * r, height + capSize * 0.33, math.sin(angle) * r),
-			Vector3.new(capSize * 0.14, capSize * 0.06, capSize * 0.14),
-			Color3.new(1, 1, 1),
-			parent,
-			false
-		)
-	end
-end
-
 local function crystal(position: Vector3, parent: Instance)
 	local color = pick({
 		Color3.fromRGB(190, 120, 255),
@@ -575,40 +531,6 @@ local function volcanicRock(position: Vector3, parent: Instance)
 	glow.Material = Enum.Material.Neon
 end
 
-local function lavaPool(position: Vector3, parent: Instance)
-	local size = random:NextInteger(10, 20)
-	local rim = Build.gloss(
-		Build.cylinder(
-			position + Vector3.new(0, 0.2, 0),
-			0.5,
-			size + 3,
-			Color3.fromRGB(55, 45, 50),
-			parent
-		)
-	)
-	rim.CanCollide = false
-	local pool = Build.cylinder(
-		position + Vector3.new(0, 0.35, 0),
-		0.5,
-		size,
-		Color3.fromRGB(255, 110, 30),
-		parent
-	)
-	pool.CanCollide = false
-	pool.Material = Enum.Material.Neon
-	-- La lave brûle (voir HazardSystem).
-	CollectionService:AddTag(pool, "Lava")
-	-- Braises qui montent (une mare sur trois, pour rester léger).
-	if random:NextNumber() < 0.35 then
-		Build.particles(pool, Color3.fromRGB(255, 150, 50), {
-			Rate = 3,
-			EmissionDirection = Enum.NormalId.Top,
-			Speed = NumberRange.new(3, 6),
-			SpreadAngle = Vector2.new(30, 30),
-		})
-	end
-end
-
 local function cloud(position: Vector3, parent: Instance)
 	local white = Color3.fromRGB(255, 255, 255)
 	local y = random:NextNumber(2, 5)
@@ -645,78 +567,115 @@ local function goldenTree(position: Vector3, parent: Instance)
 	)
 end
 
+-- Décors en blocs (liste de Nephos du 15/12 : « remaster les thèmes », « mieux les déco »).
+local blockPine, blockTree, grassBlock =
+	WorldProps.blockPine, WorldProps.blockTree, WorldProps.grassBlock
+local mushroom, mushroomCluster = WorldProps.mushroom, WorldProps.mushroomCluster
+-- Buissons et rochers au style « Stud pack V1 » (demande de Nephos du 15/12).
+local studBush, studRock = WorldProps.studBush, WorldProps.studRock
+local lollipop: Builder = function(position, parent)
+	WorldProps.lollipop(position, parent)
+end
+local gumdrop, cupcake, donut, candyCane =
+	WorldProps.gumdrop, WorldProps.cupcake, WorldProps.donut, WorldProps.candyCane
+local lavaPool, magmaRock = WorldProps.lavaPool, WorldProps.magmaRock
+
 -- Quels décors dans quel monde : { constructeur, nombre }.
 local DECOR: { [string]: { { builder: Builder, count: number } } } = {
-	ville = { { builder = roundTree, count = 22 }, { builder = flower, count = 60 } },
+	ville = {
+		{ builder = blockTree, count = 18 },
+		{ builder = grassBlock, count = 6 },
+		{ builder = flower, count = 60 },
+	},
 	prairie = {
-		{ builder = roundTree, count = 14 },
+		{ builder = blockTree, count = 8 },
+		{ builder = blockTree, count = 8 },
+		{ builder = grassBlock, count = 5 },
 		{ builder = flower, count = 70 },
-		{ builder = bush, count = 14 },
+		{ builder = studBush, count = 14 },
 	},
 	foret = {
-		{ builder = roundTree, count = 45 },
-		{ builder = bush, count = 30 },
-		{ builder = rock, count = 8 },
+		{ builder = blockTree, count = 22 },
+		{ builder = blockPine, count = 22 },
+		{ builder = blockTree, count = 8 },
+		{ builder = grassBlock, count = 6 },
+		{ builder = studBush, count = 30 },
+		{ builder = studRock, count = 8 },
 	},
 	plage = {
 		{ builder = Landmarks.palm, count = 8 },
-		{ builder = rock, count = 12 },
-		{ builder = bush, count = 8 },
+		{ builder = studRock, count = 12 },
+		{ builder = studBush, count = 8 },
 		{ builder = flower, count = 20 },
 	},
-	desert = { { builder = cactus, count = 30 }, { builder = rock, count = 15 } },
-	canyon = { { builder = rock, count = 35 }, { builder = cactus, count = 12 } },
+	desert = { { builder = cactus, count = 30 }, { builder = studRock, count = 15 } },
+	canyon = { { builder = studRock, count = 35 }, { builder = cactus, count = 12 } },
 	neige = {
 		{ builder = snowyPine, count = 30 },
 		{ builder = snowman, count = 6 },
-		{ builder = rock, count = 8 },
+		{ builder = studRock, count = 8 },
 	},
 	glacier = {
 		{ builder = crystal, count = 20 },
 		{ builder = snowman, count = 4 },
-		{ builder = rock, count = 12 },
+		{ builder = studRock, count = 12 },
 	},
 	marais = {
-		{ builder = bush, count = 35 },
-		{ builder = mushroom, count = 12 },
-		{ builder = roundTree, count = 15 },
+		{ builder = studBush, count = 35 },
+		{ builder = mushroomCluster, count = 10 },
+		{ builder = blockTree, count = 15 },
 	},
-	champignons = { { builder = mushroom, count = 30 }, { builder = flower, count = 50 } },
-	cristaux = { { builder = crystal, count = 35 }, { builder = rock, count = 10 } },
+	champignons = {
+		{ builder = mushroom, count = 22 },
+		{ builder = mushroomCluster, count = 16 },
+		{ builder = flower, count = 40 },
+	},
+	cristaux = { { builder = crystal, count = 35 }, { builder = studRock, count = 10 } },
 	bonbons = {
-		{ builder = mushroom, count = 20 },
-		{ builder = flower, count = 60 },
-		{ builder = bush, count = 10 },
+		{ builder = lollipop, count = 14 },
+		{ builder = gumdrop, count = 14 },
+		{ builder = cupcake, count = 8 },
+		{ builder = donut, count = 6 },
+		{ builder = candyCane, count = 12 },
+		{ builder = flower, count = 25 },
 	},
 	ruines = {
-		{ builder = rock, count = 25 },
-		{ builder = pine, count = 15 },
-		{ builder = bush, count = 15 },
+		{ builder = studRock, count = 25 },
+		{ builder = blockPine, count = 15 },
+		{ builder = studBush, count = 15 },
 	},
-	cendres = { { builder = volcanicRock, count = 30 }, { builder = lavaPool, count = 10 } },
-	volcan = { { builder = volcanicRock, count = 30 }, { builder = lavaPool, count = 18 } },
+	cendres = {
+		{ builder = volcanicRock, count = 15 },
+		{ builder = magmaRock, count = 15 },
+		{ builder = lavaPool, count = 10 },
+	},
+	volcan = {
+		{ builder = volcanicRock, count = 15 },
+		{ builder = magmaRock, count = 15 },
+		{ builder = lavaPool, count = 18 },
+	},
 	etoiles = {
 		{ builder = crystal, count = 20 },
 		{ builder = cloud, count = 12 },
 		{ builder = goldenTree, count = 8 },
 	},
 	jungle = {
-		{ builder = roundTree, count = 45 },
+		{ builder = blockTree, count = 45 },
 		{ builder = Landmarks.palm, count = 8 },
-		{ builder = bush, count = 40 },
+		{ builder = studBush, count = 40 },
 		{ builder = flower, count = 30 },
 	},
 	recif = {
 		{ builder = crystal, count = 18 },
-		{ builder = rock, count = 15 },
+		{ builder = studRock, count = 15 },
 		{ builder = flower, count = 30 },
 	},
 	arcenciel = {
 		{ builder = cloud, count = 14 },
 		{ builder = flower, count = 60 },
-		{ builder = roundTree, count = 12 },
+		{ builder = blockTree, count = 12 },
 	},
-	neon = { { builder = crystal, count = 25 }, { builder = rock, count = 10 } },
+	neon = { { builder = crystal, count = 25 }, { builder = studRock, count = 10 } },
 	galaxie = {
 		{ builder = crystal, count = 25 },
 		{ builder = cloud, count = 8 },
@@ -790,7 +749,7 @@ local BORDER_COLORS: { [string]: Color3 } = {
 	recif = Color3.fromRGB(230, 200, 170),
 	arcenciel = Color3.fromRGB(200, 160, 255),
 	neon = Color3.fromRGB(30, 25, 50),
-	galaxie = Color3.fromRGB(15, 10, 25),
+	galaxie = Color3.fromRGB(55, 40, 90),
 	vip = Color3.fromRGB(255, 255, 255),
 }
 
@@ -981,7 +940,7 @@ local GROUND_STYLES: { [string]: GroundStyle } = {
 	recif = { cell = 15, pattern = "bandes", contrast = 0.05 },
 	arcenciel = { cell = 20, pattern = "damier", second = Color3.fromRGB(215, 240, 255) },
 	neon = { cell = 20, pattern = "damier", second = Color3.fromRGB(70, 30, 110) },
-	galaxie = { cell = 25, pattern = "losanges", second = Color3.fromRGB(45, 20, 80) },
+	galaxie = { cell = 25, pattern = "losanges", second = Color3.fromRGB(95, 60, 160) },
 	vip = { cell = 20, pattern = "damier", second = Color3.fromRGB(255, 225, 150) },
 }
 
@@ -1043,7 +1002,8 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 	local cell = world.half * 2 / count
 	local base = groundZone.groundColor
 	local second = style.second or base
-	local contrast = style.contrast or 0.04
+	-- Un peu plus de contraste entre les dalles : le sol ne fait plus une grande plaque unie.
+	local contrast = (style.contrast or 0.04) * 1.6
 	for ix = 0, count - 1 do
 		for iz = 0, count - 1 do
 			local x = -world.half + (ix + 0.5) * cell
@@ -1101,7 +1061,51 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
 	local cliffMaterial = CLIFF_MATERIALS[world.id] or M.Rock
 	local topMaterial = GROUND_MATERIALS[world.id] or M.Grass
-	local function cliff(base: Vector3, width: number, height: number)
+	-- Demande de Nephos du 15/12 : des textures comme les props en blocs de sa capture. Sur la
+	-- face tournée vers le monde : des carrés de terre plus clairs ou plus foncés, et l'herbe
+	-- (ou la neige...) qui coule un peu sur le bord.
+	local function cliffDetails(base: Vector3, width: number, height: number, inward: Vector3)
+		local face = CFrame.lookAt(base + inward * (width / 2), base + inward * (width / 2 + 1))
+		local folder = Instance.new("Model")
+		folder.Name = "DetailsFalaise"
+		for _ = 1, 5 do
+			local size = random:NextNumber(3, 6)
+			local patch = block(
+				face
+					* CFrame.new(
+						random:NextNumber(-0.4, 0.4) * width,
+						random:NextNumber(-0.45, 0.35) * height + height / 2,
+						-0.12
+					),
+				Vector3.new(size, size, 0.3),
+				if random:NextNumber() < 0.6 then darker(color, 0.18) else lighter(color, 0.12),
+				folder,
+				false
+			)
+			patch.CastShadow = false
+			styled(patch, cliffMaterial)
+		end
+		for _ = 1, 3 do
+			local drip = random:NextNumber(2, 5)
+			local piece = block(
+				face
+					* CFrame.new(
+						random:NextNumber(-0.42, 0.42) * width,
+						height - drip / 2 + 0.2,
+						-0.2
+					),
+				Vector3.new(random:NextNumber(2.5, 5), drip, 0.5),
+				vary(topColor, 0.04),
+				folder,
+				false
+			)
+			piece.CastShadow = false
+			styled(piece, topMaterial)
+		end
+		folder.Parent = parent
+	end
+
+	local function cliff(base: Vector3, width: number, height: number, inward: Vector3?)
 		local rockPart = block(
 			CFrame.new(base + Vector3.new(0, height / 2, 0)),
 			Vector3.new(width, height, width),
@@ -1109,7 +1113,7 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			parent
 		)
 		rockPart.Name = "Falaise"
-		rockPart.Material = TexturePack.material(cliffMaterial)
+		styled(rockPart, cliffMaterial)
 		local topPart = block(
 			CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
 			Vector3.new(width + 1, 3, width + 1),
@@ -1117,7 +1121,10 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			parent
 		)
 		topPart.Name = "Falaise"
-		topPart.Material = TexturePack.material(topMaterial)
+		styled(topPart, topMaterial)
+		if inward then
+			cliffDetails(base, width, height, inward)
+		end
 	end
 
 	local wallHeight = 300
@@ -1142,7 +1149,8 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 					cliff(
 						world.origin + direction * edge + side * along,
 						width,
-						random:NextNumber(30, 80)
+						random:NextNumber(30, 80),
+						-direction
 					)
 				end
 			end
@@ -1164,31 +1172,6 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 		end
 	end
 
-	-- Nuages en blocs dans le ciel.
-	for _ = 1, math.floor(world.half / 40) do
-		local p = world.origin
-			+ Vector3.new(
-				random:NextNumber(-world.half, world.half),
-				random:NextNumber(110, 170),
-				random:NextNumber(-world.half, world.half)
-			)
-		local m = Instance.new("Model")
-		m.Name = "NuageCiel"
-		for i = 0, random:NextInteger(3, 5) do
-			local size = random:NextNumber(10, 18)
-			block(
-				CFrame.new(
-					p + Vector3.new(i * 9, random:NextNumber(-2, 3), random:NextNumber(-4, 4))
-				),
-				Vector3.new(size * 1.4, size * 0.7, size),
-				Color3.new(1, 1, 1),
-				m,
-				false
-			)
-		end
-		m.Parent = parent
-		Build.float(m, 4)
-	end
 	return underground
 end
 
@@ -1278,17 +1261,20 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	end
 	local radius = 65
 	-- Place octogonale en dalles (deux carrés tournés de 45°), avec un bord plus foncé.
+	-- Le carré tourné est un poil plus haut : deux dessus au même niveau clignotent
+	-- (« texture buggée » de la liste de Nephos du 15/12).
 	for _, angle in { 0, 45 } do
 		local rotation = CFrame.Angles(0, math.rad(angle), 0)
+		local lift = angle * 0.0006
 		block(
-			CFrame.new(world.origin + Vector3.new(0, 0.3, 0)) * rotation,
+			CFrame.new(world.origin + Vector3.new(0, 0.3 + lift, 0)) * rotation,
 			Vector3.new(radius * 1.7 + 4, 0.6, radius * 1.7 + 4),
 			Color3.fromRGB(215, 150, 90),
 			parent
 		).Name =
 			"BordPlace"
 		block(
-			CFrame.new(world.origin + Vector3.new(0, 0.5, 0)) * rotation,
+			CFrame.new(world.origin + Vector3.new(0, 0.5 + lift, 0)) * rotation,
 			Vector3.new(radius * 1.7, 0.6, radius * 1.7),
 			Color3.fromRGB(255, 215, 150),
 			parent
@@ -1301,7 +1287,8 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	local o = world.origin
 	for _, angle in { 0, 45 } do
 		block(
-			CFrame.new(o + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, math.rad(angle), 0),
+			CFrame.new(o + Vector3.new(0, 1.6 + angle * 0.0006, 0))
+				* CFrame.Angles(0, math.rad(angle), 0),
 			Vector3.new(16, 2, 16),
 			stone,
 			parent
@@ -1309,7 +1296,8 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 	end
 	for _, angle in { 0, 45 } do
 		local water = block(
-			CFrame.new(o + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, math.rad(angle), 0),
+			CFrame.new(o + Vector3.new(0, 2.2 + angle * 0.0006, 0))
+				* CFrame.Angles(0, math.rad(angle), 0),
 			Vector3.new(13, 1.2, 13),
 			Color3.fromRGB(90, 190, 255),
 			parent,
@@ -1545,10 +1533,22 @@ local DECOR_RADIUS: { [Builder]: number } = {
 	[snowyPine] = 7,
 	[snowman] = 3,
 	[rock] = 4.5,
-	[mushroom] = 9,
+	[mushroom] = 6,
+	[mushroomCluster] = 5,
+	[blockPine] = 5,
+	[blockTree] = 5.5,
+	[studBush] = 3.5,
+	[studRock] = 4.5,
+	[grassBlock] = 6.5,
+	[lollipop] = 4,
+	[gumdrop] = 2.5,
+	[cupcake] = 3.5,
+	[donut] = 5,
+	[candyCane] = 3,
+	[magmaRock] = 5,
 	[crystal] = 3.5,
 	[volcanicRock] = 6.5,
-	[lavaPool] = 11.5,
+	[lavaPool] = 11,
 	[cloud] = 9,
 	[goldenTree] = 6.5,
 	[Landmarks.palm] = 6,
@@ -1570,6 +1570,52 @@ local function buildDecor(world: GameData.WorldInfo, parent: Instance)
 				entry.builder(p, parent)
 			end
 		end
+	end
+end
+
+-- Gros nuages cartoon dans le ciel (liste du 15/12 : « jeu plus cartoon »). Des boules
+-- blanches collées, qui flottent doucement. Pas dans les mondes sombres ou de l'espace.
+local NO_SKY_CLOUDS: { [string]: boolean } =
+	{ etoiles = true, galaxie = true, neon = true, volcan = true, cendres = true }
+local function skyClouds(world: GameData.WorldInfo, parent: Instance)
+	if NO_SKY_CLOUDS[world.id] then
+		return
+	end
+	local count = if world.index == 0 then 6 else 4
+	for _ = 1, count do
+		local model = Instance.new("Model")
+		model.Name = "Nuage"
+		local center = world.origin
+			+ Vector3.new(
+				random:NextNumber(-world.half, world.half),
+				random:NextNumber(70, 100),
+				random:NextNumber(-world.half, world.half)
+			)
+		local size = random:NextNumber(14, 22)
+		local puffs = {
+			{ 0, 0.35, 0, 1.2 },
+			{ -0.9, 0, 0.1, 0.9 },
+			{ 0.9, 0.05, -0.1, 0.95 },
+			{ -1.7, -0.2, 0, 0.6 },
+			{ 1.75, -0.2, 0.1, 0.65 },
+			{ 0.3, 0.1, 0.7, 0.8 },
+		}
+		for _, puff in puffs do
+			local ball = part({
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * size * puff[4],
+				Position = center + Vector3.new(puff[1], puff[2], puff[3]) * size,
+				Color = Color3.fromRGB(255, 255, 255),
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			}, model)
+			-- Nuage tout lisse : pas de picots du pack (ça faisait des plaques grises).
+			ball:SetAttribute("Lisse", true)
+		end
+		model.Parent = parent
+		Build.float(model, random:NextNumber(1.5, 3))
 	end
 end
 
@@ -1694,26 +1740,32 @@ local function buildPaths(world: GameData.WorldInfo, parent: Instance)
 end
 
 local function setupLighting()
-	-- Lumière chaude et douce, ombres légères, couleurs vives : rendu cartoon ensoleillé.
+	-- Demande de Nephos du 15/12 (18 h 46) : « C TROP LUMINEUX ». Lumière plus douce, moins
+	-- de saturation et de halo, ombres plus marquées pour que les blocs se lisent bien.
+	-- 16/12 (8 h 22) : « la lumière un peu forte, sans enlever l'effet brillant des objets ».
+	-- Soleil et ambiance plus bas ; le seuil du bloom baisse avec, pour que le néon brille
+	-- toujours autant.
 	Lighting.ClockTime = 13.5
-	Lighting.Brightness = 2.2 -- moins lumineux (demande de Nephos)
-	Lighting.Ambient = Color3.fromRGB(140, 135, 130)
-	Lighting.OutdoorAmbient = Color3.fromRGB(175, 170, 165)
-	Lighting.ShadowSoftness = 0.6
-	Lighting.EnvironmentDiffuseScale = 0.4
+	-- 8 h 24 : « toujours comme ça, un peu moins » : encore un cran plus bas.
+	Lighting.Brightness = 1.05
+	Lighting.ExposureCompensation = -0.45
+	Lighting.Ambient = Color3.fromRGB(88, 88, 95)
+	Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 110)
+	Lighting.ShadowSoftness = 0.45
+	Lighting.EnvironmentDiffuseScale = 0.3
 	Lighting.EnvironmentSpecularScale = 0.1
 
 	local correction = Instance.new("ColorCorrectionEffect")
-	correction.Saturation = 0.3
-	correction.Contrast = 0.08
-	correction.Brightness = 0
+	correction.Saturation = 0.12
+	correction.Contrast = 0.12
+	correction.Brightness = -0.04
 	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.4
-	bloom.Size = 24
-	bloom.Threshold = 1.1
+	bloom.Intensity = 0.35
+	bloom.Size = 18
+	bloom.Threshold = 1.25
 	bloom.Parent = Lighting
 
 	-- Eau des étangs (eau du terrain Roblox) : bleu vif, petites vagues.
@@ -1729,7 +1781,7 @@ local function setupLighting()
 	atmosphere.Color = Color3.fromRGB(210, 235, 255)
 	atmosphere.Decay = Color3.fromRGB(170, 210, 255)
 	atmosphere.Glare = 0
-	atmosphere.Haze = 0.5
+	atmosphere.Haze = 0.2
 	atmosphere.Parent = Lighting
 end
 
@@ -1781,6 +1833,7 @@ function WorldSystem.init()
 		reserveEggStands(world)
 		buildHills(world, ground)
 		buildDecor(world, worldFolder)
+		skyClouds(world, worldFolder)
 		buildGroundDetails(world, worldFolder)
 		buildPaths(world, worldFolder)
 		worldFolder.Parent = root

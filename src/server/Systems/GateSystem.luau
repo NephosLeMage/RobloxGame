@@ -17,6 +17,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Format = require(Shared:WaitForChild("Format"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 
@@ -94,10 +96,12 @@ local function tryUnlock(player: Player, world: GameData.WorldInfo)
 	end
 	if data.coins < world.unlockPrice then
 		Remotes.Notify:FireClient(player, `You need {Format.number(world.unlockPrice)} coins.`)
+		Remotes.Offer:FireClient(player, "coins", world.unlockPrice - data.coins)
 		return
 	end
 	data.coins -= world.unlockPrice
 	data.worlds[world.id] = true
+	QuestEvents.fire(player, "world")
 	DataSystem.replicate(player)
 	Remotes.Notify:FireClient(player, `{world.name} is open! Go find its chests.`)
 end
@@ -142,7 +146,8 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Panneau"
 	billboard.Size = UDim2.fromOffset(260, 80)
-	billboard.StudsOffset = Vector3.new(0, 12, 0)
+	-- Au-dessus du panneau de l'arche (derrière lui, « Open » dépassait à moitié).
+	billboard.StudsOffset = Vector3.new(0, 19, 0)
 	billboard.MaxDistance = 140
 	billboard.Adornee = wall
 	billboard.Parent = wall
@@ -165,7 +170,7 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	status.TextScaled = true
 	status.TextColor3 = color
 	status.TextStrokeTransparency = 0.2
-	status.Text = if world.vip then "⭐ VIP" else `🔒 {Format.number(world.unlockPrice)} coins`
+	status.Text = if world.vip then "VIP" else `{Format.number(world.unlockPrice)} coins`
 	status.Parent = billboard
 
 	-- Touche E : débloquer (pièces) ou acheter le pass VIP. Une invite de chaque côté du mur
@@ -239,7 +244,7 @@ function GateSystem.start()
 
 	PassSystem.onGranted(function(player, key)
 		if key == "vipWorld" then
-			Remotes.Notify:FireClient(player, "Thank you! The VIP Sky Garden is open ⭐")
+			Remotes.Notify:FireClient(player, "Thank you! The VIP Sky Garden is open")
 		end
 	end)
 

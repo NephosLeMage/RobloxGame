@@ -11,9 +11,13 @@ export type RarityInfo = {
 export type PetInfo = {
 	name: string,
 	rarity: string,
-	income: number, -- pièces par seconde quand le pet est équipé
+	-- Chance (en %) donnée quand le pet est équipé : de meilleurs loots dans les coffres
+	-- (pets exclusifs plus souvent). Les pets ne rapportent plus de pièces (liste du 15/12).
+	luck: number,
+	value: number, -- prix de revente (pièces)
 	color: Color3,
 	style: string?, -- forme spéciale (chien, télé, masque...) dessinée par PetFollowController
+	exclusive: boolean?, -- pet qu'on ne trouve que dans les coffres (jamais dans un œuf)
 }
 
 export type Drop = {
@@ -21,22 +25,30 @@ export type Drop = {
 	weight: number, -- plus le poids est grand, plus le pet tombe souvent
 }
 
+-- Un coffre posé sur un établi rapporte des pièces chaque seconde PENDANT qu'il craque
+-- (de quelques minutes au monde 1 à plusieurs heures au bout de la route). À l'ouverture :
+-- un bonus de pièces, et peut-être un pet exclusif (plus souvent avec la chance des pets).
 export type ChestInfo = {
 	id: string,
 	name: string,
 	color: Color3,
 	crackTime: number, -- secondes pour craquer le code à la base
-	coinsMin: number,
-	coinsMax: number,
-	-- Si présent : la récompense vaut au moins ce nombre de secondes de revenu du joueur.
-	-- Utile pour un coffre qui reste intéressant à tous les niveaux (monde VIP).
-	incomeSeconds: number?,
-	itemChance: number, -- chance (0 à 1) d'obtenir un pet au lieu des pièces
-	drops: { Drop },
-	-- true = le pet vient du meilleur œuf du joueur (coffre légendaire acheté en Robux).
+	income: number, -- pièces par seconde pendant le craquage
+	-- Bonus de pièces à l'ouverture : environ bonusShare x ce que le coffre a rapporté pendant
+	-- tout son craquage (0,3 = 30 % de plus).
+	bonusShare: number,
+	petChance: number, -- chance de base (0 à 1) d'un pet à l'ouverture (voir getPetChance)
+	drops: { Drop }, -- pets du coffre (surtout des pets exclusifs)
+	-- true = suit le meilleur monde ouvert du joueur (coffre légendaire acheté en Robux).
 	dynamic: boolean?,
 	-- Taille du coffre (1 = normale) : plus il est rare, plus il est gros.
 	scale: number?,
+	deco: string?, -- décoration qu'on peut trouver dedans (clé dans GameData.Decos)
+	-- Coffre Mythique (rare, apparaît sur un monde au hasard) : niveau du joueur pour le
+	-- ramasser et le craquer, et forme du modèle 3D (sinon : celle de son id).
+	minLevel: number?,
+	world: number?, -- numéro du monde où il apparaît (coffres Mythiques)
+	shape: string?,
 }
 
 export type EggInfo = {
@@ -89,7 +101,7 @@ GameData.STARTING_COINS = 100
 GameData.BASE_EQUIPPED = 3
 -- Taille maximum de l'inventaire de pets.
 GameData.MAX_INVENTORY = 60
--- Un pet vendu rapporte son revenu par seconde multiplié par ce nombre.
+-- Valeur de revente d'un pet Commun : (prix de son œuf / 120) multiplié par ce nombre.
 GameData.SELL_MULTIPLIER = 20
 -- Vitesse de marche normale d'un personnage Roblox.
 GameData.BASE_WALK_SPEED = 16
@@ -104,7 +116,10 @@ GameData.Rarities = table.freeze({
 	["Rare"] = { order = 2, color = rgb(80, 160, 255) },
 	["Epic"] = { order = 3, color = rgb(180, 90, 255) },
 	["Legendary"] = { order = 4, color = rgb(255, 190, 40) },
+	["Exclusive"] = { order = 4, color = rgb(40, 230, 190) }, -- seulement dans les coffres
 	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
+	-- Les meilleurs pets du jeu (16/12) : seulement dans les coffres Mythiques.
+	["Celestial"] = { order = 6, color = rgb(120, 240, 255) },
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
@@ -177,7 +192,7 @@ local THEMES: { WorldTheme } = {
 	{
 		id = "plage",
 		name = "Beach",
-		ground = rgb(250, 230, 160),
+		ground = rgb(236, 212, 148),
 		accent = rgb(80, 200, 230),
 		chestName = "Coral Chest",
 		chestColor = rgb(255, 130, 110),
@@ -190,7 +205,7 @@ local THEMES: { WorldTheme } = {
 	{
 		id = "desert",
 		name = "Desert",
-		ground = rgb(245, 215, 140),
+		ground = rgb(232, 196, 122),
 		accent = rgb(240, 180, 70),
 		chestName = "Golden Chest",
 		chestColor = rgb(255, 200, 50),
@@ -420,7 +435,7 @@ local THEMES: { WorldTheme } = {
 	{
 		id = "galaxie",
 		name = "Black Hole",
-		ground = rgb(25, 15, 45),
+		ground = rgb(70, 45, 120), -- (25, 15, 45) était presque noir (test du 16/12)
 		accent = rgb(150, 80, 255),
 		chestName = "Cosmic Chest",
 		chestColor = rgb(60, 30, 120),
@@ -458,45 +473,218 @@ end
 -- Pets
 ------------------------------------------------------------------------
 
+-- Chance (en %) d'un pet au monde 1 selon sa rareté : elle grandit de 15 % à chaque monde.
+local LUCK_BASE: { [string]: number } = {
+	Levy = 1,
+	Common = 4,
+	Rare = 8,
+	Epic = 16,
+	Legendary = 30,
+	Exclusive = 45,
+	Secret = 80,
+	Celestial = 140,
+}
+-- Valeur de revente selon la rareté (en "parts" de la valeur d'un pet Commun du monde).
+local VALUE_PARTS: { [string]: number } = {
+	Levy = 1,
+	Common = 1,
+	Rare = 3,
+	Epic = 8,
+	Legendary = 15,
+	Exclusive = 25,
+	Secret = 50,
+	Celestial = 120,
+}
+-- Croissance par monde : +15 % de chance pour les pets du monde k, et des coffres du monde k
+-- d'autant plus durs (leur chance de base de donner un pet est divisée d'autant).
+local function growth(k: number): number
+	return 1 + 0.15 * (k - 1)
+end
+local function luckFor(rarity: string, k: number): number
+	return math.floor((LUCK_BASE[rarity] or 1) * growth(k) + 0.5)
+end
+
 local function pet(
 	name: string,
 	rarity: string,
-	income: number,
+	luck: number,
+	value: number,
 	color: Color3,
 	style: string?
 ): PetInfo
-	return { name = name, rarity = rarity, income = income, color = color, style = style }
+	return {
+		name = name,
+		rarity = rarity,
+		luck = luck,
+		value = value,
+		color = color,
+		style = style,
+	}
+end
+
+-- Un pet Légendaire de plus dans l'œuf de chaque monde (demande de Nephos du 15/12 :
+-- « plus de pets »). Chance : 1.5 % dans l'œuf.
+local LEGENDS: { [string]: PetTheme } = {
+	prairie = p("bourdonor", "Buzzbee", rgb(255, 210, 60)),
+	foret = p("cerfaurore", "Dawn Stag", rgb(200, 140, 90)),
+	plage = p("dauphinou", "Splashy Dolphin", rgb(90, 170, 240)),
+	desert = p("scarabor", "Gold Scarab", rgb(240, 190, 60)),
+	canyon = p("bisonroc", "Rock Bison", rgb(150, 90, 60)),
+	neige = p("yetiou", "Fluffy Yeti", rgb(235, 245, 255)),
+	glacier = p("pinglace", "Ice Penguin", rgb(120, 190, 240)),
+	marais = p("salamousse", "Moss Newt", rgb(110, 170, 80)),
+	champignons = p("fongelin", "Funghost", rgb(240, 120, 200)),
+	cristaux = p("geodragon", "Geode Drake", rgb(170, 100, 240)),
+	bonbons = p("licorbon", "Candycorn", rgb(255, 170, 220)),
+	ruines = p("pharaochat", "Pharaoh Cat", rgb(220, 190, 120)),
+	cendres = p("phenixcendre", "Ash Phoenix", rgb(255, 140, 60)),
+	volcan = p("golemagma", "Magma Golem", rgb(200, 70, 40)),
+	etoiles = p("cometeon", "Cometeon", rgb(255, 240, 140)),
+	jungle = p("jaguarou", "Jade Jaguar", rgb(80, 190, 110)),
+	recif = p("hippocampo", "Sea Pony", rgb(255, 150, 180)),
+	arcenciel = p("prismouton", "Prism Sheep", rgb(200, 180, 255)),
+	neon = p("cyberchat", "Cyber Cat", rgb(0, 240, 220)),
+	galaxie = p("nebulion", "Nebula Lion", rgb(130, 80, 220)),
+}
+GameData.LEGEND_WEIGHT = 1.5
+
+-- Un pet exclusif par coffre de monde (on ne le trouve que dans ce coffre).
+local EXCLUSIVES: { [string]: PetTheme } = {
+	prairie = p("trefloup", "Clover Pup", rgb(90, 200, 90)),
+	foret = p("moussou", "Mossling", rgb(95, 150, 70)),
+	plage = p("coquelapin", "Shellbun", rgb(255, 190, 160)),
+	desert = p("renarddune", "Dune Fox", rgb(235, 185, 95)),
+	canyon = p("fauconmesa", "Mesa Hawk", rgb(195, 95, 55)),
+	neige = p("givrelapin", "Frostbun", rgb(215, 240, 255)),
+	glacier = p("phoqueglace", "Glacier Seal", rgb(150, 195, 225)),
+	marais = p("tritonmarais", "Bog Newt", rgb(120, 140, 60)),
+	champignons = p("sporechap", "Sporecap", rgb(175, 95, 205)),
+	cristaux = p("chauvegeode", "Geode Bat", rgb(150, 85, 225)),
+	bonbons = p("oursgomme", "Gumdrop Cub", rgb(255, 115, 175)),
+	ruines = p("hiboureliq", "Relic Owl", rgb(205, 175, 105)),
+	cendres = p("chatbraise", "Cinder Cat", rgb(110, 70, 60)),
+	volcan = p("wyrmmagma", "Magma Wyrm", rgb(255, 85, 35)),
+	etoiles = p("renardcomete", "Comet Fox", rgb(255, 230, 125)),
+	jungle = p("singeliane", "Vine Monkey", rgb(70, 175, 75)),
+	recif = p("raiecorail", "Coral Ray", rgb(255, 125, 125)),
+	arcenciel = p("poneyprisme", "Prism Pony", rgb(255, 200, 240)),
+	neon = p("lynxneon", "Neon Lynx", rgb(0, 245, 220)),
+	galaxie = p("baleinebuleuse", "Nebula Whale", rgb(95, 55, 175)),
+}
+GameData.EXCLUSIVE_PETS = EXCLUSIVES
+
+-- Valeur de revente d'un pet Commun du monde k (son œuf / 6 : un pet revendu rapporte un peu).
+local function commonValue(k: number): number
+	return nice(eggPrice(k) / 120) * GameData.SELL_MULTIPLIER
 end
 
 local pets: { [string]: PetInfo } = {
-	-- Jardin céleste (zone VIP)
-	nuageon = pet("Cloudy", "Rare", 2000, rgb(250, 250, 255)),
-	angelo = pet("Angelo", "Epic", 6000, rgb(255, 240, 180)),
-	astralis = pet("Astralis", "Legendary", 20000, rgb(110, 90, 230)),
+	-- Roue Robux (Lucky Wheel) : aussi forts qu'un exclusif du monde 10 et qu'un secret du
+	-- monde 20, pour qu'ils servent longtemps.
+	chatchance = pet(
+		"Lucky Cat",
+		"Exclusive",
+		luckFor("Exclusive", 10),
+		nice(commonValue(10) * VALUE_PARTS.Exclusive),
+		rgb(255, 215, 90)
+	),
+	dragonjackpot = pet(
+		"Jackpot Dragon",
+		"Secret",
+		luckFor("Secret", 20),
+		nice(commonValue(20) * VALUE_PARTS.Secret),
+		rgb(255, 80, 190)
+	),
+	-- Jardin céleste (zone VIP) : comme au monde 8.
+	nuageon = pet("Cloudy", "Rare", luckFor("Rare", 8), 40000, rgb(250, 250, 255)),
+	angelo = pet("Angelo", "Epic", luckFor("Epic", 8), 120000, rgb(255, 240, 180)),
+	astralis = pet("Astralis", "Legendary", luckFor("Legendary", 8), 400000, rgb(110, 90, 230)),
+	agneauhalo = pet(
+		"Halo Lamb",
+		"Exclusive",
+		luckFor("Exclusive", 8),
+		1000000,
+		rgb(255, 250, 220)
+	),
 	-- Starter pack
-	etoilou = pet("Starry", "Epic", 50, rgb(255, 225, 90)),
+	etoilou = pet("Starry", "Epic", 20, 1000, rgb(255, 225, 90)),
+	-- Battle pass, saison 1 (shared/BattlePass.luau) : palier 15 gratuit et palier 30 Premium.
+	chiotpass = pet(
+		"Pass Pup",
+		"Exclusive",
+		luckFor("Exclusive", 6),
+		nice(commonValue(6) * VALUE_PARTS.Exclusive),
+		rgb(120, 200, 255)
+	),
+	lionroyal = pet(
+		"Royal Lion",
+		"Secret",
+		luckFor("Secret", 12),
+		nice(commonValue(12) * VALUE_PARTS.Secret),
+		rgb(255, 190, 60)
+	),
 	-- Pet troll de la salle secrète de la pyramide (désert)
-	levy = pet("Levy", "Levy", 1, rgb(250, 210, 185), "levy"),
+	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185), "levy"),
 }
+pets.agneauhalo.exclusive = true
+pets.chatchance.exclusive = true
+pets.chiotpass.exclusive = true
+pets.lionroyal.exclusive = true
 for k, theme in THEMES do
-	-- Revenu : un pet Commun rembourse son œuf en environ 2 minutes.
-	local common = nice(eggPrice(k) / 120)
+	local common = commonValue(k)
+	local function make(petTheme: PetTheme, rarity: string, style: string?): PetInfo
+		return pet(
+			petTheme.name,
+			rarity,
+			luckFor(rarity, k),
+			nice(common * VALUE_PARTS[rarity]),
+			petTheme.color,
+			style
+		)
+	end
 	local third = theme.pets[3]
-	pets[theme.pets[1].id] = pet(theme.pets[1].name, "Common", common, theme.pets[1].color)
-	pets[theme.pets[2].id] = pet(theme.pets[2].name, "Rare", nice(common * 3), theme.pets[2].color)
-	pets[third.id] = if theme.legendary
-		then pet(third.name, "Legendary", nice(common * 15), third.color)
-		else pet(third.name, "Epic", nice(common * 8), third.color)
+	pets[theme.pets[1].id] = make(theme.pets[1], "Common")
+	pets[theme.pets[2].id] = make(theme.pets[2], "Rare")
+	pets[third.id] = make(third, if theme.legendary then "Legendary" else "Epic")
 	local secret = theme.secret
 	if secret then
-		pets[secret.id] = pet(secret.name, "Secret", nice(common * 50), secret.color)
+		pets[secret.id] = make(secret, "Secret")
+	end
+	local legend = LEGENDS[theme.id]
+	if legend then
+		pets[legend.id] = make(legend, "Legendary")
 	end
 	for _, extra in theme.specials or {} do
-		local mult = if extra.rarity == "Secret" then 50 else 15
-		pets[extra.pet.id] =
-			pet(extra.pet.name, extra.rarity, nice(common * mult), extra.pet.color, extra.style)
+		pets[extra.pet.id] = make(extra.pet, extra.rarity, extra.style)
+	end
+	local exclusive = EXCLUSIVES[theme.id]
+	if exclusive then
+		local info = make(exclusive, "Exclusive")
+		info.exclusive = true
+		pets[exclusive.id] = info
 	end
 end
+-- Pets Célestes (demande de Nephos du 16/12 : « fais des meilleurs pets ») : un pour chaque
+-- groupe de 5 mondes, à trouver dans les coffres Mythiques de ces mondes (4 % de chance quand
+-- le coffre donne un pet). Ce sont les pets les plus forts du jeu.
+local CELESTIALS: { { id: string, name: string, color: Color3, k: number } } = {
+	{ id = "aubeceleste", name = "Dawn Seraph", color = rgb(255, 225, 150), k = 5 },
+	{ id = "lunaire", name = "Moon Warden", color = rgb(190, 205, 255), k = 10 },
+	{ id = "solaire", name = "Sun Phoenix", color = rgb(255, 150, 60), k = 15 },
+	{ id = "cosmos", name = "Cosmo Drake", color = rgb(140, 110, 255), k = 20 },
+}
+for _, celestial in CELESTIALS do
+	local info = pet(
+		celestial.name,
+		"Celestial",
+		luckFor("Celestial", celestial.k),
+		nice(commonValue(celestial.k) * VALUE_PARTS.Celestial),
+		celestial.color
+	)
+	info.exclusive = true
+	pets[celestial.id] = info
+end
+GameData.CELESTIALS = CELESTIALS
 GameData.Pets = table.freeze(pets)
 
 ------------------------------------------------------------------------
@@ -510,6 +698,10 @@ for k, theme in THEMES do
 		{ pet = theme.pets[2].id, weight = 26 },
 		{ pet = theme.pets[3].id, weight = if theme.legendary then 2 else 4 },
 	}
+	local legend = LEGENDS[theme.id]
+	if legend then
+		table.insert(drops, { pet = legend.id, weight = GameData.LEGEND_WEIGHT })
+	end
 	if theme.secret then
 		table.insert(drops, { pet = theme.secret.id, weight = 0.2 }) -- 1 chance sur 500
 	end
@@ -603,52 +795,361 @@ function GameData.roll(drops: { Drop }, rng: Random): string
 end
 
 ------------------------------------------------------------------------
+-- Décorations (liste de Nephos du 15/12)
+------------------------------------------------------------------------
+-- On les gagne parfois en ouvrant un coffre (plus souvent avec la chance des pets) et on les
+-- pose devant son casino (fenêtre Casino). Chaque déco posée donne un bonus de pièces sur les
+-- coffres. Une déco par monde, et une pour le Jardin VIP. Les modèles 3D sont faits en Parts
+-- (aucune image) par le module serveur DecoModels.
+
+export type DecoInfo = {
+	id: string,
+	name: string,
+	emoji: string, -- icône dans les fenêtres
+	rarity: string, -- mêmes raretés que les pets (couleur du nom)
+	bonus: number, -- % de pièces en plus sur les coffres, quand elle est posée
+	color: Color3, -- couleur principale (rappel dans les fenêtres)
+	chest: string, -- coffre qui la donne
+}
+
+type DecoTheme = { id: string, name: string, emoji: string, color: Color3 }
+
+-- Dans l'ordre des mondes (1 à 20). Style « blocs » (voxel) comme les props gratuits de la
+-- Toolbox montrés par Nephos : bloc d'herbe, sapin, stand de marché rayé, caisses, tableau...
+local DECO_THEMES: { DecoTheme } = {
+	{ id = "herbe", name = "Grass Block", emoji = "", color = rgb(110, 200, 70) },
+	{ id = "sapin", name = "Pine Tree", emoji = "", color = rgb(60, 150, 70) },
+	{ id = "stand", name = "Beach Stand", emoji = "", color = rgb(255, 80, 80) },
+	{ id = "cactus", name = "Cactus Pot", emoji = "", color = rgb(90, 180, 90) },
+	{ id = "caisses", name = "Wooden Crates", emoji = "", color = rgb(200, 140, 80) },
+	{ id = "bonhomme", name = "Snowman", emoji = "", color = rgb(245, 250, 255) },
+	{ id = "glacon", name = "Ice Crystal", emoji = "", color = rgb(150, 220, 255) },
+	{ id = "mare", name = "Frog Pond", emoji = "", color = rgb(80, 170, 90) },
+	{ id = "champignon", name = "Glow Mushroom", emoji = "", color = rgb(255, 80, 120) },
+	{ id = "amethyste", name = "Amethyst Cluster", emoji = "", color = rgb(170, 90, 230) },
+	{ id = "sucres", name = "Candy Canes", emoji = "", color = rgb(255, 80, 110) },
+	{ id = "colonne", name = "Ancient Column", emoji = "", color = rgb(225, 215, 190) },
+	{ id = "magma", name = "Magma Rock", emoji = "", color = rgb(255, 110, 30) },
+	{ id = "lampelave", name = "Lava Lamp", emoji = "", color = rgb(255, 70, 40) },
+	{ id = "etoile", name = "Star Statue", emoji = "", color = rgb(255, 220, 60) },
+	{ id = "palmier", name = "Jungle Tree", emoji = "", color = rgb(70, 170, 60) },
+	{ id = "perle", name = "Pearl Clam", emoji = "", color = rgb(255, 190, 200) },
+	{ id = "arcenciel", name = "Rainbow Arch", emoji = "", color = rgb(255, 120, 200) },
+	{ id = "tableau", name = "Neon Painting", emoji = "", color = rgb(0, 230, 230) },
+	{ id = "planete", name = "Mini Planet", emoji = "", color = rgb(130, 90, 240) },
+}
+
+-- Rareté d'une déco selon son monde : Commune au début, Secrète au bout de la route.
+local function decoRarity(k: number): string
+	if k <= 5 then
+		return "Common"
+	elseif k <= 10 then
+		return "Rare"
+	elseif k <= 15 then
+		return "Epic"
+	elseif k <= 19 then
+		return "Legendary"
+	end
+	return "Secret"
+end
+
+local decos: { [string]: DecoInfo } = {
+	fontaine = {
+		id = "fontaine",
+		name = "Sky Fountain",
+		emoji = "",
+		rarity = "Epic",
+		bonus = 6,
+		color = rgb(255, 235, 150),
+		chest = "celeste",
+	},
+}
+-- Ordre d'affichage dans la fenêtre Casino.
+local decoOrder: { string } = {}
+for k, theme in DECO_THEMES do
+	decos[theme.id] = {
+		id = theme.id,
+		name = theme.name,
+		emoji = theme.emoji,
+		rarity = decoRarity(k),
+		bonus = 2 + math.floor((k - 1) / 2), -- +2 % au monde 1, +11 % au monde 20
+		color = theme.color,
+		chest = THEMES[k].id,
+	}
+	table.insert(decoOrder, theme.id)
+end
+table.insert(decoOrder, "fontaine")
+GameData.Decos = table.freeze(decos)
+GameData.DecoOrder = table.freeze(decoOrder)
+
+-- Nombre maximum d'exemplaires d'une même déco.
+GameData.MAX_DECO_COUNT = 999
+-- Chance de base d'une déco à l'ouverture = 0,75 x celle d'un pet (15 % au monde 1, 4 % au
+-- monde 20). La chance des pets compte comme pour les pets, avec un plafond.
+GameData.DECO_CHANCE_RATIO = 0.75
+GameData.MAX_DECO_CHANCE = 0.6
+
+------------------------------------------------------------------------
 -- Coffres (un type par monde, à ramener à la base)
 ------------------------------------------------------------------------
+
+-- Temps de craquage d'un coffre du monde k : 3 minutes au monde 1, puis 30 % de plus à
+-- chaque monde (environ 30 min au monde 10, 2 h au monde 15, plus de 7 h au monde 20).
+local function crackTime(k: number): number
+	return math.floor(3 * 1.3 ^ (k - 1) + 0.5) * 60
+end
 
 local chests: { [string]: ChestInfo } = {
 	celeste = {
 		id = "celeste",
 		name = "Sky Chest",
 		color = rgb(255, 235, 150),
-		crackTime = 60,
-		coinsMin = 50000,
-		coinsMax = 100000,
-		incomeSeconds = 600, -- au moins 10 minutes de revenu
-		itemChance = 0.15,
-		drops = { { pet = "angelo", weight = 85 }, { pet = "astralis", weight = 15 } },
+		crackTime = 30 * 60,
+		income = 6000, -- au total, comme un coffre du monde 5 (mais 30 minutes de craquage)
+		bonusShare = 0.3,
+		petChance = 0.25 / growth(8), -- difficile comme un coffre du monde 8
+		drops = { { pet = "agneauhalo", weight = 85 }, { pet = "astralis", weight = 15 } },
 		scale = 1.85,
+		deco = "fontaine",
 	},
 	legendaire = {
 		id = "legendaire",
 		name = "Legendary Chest",
 		color = rgb(255, 170, 40),
-		crackTime = 30,
-		coinsMin = 100000,
-		coinsMax = 300000,
-		incomeSeconds = 1800, -- au moins 30 minutes de revenu
-		itemChance = 0.35,
-		drops = {},
+		crackTime = 30 * 60,
+		income = 0, -- dynamique : 2 fois le coffre du meilleur monde ouvert
+		bonusShare = 0.3,
+		petChance = 0.4, -- dynamique : 2 fois la chance du coffre du meilleur monde ouvert
+		drops = {}, -- dynamique : les pets du coffre du meilleur monde ouvert
 		dynamic = true,
 		scale = 2,
 	},
 }
 for k, theme in THEMES do
-	local price = eggPrice(k)
+	local exclusive = EXCLUSIVES[theme.id]
 	chests[theme.id] = {
 		id = theme.id,
 		name = theme.chestName,
 		color = theme.chestColor,
-		crackTime = math.min(15 + 12 * (k - 1), 180),
-		coinsMin = nice(price * 1),
-		coinsMax = nice(price * 2.5),
-		itemChance = 0.15,
-		-- Le pet Rare ou le meilleur pet du monde.
-		drops = { { pet = theme.pets[2].id, weight = 85 }, { pet = theme.pets[3].id, weight = 15 } },
+		crackTime = crackTime(k),
+		-- Pendant tout son craquage, un coffre rapporte environ la moitié du prix de la
+		-- barrière du monde suivant (28 œufs de son monde) : 2 coffres pour avancer.
+		income = nice(28 * eggPrice(k) / crackTime(k)),
+		bonusShare = 0.3,
+		-- 20 % au monde 1, puis de moins en moins (5 % au monde 20) : la chance des pets des
+		-- mondes suivants reste utile jusqu'au bout.
+		petChance = 0.2 / growth(k),
+		-- Surtout le pet exclusif du monde, parfois le meilleur pet de son œuf.
+		drops = {
+			{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 85 },
+			{ pet = theme.pets[3].id, weight = 15 },
+		},
 		scale = 1 + 0.04 * (k - 1), -- de 1 (monde 1) à 1,76 (monde 20)
+		deco = DECO_THEMES[k].id,
+	}
+end
+-- Coffres Mythiques (demande de Nephos du 15/12, 18 h 46) : un seul à la fois, sur un monde
+-- au hasard, d'autant plus rare qu'il y a de joueurs dans le serveur (voir ChestSystem). Il
+-- faut un certain niveau pour le ramasser et le craquer. Il rapporte 5 fois un coffre de son
+-- monde, et donne bien plus souvent un pet : l'exclusif du monde, son Légendaire ou son Secret.
+GameData.MYTHIC_PREFIX = "mythique_"
+for k, theme in THEMES do
+	local base = chests[theme.id]
+	local exclusive = EXCLUSIVES[theme.id]
+	local legend = LEGENDS[theme.id]
+	local secret = theme.secret
+	local celestial = CELESTIALS[math.clamp(math.ceil(k / 5), 1, #CELESTIALS)]
+	local drops: { Drop } = {
+		{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 48 },
+		{ pet = if legend then legend.id else theme.pets[3].id, weight = 34 },
+		{ pet = if secret then secret.id else theme.pets[3].id, weight = 14 },
+		{ pet = celestial.id, weight = 4 },
+	}
+	local id = GameData.MYTHIC_PREFIX .. theme.id
+	chests[id] = {
+		id = id,
+		name = "Mythic Chest",
+		color = rgb(150, 80, 255),
+		crackTime = base.crackTime,
+		income = base.income * 5,
+		bonusShare = 0.5,
+		petChance = math.min(0.8, base.petChance * 4),
+		drops = drops,
+		scale = 2.2,
+		deco = base.deco,
+		minLevel = 5 + 2 * k, -- niveau 7 au monde 1, 25 au monde 10, 45 au monde 20
+		world = k,
+		shape = "mythique",
 	}
 end
 GameData.Chests = table.freeze(chests)
+
+-- Le coffre Mythique du monde k (1 à 20).
+function GameData.getMythicChest(k: number): ChestInfo
+	local theme = THEMES[math.clamp(k, 1, #THEMES)]
+	return GameData.Chests[GameData.MYTHIC_PREFIX .. theme.id]
+end
+
+-- Chance max d'avoir un pet en ouvrant un coffre, même avec énormément de chance.
+GameData.MAX_PET_CHANCE = 0.9
+
+-- Numéro du meilleur monde de la route que le joueur a ouvert (1 à 20).
+function GameData.getBestWorldIndex(unlocked: { [string]: boolean }): number
+	local best = 1
+	for k, theme in THEMES do
+		if unlocked[theme.id] == true then
+			best = math.max(best, k)
+		end
+	end
+	return best
+end
+
+-- Le coffre normal du monde k (1 à 20).
+function GameData.getWorldChest(k: number): ChestInfo
+	local theme = THEMES[math.clamp(k, 1, #THEMES)]
+	return GameData.Chests[theme.id]
+end
+
+-- Pièces par seconde d'un coffre qui craque (bestWorld : meilleur monde ouvert du joueur,
+-- utilisé par le coffre légendaire Robux qui suit la progression).
+-- size : taille du coffre (GameData.ChestSizes), un gros coffre rapporte plus.
+function GameData.getChestIncome(chestId: string, bestWorld: number, size: number?): number
+	local chest = GameData.Chests[chestId]
+	if not chest then
+		return 0
+	end
+	local reward = GameData.getChestSize(size).reward
+	if chest.dynamic then
+		return 2 * GameData.getWorldChest(bestWorld).income * reward
+	end
+	return chest.income * reward
+end
+
+-- Tailles des coffres (demande de Nephos du 16/12) : les coffres apparaissent avec des
+-- tailles différentes. Les plus gros sont plus lourds à porter mais rapportent plus
+-- (pièces quand il s'ouvre et revenu pendant le craquage). chance = sur 100.
+export type ChestSizeInfo = {
+	name: string, -- mot ajouté devant le nom du coffre ("" = taille normale)
+	scale: number, -- taille du modèle
+	reward: number, -- pièces et revenu multipliés
+	weight: number, -- poids multiplié (ralentit plus)
+	chance: number,
+	color: Color3,
+}
+GameData.ChestSizes = table.freeze({
+	{
+		name = "Small",
+		scale = 0.8,
+		reward = 0.6,
+		weight = 0.7,
+		chance = 35,
+		color = rgb(200, 220, 255),
+	},
+	{ name = "", scale = 1, reward = 1, weight = 1, chance = 40, color = rgb(255, 255, 255) },
+	{
+		name = "Big",
+		scale = 1.3,
+		reward = 2,
+		weight = 1.45,
+		chance = 18,
+		color = rgb(255, 210, 90),
+	},
+	{ name = "Huge", scale = 1.65, reward = 4, weight = 2, chance = 7, color = rgb(255, 120, 90) },
+} :: { ChestSizeInfo })
+GameData.NORMAL_SIZE = 2
+
+function GameData.getChestSize(size: number?): ChestSizeInfo
+	return GameData.ChestSizes[size or GameData.NORMAL_SIZE]
+		or GameData.ChestSizes[GameData.NORMAL_SIZE]
+end
+
+function GameData.rollChestSize(random: Random): number
+	local roll = random:NextNumber(0, 100)
+	for index, info in GameData.ChestSizes do
+		roll -= info.chance
+		if roll < 0 then
+			return index
+		end
+	end
+	return GameData.NORMAL_SIZE
+end
+
+-- Nom affiché ("Huge Forest Chest").
+function GameData.chestDisplayName(chestId: string, size: number?): string
+	local chest = GameData.Chests[chestId]
+	local name = if chest then chest.name else chestId
+	local prefix = GameData.getChestSize(size).name
+	return if prefix ~= "" then `{prefix} {name}` else name
+end
+
+-- Numéro du monde d'un coffre (1 à 20), pour son poids.
+local chestWorldCache: { [string]: number } = {}
+function GameData.getChestWorld(chestId: string): number
+	local cached = chestWorldCache[chestId]
+	if cached then
+		return cached
+	end
+	local chest = GameData.Chests[chestId]
+	local found = if chest and chest.world then chest.world else nil
+	if not found then
+		for k = 1, #THEMES do
+			if THEMES[k].id == chestId then
+				found = k
+				break
+			end
+		end
+	end
+	local result = found or 1
+	chestWorldCache[chestId] = result
+	return result
+end
+
+-- Vitesse en portant un coffre (demande de Nephos du 16/12 : « plus tu vas loin, plus les
+-- coffres sont lourds »). Poids = monde du coffre x taille, moins 3 % par niveau de
+-- l'amélioration Strong Arms. Renvoie le facteur de vitesse (0.4 à 0.95).
+function GameData.getCarrySpeedFactor(chestId: string, size: number?, strengthLevel: number): number
+	local weight = (0.12 + 0.015 * GameData.getChestWorld(chestId))
+		* GameData.getChestSize(size).weight
+		* (1 - 0.03 * math.min(strengthLevel, 25))
+	return math.clamp(1 - weight, 0.4, 0.95)
+end
+
+-- Chance d'avoir un pet en ouvrant un coffre. La chance des pets équipés (luck x2, x3...)
+-- compte comme autant d'essais : 1 - (1 - base)^luck. Elle aide toujours un peu plus,
+-- sans jamais tout rendre sûr d'un coup (20 % de base : 36 % avec x2, 56 % avec x3,7).
+function GameData.getPetChance(chestId: string, bestWorld: number, luckMultiplier: number): number
+	local chest = GameData.Chests[chestId]
+	if not chest then
+		return 0
+	end
+	local base = if chest.dynamic
+		then 2 * GameData.getWorldChest(bestWorld).petChance
+		else chest.petChance
+	base = math.clamp(base, 0, 1)
+	local chance = 1 - (1 - base) ^ math.max(1, luckMultiplier)
+	return math.min(GameData.MAX_PET_CHANCE, chance)
+end
+
+-- Pets qu'on peut trouver dans un coffre.
+function GameData.getChestDrops(chestId: string, bestWorld: number): { Drop }
+	local chest = GameData.Chests[chestId]
+	if chest.dynamic then
+		return GameData.getWorldChest(bestWorld).drops
+	end
+	return chest.drops
+end
+
+-- Chance d'avoir une décoration en ouvrant un coffre (0 si le coffre n'en donne pas, comme le
+-- coffre légendaire acheté en Robux). La chance des pets compte comme pour les pets.
+function GameData.getDecoChance(chestId: string, luckMultiplier: number): number
+	local chest = GameData.Chests[chestId]
+	if not chest or not chest.deco then
+		return 0
+	end
+	local base = math.clamp(chest.petChance * GameData.DECO_CHANCE_RATIO, 0, 1)
+	local chance = 1 - (1 - base) ^ math.max(1, luckMultiplier)
+	return math.min(GameData.MAX_DECO_CHANCE, chance)
+end
 
 ------------------------------------------------------------------------
 -- Mondes
@@ -674,7 +1175,7 @@ local worlds: { WorldInfo } = {
 				maxDistance = GameData.CITY_HALF,
 				chest = "",
 				chestCount = 0,
-				groundColor = rgb(245, 185, 75), -- sable doré
+				groundColor = rgb(225, 168, 72), -- sable doré (moins clair depuis le 16/12)
 			},
 		},
 	},
@@ -720,7 +1221,7 @@ table.insert(worlds, {
 			maxDistance = half,
 			chest = "celeste",
 			chestCount = 18,
-			groundColor = rgb(255, 245, 215),
+			groundColor = rgb(238, 226, 190),
 		},
 	},
 })
@@ -849,36 +1350,62 @@ end
 
 GameData.Upgrades = table.freeze({
 	{
+		-- Demande de Nephos du 15/12 : des niveaux beaucoup plus hauts et plus chers.
 		id = "crack",
 		name = "Fast Cracking",
-		description = "-10% time to crack a chest",
-		maxLevel = 5,
+		description = "Chests crack faster (-10% for the first 5 levels, then -6%, then -3%)",
+		maxLevel = 40,
 		basePrice = 1500,
-		priceGrowth = 4,
+		priceGrowth = 3.2,
 	},
 	{
 		id = "speed",
 		name = "Running Boots",
-		description = "+3 walk speed (get home faster)",
-		maxLevel = 10,
+		description = "+3 walk speed (+1.5 after level 10, +0.75 after 20)",
+		maxLevel = 30,
 		basePrice = 900,
-		priceGrowth = 4,
+		priceGrowth = 3,
 	},
 	{
 		id = "slots",
 		name = "Pet Slot",
 		description = "+1 equipped pet at once",
-		maxLevel = 3,
+		maxLevel = 10,
 		basePrice = 15000,
-		priceGrowth = 20,
+		priceGrowth = 25,
 	},
 	{
 		id = "treasure",
 		name = "Shiny Treasure",
 		description = "+25% coins from chests",
-		maxLevel = 5,
+		maxLevel = 60,
 		basePrice = 3000,
-		priceGrowth = 5,
+		priceGrowth = 2.9,
+	},
+	{
+		id = "luck",
+		name = "Lucky Charm",
+		description = "+5% luck (better pets and decorations in chests)",
+		maxLevel = 50,
+		basePrice = 20000,
+		priceGrowth = 3.5,
+	},
+	{
+		id = "doubleLoot",
+		name = "Double Loot",
+		description = "+2% chance to get x2 coins when a chest opens",
+		maxLevel = 40,
+		basePrice = 50000,
+		priceGrowth = 3.5,
+	},
+	{
+		-- Demande de Nephos du 16/12 : les coffres sont plus lourds plus on va loin.
+		id = "strength",
+		name = "Strong Arms",
+		description = "Chests feel 3% lighter: run faster while carrying",
+		maxLevel = 25,
+		basePrice = 2000,
+		priceGrowth = 2.8,
 	},
 	{
 		id = "benches",
@@ -889,20 +1416,22 @@ GameData.Upgrades = table.freeze({
 		priceGrowth = 30,
 	},
 	{
-		id = "security",
-		name = "Base Lock",
-		description = "+10s lock time (press the red button at your door)",
-		maxLevel = 5,
-		basePrice = 8000,
-		priceGrowth = 6,
-	},
-	{
 		id = "expand",
 		name = "Bigger Base",
 		description = "Bigger plot with 2 more workbenches in the garden",
 		maxLevel = 2,
 		basePrice = 1000000,
 		priceGrowth = 200,
+	},
+	{
+		-- Liste de Nephos du 15/12 : « Upgrade casino, plus grand, plus d'options ». Chaque
+		-- niveau fait monter une tour d'hôtel derrière le casino et ajoute 2 places de déco.
+		id = "casino",
+		name = "Base Upgrade",
+		description = "Bigger base (hotel tower) and +2 decoration spots",
+		maxLevel = 3,
+		basePrice = 100000,
+		priceGrowth = 50,
 	},
 } :: { UpgradeInfo })
 
@@ -920,7 +1449,7 @@ export type HouseSkin = {
 	wallMaterial: Enum.Material?,
 	roofMaterial: Enum.Material?,
 	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
-	sign: string?, -- texte de la grande enseigne (sinon "★ CASINO ★")
+	sign: string?, -- texte de la grande enseigne (sinon "BASE")
 	trim: Color3?, -- couleur des coins de la maison et du cadre de la porte (sinon blanc)
 	signBoard: Color3?, -- couleur du panneau de l'enseigne
 	signText: Color3?, -- couleur des lettres de l'enseigne
@@ -928,10 +1457,10 @@ export type HouseSkin = {
 }
 
 GameData.HouseSkins = table.freeze({
-	{ id = "cottage", name = "Classic Casino", price = 0 },
+	{ id = "cottage", name = "Classic Base", price = 0 },
 	{
 		id = "candy",
-		name = "Candy Casino",
+		name = "Candy Base",
 		price = 100000,
 		wall = rgb(255, 205, 230),
 		roof = rgb(255, 90, 160),
@@ -946,11 +1475,11 @@ GameData.HouseSkins = table.freeze({
 		roof = rgb(70, 140, 70),
 		wallMaterial = Enum.Material.WoodPlanks,
 		roofMaterial = Enum.Material.RoofShingles,
-		sign = "★ SALOON ★",
+		sign = "SALOON",
 	},
 	{
 		id = "ice",
-		name = "Ice Casino",
+		name = "Ice Base",
 		price = 500000000,
 		wall = rgb(190, 230, 255),
 		roof = rgb(255, 255, 255),
@@ -1001,10 +1530,10 @@ GameData.HouseSkins = table.freeze({
 	},
 	{
 		-- Maison admin sur le thème des échecs (clin d'œil à un streamer d'échecs, sans son visage,
-		-- son nom ni son logo) : murs blancs, toit noir, sol en échiquier, pièces géantes sur le
-		-- toit et pendule d'échecs (décor ajouté par BaseSystem).
+		-- son nom ni son logo) : murs blancs, toit noir. Depuis le 15/12, plus de décor en plus
+		-- (demande de Nephos : les skins redeviennent simples, sauf Devil Jackpot).
 		id = "levy",
-		name = "Levy's Casino",
+		name = "Levy's Base",
 		price = 0,
 		adminOnly = true,
 		wall = rgb(245, 245, 240),
@@ -1040,11 +1569,48 @@ end
 
 -- Effets des améliorations, à partir du niveau.
 function GameData.getCrackTime(chestInfo: ChestInfo, crackLevel: number): number
-	return math.ceil(chestInfo.crackTime * (1 - 0.1 * crackLevel))
+	-- -10 % par niveau jusqu'au niveau 5, puis -6 % (multiplié) à chaque niveau suivant.
+	-- Après le niveau 25 (16/12, plus de niveaux) : -3 % par niveau.
+	local factor = (1 - 0.1 * math.min(crackLevel, 5))
+		* 0.94 ^ math.clamp(crackLevel - 5, 0, 20)
+		* 0.97 ^ math.max(0, crackLevel - 25)
+	return math.ceil(chestInfo.crackTime * factor)
 end
 
+-- Amélioration Lucky Charm : +5 % de chance par niveau.
+GameData.LUCK_PER_LEVEL = 5
+-- Amélioration Double Loot : +2 % de chance par niveau d'avoir les pièces du coffre x2.
+GameData.DOUBLE_LOOT_PER_LEVEL = 0.02
+
 function GameData.getWalkSpeed(speedLevel: number): number
-	return GameData.BASE_WALK_SPEED + 3 * speedLevel
+	return GameData.BASE_WALK_SPEED
+		+ 3 * math.min(speedLevel, 10)
+		+ 1.5 * math.clamp(speedLevel - 10, 0, 10)
+		+ 0.75 * math.max(0, speedLevel - 20)
+end
+
+-- Places de déco devant le casino : 4 au départ, +2 par niveau de "Casino Upgrade" (10 max).
+GameData.BASE_DECO_SPOTS = 4
+GameData.DECO_SPOTS_PER_LEVEL = 2
+GameData.MAX_DECO_SPOTS = 10
+
+function GameData.getDecoSpots(casinoLevel: number): number
+	return math.min(
+		GameData.MAX_DECO_SPOTS,
+		GameData.BASE_DECO_SPOTS + GameData.DECO_SPOTS_PER_LEVEL * casinoLevel
+	)
+end
+
+-- Bonus total (en %) des décos posées.
+function GameData.getDecoBonus(placed: { string }): number
+	local total = 0
+	for _, decoId in placed do
+		local deco = GameData.Decos[decoId]
+		if deco then
+			total += deco.bonus
+		end
+	end
+	return total
 end
 
 -- slotsPass : le joueur a le Game Pass "Places de pets +3".
@@ -1057,33 +1623,42 @@ function GameData.getCoinMultiplier(treasureLevel: number): number
 end
 
 -- Fusion (à la machine de fusion de la ville) : 10 pets identiques (même pet, même niveau)
--- donnent 1 pet du niveau au-dessus : Golden, puis Shiny, puis God-like, puis Best Friend.
--- Chaque niveau rapporte un peu plus que les 10 pets qu'il a fallu.
+-- donnent 1 pet du niveau au-dessus : Golden, puis Shiny, puis God-like, puis Best Friend,
+-- puis Soulbound (ajouté le 16/12, demande de Nephos : « une rareté au-dessus de Best Friend »).
+-- luck : chance du pet multipliée ; value : prix de revente multiplié (10 pets = un peu plus).
 GameData.FUSE_COUNT = 10
 GameData.PetTiers = table.freeze({
-	[0] = { name = "", multiplier = 1, color = rgb(255, 255, 255) },
-	[1] = { name = "Golden", multiplier = 12, color = rgb(255, 200, 50) },
-	[2] = { name = "Shiny", multiplier = 150, color = rgb(150, 240, 255) },
-	[3] = { name = "God-like", multiplier = 2000, color = rgb(255, 240, 190) },
-	[4] = { name = "Best Friend", multiplier = 25000, color = rgb(255, 120, 190) },
+	[0] = { name = "", luck = 1, value = 1, color = rgb(255, 255, 255) },
+	[1] = { name = "Golden", luck = 1.5, value = 12, color = rgb(255, 200, 50) },
+	[2] = { name = "Shiny", luck = 2.25, value = 150, color = rgb(150, 240, 255) },
+	[3] = { name = "God-like", luck = 3.5, value = 2000, color = rgb(255, 240, 190) },
+	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
+	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(125, 85, 235) },
 })
-GameData.MAX_TIER = 4
+GameData.MAX_TIER = 5
 
 -- Machine de fusion : sur la place de la ville, sur le même cercle que la boutique.
 GameData.FUSION_MACHINE =
 	Vector3.new(math.sin(math.rad(112.5)) * 95, 0, math.cos(math.rad(112.5)) * 95)
 GameData.FUSION_RANGE = 35 -- distance max pour fusionner (vérifiée par le serveur)
 
--- Revenu d'un pet en tenant compte de son niveau (normal, Golden, Shiny).
-function GameData.getPetIncome(petId: string, tier: number?): number
+-- Chance (en %) d'un pet en tenant compte de son niveau de fusion.
+function GameData.getPetLuck(petId: string, tier: number?): number
 	local info = GameData.Pets[petId]
 	local tierInfo = GameData.PetTiers[tier or 0] or GameData.PetTiers[0]
-	return if info then info.income * tierInfo.multiplier else 0
+	return if info then math.floor(info.luck * tierInfo.luck + 0.5) else 0
 end
 
 -- Prix de revente d'un pet.
 function GameData.getSellPrice(petId: string, tier: number?): number
-	return GameData.getPetIncome(petId, tier) * GameData.SELL_MULTIPLIER
+	local info = GameData.Pets[petId]
+	local tierInfo = GameData.PetTiers[tier or 0] or GameData.PetTiers[0]
+	return if info then info.value * tierInfo.value else 0
+end
+
+-- Multiplicateur de chance total : 1 + la somme des chances (en %) des pets équipés / 100.
+function GameData.getLuckMultiplier(totalLuck: number): number
+	return 1 + totalLuck / 100
 end
 
 return GameData

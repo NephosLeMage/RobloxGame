@@ -1,13 +1,14 @@
 --!strict
--- Pack de textures du jeu (demande de Nephos : « des textures plus smooth, TOUTES »).
+-- Pack de textures du jeu : style « Stud pack V1 » (pack gratuit du Creator Store, demandes
+-- de Nephos du 15/12 et du 16/12 : « toutes les textures à 100 % »).
 --
--- Les matières de Roblox qui ont une image en relief (herbe, pavés, briques, bois, tissu,
--- roche, papier doré froissé, glace striée...) sont remplacées par des matières lisses :
--- tout le jeu a le même style cartoon propre.
---   - On garde seulement : plastique lisse, néon, verre et champ de force.
---   - La glace devient du verre (lisse et brillant).
---   - Le doré froissé (Foil) devient du plastique lisse qui reflète un peu (toujours doré).
---   - Tout le reste devient du plastique lisse.
+-- Chaque pièce devient du plastique avec une des textures du pack (MaterialVariant déclarées
+-- dans MaterialService par default.project.json) :
+--   - Studs (picots) : herbe, feuillage, et tout ce qui était en plastique ;
+--   - StudsSmall : neige ; Universal : terre, roche, sable, marbre... ; Inlet : bois, tuiles ;
+--   - Weld : tissu, cuir, caoutchouc ; Inlets : métaux (avec un peu de reflet).
+-- On garde seulement : néon, verre et champ de force. La glace devient du verre.
+-- Les pets restent lisses (pour leurs visages), et les nuages aussi (attribut « Lisse »).
 --
 -- Un seul réglage pour tout le jeu : ENABLED = false remet les textures d'origine.
 -- Utilisé par le serveur (TextureSystem, BaseSystem, ChestSystem) et le client
@@ -33,6 +34,60 @@ local REPLACE: { [Enum.Material]: Enum.Material } = {
 	[M.Ice] = M.Glass,
 }
 
+-- Style « Stud pack V1 » (pack gratuit du Creator Store, demande de Nephos du 15/12) : les
+-- matières naturelles deviennent du plastique avec une des textures du pack (MaterialVariant
+-- créées dans MaterialService par default.project.json) :
+--   Studs = herbe et feuillage à picots, Universal = terre et roche, Inlet = bois.
+local VARIANTS: { [Enum.Material]: string } = {
+	[M.Grass] = "Studs",
+	[M.LeafyGrass] = "Studs",
+	[M.Ground] = "Universal",
+	[M.Mud] = "Universal",
+	[M.Sand] = "Universal",
+	[M.Sandstone] = "Universal",
+	[M.Snow] = "StudsSmall",
+	[M.Slate] = "Universal",
+	[M.Rock] = "Universal",
+	[M.Basalt] = "Universal",
+	[M.Pebble] = "Universal",
+	[M.Cobblestone] = "Universal",
+	[M.Brick] = "Universal",
+	[M.Concrete] = "Universal",
+	[M.Granite] = "Universal",
+	[M.Limestone] = "Universal",
+	[M.CrackedLava] = "Universal",
+	[M.Asphalt] = "Universal",
+	[M.Wood] = "Inlet",
+	[M.WoodPlanks] = "Inlet",
+	[M.RoofShingles] = "Inlet",
+	[M.Fabric] = "Weld",
+	-- Ajouts du 16/12 (« toutes les textures à 100 % ») : plus aucune matière sans le pack.
+	[M.Marble] = "Universal",
+	[M.Pavement] = "Universal",
+	[M.Plaster] = "Universal",
+	[M.Salt] = "Universal",
+	[M.Cardboard] = "Universal",
+	[M.ClayRoofTiles] = "Inlet",
+	[M.CeramicTiles] = "Inlet",
+	[M.Carpet] = "Weld",
+	[M.Leather] = "Weld",
+	[M.Rubber] = "Weld",
+	-- Métaux : plaques à trous du pack, avec un peu de reflet (voir applyPart).
+	[M.Foil] = "Inlets",
+	[M.Metal] = "Inlets",
+	[M.DiamondPlate] = "Inlets",
+	[M.CorrodedMetal] = "Inlets",
+}
+TexturePack.VARIANTS = VARIANTS
+
+-- Met une pièce au style du pack : plastique + texture du pack.
+function TexturePack.stud(part: BasePart, variant: string)
+	part.Material = Enum.Material.Plastic
+	part.MaterialVariant = variant
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+end
+
 -- Matières métalliques : en plastique lisse, elles gardent un peu de reflet.
 local SHINY: { [Enum.Material]: boolean } = {
 	[M.Foil] = true,
@@ -49,9 +104,44 @@ function TexturePack.material(material: Enum.Material): Enum.Material
 	return REPLACE[material] or M.SmoothPlastic
 end
 
--- Applique le pack à une pièce.
-function TexturePack.applyPart(part: BasePart)
+-- Tout le reste du jeu (bâtiments, casinos, arches, socles, décos...) prend aussi les picots
+-- du pack (Nephos, 15/12 : « applique-le à tout »). Sauf le néon, le verre, le champ de force,
+-- les métaux (dorés, brillants) et les pets (gardés lisses pour leurs visages).
+local DEFAULT_VARIANT = "Studs"
+
+-- Applique le pack à une pièce. smooth = true : garder lisse (pets).
+function TexturePack.applyPart(part: BasePart, smooth: boolean?)
+	-- Pièce déjà au style du pack, ou gardée lisse exprès (nuages) : on n'y touche pas.
+	if part.MaterialVariant ~= "" or part:GetAttribute("Lisse") == true then
+		return
+	end
+	if not TexturePack.ENABLED then
+		return
+	end
 	local current = part.Material
+	local variant = VARIANTS[current]
+	-- Pets : lisses, sauf les matières naturelles (rares sur un pet).
+	if smooth and (current == M.SmoothPlastic or current == M.Plastic or SHINY[current]) then
+		variant = nil
+	elseif not variant and (current == M.SmoothPlastic or current == M.Plastic) then
+		variant = if part.Transparency < 0.9 then DEFAULT_VARIANT else nil
+	end
+	-- Boules et cylindres : les gros picots s'étirent sur une surface ronde (passe du
+	-- 16/12 sur les textures), on prend les petits.
+	if
+		variant == "Studs"
+		and part:IsA("Part")
+		and (part.Shape == Enum.PartType.Ball or part.Shape == Enum.PartType.Cylinder)
+	then
+		variant = "StudsSmall"
+	end
+	if variant then
+		TexturePack.stud(part, variant)
+		if SHINY[current] and part.Reflectance < 0.2 then
+			part.Reflectance = 0.2
+		end
+		return
+	end
 	local material = TexturePack.material(current)
 	if material ~= current then
 		part.Material = material
@@ -62,13 +152,13 @@ function TexturePack.applyPart(part: BasePart)
 end
 
 -- Applique le pack à toutes les pièces sous `root`.
-function TexturePack.apply(root: Instance)
+function TexturePack.apply(root: Instance, smooth: boolean?)
 	if not TexturePack.ENABLED then
 		return
 	end
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") then
-			TexturePack.applyPart(descendant)
+			TexturePack.applyPart(descendant, smooth)
 		end
 	end
 end
@@ -102,7 +192,8 @@ function TexturePack.watch(root: Instance)
 			and descendant.Parent
 			and not TexturePack.inCharacter(descendant)
 		then
-			TexturePack.applyPart(descendant)
+			-- Les pets qui suivent les joueurs restent lisses.
+			TexturePack.applyPart(descendant, descendant:FindFirstAncestor("PetsVisuels") ~= nil)
 		end
 	end
 	root.DescendantAdded:Connect(function(descendant)

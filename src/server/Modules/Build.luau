@@ -181,6 +181,35 @@ local function measureWedge(): number
 	return if front > back then 1 else -1
 end
 
+-- Triangle plat fait d'un seul coin (WedgePart), avec l'angle droit en m : o et p sont les
+-- deux autres sommets. Sert aux parts de roue (Lucky Wheel).
+function Build.rightTriangle(
+	o: Vector3,
+	m: Vector3,
+	p: Vector3,
+	thickness: number,
+	color: Color3,
+	parent: Instance
+): WedgePart
+	local outward = wedgeOutward or measureWedge()
+	wedgeOutward = outward
+	-- outward = -1 : le haut du coin est en +Z (le cas habituel).
+	local up = (p - m).Unit
+	local back = if outward < 0 then (m - o).Unit else (o - m).Unit
+	local wedge = Instance.new("WedgePart")
+	wedge.Anchored = true
+	wedge.CanCollide = false
+	wedge.CastShadow = false
+	wedge.Material = Enum.Material.SmoothPlastic
+	wedge.TopSurface = Enum.SurfaceType.Smooth
+	wedge.BottomSurface = Enum.SurfaceType.Smooth
+	wedge.Color = color
+	wedge.Size = Vector3.new(thickness, (p - m).Magnitude, (m - o).Magnitude)
+	wedge.CFrame = CFrame.fromMatrix((p + o) / 2, up:Cross(back), up)
+	wedge.Parent = parent
+	return wedge
+end
+
 -- Cône fait de coins disposés en rond, la pente vers l'extérieur.
 -- base = centre du bas du cône. Renvoie les pièces (pour changer leur couleur, etc.).
 function Build.cone(
@@ -306,13 +335,16 @@ function Build.arch(
 		)
 	end
 	-- L'arc : des morceaux posés le long d'un demi-cercle, couleurs alternées.
-	local count = 15
+	local count = 21
 	local segment = math.pi * (radius + thick / 2) / count + 0.25
 	for i = 0, count - 1 do
 		local angle = math.pi * (i + 0.5) / count
+		-- Un morceau sur deux un peu plus épais : les faces ne sont plus au même endroit, donc
+		-- plus de clignotement là où deux morceaux se touchent (capture de Nephos du 15/12).
+		local extra = if i % 2 == 0 then 0 else 0.12
 		Build.gloss(Build.part({
 			Name = "Arc",
-			Size = Vector3.new(thick, segment, thick),
+			Size = Vector3.new(thick + extra, segment, thick + extra),
 			CFrame = cframe
 				* CFrame.new(math.cos(angle) * radius, pillarHeight + math.sin(angle) * radius, 0)
 				* CFrame.Angles(0, 0, angle),

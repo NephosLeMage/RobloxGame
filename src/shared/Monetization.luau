@@ -79,8 +79,16 @@ Monetization.GamePasses = table.freeze({
 		key = "offline",
 		id = 2120353211,
 		name = "Offline Earnings",
-		description = "Earn half your income while offline (12h max)",
+		description = "Your chests keep earning for 24h while you're away (6h without)",
 		price = 539,
+		icon = "offline",
+	},
+	{
+		key = "superOffline",
+		id = 2123840339, -- créé le 15/12 (899 R$, choisi par Nephos)
+		name = "Super Offline",
+		description = "Your chests keep earning for 72h while you're away",
+		price = 899,
 		icon = "offline",
 	},
 	{
@@ -96,7 +104,7 @@ Monetization.GamePasses = table.freeze({
 		id = 2120431973,
 		name = "Triple Hatch",
 		description = "Open 3 eggs at once",
-		price = 479,
+		price = 350, -- choisi par Nephos le 15/12 (au lieu de 479)
 		icon = "egg",
 	},
 	{
@@ -114,6 +122,16 @@ Monetization.GamePasses = table.freeze({
 		description = "Eggs keep hatching by themselves while you stand next to them",
 		price = 359,
 		icon = "egg",
+	},
+	{
+		-- Récompenses Premium du battle pass (15/12, 499 R$ choisi par Nephos). Créé sur le
+		-- Dashboard le 16/12. Vendu dans la fenêtre du battle pass (pas de plaque en ville).
+		key = "battlePass",
+		id = 2123637278,
+		name = "Premium Pass",
+		description = "Unlock the Premium rewards of the Battle Pass (Royal Lion at tier 30)",
+		price = 499,
+		icon = "crown",
 	},
 } :: { PassInfo })
 
@@ -141,7 +159,7 @@ Monetization.Products = table.freeze({
 		key = "coinsSmall",
 		id = 3745601795,
 		name = "Small Coin Bag",
-		description = "15 minutes of your income (5,000 minimum)",
+		description = "15 minutes of chest income (5,000 minimum)",
 		price = 59,
 		icon = "coins",
 		randomItem = false,
@@ -150,7 +168,7 @@ Monetization.Products = table.freeze({
 		key = "coinsMedium",
 		id = 3745601946,
 		name = "Coin Chest",
-		description = "1 hour of your income (50,000 minimum)",
+		description = "1 hour of chest income (50,000 minimum)",
 		price = 239,
 		icon = "coins",
 		randomItem = false,
@@ -159,7 +177,7 @@ Monetization.Products = table.freeze({
 		key = "coinsLarge",
 		id = 3745602112,
 		name = "Coin Treasure",
-		description = "4 hours of your income (300,000 minimum)",
+		description = "4 hours of chest income (300,000 minimum)",
 		price = 599,
 		icon = "coins",
 		randomItem = false,
@@ -210,7 +228,84 @@ Monetization.Products = table.freeze({
 		randomItem = false,
 		oldIds = { 3746004122 }, -- ancien article « Inferno Casino skin », plus en vente
 	},
+	-- Roue Robux (prix choisis par Nephos le 15/12). Objet au hasard : chances affichées,
+	-- cachée dans les pays qui l'interdisent.
+	{
+		key = "spin1",
+		id = 3746176137,
+		name = "Lucky Spin",
+		description = "Spin the Lucky Wheel once",
+		price = 99,
+		icon = "wheel",
+		randomItem = true,
+	},
+	{
+		key = "spin5",
+		id = 3746176198,
+		name = "Lucky Spin x5",
+		description = "Spin the Lucky Wheel 5 times (1 free)",
+		price = 399,
+		icon = "wheel",
+		randomItem = true,
+	},
+	-- Dons (classement des donateurs) : ils ne donnent rien, à part un grand merci.
+	{
+		key = "donate10",
+		id = 3746176239,
+		name = "Donation 10",
+		description = "Support the game. Thank you!",
+		price = 10,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate50",
+		id = 3746176288,
+		name = "Donation 50",
+		description = "Support the game. Thank you!",
+		price = 50,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate100",
+		id = 3746176347,
+		name = "Donation 100",
+		description = "Support the game. Thank you!",
+		price = 100,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate500",
+		id = 3746176398,
+		name = "Donation 500",
+		description = "Support the game. Thank you!",
+		price = 500,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "donate1000",
+		id = 3746176479,
+		name = "Donation 1000",
+		description = "Support the game. Thank you!",
+		price = 1000,
+		icon = "gift",
+		randomItem = false,
+	},
 } :: { ProductInfo })
+
+-- Quelle famille d'article : "skin", "spin", "donate" ou "" (affichés dans des parties
+-- différentes de la boutique).
+function Monetization.kindOf(key: string): string
+	for _, prefix in { "skin", "spin", "donate" } do
+		if string.sub(key, 1, #prefix) == prefix then
+			return prefix
+		end
+	end
+	return ""
+end
 
 function Monetization.getPass(key: string): PassInfo?
 	for _, pass in Monetization.GamePasses do
@@ -242,7 +337,8 @@ function Monetization.getProductById(id: number): ProductInfo?
 	return nil
 end
 
--- Montants des paquets de pièces : ils grandissent avec le revenu du joueur.
+-- Montants des paquets de pièces : ils grandissent avec le revenu du joueur (ses coffres qui
+-- craquent, ou au moins un coffre de son meilleur monde).
 function Monetization.getCoinPackAmount(key: string, incomePerSecond: number): number
 	if key == "coinsSmall" then
 		return math.floor(math.max(5000, incomePerSecond * 15 * 60))

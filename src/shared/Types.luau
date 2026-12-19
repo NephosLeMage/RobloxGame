@@ -8,7 +8,7 @@ export type OwnedPet = {
 	uid: number,
 	id: string,
 	equipped: boolean,
-	tier: number?, -- 0/nil = normal, 1 Golden, 2 Shiny, 3 God-like, 4 Best Friend (fusion de 10)
+	tier: number?, -- 0/nil = normal, 1 Golden, 2 Shiny, 3 God-like, 4 Best Friend, 5 Soulbound (fusion de 10)
 }
 
 -- Le coffre en train d'être craqué à la base. finishAt est une heure os.time(),
@@ -16,9 +16,17 @@ export type OwnedPet = {
 export type Cracking = {
 	chest: string,
 	finishAt: number,
+	size: number?, -- taille du coffre (GameData.ChestSizes), nil = normale
 }
 
 -- Tout ce qu'on sauvegarde pour un joueur.
+-- Une quête en cours : son id (shared/Quests.luau), où on en est et l'objectif.
+export type QuestState = {
+	id: string,
+	progress: number,
+	goal: number,
+}
+
 export type PlayerData = {
 	version: number,
 	coins: number,
@@ -36,6 +44,27 @@ export type PlayerData = {
 	grantedPasses: { string }, -- Game Pass donnés par un admin (commande !pass)
 	skins: { string }, -- skins de maison achetés
 	houseSkin: string, -- skin de maison porté
+	spins: number, -- tours de la roue Robux (Lucky Wheel) pas encore utilisés
+	robuxSpent: number, -- Robux dépensés dans le jeu, dons compris (classement des donateurs)
+	timePlayed: number, -- secondes de jeu en tout (classement du temps de jeu)
+	decos: { [string]: number }, -- décorations possédées (id -> nombre d'exemplaires)
+	placedDecos: { string }, -- décorations posées devant le casino, dans l'ordre des places
+	dailyStreak: number, -- jours de suite où le cadeau quotidien a été pris
+	lastDailyDay: number, -- jour (UTC, Rewards.dayNumber) du dernier cadeau quotidien
+	codes: { string }, -- codes déjà utilisés
+	settings: { [string]: boolean }, -- réglages (shared/Settings.luau)
+	quests: { QuestState }, -- les 3 quêtes en cours (shared/Quests.luau)
+	questsDone: number, -- quêtes finies en tout
+	level: number, -- niveau du joueur (shared/Levels.luau), 1 au départ
+	xp: number, -- XP dans le niveau en cours
+	passSeason: number, -- saison du battle pass de passXp et passClaimed
+	passXp: number, -- XP du battle pass dans cette saison
+	passClaimed: { string }, -- récompenses du pass déjà prises ("f12", "p12")
+	index: { [string]: boolean }, -- Index : pets déjà obtenus au moins une fois (shared/PetIndex)
+	indexClaimed: { number }, -- paliers de l'Index déjà pris (numéros dans PetIndex.Milestones)
+	titles: { string }, -- titres gagnés (en jouant ou avec un Game Pass, voir shared/Titles)
+	title: string, -- titre porté au-dessus de la tête
+	stats: { [string]: number }, -- compteurs pour les titres (coffres ouverts, œufs...)
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -47,6 +76,24 @@ export type ClientState = {
 	pendingChests: number,
 	skins: { string },
 	houseSkin: string,
+	spins: number,
+	robuxSpent: number,
+	decos: { [string]: number },
+	placedDecos: { string },
+	dailyStreak: number,
+	lastDailyDay: number,
+	quests: { QuestState },
+	questsDone: number,
+	level: number,
+	xp: number,
+	passXp: number,
+	passClaimed: { string },
+	index: { [string]: boolean },
+	indexClaimed: { number },
+	titles: { string },
+	title: string,
+	stats: { [string]: number },
+	totalEarned: number,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.
@@ -57,6 +104,7 @@ export type Reward = {
 	coins: number?,
 	pet: string?,
 	pets: { string }?, -- plusieurs pets d'un coup (pass Triple Hatch)
+	deco: string?, -- décoration trouvée dans le coffre
 }
 
 return nil

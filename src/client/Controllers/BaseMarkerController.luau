@@ -1,7 +1,7 @@
 --!strict
 -- Affiche "TA BASE" au-dessus de la base du joueur, visible de très loin
 -- (même à travers les arbres), pour retrouver son chemin avec un coffre.
--- Cache aussi les invites qui ne servent pas : "Voler" sur sa base, "Déposer" chez les autres.
+-- Cache aussi les invites des établis des autres joueurs.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -12,30 +12,16 @@ local BaseMarkerController = {}
 
 local marker: BillboardGui? = nil
 
--- Sur sa propre base : on dépose ses coffres. Sur celle des autres : on peut seulement voler.
+-- Sur sa propre base : on dépose ses coffres. Les établis des autres ne font rien (plus de
+-- vol dans la ville depuis le 16/12).
 local function refreshPrompts(bases: Instance)
 	for _, base in bases:GetChildren() do
 		if base:IsA("Model") then
 			local mine = base:GetAttribute("OwnerUserId") == player.UserId
 			for _, prompt in base:GetDescendants() do
-				if prompt:IsA("ProximityPrompt") then
-					if prompt.Name == "Voler" and mine then
-						prompt.Enabled = false
-					elseif prompt.Name == "Etabli" then
-						-- "Active" = false : établi pas encore débloqué (décidé par le serveur).
-						prompt.Enabled = mine and prompt:GetAttribute("Active") ~= false
-					elseif prompt.Name == "Verrou" and not mine then
-						prompt.Enabled = false
-					end
-				end
-				-- Le mur laser du verrou ne bloque pas le propriétaire (collision seulement chez lui).
-				if
-					prompt.Name == "MurLaser"
-					and prompt:IsA("BasePart")
-					and mine
-					and prompt.CanCollide
-				then
-					prompt.CanCollide = false
+				if prompt:IsA("ProximityPrompt") and prompt.Name == "Etabli" then
+					-- "Active" = false : établi pas encore débloqué (décidé par le serveur).
+					prompt.Enabled = mine and prompt:GetAttribute("Active") ~= false
 				end
 			end
 		end
@@ -70,7 +56,7 @@ local function refresh()
 				label.TextColor3 = Color3.new(1, 1, 1)
 				label.Font = Enum.Font.FredokaOne
 				label.TextScaled = true
-				label.Text = "🏠 YOUR BASE"
+				label.Text = "YOUR BASE"
 				label.Parent = billboard
 				local round = Instance.new("UICorner")
 				round.CornerRadius = UDim.new(0, 10)

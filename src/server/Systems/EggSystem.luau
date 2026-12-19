@@ -5,12 +5,15 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local QuestEvents =
+	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
@@ -21,6 +24,7 @@ local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild(
 
 local COOLDOWN = 2.2 -- secondes entre deux œufs (le temps de voir l'animation)
 local AUTO_RANGE = 16 -- distance max de l'œuf pour l'éclosion automatique
+local PROMPT_GAP = 74 -- pixels entre les boutons x1, x3 et x10 (un bouton fait 72 px de haut)
 
 local EggSystem = {}
 
@@ -67,11 +71,12 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 	end
 	-- L'œuf caché de la pyramide (Levy) est réservé aux admins.
 	if egg.hidden and player:GetAttribute("IsAdmin") ~= true then
-		Remotes.Notify:FireClient(player, "🔒 This egg is for admins only!")
+		Remotes.Notify:FireClient(player, "This egg is for admins only!")
 		return false
 	end
 	if data.coins < egg.price then
 		Remotes.Notify:FireClient(player, `You need {Format.number(egg.price)} coins for this egg.`)
+		Remotes.Offer:FireClient(player, "coins", egg.price - data.coins)
 		return false
 	end
 	local room = GameData.MAX_INVENTORY - #data.pets
@@ -88,6 +93,7 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 		DataSystem.addPet(player, data, petId)
 		table.insert(pets, petId)
 	end
+	QuestEvents.fire(player, "hatch", count)
 	DataSystem.replicate(player)
 	local reward: Types.Reward = { egg = egg.id, pet = pets[1], pets = pets }
 	Remotes.RewardGiven:FireClient(player, reward)
@@ -118,6 +124,10 @@ end
 local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = egg.name
+	-- L'œuf caché (admins seulement) est invisible chez les autres joueurs (AdminController).
+	if egg.hidden then
+		CollectionService:AddTag(model, "AdminOnly")
+	end
 
 	local pedestal = part({
 		Name = "Socle",
@@ -191,6 +201,22 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	outline.DepthMode = Enum.HighlightDepthMode.Occluded
 	outline.Parent = eggVisual
 	eggVisual.PrimaryPart = shell
+	-- Test sur téléphone du 15/12 : « bug de collision sur les œufs ». L'œuf flotte et tourne
+	-- (bougé par le client) : s'il est solide, il pousse et coince les joueurs. Il ne touche
+	-- plus rien, et un bloc invisible qui ne bouge pas fait le mur à sa place.
+	for _, piece in eggVisual:GetDescendants() do
+		if piece:IsA("BasePart") then
+			piece.CanCollide = false
+			piece.CanTouch = false
+		end
+	end
+	part({
+		Name = "Collision",
+		Size = Vector3.new(a * 2, b * 2 + 1.2, a * 2),
+		CFrame = center,
+		Transparency = 1,
+		CastShadow = false,
+	}, model)
 	Build.float(eggVisual, 0.6)
 	Build.spin(eggVisual, 0.5)
 	Build.particles(shell, egg.color:Lerp(Color3.new(1, 1, 1), 0.3), { Rate = 4 })
@@ -201,6 +227,13 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("EggId", egg.id)
+	-- Sur téléphone, un seul bouton était montré (tous les choix utilisent le même « tap ») :
+	-- on ne pouvait pas choisir x3 ou x10. AlwaysShow montre les 3 boutons.
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	-- Les 3 boutons sont sur la même pièce : sans décalage, ils se cachaient l'un l'autre
+	-- sur téléphone. Chacun a sa ligne (x1 en haut, puis x3, puis x10). Test du 15/12 :
+	-- un décalage Y positif fait MONTER le bouton.
+	prompt.UIOffset = Vector2.new(0, PROMPT_GAP)
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
 		hatch(player, egg, 1)
@@ -221,6 +254,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 			multi.MaxActivationDistance = 10
 			multi.RequiresLineOfSight = false
 			multi:SetAttribute("EggId", egg.id)
+			multi.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+			multi.UIOffset = Vector2.new(0, if option.count == 3 then 0 else -PROMPT_GAP)
 			multi.Parent = pedestal
 			multi.Triggered:Connect(function(player)
 				if
@@ -236,7 +271,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 				else
 					Remotes.Notify:FireClient(
 						player,
-						`🥚 Get the {if pass then pass.name else "hatch"} pass to open {option.count} eggs at once!`
+						`Get the {if pass then pass.name else "hatch"} pass to open {option.count} eggs at once!`
 					)
 				end
 			end)
@@ -246,8 +281,12 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 
 	-- Panneau avec le prix et les chances.
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(200, 60 + 24 * #egg.drops)
-	billboard.StudsOffset = Vector3.new(0, 7, 0)
+	-- Taille en studs (et plus en pixels) : on sait exactement où tombe le bas du panneau.
+	-- Test du 16/12 : avec 5 pets (mondes 5, 10, 15, 20), la dernière ligne était cachée par
+	-- l'œuf. Le bas du panneau est maintenant 1,4 stud au-dessus du haut de l'œuf.
+	local panelHeight = (60 + 24 * #egg.drops) * 0.04
+	billboard.Size = UDim2.fromScale(8, panelHeight)
+	billboard.StudsOffset = Vector3.new(0, b + 1.4 + panelHeight / 2, 0)
 	billboard.MaxDistance = 70
 	billboard.Parent = shell
 	local frame = Instance.new("Frame")
@@ -264,7 +303,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 
 	local function line(text: string, color: Color3, height: number)
 		local label = Instance.new("TextLabel")
-		label.Size = UDim2.new(1, -10, 0, height)
+		-- Hauteur en part du panneau (le panneau a une taille en studs).
+		label.Size = UDim2.new(0.95, 0, height / (60 + 24 * #egg.drops), 0)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.FredokaOne
 		label.TextScaled = true
@@ -273,15 +313,11 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 		label.Parent = frame
 	end
 	line(egg.name, Color3.new(1, 1, 1), 26)
-	line(`💰 {Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
+	line(`{Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
-		-- Les poids font 100 au total : on affiche le chiffre exact (avec une décimale si besoin).
-		local rounded = math.floor(odd.percent * 10 + 0.5) / 10
-		local percent = if rounded % 1 == 0
-			then tostring(math.floor(rounded))
-			else string.format("%.1f", rounded)
-		line(`{info.name} : {percent} %`, GameData.Rarities[info.rarity].color, 22)
+		-- Chance en « 1 sur n » (demande de Nephos du 15/12).
+		line(`{info.name} : {Format.odds(odd.percent)}`, GameData.Rarities[info.rarity].color, 22)
 	end
 
 	model.PrimaryPart = pedestal

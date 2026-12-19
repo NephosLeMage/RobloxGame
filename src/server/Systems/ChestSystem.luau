@@ -19,15 +19,17 @@ local WorldSystem = require(script.Parent:WaitForChild("WorldSystem"))
 local GateSystem = require(script.Parent:WaitForChild("GateSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
+local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
 local RESPAWN_DELAY = 8 -- secondes avant qu'un nouveau coffre réapparaisse
 local PICKUP_RANGE = 15 -- distance max (vérifiée par le serveur)
 local CATCH_RANGE = 7 -- distance pour rattraper un voleur
-local CARRY_MAX_SCALE = 1.3 -- taille max d'un coffre porté (un énorme coffre cacherait la vue)
+local CARRY_MAX_SIZE = 5.5 -- taille max (en studs) d'un coffre porté : un énorme coffre cacherait la vue
+local CHEST_BASE_SIZE = 4.4 -- plus grande dimension (en studs) d'un coffre de rareté x1
 
 local ChestSystem = {}
 
-type Carried = { chest: string, model: Model, stolenFrom: Player? }
+type Carried = { chest: string, model: Model, stolenFrom: Player?, size: number? }
 
 local random = Random.new()
 local carrying: { [Player]: Carried } = {}
@@ -36,8 +38,10 @@ local chestFolder: Folder
 -- Fabrique le modèle 3D d'un coffre (utilisé aussi par BaseSystem sur l'établi).
 -- Chaque monde a un coffre de FORME unique (souche, coquillage, tonneau, œuf de dragon...),
 -- toujours avec un cadenas devant (côté -Z) pour qu'on voie que c'est un coffre.
--- Plus le coffre est rare (monde lointain, VIP, légendaire), plus il est gros : champ scale
--- de GameData.Chests. maxScale limite la taille (sur l'établi ou au-dessus de la tête).
+-- Taille : chaque forme est d'abord ramenée à la même taille (sa plus grande dimension vaut
+-- CHEST_BASE_SIZE), puis grossie selon la rareté (champ scale de GameData.Chests : plus le
+-- monde est loin, plus le coffre est gros). maxSize limite la taille réelle en studs
+-- (sur l'établi ou au-dessus de la tête).
 -- Le pivot du modèle est EN BAS du coffre : model:PivotTo(cframe) pose le coffre sur cframe.
 -- L'attribut "TopOffset" donne la hauteur du haut du coffre au-dessus du centre du corps.
 local WHITE = Color3.new(1, 1, 1)
@@ -846,6 +850,59 @@ SHAPES.legendaire = function(k: Kit, c: Color3)
 	k.lock(Vector3.new(0, 0.6, -1.8), rgb(255, 60, 90))
 end
 
+-- Mythique (rare, sur un monde au hasard) : coffre violet foncé avec des runes qui brillent,
+-- des coins dorés, une étoile au-dessus et des éclats de cristal qui l'entourent.
+SHAPES.mythique = function(k: Kit, c: Color3)
+	local deep = c:Lerp(DARK, 0.55)
+	local glow = rgb(120, 255, 240)
+	k.body({ Size = Vector3.new(4, 2.6, 3), Color = deep }, CFrame.new())
+	k.add({
+		Name = "Couvercle",
+		Size = Vector3.new(4.1, 1.1, 3.1),
+		Color = c,
+	}, CFrame.new(0, 1.85, 0))
+	k.add({ Size = Vector3.new(3.2, 0.5, 2.4), Color = c:Lerp(WHITE, 0.2) }, CFrame.new(0, 2.6, 0))
+	-- Coins dorés.
+	for _, x in { -1.85, 1.85 } do
+		for _, z in { -1.35, 1.35 } do
+			k.add({ Size = Vector3.new(0.5, 3.8, 0.5), Color = GOLD }, CFrame.new(x, 0.55, z))
+		end
+	end
+	-- Runes lumineuses sur les côtés.
+	for _, x in { -0.9, 0, 0.9 } do
+		k.add(
+			{ Size = Vector3.new(0.18, 0.9, 0.06), Color = glow, Material = NEON },
+			CFrame.new(x, -0.4, -1.52) * CFrame.Angles(0, 0, math.rad(x * 25))
+		)
+	end
+	for _, z in { -0.6, 0.6 } do
+		for _, x in { -2.02, 2.02 } do
+			k.add(
+				{ Size = Vector3.new(0.06, 0.8, 0.18), Color = glow, Material = NEON },
+				CFrame.new(x, -0.2, z)
+			)
+		end
+	end
+	-- Étoile au-dessus : deux losanges croisés.
+	for _, angle in { 0, 90 } do
+		k.add(
+			{ Size = Vector3.new(0.9, 0.9, 0.25), Color = GOLD, Material = NEON },
+			CFrame.new(0, 3.6, 0) * CFrame.Angles(0, math.rad(angle), math.rad(45))
+		)
+	end
+	-- Éclats de cristal autour.
+	for i = 0, 3 do
+		local a = i / 4 * math.pi * 2 + math.pi / 4
+		k.add({
+			Size = Vector3.new(0.45, 1.3, 0.45),
+			Color = glow,
+			Material = NEON,
+			Transparency = 0.2,
+		}, CFrame.new(math.cos(a) * 2.6, 0.4, math.sin(a) * 2.1) * CFrame.Angles(0.3, a, 0.4))
+	end
+	k.lock(Vector3.new(0, 0.9, -1.8), glow)
+end
+
 -- Crée une pièce du coffre (jamais solide : on ne se cogne pas aux coffres).
 local function newChestPart(props: { [string]: any }, cframe: CFrame, parent: Instance): BasePart
 	local p = Instance.new("Part")
@@ -869,7 +926,28 @@ local function newChestPart(props: { [string]: any }, cframe: CFrame, parent: In
 	return p
 end
 
-function ChestSystem.buildChestModel(chestId: string, maxScale: number?): Model
+-- Boîte englobante (alignée sur les axes du monde) de toutes les pièces d'un modèle.
+local function bounds(model: Model): (Vector3, Vector3)
+	local low = Vector3.one * math.huge
+	local high = -low
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local cframe, half = descendant.CFrame, descendant.Size / 2
+			local right, up, back = cframe.XVector, cframe.YVector, cframe.ZVector
+			local extent = Vector3.new(
+				math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(back.X) * half.Z,
+				math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(back.Y) * half.Z,
+				math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(back.Z) * half.Z
+			)
+			low = low:Min(cframe.Position - extent)
+			high = high:Max(cframe.Position + extent)
+		end
+	end
+	return low, high
+end
+
+-- sizeScale : taille du coffre (GameData.ChestSizes), 1 = normale.
+function ChestSystem.buildChestModel(chestId: string, maxSize: number?, sizeScale: number?): Model
 	local info = GameData.Chests[chestId]
 	local model = Instance.new("Model")
 	model.Name = info.name
@@ -952,7 +1030,7 @@ function ChestSystem.buildChestModel(chestId: string, maxScale: number?): Model
 			)
 		end,
 	}
-	local shape = SHAPES[chestId] or SHAPES.prairie
+	local shape = SHAPES[chestId] or (info.shape and SHAPES[info.shape]) or SHAPES.prairie
 	shape(kit, info.color)
 	local primary = body
 		or newChestPart(
@@ -962,32 +1040,25 @@ function ChestSystem.buildChestModel(chestId: string, maxScale: number?): Model
 		)
 	model.PrimaryPart = primary
 
-	-- Taille selon la rareté : on agrandit toutes les pièces autour de l'origine.
-	local scale = math.min(info.scale or 1, maxScale or math.huge)
-	if scale ~= 1 then
-		for _, descendant in model:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				local cframe = descendant.CFrame
-				descendant.Size *= scale
-				descendant.CFrame = cframe.Rotation + cframe.Position * scale
-			end
+	-- Taille réelle voulue : la même pour toutes les formes, fois la rareté, sans dépasser
+	-- maxSize. On agrandit (ou rétrécit) toutes les pièces autour de l'origine.
+	local low, high = bounds(model)
+	local span = high - low
+	local largest = math.max(span.X, span.Y, span.Z)
+	local wanted =
+		math.min(CHEST_BASE_SIZE * (info.scale or 1) * (sizeScale or 1), maxSize or math.huge)
+	local scale = if largest > 0 then wanted / largest else 1
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local cframe = descendant.CFrame
+			descendant.Size *= scale
+			descendant.CFrame = cframe.Rotation + cframe.Position * scale
 		end
 	end
 
 	-- Le pivot va tout en bas du coffre (pour le poser par terre ou sur l'établi).
-	local minY, maxY = math.huge, -math.huge
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			local cframe, half = descendant.CFrame, descendant.Size / 2
-			local extent = math.abs(cframe.RightVector.Y) * half.X
-				+ math.abs(cframe.UpVector.Y) * half.Y
-				+ math.abs(cframe.LookVector.Y) * half.Z
-			minY = math.min(minY, cframe.Position.Y - extent)
-			maxY = math.max(maxY, cframe.Position.Y + extent)
-		end
-	end
-	primary.PivotOffset = primary.CFrame:ToObjectSpace(CFrame.new(0, minY, 0))
-	model:SetAttribute("TopOffset", maxY - primary.Position.Y)
+	primary.PivotOffset = primary.CFrame:ToObjectSpace(CFrame.new(0, low.Y * scale, 0))
+	model:SetAttribute("TopOffset", high.Y * scale - primary.Position.Y)
 
 	-- Textures lisses (le coffre porté au-dessus de la tête n'est pas vu par TextureSystem).
 	TexturePack.apply(model)
@@ -1000,23 +1071,47 @@ local function topOffset(model: Model): number
 	return if typeof(value) == "number" then value else 3
 end
 
+-- Le joueur a-t-il le niveau pour ce coffre (coffres Mythiques) ? tell = lui dire sinon.
+function ChestSystem.levelOk(player: Player, chestId: string, tell: boolean?): boolean
+	local info = GameData.Chests[chestId]
+	local needed = info and info.minLevel
+	if not needed then
+		return true
+	end
+	local data = DataSystem.get(player)
+	if data and data.level >= needed then
+		return true
+	end
+	if tell then
+		Remotes.Notify:FireClient(
+			player,
+			`You need level {needed} to crack this {info.name}! Level up by playing.`
+		)
+	end
+	return false
+end
+
 -- Pose un coffre ramassable par terre. onTaken est appelé quand quelqu'un le prend.
 -- canTake permet de refuser (ex. monde pas débloqué).
 local function makePickup(
 	chestId: string,
 	cframe: CFrame,
 	canTake: (Player) -> boolean,
-	onTaken: () -> ()
+	onTaken: () -> (),
+	size: number?
 ): Model
-	local model = ChestSystem.buildChestModel(chestId)
+	local sizeInfo = GameData.getChestSize(size)
+	local displayName = GameData.chestDisplayName(chestId, size)
+	local model = ChestSystem.buildChestModel(chestId, nil, sizeInfo.scale)
 	model:PivotTo(cframe)
 	model:SetAttribute("Chest", chestId)
 
 	local body = model.PrimaryPart :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick up"
-	prompt.ObjectText = GameData.Chests[chestId].name
-	prompt.HoldDuration = 0.4
+	prompt.ObjectText = displayName
+	-- Plus il est gros, plus il est long à soulever.
+	prompt.HoldDuration = 0.4 * sizeInfo.weight
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
@@ -1045,8 +1140,14 @@ local function makePickup(
 	label.TextStrokeTransparency = 0.3
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.Text = GameData.Chests[chestId].name
+	label.Text = displayName
 	label.Parent = billboard
+	-- Gros coffres : le mot « Big » ou « Huge » en couleur, et la récompense.
+	if sizeInfo.name ~= "" then
+		label.Text = `{displayName}  x{sizeInfo.reward}`
+		label.TextColor3 = sizeInfo.color
+		billboard.Size = UDim2.fromOffset(220, 36)
+	end
 
 	local taken = false
 	prompt.Triggered:Connect(function(player: Player)
@@ -1069,9 +1170,12 @@ local function makePickup(
 		if (root.Position - body.Position).Magnitude > PICKUP_RANGE or not canTake(player) then
 			return
 		end
+		if not ChestSystem.levelOk(player, chestId, true) then
+			return
+		end
 		taken = true
 		model:Destroy()
-		ChestSystem.giveCarried(player, chestId)
+		ChestSystem.giveCarried(player, chestId, nil, size)
 		onTaken()
 	end)
 
@@ -1114,7 +1218,12 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 		placed = {}
 		placedChests[world.id] = placed
 	end
-	local position = pickChestSpot(world, placed, 3 * (GameData.Chests[zone.chest].scale or 1))
+	local size = GameData.rollChestSize(random)
+	local position = pickChestSpot(
+		world,
+		placed,
+		3 * (GameData.Chests[zone.chest].scale or 1) * GameData.getChestSize(size).scale
+	)
 	local model: Model? = nil
 	model = makePickup(
 		zone.chest,
@@ -1127,10 +1236,135 @@ local function spawnChest(world: GameData.WorldInfo, zone: GameData.ZoneInfo)
 				(placed :: any)[model] = nil -- ce coffre n'est plus là
 			end
 			task.delay(RESPAWN_DELAY, spawnChest, world, zone)
-		end
+		end,
+		size
 	)
 	if model then
 		placed[model] = position
+	end
+end
+
+------------------------------------------------------------------------
+-- Coffre Mythique : un seul à la fois, sur un monde au hasard
+------------------------------------------------------------------------
+-- Demande de Nephos du 15/12 : « beaucoup plus rare plus il y a de joueurs ». Toutes les
+-- 30 s, une chance qu'il apparaisse : en moyenne toutes les 10 min seul, toutes les 28 min
+-- à 2, 1 h 30 à 5 et plus de 5 h à 10 (10 min x joueurs^1,5).
+-- Le monde est tiré au hasard parmi ceux qu'au moins un joueur du serveur a ouverts (un
+-- coffre dans un monde où personne ne peut aller ne servirait à rien). Il disparaît au bout
+-- de 5 minutes si personne ne le prend.
+local MYTHIC_CHECK = 30
+local MYTHIC_MEAN_SOLO = 10 * 60
+local MYTHIC_LIFETIME = 5 * 60
+local mythicModel: Model? = nil
+
+local function reachableWorlds(): { number }
+	local open: { [number]: boolean } = {}
+	for _, player in Players:GetPlayers() do
+		for k = 1, #GameData.Worlds do
+			local world = GameData.Worlds[k]
+			if world.index >= 1 and not world.vip and GateSystem.canEnter(player, world) then
+				open[world.index] = true
+			end
+		end
+	end
+	local list = {}
+	for index in open do
+		table.insert(list, index)
+	end
+	return list
+end
+
+-- Fait apparaître le coffre Mythique (k = monde voulu, sinon au hasard). Renvoie le monde.
+function ChestSystem.spawnMythic(k: number?): GameData.WorldInfo?
+	if mythicModel and mythicModel.Parent then
+		mythicModel:Destroy()
+	end
+	local index = k
+	if not index then
+		local choices = reachableWorlds()
+		if #choices == 0 then
+			return nil
+		end
+		index = choices[random:NextInteger(1, #choices)]
+	end
+	local world: GameData.WorldInfo? = nil
+	for _, candidate in GameData.Worlds do
+		if candidate.index == index then
+			world = candidate
+		end
+	end
+	if not world or not index then
+		return nil
+	end
+	local chest = GameData.getMythicChest(index)
+	local placed = placedChests[world.id] or {}
+	local position = pickChestSpot(world, placed, 7)
+	local target = world
+	local model = makePickup(
+		chest.id,
+		CFrame.new(position) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0),
+		function(player)
+			return GateSystem.canEnter(player, target)
+		end,
+		function()
+			mythicModel = nil
+			for _, player in Players:GetPlayers() do
+				Remotes.Notify:FireClient(player, "Someone grabbed the Mythic Chest!")
+			end
+		end
+	)
+	-- Colonne de lumière pour le repérer de très loin, et nom visible à travers les murs.
+	local beam = Instance.new("Part")
+	beam.Name = "Colonne"
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CanTouch = false
+	beam.CastShadow = false
+	beam.Material = NEON
+	beam.Color = chest.color
+	beam.Transparency = 0.55
+	beam.Size = Vector3.new(2, 180, 2)
+	beam.CFrame = CFrame.new(position + Vector3.new(0, 90, 0))
+	beam.Parent = model
+	local billboard = model:FindFirstChildWhichIsA("BillboardGui", true)
+	if billboard then
+		billboard.MaxDistance = 600
+		billboard.AlwaysOnTop = true
+		local text = billboard:FindFirstChildOfClass("TextLabel")
+		if text then
+			text.Text = `Mythic Chest (level {chest.minLevel}+)`
+			text.TextColor3 = Color3.fromRGB(220, 190, 255)
+		end
+	end
+	mythicModel = model
+	Remotes.Announce:FireAllClients(
+		`A MYTHIC CHEST appeared in World {index} ({world.name})! Level {chest.minLevel}+ to crack it.`,
+		chest.color
+	)
+	task.delay(MYTHIC_LIFETIME, function()
+		if mythicModel == model and model.Parent then
+			model:Destroy()
+			mythicModel = nil
+			Remotes.Announce:FireAllClients("The Mythic Chest vanished...", chest.color)
+		end
+	end)
+	return world
+end
+
+local function mythicLoop()
+	while true do
+		task.wait(MYTHIC_CHECK)
+		local players = #Players:GetPlayers()
+		local current = mythicModel
+		local present = current ~= nil and current.Parent ~= nil
+		if players > 0 and not present then
+			local chance = MYTHIC_CHECK / (MYTHIC_MEAN_SOLO * players ^ 1.5)
+			if random:NextNumber() < chance then
+				ChestSystem.spawnMythic()
+			end
+		end
 	end
 end
 
@@ -1141,18 +1375,30 @@ local function clearCarried(player: Player)
 		carrying[player] = nil
 	end
 	player:SetAttribute("Carrying", nil)
+	player:SetAttribute("CarrySpeed", nil)
+	player:SetAttribute("CarrySize", nil)
 	DataSystem.applyWalkSpeed(player)
 end
 
 -- Place un coffre au-dessus de la tête du joueur.
 -- stolenFrom : le joueur à qui il a été volé (il peut le reprendre en touchant le voleur).
-function ChestSystem.giveCarried(player: Player, chestId: string, stolenFrom: Player?)
+function ChestSystem.giveCarried(
+	player: Player,
+	chestId: string,
+	stolenFrom: Player?,
+	size: number?
+)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not character or not root then
 		return
 	end
-	local model = ChestSystem.buildChestModel(chestId, CARRY_MAX_SCALE)
+	local sizeInfo = GameData.getChestSize(size)
+	local model = ChestSystem.buildChestModel(
+		chestId,
+		CARRY_MAX_SIZE, -- même un Huge reste à 5,5 studs : sinon il cache la vue devant
+		sizeInfo.scale
+	)
 	model.Name = "CoffrePorté"
 	model:PivotTo(root.CFrame * CFrame.new(0, 3.7, 0)) -- le bas du coffre juste au-dessus de la tête
 	for _, descendant in model:GetDescendants() do
@@ -1168,9 +1414,20 @@ function ChestSystem.giveCarried(player: Player, chestId: string, stolenFrom: Pl
 		end
 	end
 	model.Parent = character
-	carrying[player] = { chest = chestId, model = model, stolenFrom = stolenFrom }
-	player:SetAttribute("Carrying", GameData.Chests[chestId].name)
-	DataSystem.applyWalkSpeed(player) -- un peu ralenti en portant (sauf pass Porteur VIP)
+	carrying[player] = { chest = chestId, model = model, stolenFrom = stolenFrom, size = size }
+	-- Poids : ralenti selon le monde du coffre et sa taille (sauf pass Porteur VIP).
+	local data = DataSystem.get(player)
+	local strength = if data then DataSystem.getUpgradeLevel(data, "strength") else 0
+	local factor = GameData.getCarrySpeedFactor(chestId, size, strength)
+	player:SetAttribute("CarrySpeed", factor)
+	player:SetAttribute("Carrying", GameData.chestDisplayName(chestId, size))
+	DataSystem.applyWalkSpeed(player)
+	if not stolenFrom and factor < 0.7 and not PassSystem.owns(player, "carrier") then
+		Remotes.Notify:FireClient(
+			player,
+			"This chest is heavy! Strong Arms upgrades help you run faster."
+		)
+	end
 	Remotes.Notify:FireClient(
 		player,
 		if stolenFrom
@@ -1181,7 +1438,7 @@ end
 
 -- Appelé par BaseSystem : remet un coffre volé sur l'établi de son propriétaire.
 -- Renvoie false si ce n'est pas possible (l'établi est occupé).
-ChestSystem.returnToBase = nil :: ((owner: Player, chestId: string) -> boolean)?
+ChestSystem.returnToBase = nil :: ((owner: Player, chestId: string, size: number?) -> boolean)?
 
 -- Le propriétaire rattrape le voleur : il reprend son coffre.
 local function checkThieves()
@@ -1199,9 +1456,9 @@ local function checkThieves()
 				and (thiefRoot.Position - ownerRoot.Position).Magnitude < CATCH_RANGE
 				and not carrying[owner]
 			then
-				local chestId = ChestSystem.takeCarried(thief)
+				local chestId, size = ChestSystem.takeCarried(thief)
 				if chestId then
-					ChestSystem.giveCarried(owner, chestId)
+					ChestSystem.giveCarried(owner, chestId, nil, size)
 					Remotes.Notify:FireClient(
 						thief,
 						`{owner.DisplayName} caught you and took their chest back!`
@@ -1217,13 +1474,14 @@ local function checkThieves()
 end
 
 -- Renvoie le coffre porté (et l'enlève de la tête du joueur), ou nil.
-function ChestSystem.takeCarried(player: Player): string?
+-- Renvoie aussi sa taille (GameData.ChestSizes).
+function ChestSystem.takeCarried(player: Player): (string?, number?)
 	local carried = carrying[player]
 	if not carried then
-		return nil
+		return nil, nil
 	end
 	clearCarried(player)
-	return carried.chest
+	return carried.chest, carried.size
 end
 
 function ChestSystem.isCarrying(player: Player): boolean
@@ -1242,7 +1500,7 @@ function ChestSystem.dropCarried(player: Player)
 	clearCarried(player)
 	local owner = carried.stolenFrom
 	local giveBack = ChestSystem.returnToBase
-	if owner and owner.Parent and giveBack and giveBack(owner, carried.chest) then
+	if owner and owner.Parent and giveBack and giveBack(owner, carried.chest, carried.size) then
 		Remotes.Notify:FireClient(player, "You dropped the chest! It went back to its owner.")
 		return
 	end
@@ -1255,7 +1513,7 @@ function ChestSystem.dropCarried(player: Player)
 	local position = if hit then hit.Position else behind - Vector3.new(0, 3, 0)
 	local pickup = makePickup(carried.chest, CFrame.new(position), function()
 		return true
-	end, function() end)
+	end, function() end, carried.size)
 	task.delay(30, function()
 		if pickup.Parent then
 			pickup:Destroy()
@@ -1276,7 +1534,7 @@ local function onPlayerAdded(player: Player)
 					local owner = carried.stolenFrom
 					local giveBack = ChestSystem.returnToBase
 					if owner and owner.Parent and giveBack then
-						giveBack(owner, carried.chest)
+						giveBack(owner, carried.chest, carried.size)
 					end
 				end
 			end)
@@ -1311,7 +1569,7 @@ function ChestSystem.start()
 		local owner = carried and carried.stolenFrom
 		local giveBack = ChestSystem.returnToBase
 		if carried and owner and owner.Parent and giveBack then
-			giveBack(owner, carried.chest)
+			giveBack(owner, carried.chest, carried.size)
 		end
 	end)
 
@@ -1321,6 +1579,7 @@ function ChestSystem.start()
 			checkThieves()
 		end
 	end)
+	task.spawn(mythicLoop)
 end
 
 return ChestSystem

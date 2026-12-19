@@ -16,6 +16,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local Settings = require(Shared:WaitForChild("Settings"))
+local Quests = require(Shared:WaitForChild("Quests"))
+local Levels = require(Shared:WaitForChild("Levels"))
+local BattlePass = require(Shared:WaitForChild("BattlePass"))
+local PetIndex = require(Shared:WaitForChild("PetIndex"))
+local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local Titles = require(Shared:WaitForChild("Titles"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -56,6 +63,27 @@ local function defaultData(): PlayerData
 		grantedPasses = {},
 		skins = { "cottage" },
 		houseSkin = "cottage",
+		spins = 0,
+		robuxSpent = 0,
+		timePlayed = 0,
+		decos = {},
+		placedDecos = {},
+		dailyStreak = 0,
+		lastDailyDay = 0,
+		codes = {},
+		settings = {},
+		quests = {},
+		questsDone = 0,
+		level = 1,
+		xp = 0,
+		passSeason = BattlePass.SEASON,
+		passXp = 0,
+		passClaimed = {},
+		index = {},
+		indexClaimed = {},
+		titles = {},
+		title = Titles.DEFAULT,
+		stats = {},
 	}
 end
 
@@ -152,10 +180,45 @@ local function sanitize(raw: any): PlayerData
 	if typeof(raw.houseSkin) == "string" and table.find(data.skins, raw.houseSkin) then
 		data.houseSkin = raw.houseSkin
 	end
+	if isValidNumber(raw.spins) then
+		data.spins = math.min(math.floor(raw.spins), 10000)
+	end
+	if isValidNumber(raw.robuxSpent) then
+		data.robuxSpent = math.floor(raw.robuxSpent)
+	end
+	if isValidNumber(raw.timePlayed) then
+		data.timePlayed = math.floor(raw.timePlayed)
+	end
 	if typeof(raw.grantedPasses) == "table" then
 		for _, key in raw.grantedPasses do
 			if typeof(key) == "string" and #data.grantedPasses < 20 then
 				table.insert(data.grantedPasses, key)
+			end
+		end
+	end
+	-- Décorations : seulement des décos connues, et jamais plus de décos posées que de places
+	-- ou d'exemplaires possédés.
+	if typeof(raw.decos) == "table" then
+		for decoId, count in raw.decos do
+			if typeof(decoId) == "string" and GameData.Decos[decoId] and isValidNumber(count) then
+				local amount = math.min(math.floor(count), GameData.MAX_DECO_COUNT)
+				if amount > 0 then
+					data.decos[decoId] = amount
+				end
+			end
+		end
+	end
+	if typeof(raw.placedDecos) == "table" then
+		local spots = GameData.getDecoSpots(data.upgrades.casino or 0)
+		local used: { [string]: number } = {}
+		for _, decoId in raw.placedDecos do
+			if
+				typeof(decoId) == "string"
+				and #data.placedDecos < spots
+				and (data.decos[decoId] or 0) > (used[decoId] or 0)
+			then
+				used[decoId] = (used[decoId] or 0) + 1
+				table.insert(data.placedDecos, decoId)
 			end
 		end
 	end
@@ -169,15 +232,123 @@ local function sanitize(raw: any): PlayerData
 		for slot = 1, 8 do
 			local cracking = raw.benches[tostring(slot)]
 			if validCracking(cracking) then
+				local size = if typeof(cracking.size) == "number"
+						and GameData.ChestSizes[cracking.size] ~= nil
+					then cracking.size
+					else nil
 				data.benches[tostring(slot)] =
-					{ chest = cracking.chest, finishAt = cracking.finishAt }
+					{ chest = cracking.chest, finishAt = cracking.finishAt, size = size }
 			end
 		end
 	end
 	-- Ancien format (un seul établi) : le coffre va sur l'établi 1.
 	local old = raw.cracking
 	if validCracking(old) and not data.benches["1"] then
-		data.benches["1"] = { chest = old.chest, finishAt = old.finishAt }
+		local first: Types.Cracking = { chest = old.chest, finishAt = old.finishAt }
+		data.benches["1"] = first
+	end
+	if isValidNumber(raw.dailyStreak) then
+		data.dailyStreak = math.floor(raw.dailyStreak)
+	end
+	if isValidNumber(raw.lastDailyDay) then
+		data.lastDailyDay = math.floor(raw.lastDailyDay)
+	end
+	if typeof(raw.codes) == "table" then
+		for _, code in raw.codes do
+			if typeof(code) == "string" and #code <= 40 and #data.codes < 200 then
+				table.insert(data.codes, code)
+			end
+		end
+	end
+	if typeof(raw.quests) == "table" then
+		for _, quest in raw.quests do
+			if
+				typeof(quest) == "table"
+				and typeof(quest.id) == "string"
+				and Quests.get(quest.id) ~= nil
+				and isValidNumber(quest.progress)
+				and isValidNumber(quest.goal)
+				and quest.goal >= 1
+				and #data.quests < Quests.SLOTS
+			then
+				table.insert(data.quests, {
+					id = quest.id,
+					progress = math.min(math.floor(quest.progress), quest.goal),
+					goal = math.floor(quest.goal),
+				})
+			end
+		end
+	end
+	if isValidNumber(raw.questsDone) then
+		data.questsDone = math.floor(raw.questsDone)
+	end
+	if isValidNumber(raw.level) and raw.level >= 1 then
+		data.level = math.min(math.floor(raw.level), Levels.MAX_LEVEL)
+	end
+	if isValidNumber(raw.xp) then
+		data.xp = math.floor(raw.xp)
+	end
+	-- Battle pass : une nouvelle saison repart de zéro.
+	if raw.passSeason == BattlePass.SEASON then
+		if isValidNumber(raw.passXp) then
+			data.passXp = math.floor(raw.passXp)
+		end
+		if typeof(raw.passClaimed) == "table" then
+			for _, key in raw.passClaimed do
+				if typeof(key) == "string" and #key <= 4 and #data.passClaimed < 100 then
+					table.insert(data.passClaimed, key)
+				end
+			end
+		end
+	end
+	-- Index : pets déjà découverts. Les pets qu'on a déjà comptent aussi (anciennes sauvegardes).
+	if typeof(raw.index) == "table" then
+		for petId, found in raw.index do
+			if typeof(petId) == "string" and found == true and GameData.Pets[petId] then
+				data.index[petId] = true
+			end
+		end
+	end
+	for _, owned in data.pets do
+		data.index[owned.id] = true
+	end
+	if typeof(raw.indexClaimed) == "table" then
+		for _, number in raw.indexClaimed do
+			if
+				isValidNumber(number)
+				and PetIndex.Milestones[number] ~= nil
+				and not table.find(data.indexClaimed, number)
+			then
+				table.insert(data.indexClaimed, math.floor(number))
+			end
+		end
+	end
+	if typeof(raw.titles) == "table" then
+		for _, id in raw.titles do
+			if typeof(id) == "string" and Titles.get(id) and not table.find(data.titles, id) then
+				table.insert(data.titles, id)
+			end
+		end
+	end
+	if typeof(raw.stats) == "table" then
+		for stat, value in raw.stats do
+			if typeof(stat) == "string" and Titles.COUNTED[stat] and isValidNumber(value) then
+				data.stats[stat] = math.floor(value)
+			end
+		end
+	end
+	if typeof(raw.title) == "string" then
+		local title = Titles.get(raw.title)
+		if title and Titles.has(title, data.level, data.titles) then
+			data.title = title.id
+		end
+	end
+	if typeof(raw.settings) == "table" then
+		for id, value in raw.settings do
+			if typeof(id) == "string" and typeof(value) == "boolean" and Settings.exists(id) then
+				data.settings[id] = value
+			end
+		end
 	end
 	return data
 end
@@ -281,15 +452,54 @@ function DataSystem.onLoaded(callback: (Player, PlayerData) -> ())
 	table.insert(loadedCallbacks, callback)
 end
 
--- Revenu par seconde = somme des pets équipés.
+-- Meilleur monde de la route ouvert par le joueur (1 à 20).
+function DataSystem.getBestWorld(data: PlayerData): number
+	return GameData.getBestWorldIndex(data.worlds)
+end
+
+-- Revenu par seconde = les coffres en train de craquer sur les établis (les pets ne
+-- rapportent plus de pièces : ils donnent de la chance).
 function DataSystem.getIncome(data: PlayerData): number
+	local now = os.time()
+	local best = DataSystem.getBestWorld(data)
 	local income = 0
-	for _, owned in data.pets do
-		if owned.equipped then
-			income += GameData.getPetIncome(owned.id, owned.tier)
+	for _, cracking in data.benches do
+		if cracking.finishAt > now then
+			income += GameData.getChestIncome(cracking.chest, best, cracking.size)
 		end
 	end
 	return income
+end
+
+local extraLuck: { [PlayerData]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Chance totale des pets équipés (en %), et le multiplicateur qui va avec (1 + total / 100).
+function DataSystem.getLuck(data: PlayerData): number
+	local luck = 0
+	for _, owned in data.pets do
+		if owned.equipped then
+			luck += GameData.getPetLuck(owned.id, owned.tier)
+		end
+	end
+	-- Amélioration Lucky Charm.
+	luck += GameData.LUCK_PER_LEVEL * DataSystem.getUpgradeLevel(data, "luck")
+	-- Niveau du joueur (+1 % par niveau).
+	luck += Levels.LUCK_PER_LEVEL * (data.level - 1)
+	-- Index : +1 % par pet découvert.
+	luck += PetIndex.luck(data.index)
+	-- Bonus du groupe et des amis dans le serveur (SocialSystem).
+	luck += extraLuck[data] or 0
+	return luck
+end
+
+-- Chance en plus qui ne se sauvegarde pas (groupe, amis), posée par SocialSystem.
+function DataSystem.setExtraLuck(data: PlayerData, luck: number)
+	extraLuck[data] = luck
+end
+
+-- Multiplicateur total, Lucky Hour comprise (x2 pendant l'événement).
+function DataSystem.getLuckMultiplier(data: PlayerData): number
+	return GameData.getLuckMultiplier(DataSystem.getLuck(data)) * LuckyHour.multiplier()
 end
 
 function DataSystem.getUpgradeLevel(data: PlayerData, upgradeId: string): number
@@ -315,9 +525,22 @@ function DataSystem.getCoinMultiplier(player: Player, data: PlayerData): number
 	return multiplier
 end
 
--- Revenu par seconde réel (avec les multiplicateurs).
+-- Bonus des décorations posées devant le casino (+2 % à +11 % chacune).
+function DataSystem.getDecoMultiplier(data: PlayerData): number
+	return 1 + GameData.getDecoBonus(data.placedDecos) / 100
+end
+
+-- Tout ce qui multiplie les pièces des coffres : l'amélioration "Shiny Treasure", les décos
+-- du casino, le pass x2 et le boost.
+function DataSystem.getIncomeMultiplier(player: Player, data: PlayerData): number
+	return GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
+		* DataSystem.getDecoMultiplier(data)
+		* DataSystem.getCoinMultiplier(player, data)
+end
+
+-- Revenu par seconde réel (celui du HUD).
 function DataSystem.getEffectiveIncome(player: Player, data: PlayerData): number
-	return DataSystem.getIncome(data) * DataSystem.getCoinMultiplier(player, data)
+	return DataSystem.getIncome(data) * DataSystem.getIncomeMultiplier(player, data)
 end
 
 -- Sauvegarde tout de suite (après un achat Robux). Renvoie true si c'est réussi.
@@ -335,8 +558,12 @@ function DataSystem.applyWalkSpeed(player: Player)
 		return
 	end
 	local speed = GameData.getWalkSpeed(DataSystem.getUpgradeLevel(data, "speed"))
+	-- En portant un coffre : ralenti selon son poids (monde et taille, voir
+	-- GameData.getCarrySpeedFactor ; attribut CarrySpeed posé par ChestSystem), sauf avec
+	-- le pass Porteur VIP.
 	if player:GetAttribute("Carrying") ~= nil and not PassSystem.owns(player, "carrier") then
-		speed *= 0.75
+		local factor = player:GetAttribute("CarrySpeed")
+		speed *= if typeof(factor) == "number" then factor else 0.75
 	end
 	humanoid.WalkSpeed = speed
 end
@@ -352,13 +579,19 @@ function DataSystem.countEquipped(data: PlayerData): number
 end
 
 -- Ajoute un pet à l'inventaire (équipé tout de suite s'il reste une place).
--- Renvoie false si l'inventaire est plein.
-function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boolean
+-- Renvoie false si l'inventaire est plein. silent = pas d'annonce pour tout le serveur
+-- (cadeaux d'un admin).
+function DataSystem.addPet(
+	player: Player,
+	data: PlayerData,
+	petId: string,
+	silent: boolean?
+): boolean
 	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
 		return false
 	end
-	-- Le nouveau pet est équipé s'il reste une place, ou s'il rapporte plus que le moins bon
-	-- pet équipé (qui est alors rangé). Un pet plus faible ne remplace jamais un meilleur.
+	-- Le nouveau pet est équipé s'il reste une place, ou s'il donne plus de chance que le
+	-- moins bon pet équipé (qui est alors rangé). Un pet plus faible ne remplace jamais un meilleur.
 	local equip = DataSystem.countEquipped(data) < DataSystem.getMaxEquipped(player, data)
 	if not equip then
 		local weakest: Types.OwnedPet? = nil
@@ -367,8 +600,8 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 				owned.equipped
 				and (
 					not weakest
-					or GameData.getPetIncome(owned.id, owned.tier)
-						< GameData.getPetIncome(weakest.id, weakest.tier)
+					or GameData.getPetLuck(owned.id, owned.tier)
+						< GameData.getPetLuck(weakest.id, weakest.tier)
 				)
 			then
 				weakest = owned
@@ -376,7 +609,7 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 		end
 		if
 			weakest
-			and GameData.Pets[petId].income > GameData.getPetIncome(weakest.id, weakest.tier)
+			and GameData.getPetLuck(petId) > GameData.getPetLuck(weakest.id, weakest.tier)
 		then
 			weakest.equipped = false
 			equip = true
@@ -384,20 +617,39 @@ function DataSystem.addPet(player: Player, data: PlayerData, petId: string): boo
 	end
 	table.insert(data.pets, { uid = data.nextUid, id = petId, equipped = equip })
 	data.nextUid += 1
+	data.index[petId] = true
 	-- Annonce pour tout le serveur quand quelqu'un obtient un pet Légendaire ou Secret
 	-- (un peu après, pour ne pas gâcher l'animation de l'œuf).
 	local info = GameData.Pets[petId]
 	local rarity = GameData.Rarities[info.rarity]
-	if rarity.order >= GameData.Rarities.Legendary.order then
+	if rarity.order >= GameData.Rarities.Legendary.order and not silent then
 		task.delay(2, function()
-			local emoji = if info.rarity == "Secret" then "🌌" else "🌟"
 			Remotes.Announce:FireAllClients(
-				`{emoji} {player.DisplayName} just got a {string.upper(info.rarity)} {info.name}!`,
+				`{player.DisplayName} just got a {string.upper(info.rarity)} {info.name}!`,
 				rarity.color
 			)
 		end)
 	end
 	return true
+end
+
+-- Ajoute des exemplaires d'une décoration (coffre ou cadeau d'un admin). Renvoie false si
+-- la déco n'existe pas.
+function DataSystem.addDeco(data: PlayerData, decoId: string, count: number?): boolean
+	if not GameData.Decos[decoId] then
+		return false
+	end
+	data.decos[decoId] = math.min((data.decos[decoId] or 0) + (count or 1), GameData.MAX_DECO_COUNT)
+	return true
+end
+
+-- Donne un Game Pass pour toujours sans achat (cadeau d'un admin, roue Robux) : il est noté
+-- dans la sauvegarde et rendu à chaque connexion (voir AdminSystem).
+function DataSystem.grantSavedPass(player: Player, data: PlayerData, key: string)
+	if not table.find(data.grantedPasses, key) then
+		table.insert(data.grantedPasses, key)
+	end
+	PassSystem.grant(player, key)
 end
 
 -- Met à jour seulement l'affichage des pièces (appelé chaque seconde).
@@ -421,6 +673,7 @@ function DataSystem.replicate(player: Player)
 		return
 	end
 	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
+	player:SetAttribute("Luck", DataSystem.getLuckMultiplier(data))
 	player:SetAttribute("BoostUntil", data.boostUntil)
 	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
 	local equippedIds = {}
@@ -440,6 +693,24 @@ function DataSystem.replicate(player: Player)
 		pendingChests = data.pendingChests,
 		skins = data.skins,
 		houseSkin = data.houseSkin,
+		spins = data.spins,
+		robuxSpent = data.robuxSpent,
+		decos = data.decos,
+		placedDecos = data.placedDecos,
+		dailyStreak = data.dailyStreak,
+		lastDailyDay = data.lastDailyDay,
+		quests = data.quests,
+		questsDone = data.questsDone,
+		level = data.level,
+		xp = data.xp,
+		passXp = data.passXp,
+		passClaimed = data.passClaimed,
+		index = data.index,
+		indexClaimed = data.indexClaimed,
+		titles = data.titles,
+		title = data.title,
+		stats = data.stats,
+		totalEarned = data.totalEarned,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end
