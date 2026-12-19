@@ -33,6 +33,7 @@ local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
 local Titles = require(Shared:WaitForChild("Titles"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
+local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 
 local player = Players.LocalPlayer
 
@@ -416,13 +417,62 @@ local function clearList(list: ScrollingFrame)
 	end
 end
 
+-- Image 3D d'un pet (19/12 : les listes montraient un simple rond de couleur) : le vrai
+-- modèle du pet dans un ViewportFrame. Les modèles sont construits une fois puis copiés.
+-- known = false : silhouette noire (pets pas encore découverts dans l'Index).
+local previewTemplates: { [string]: Model | false } = {}
+local function petPreview(
+	petId: string,
+	tier: number?,
+	props: { [string]: any },
+	known: boolean?
+): ViewportFrame
+	local viewport = create("ViewportFrame", {
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(190, 190, 200),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-0.4, -1, 0.6),
+	})
+	for key, value in props do
+		if key ~= "Parent" then
+			(viewport :: any)[key] = value
+		end
+	end
+	local key = `{petId}:{tier or 0}`
+	local cached = previewTemplates[key]
+	if cached == nil then
+		local built = PetFollowController.buildPreview(petId, tier)
+		cached = if built then built else false
+		previewTemplates[key] = cached
+	end
+	if cached then
+		local model = (cached :: Model):Clone()
+		model.Parent = viewport
+		local box, size = model:GetBoundingBox()
+		local radius = math.max(size.Magnitude / 2, 0.5)
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 30
+		-- Le pet regarde vers -Z : la caméra est devant lui, un peu au-dessus.
+		local eye = box.Position + Vector3.new(radius * 0.9, radius * 0.9, -radius * 3.6)
+		camera.CFrame = CFrame.lookAt(eye, box.Position)
+		camera.Parent = viewport
+		viewport.CurrentCamera = camera
+	end
+	if known == false then
+		viewport.ImageColor3 = Color3.new(0, 0, 0)
+		viewport.ImageTransparency = 0.15
+	end
+	viewport.Parent = props.Parent
+	return viewport
+end
+
 local function petIcon(petId: string, parent: Instance, tier: number?)
 	local pet = GameData.Pets[petId]
 	-- Pets fusionnés : rond de la couleur du niveau (Golden, Shiny, God-like, Best Friend),
 	-- avec un contour de la même teinte.
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	local tint = if tierInfo then tierInfo.color else nil
-	create("Frame", {
+	local disc = create("Frame", {
 		Size = UDim2.fromScale(0.8, 0.8),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -435,6 +485,13 @@ local function petIcon(petId: string, parent: Instance, tier: number?)
 			Color = if tint then tint else GameData.Rarities[pet.rarity].color,
 			Thickness = if tint then 4 else 3,
 		}),
+	})
+	-- Le rond devient un fond clair, avec le pet en 3D par-dessus.
+	disc.BackgroundColor3 = (if tint then tint else pet.color):Lerp(Color3.new(1, 1, 1), 0.6)
+	petPreview(petId, tier, {
+		Size = UDim2.fromScale(1.15, 1.15),
+		Position = UDim2.fromScale(-0.075, -0.075),
+		Parent = disc,
 	})
 end
 
@@ -1961,7 +2018,9 @@ local function renderIndex()
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, 8),
 			Size = UDim2.fromOffset(54, 54),
-			BackgroundColor3 = if known then pet.color else Color3.fromRGB(60, 65, 90),
+			BackgroundColor3 = if known
+				then pet.color:Lerp(Color3.new(1, 1, 1), 0.6)
+				else Color3.fromRGB(150, 160, 195),
 			Parent = cell,
 		}, {
 			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -1972,14 +2031,12 @@ local function renderIndex()
 				Thickness = 3,
 			}),
 		})
-		if not known then
-			label({
-				Text = "?",
-				TextColor3 = Color3.fromRGB(150, 155, 185),
-				Size = UDim2.fromScale(1, 1),
-				Parent = disc,
-			})
-		end
+		-- Le pet en 3D ; pas encore trouvé : sa silhouette noire (19/12, plus de « ? »).
+		petPreview(petId, nil, {
+			Size = UDim2.fromScale(1.15, 1.15),
+			Position = UDim2.fromScale(-0.075, -0.075),
+			Parent = disc,
+		}, known)
 		local name = label({
 			Text = if known then pet.name else "???",
 			TextWrapped = true,
@@ -3476,7 +3533,8 @@ local function build()
 	fitRoadBar()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoadBar)
-	local bubbles: { { frame: Frame, text: TextLabel, world: GameData.WorldInfo } } = {}
+	local bubbles: { { frame: Frame, text: TextLabel, lock: GuiObject, world: GameData.WorldInfo } } =
+		{}
 	for _, world in GameData.Worlds do
 		if world.index > 0 then
 			local fraction = (world.index - 0.5) / GameData.WORLD_COUNT
@@ -3497,6 +3555,14 @@ local function build()
 				ZIndex = 3,
 				Parent = bubble,
 			})
+			-- Prochain monde : un cadenas (image du pack) au lieu d'un « ? » écrit (19/12).
+			local lock = icon("lock", "", {
+				Size = UDim2.fromScale(0.8, 0.8),
+				Position = UDim2.fromScale(0.1, 0.1),
+				ZIndex = 3,
+				Visible = false,
+				Parent = bubble,
+			})
 			if world.index % 4 == 1 or world.index == GameData.WORLD_COUNT then
 				-- Le repère et les distances comptent depuis le début du monde 1 (bord de la ville).
 				local startDistance = GameData.WORLD_SIZE * (world.index - 1)
@@ -3508,7 +3574,7 @@ local function build()
 					Parent = progress,
 				})
 			end
-			table.insert(bubbles, { frame = bubble, text = text, world = world })
+			table.insert(bubbles, { frame = bubble, text = text, lock = lock, world = world })
 		end
 	end
 	-- Repère du joueur : un rond blanc qui avance sur la barre (plus de flèche « ▼ »
@@ -3545,7 +3611,8 @@ local function build()
 			end
 			local big = open or isNext
 			entry.frame.Size = if big then UDim2.fromOffset(26, 26) else UDim2.fromOffset(10, 10)
-			entry.text.Text = if open then tostring(world.index) elseif isNext then "?" else ""
+			entry.text.Text = if open then tostring(world.index) else ""
+			entry.lock.Visible = isNext
 			entry.frame.BackgroundColor3 = if open
 				then world.portalColor
 				elseif isNext then Color3.fromRGB(90, 90, 120)
@@ -3741,6 +3808,27 @@ local function build()
 	buildWheelPanel()
 	buildDonatePanel()
 	buildAdminPanel()
+
+	-- Taille des fenêtres (19/12, « corriger toute l'UI ») : le HUD est réduit par le
+	-- UIScale sur les petits écrans, et une taille « en part de l'écran » était réduite UNE
+	-- 2e FOIS. Sur téléphone, les fenêtres ne prenaient qu'un tiers de l'écran et leur liste
+	-- était coupée (Index, quêtes...). On calcule leur taille dans l'espace du HUD.
+	local function fitPanels()
+		local scale = math.max(uiScale.Scale, 0.01)
+		local canvas = screen.AbsoluteSize / scale
+		local touch = UserInputService.TouchEnabled
+		local width = canvas.X * (if touch then 0.62 else 0.55)
+		local height = canvas.Y - (if touch then 120 else 185)
+		for _, panel in panels do
+			panel.Size = UDim2.fromOffset(width, height)
+			if touch then
+				panel.Position = UDim2.new(0.5, 0, 0, 56)
+			end
+		end
+	end
+	fitPanels()
+	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitPanels)
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanels)
 
 	-- Colonne de droite : roue Robux, admin, et raccourcis des Game Pass qu'on n'a pas encore
 	-- (liste de Nephos du 15/12 : « Game pass sur le HUD »).
@@ -4118,17 +4206,19 @@ local function build()
 	updateIncome()
 	updateCarry()
 
-	-- Lucky Hour : « Lucky Hour 12:34 » avant, « LUCK x2 4:12 » pendant (doré).
+	-- Événements (19/12) : « Coin Rush 12:34 » avant le prochain, « COINS x2 4:12 » pendant
+	-- (aux couleurs de l'événement).
 	local normalColor = zoneLabel.BackgroundColor3
 	task.spawn(function()
 		while true do
 			local left = LuckyHour.secondsLeft()
 			local clock = string.format("%d:%02d", left // 60, left % 60)
-			if LuckyHour.isActive() then
-				zoneLabel.Text = `LUCK x{LuckyHour.MULTIPLIER}  {clock}`
-				zoneLabel.BackgroundColor3 = Color3.fromRGB(235, 170, 30)
+			local event = LuckyHour.current()
+			if event then
+				zoneLabel.Text = `{string.upper(event.effect)}  {clock}`
+				zoneLabel.BackgroundColor3 = event.color
 			else
-				zoneLabel.Text = `Lucky Hour  {clock}`
+				zoneLabel.Text = `{LuckyHour.nextEvent().name}  {clock}`
 				zoneLabel.BackgroundColor3 = normalColor
 			end
 			zoneLabel.Visible = true
