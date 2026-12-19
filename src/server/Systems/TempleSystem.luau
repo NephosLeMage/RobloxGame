@@ -184,6 +184,7 @@ local function build(): BasePart
 	local showcaseBoard = Instance.new("BillboardGui")
 	showcaseBoard.Size = UDim2.fromOffset(260, 60)
 	showcaseBoard.StudsOffset = Vector3.new(0, 8.5, 0)
+	showcaseBoard.AlwaysOnTop = true -- les cornes du pet le cachaient (test du 19/12)
 	showcaseBoard.MaxDistance = 60
 	showcaseBoard.LightInfluence = 0
 	showcaseBoard.Parent = showcase
