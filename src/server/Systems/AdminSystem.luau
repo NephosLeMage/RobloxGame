@@ -330,6 +330,7 @@ local function runCommand(player: Player, message: string)
 	if command == "temple" then
 		for _, target in findTargets(player, words[2]) do
 			TempleSystem.open(target)
+			Remotes.Notify:FireClient(player, `Midas Temple opened for {target.DisplayName}.`)
 		end
 		print(`[AdminSystem] {player.Name} : {message}`)
 		return

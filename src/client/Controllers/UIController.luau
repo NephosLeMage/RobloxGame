@@ -933,6 +933,34 @@ local function shopRow(
 	return card
 end
 
+-- Déco admin « Brilliant Move » : son icône est le rond turquoise « !! » (posé par-dessus
+-- l'icône de la ligne), et son nom en turquoise clair (la couleur Levy se lit mal).
+local function decoColor(deco: GameData.DecoInfo): Color3
+	return if deco.adminOnly
+		then Color3.fromRGB(120, 240, 225)
+		else GameData.Rarities[deco.rarity].color
+end
+
+local function brilliantIcon(card: Frame)
+	local badge = create("Frame", {
+		Size = UDim2.fromOffset(54, 54),
+		Position = UDim2.new(0, 10, 0.5, -27),
+		BackgroundColor3 = Color3.fromRGB(30, 185, 170),
+		ZIndex = 5,
+		Parent = card,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }),
+	})
+	label({
+		Text = "!!",
+		Size = UDim2.fromScale(0.8, 0.8),
+		Position = UDim2.fromScale(0.1, 0.1),
+		ZIndex = 6,
+		Parent = badge,
+	})
+end
+
 local function sectionTitle(list: ScrollingFrame, order: number, text: string)
 	label({
 		Text = text,
@@ -1118,7 +1146,10 @@ local function renderCasino()
 					deco.name,
 					`Spot {index} · +{deco.bonus}% coins`
 				)
-				tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+				tintName(card, deco.name, decoColor(deco))
+				if deco.adminOnly then
+					brilliantIcon(card)
+				end
 				local remove = button({
 					Text = "Remove",
 					BackgroundColor3 = RED,
@@ -1177,20 +1208,15 @@ local function renderCasino()
 			local card = shopRow(
 				list,
 				nextOrder(),
-				if deco.adminOnly then "trophy" else "deco",
+				"deco",
 				"",
 				deco.name,
 				`{deco.rarity} · +{deco.bonus}% coins · {available} to place (x{count})`
 			)
-			-- La couleur Levy (marron) se lisait mal sur le fond bleu : la déco admin est en
-			-- turquoise clair, comme son badge.
-			tintName(
-				card,
-				deco.name,
-				if deco.adminOnly
-					then Color3.fromRGB(120, 240, 225)
-					else GameData.Rarities[deco.rarity].color
-			)
+			tintName(card, deco.name, decoColor(deco))
+			if deco.adminOnly then
+				brilliantIcon(card)
+			end
 			local canPlace = freeSpot and available > 0
 			local place = button({
 				Text = if available <= 0 then "Placed" elseif freeSpot then "Place" else "No spot",
