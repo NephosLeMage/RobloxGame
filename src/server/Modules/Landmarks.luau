@@ -1932,29 +1932,7 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 			bulb.Material = Enum.Material.Neon
 			Build.light(bulb, accent, 20, 1)
 		end
-		for _, offset in { Vector3.new(45, 0, -60), Vector3.new(-50, 0, 70) } do
-			local center = origin + offset
-			Build.gloss(
-				Build.cylinder(center + Vector3.new(0, 0.5, 0), 1, 14, rgb(255, 255, 255), folder)
-			)
-			Build.gloss(
-				Build.cylinder(center + Vector3.new(0, 0.6, 0), 1.1, 12, rgb(120, 85, 60), folder)
-			)
-			-- Fleurs en blocs en rond (avant : boules en étoile, demande de Nephos du 16/12).
-			for i = 1, 8 do
-				local angle = i / 8 * math.pi * 2
-				local r = if i % 2 == 0 then 3 else 4.2
-				WorldProps.blockFlower(
-					center + Vector3.new(math.cos(angle) * r, 1, math.sin(angle) * r),
-					if i % 3 == 0
-						then rgb(255, 255, 255)
-						elseif i % 3 == 1 then accent
-						else rgb(255, 220, 80),
-					folder,
-					1.3
-				)
-			end
-		end
+		-- (Les parterres de fleurs ronds sont retirés : demande de Nephos du 19/12.)
 		Build.arch(
 			CFrame.lookAt(origin, origin + Vector3.zAxis),
 			20,

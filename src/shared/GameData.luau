@@ -1105,6 +1105,15 @@ function GameData.getChestIncome(chestId: string, bestWorld: number, size: numbe
 	return chest.income * reward
 end
 
+-- Pièces par seconde PENDANT que le coffre craque sur l'établi : x2 (demande de Nephos du
+-- 19/12 : « l'argent des coffres doit faire x2 jusqu'à ce qu'ils soient craqués »). Le bonus
+-- à l'ouverture ne change pas.
+GameData.CRACKING_INCOME_MULTIPLIER = 2
+
+function GameData.getCrackingIncome(chestId: string, bestWorld: number, size: number?): number
+	return GameData.getChestIncome(chestId, bestWorld, size) * GameData.CRACKING_INCOME_MULTIPLIER
+end
+
 -- Tailles des coffres (demande de Nephos du 16/12) : les coffres apparaissent avec des
 -- tailles différentes. Les plus gros sont plus lourds à porter mais rapportent plus
 -- (pièces quand il s'ouvre et revenu pendant le craquage). chance = sur 100.

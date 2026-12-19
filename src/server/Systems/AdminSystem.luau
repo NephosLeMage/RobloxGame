@@ -34,7 +34,7 @@ local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
-local MAX_COINS = 1e24
+local MAX_COINS = 1e45 -- (avant 1e24 = 1Sp : l'argent donné restait bloqué à 1Sp, 19/12)
 local MAX_PETS_AT_ONCE = 50
 local MAX_SPINS_AT_ONCE = 100
 local MAX_DECOS_AT_ONCE = 50

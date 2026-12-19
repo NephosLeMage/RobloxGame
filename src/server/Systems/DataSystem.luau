@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local Format = require(Shared:WaitForChild("Format"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Quests = require(Shared:WaitForChild("Quests"))
 local Levels = require(Shared:WaitForChild("Levels"))
@@ -393,7 +394,9 @@ end
 local function createLeaderstats(player: Player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
-	local coins = Instance.new("IntValue")
+	-- Texte (« 1.5Sp ») et plus un IntValue : un IntValue s'arrête vers 9 Qi (2^63) et
+	-- bloquait l'affichage (bug du 19/12 : argent bloqué à 1Sp).
+	local coins = Instance.new("StringValue")
 	coins.Name = "Coins"
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
@@ -473,7 +476,7 @@ function DataSystem.getIncome(data: PlayerData): number
 	local income = 0
 	for _, cracking in data.benches do
 		if cracking.finishAt > now then
-			income += GameData.getChestIncome(cracking.chest, best, cracking.size)
+			income += GameData.getCrackingIncome(cracking.chest, best, cracking.size)
 		end
 	end
 	return income
@@ -670,8 +673,8 @@ function DataSystem.replicateCoins(player: Player)
 	player:SetAttribute("Coins", data.coins)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local coinsValue = leaderstats and leaderstats:FindFirstChild("Coins")
-	if coinsValue and coinsValue:IsA("IntValue") then
-		coinsValue.Value = math.floor(data.coins)
+	if coinsValue and coinsValue:IsA("StringValue") then
+		coinsValue.Value = Format.number(data.coins)
 	end
 end
 

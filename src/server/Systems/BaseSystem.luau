@@ -1942,7 +1942,7 @@ local function refreshBase(base: Base)
 				local total = math.max(remaining, crackTimeFor(owner, data, cracking.chest))
 				-- Revenu réel de ce coffre (avec le pass x2, le boost et "Shiny Treasure"),
 				-- le même que celui du HUD.
-				local income = GameData.getChestIncome(
+				local income = GameData.getCrackingIncome(
 					cracking.chest,
 					DataSystem.getBestWorld(data),
 					cracking.size
