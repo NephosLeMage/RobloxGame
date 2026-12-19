@@ -1014,12 +1014,19 @@ local function renderCasino()
 			local card = shopRow(
 				list,
 				nextOrder(),
-				"deco",
+				if deco.adminOnly then "trophy" else "deco",
 				"",
 				deco.name,
 				`{deco.rarity} · +{deco.bonus}% coins · {available} to place (x{count})`
 			)
-			tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+			-- La couleur Levy (marron) se lisait mal sur le fond bleu : la coupe est en or clair.
+			tintName(
+				card,
+				deco.name,
+				if deco.adminOnly
+					then Color3.fromRGB(255, 225, 90)
+					else GameData.Rarities[deco.rarity].color
+			)
 			local canPlace = freeSpot and available > 0
 			local place = button({
 				Text = if available <= 0 then "Placed" elseif freeSpot then "Place" else "No spot",

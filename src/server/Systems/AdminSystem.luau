@@ -32,6 +32,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
+local LevelSystem = require(script.Parent:WaitForChild("LevelSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
 local MAX_COINS = 1e45 -- (avant 1e24 = 1Sp : l'argent donné restait bloqué à 1Sp, 19/12)
@@ -323,10 +324,12 @@ local function runCommand(player: Player, message: string)
 			if data then
 				data.level = math.clamp(math.floor(level), 1, 500)
 				data.xp = 0
-				target:SetAttribute("Level", data.level)
+				-- Attribut ET classement Roblox (Tab) : avant, le Tab restait à l'ancien niveau.
+				LevelSystem.showLevel(target, data)
 				DataSystem.replicate(target)
 			end
 		end
+		print(`[AdminSystem] {player.Name} : {message}`)
 		return
 	end
 

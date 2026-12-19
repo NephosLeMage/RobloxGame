@@ -373,7 +373,8 @@ function EggLooks.decorate(
 		})
 		ringPart.Name = "Anneau"
 	elseif topper == "kingCross" or topper == "crown" then
-		local c = if topper == "kingCross" then rgb(30, 30, 35) else rgb(255, 205, 60)
+		-- Couronne violette : en or, elle disparaissait sur le Big Robux Egg (doré).
+		local c = if topper == "kingCross" then rgb(30, 30, 35) else rgb(150, 60, 230)
 		piece({
 			Shape = Enum.PartType.Cylinder,
 			Size = Vector3.new(0.35, 1.3, 1.3) * k,
@@ -395,8 +396,15 @@ function EggLooks.decorate(
 		else
 			for i = 0, 4 do
 				local angle = i / 5 * math.pi * 2
+				-- Une pointe de couronne et une perle au bout.
+				piece({
+					Size = Vector3.new(0.3, 0.8, 0.3) * k,
+					CFrame = CFrame.new(at(math.cos(angle) * 0.5, 0.6, math.sin(angle) * 0.5)),
+					Color = c,
+					Reflectance = 0.3,
+				})
 				ball(
-					at(math.cos(angle) * 0.55, 0.45, math.sin(angle) * 0.55),
+					at(math.cos(angle) * 0.5, 1.1, math.sin(angle) * 0.5),
 					0.3 * k,
 					if i % 2 == 0 then rgb(255, 70, 120) else rgb(90, 200, 255),
 					true
