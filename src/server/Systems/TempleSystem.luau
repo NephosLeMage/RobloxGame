@@ -154,13 +154,13 @@ local function build(): BasePart
 	end
 
 	-- Présentoir du pet Midas Cursed, au fond (le client pose le pet sur « MidasShowcase »).
-	block(0, floorY, 10, Vector3.new(7, 1, 7), BLACK)
-	gold(Build.cylinder((cf * CFrame.new(0, floorY + 2.5, 10)).Position, 3, 4.5, GOLD, folder))
-	neon(Build.cylinder((cf * CFrame.new(0, floorY + 4.05, 10)).Position, 0.1, 4.6, GLOW, folder))
+	block(0, floorY, 9, Vector3.new(7, 1, 7), BLACK)
+	gold(Build.cylinder((cf * CFrame.new(0, floorY + 2.5, 9)).Position, 3, 4.5, GOLD, folder))
+	neon(Build.cylinder((cf * CFrame.new(0, floorY + 4.05, 9)).Position, 0.1, 4.6, GLOW, folder))
 	local showcase = Build.part({
 		Name = "PresentoirMidas",
 		Size = Vector3.one,
-		CFrame = cf * CFrame.new(0, floorY + 4.1, 10) * CFrame.Angles(0, math.pi, 0),
+		CFrame = cf * CFrame.new(0, floorY + 4.1, 9) * CFrame.Angles(0, math.pi, 0),
 		Transparency = 1,
 		CanCollide = false,
 		CanQuery = false,
