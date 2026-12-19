@@ -48,7 +48,7 @@ local function addShowcase(anchor: Instance)
 	if not model then
 		return
 	end
-	model:ScaleTo(2.2)
+	model:ScaleTo(1.3) -- 2.2 dépassait du toit et du mur (test du 19/12)
 	model.Parent = anchor
 	local base = anchor.CFrame
 	local _, size = model:GetBoundingBox()

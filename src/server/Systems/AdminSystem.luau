@@ -394,6 +394,7 @@ local function runCommand(player: Player, message: string)
 				character:PivotTo(CFrame.new(entrance))
 			end
 		end
+		print(`[AdminSystem] {player.Name} : {message}`)
 		return
 	end
 

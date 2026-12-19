@@ -768,7 +768,11 @@ local function renderTemple()
 			petIcon(owned.id, card, owned.tier)
 			label({
 				Text = `Soulbound {pet.name}`,
-				TextColor3 = GameData.PetTiers[GameData.FUSE_MAX_TIER].color,
+				-- Violet clair : le violet Soulbound se lisait mal sur le fond bleu.
+				TextColor3 = GameData.PetTiers[GameData.FUSE_MAX_TIER].color:Lerp(
+					Color3.new(1, 1, 1),
+					0.45
+				),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Size = UDim2.new(0.5, 0, 0.45, 0),
 				Position = UDim2.new(0, 70, 0.08, 0),
