@@ -23,6 +23,7 @@ local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local EggLooks = require(Shared:WaitForChild("EggLooks"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
@@ -157,7 +158,7 @@ local function buildEggVisual(
 		Material = Enum.Material.Neon,
 	}, model)
 
-	-- L'œuf cartoon : coquille brillante, bande en zigzag, gros pois posés sur la coquille,
+	-- L'œuf cartoon : coquille brillante, motif et objet du dessus uniques (EggLooks),
 	-- reflet blanc et étincelles. Il flotte et tourne (animé par le client).
 	local eggVisual = Instance.new("Model")
 	eggVisual.Name = "OeufVisuel"
@@ -169,33 +170,8 @@ local function buildEggVisual(
 		0.18
 	)
 	shell.Name = "Oeuf"
-	local light = egg.color:Lerp(Color3.new(1, 1, 1), 0.55)
-	local dark = egg.color:Lerp(Color3.new(0, 0, 0), 0.25)
-	-- Bande en zigzag autour du milieu et gros pois : des petites boules à moitié
-	-- enfoncées dans la coquille (rien ne dépasse de la silhouette).
-	local function bead(normal: Vector3, diameter: number, color: Color3)
-		local surface = center.Position + Vector3.new(normal.X * a, normal.Y * b, normal.Z * a)
-		local p =
-			Build.ball(surface - normal.Unit * diameter * 0.3, diameter, color, eggVisual, false)
-		p.CastShadow = false
-		Build.gloss(p, 0.1)
-	end
-	for i = 0, 17 do
-		local angle = i / 18 * math.pi * 2
-		local y = if i % 2 == 0 then 0.12 else -0.12 -- en cosinus de l'angle vertical
-		local horizontal = math.sqrt(1 - y * y)
-		bead(Vector3.new(math.cos(angle) * horizontal, y, math.sin(angle) * horizontal), 0.8, light)
-	end
-	for i = 1, 8 do
-		local theta = i / 8 * math.pi * 2 + (if i % 2 == 0 then 0.4 else 0)
-		local phi = if i % 2 == 0 then math.rad(42) else math.rad(128)
-		local normal = Vector3.new(
-			math.cos(theta) * math.sin(phi),
-			math.cos(phi),
-			math.sin(theta) * math.sin(phi)
-		)
-		bead(normal, 1.2, if i % 3 == 0 then dark else Color3.new(1, 1, 1))
-	end
+	-- Motif et objet du dessus propres à chaque œuf (shared/EggLooks, demande du 19/12).
+	EggLooks.decorate(egg.id, egg.color, center, a, b, eggVisual)
 	-- Reflet blanc en haut à gauche (donne l'effet "brillant" cartoon).
 	local shine = Build.oval(
 		(center * CFrame.new(-1.2, 1.6, -1.6)).Position,

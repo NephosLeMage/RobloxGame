@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local EggLooks = require(Shared:WaitForChild("EggLooks"))
 
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
@@ -29,7 +30,7 @@ local playing = false
 
 -- L'œuf de l'animation : le même dessin que les œufs posés dans le monde (EggSystem) :
 -- coquille brillante, bande en zigzag, gros pois et reflet blanc.
-local function makeEgg(color: Color3): Model
+local function makeEgg(eggId: string, color: Color3): Model
 	local model = Instance.new("Model")
 	local a, b = 1.3, 1.7 -- demi-largeur et demi-hauteur
 	local function piece(props: { [string]: any }): Part
@@ -48,36 +49,8 @@ local function makeEgg(color: Color3): Model
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = shell
-	local light = color:Lerp(Color3.new(1, 1, 1), 0.55)
-	local dark = color:Lerp(Color3.new(0, 0, 0), 0.25)
-	local function bead(normal: Vector3, diameter: number, beadColor: Color3)
-		local surface = Vector3.new(normal.X * a, normal.Y * b, normal.Z * a)
-		piece({
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * diameter,
-			Position = surface - normal.Unit * diameter * 0.3,
-			Color = beadColor,
-			Reflectance = 0.1,
-		})
-	end
-	-- Bande en zigzag autour du milieu.
-	for i = 0, 17 do
-		local angle = i / 18 * math.pi * 2
-		local y = if i % 2 == 0 then 0.12 else -0.12
-		local horizontal = math.sqrt(1 - y * y)
-		bead(Vector3.new(math.cos(angle) * horizontal, y, math.sin(angle) * horizontal), 0.4, light)
-	end
-	-- Gros pois en haut et en bas.
-	for i = 1, 8 do
-		local theta = i / 8 * math.pi * 2 + (if i % 2 == 0 then 0.4 else 0)
-		local phi = if i % 2 == 0 then math.rad(42) else math.rad(128)
-		local normal = Vector3.new(
-			math.cos(theta) * math.sin(phi),
-			math.cos(phi),
-			math.sin(theta) * math.sin(phi)
-		)
-		bead(normal, 0.6, if i % 3 == 0 then dark else Color3.new(1, 1, 1))
-	end
+	-- Le même dessin que l'œuf posé dans le monde (shared/EggLooks).
+	EggLooks.decorate(eggId, color, CFrame.new(), a, b, model)
 	-- Reflet blanc (face à la caméra, qui regarde depuis -Z).
 	local shine = piece({
 		Size = Vector3.new(0.35, 0.65, 0.2),
@@ -94,7 +67,14 @@ local function makeEgg(color: Color3): Model
 end
 
 -- Une case d'animation (un œuf) dans le cadre central.
-local function playOne(parent: Frame, index: number, total: number, eggColor: Color3, petId: string)
+local function playOne(
+	parent: Frame,
+	index: number,
+	total: number,
+	eggId: string,
+	eggColor: Color3,
+	petId: string
+)
 	-- Jusqu'à 3 œufs : une rangée. Au-delà (pass Ten Hatch) : une grille de 5 colonnes.
 	local columns = if total > 3 then 5 else total
 	local rows = math.ceil(total / columns)
@@ -117,7 +97,7 @@ local function playOne(parent: Frame, index: number, total: number, eggColor: Co
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 
-	local egg = makeEgg(eggColor)
+	local egg = makeEgg(eggId, eggColor)
 	egg.Parent = viewport
 	local start = os.clock()
 	-- L'œuf tremble de plus en plus fort pendant 0,9 s.
@@ -195,7 +175,7 @@ local function play(reward: Types.Reward)
 	TweenService:Create(shade, TweenInfo.new(0.2), { BackgroundTransparency = 0.5 }):Play()
 
 	for index, petId in pets do
-		task.spawn(playOne, frame, index, #pets, egg.color, petId)
+		task.spawn(playOne, frame, index, #pets, egg.id, egg.color, petId)
 	end
 	-- Flash blanc au moment où l'œuf s'ouvre.
 	task.delay(0.9, function()

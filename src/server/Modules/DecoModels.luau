@@ -919,6 +919,53 @@ builders.fontaine = function(ctx: Ctx): number
 	return 3.6
 end
 
+-- Déco admin (demande de Nephos du 19/12) : une coupe en or brillante, en blocs, avec des
+-- étincelles. Seulement via la fenêtre Admin.
+builders.coupe = function(ctx: Ctx): number
+	local gold = rgb(255, 205, 50)
+	local deep = rgb(225, 160, 30)
+	local function shiny(p: Part): Part
+		p.Material = Enum.Material.Metal
+		p.Reflectance = 0.45
+		return p
+	end
+	-- Socle noir à deux marches, plaque dorée.
+	block(ctx, 0, 0, 0, 2.6, 0.4, 2.6, rgb(35, 30, 40))
+	block(ctx, 0, 0.4, 0, 2, 0.4, 2, rgb(50, 45, 55))
+	shiny(block(ctx, 0, 0.45, -1.01, 1.2, 0.3, 0.05, gold))
+	-- Pied et tige.
+	shiny(block(ctx, 0, 0.8, 0, 1.3, 0.25, 1.3, deep))
+	shiny(block(ctx, 0, 1.05, 0, 0.45, 1, 0.45, gold))
+	shiny(block(ctx, 0, 1.55, 0, 0.75, 0.25, 0.75, deep))
+	-- Coupe : des étages de plus en plus larges.
+	local widths = { 0.9, 1.4, 1.75, 2, 2.15 }
+	for i, w in widths do
+		shiny(block(ctx, 0, 1.8 + (i - 1) * 0.35, 0, w, 0.35, w, if i % 2 == 0 then deep else gold))
+	end
+	-- Bord brillant.
+	neon(block(ctx, 0, 3.55, 0, 2.3, 0.12, 2.3, rgb(255, 240, 150)))
+	-- Anses de chaque côté.
+	for _, side in { -1, 1 } do
+		shiny(block(ctx, side * 1.35, 2.2, 0, 0.25, 1.2, 0.25, gold))
+		shiny(block(ctx, side * 1.15, 3.15, 0, 0.6, 0.25, 0.25, gold))
+		shiny(block(ctx, side * 1.15, 2.05, 0, 0.6, 0.25, 0.25, gold))
+	end
+	-- Étoile en haut, qui brille.
+	local star = neon(block(ctx, 0, 3.8, 0, 0.5, 0.5, 0.5, rgb(255, 250, 200)))
+	Build.light(star, rgb(255, 220, 120), 14, 1.6)
+	Build.particles(star, rgb(255, 235, 140), {
+		Rate = 10,
+		Speed = NumberRange.new(1, 2),
+		SpreadAngle = Vector2.new(180, 180),
+		Lifetime = NumberRange.new(0.8, 1.3),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+	})
+	return 4.6
+end
+
 -- Fabrique la déco `decoId` posée en `at` (le dessus de son socle). Renvoie le modèle et sa
 -- hauteur (pour placer son nom au-dessus), ou nil si la déco n'existe pas.
 -- seed : toujours le même pour une même place, pour que les teintes ne changent pas.

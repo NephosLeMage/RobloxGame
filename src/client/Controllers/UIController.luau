@@ -972,11 +972,21 @@ local function renderCasino()
 
 	-- Décorations possédées.
 	local owned = 0
-	for _ in state.decos do
-		owned += 1
+	for decoId in state.decos do
+		local info = GameData.Decos[decoId]
+		if info and not info.adminOnly then
+			owned += 1
+		end
 	end
-	sectionTitle(list, nextOrder(), `Your decorations ({owned}/{#GameData.DecoOrder} found)`)
-	if owned == 0 then
+	-- La coupe des admins ne compte pas dans le total à trouver.
+	local findable = 0
+	for _, decoId in GameData.DecoOrder do
+		if not GameData.Decos[decoId].adminOnly then
+			findable += 1
+		end
+	end
+	sectionTitle(list, nextOrder(), `Your decorations ({owned}/{findable} found)`)
+	if next(state.decos) == nil then
 		label({
 			Text = "Crack chests to find decorations! Each world has its own. Luck helps.",
 			TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -2818,6 +2828,26 @@ local function buildAdminPanel()
 	commandButton(quick, "All decos", Color3.fromRGB(255, 150, 90), function()
 		return `!deco {adminTargetName()} all`
 	end, 4)
+	-- Déco réservée aux admins (19/12) : seulement ici.
+	commandButton(quick, "Shiny Trophy", Color3.fromRGB(255, 205, 50), function()
+		return `!deco {adminTargetName()} coupe`
+	end, 5)
+
+	-- Niveau (19/12 : « les admins doivent pouvoir se give des levels »).
+	title("Level")
+	local levelRow = rowFrame(44)
+	local levelBox = textBox({
+		Text = "30",
+		PlaceholderText = "level (1-500)",
+		Size = UDim2.new(0.48, 0, 1, 0),
+		Parent = levelRow,
+	})
+	local setLevel = commandButton(levelRow, "Set level", Color3.fromRGB(120, 200, 255), function()
+		local level = (string.gsub(levelBox.Text, "[^%d]", ""))
+		return `!level {adminTargetName()} {if level == "" then "1" else level}`
+	end)
+	setLevel.Size = UDim2.new(0.5, 0, 1, 0)
+	setLevel.Position = UDim2.new(0.5, 0, 0, 0)
 
 	-- Téléportation.
 	title("Teleport")

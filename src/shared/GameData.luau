@@ -885,6 +885,7 @@ export type DecoInfo = {
 	bonus: number, -- % de pièces en plus sur les coffres, quand elle est posée
 	color: Color3, -- couleur principale (rappel dans les fenêtres)
 	chest: string, -- coffre qui la donne
+	adminOnly: boolean?, -- ne se gagne pas : seulement donnée par la fenêtre Admin
 }
 
 type DecoTheme = { id: string, name: string, emoji: string, color: Color3 }
@@ -954,6 +955,19 @@ for k, theme in DECO_THEMES do
 	table.insert(decoOrder, theme.id)
 end
 table.insert(decoOrder, "fontaine")
+-- Coupe brillante des admins (demande du 19/12) : rareté Levy, dans aucun coffre (aucun
+-- coffre n'a « deco = "coupe" »). On la donne seulement avec la fenêtre Admin (!deco).
+decos.coupe = {
+	id = "coupe",
+	name = "Shiny Trophy",
+	emoji = "",
+	rarity = "Levy",
+	bonus = 10,
+	color = rgb(255, 205, 50),
+	chest = "",
+	adminOnly = true,
+}
+table.insert(decoOrder, "coupe")
 GameData.Decos = table.freeze(decos)
 GameData.DecoOrder = table.freeze(decoOrder)
 
