@@ -125,6 +125,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
 | `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
 | `server/Systems/RewardSystem` | Cadeau quotidien (Daily), cadeaux de temps de jeu (Rewards), codes et réglages |
+| `server/Systems/FreeChestSystem` | Coffres gratuits toutes les 12 h (Group Chest, VIP Chest) et bonus de pièces du Jardin VIP |
 | `server/Systems/QuestSystem` | Les quêtes (3 à la fois, une nouvelle après chaque récompense) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
 | `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
@@ -194,7 +195,7 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
 | 13. Ash Plains | 660B | 220B | Embery, Puffsmoke, Magmo |
 | 14. Volcano Core | 3.9T | 1.3T | Draco, Pyros, Volcanix |
 | 15. Star Kingdom | 23T | 7.8T | Comety, Nebula, Solaria |
-| VIP Sky Garden (de l'autre côté de la ville) | Game Pass « Monde VIP » | 500K | Cloudy, Angelo, Astralis |
+| VIP Sky Garden (de l'autre côté de la ville) | Game Pass « Monde VIP » | 2 x ton meilleur œuf | Pets de ton meilleur œuf (plus de rares) + Cloudy, Angelo, Astralis |
 
 ### Les achats Robux (Game Pass et Developer Products)
 
@@ -277,6 +278,22 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 - **Animation de course Best Run** : il faut mettre son numéro dans `src/shared/Animations.luau`. Roblox
   ne joue que les animations du propriétaire du jeu : il faut donc la publier avec le groupe (les étapes
   sont écrites en haut du fichier). Tant que le numéro vaut 0, l'animation normale reste.
+
+### Ce qui a été ajouté le 19/12
+
+- **Œufs Robux dans la ville** : sous l'arche « ROBUX EGGS », sur la place (entre la machine de
+  fusion et la route du VIP). Touche E = acheter. Le pet sort avec l'animation d'éclosion. Le
+  panneau montre les chances du joueur (elles suivent son meilleur monde). Cachés dans les pays
+  où les achats au hasard sont interdits.
+- **Jardin VIP** : l'œuf VIP et les coffres du Jardin suivent maintenant ta progression (avant,
+  ils ne servaient plus à rien après le monde 5). VIP Chest gratuit à l'entrée (toutes les 12 h :
+  un coffre Légendaire sur l'établi + 30 min de pièces). Chaque minute passée dans le Jardin
+  donne 20 s de revenu en plus.
+- **Group Chest** sur la place : pour les membres du groupe, toutes les 12 h.
+- **Événements** toutes les 30 min (5 min) : Lucky Hour à l'heure pile, Coin Rush (pièces x2) ou
+  Egg Sale (œufs -30 %) à la demie. Réglages dans `src/shared/LuckyHour.luau`.
+- **Rewards** jusqu'à 4 h de jeu (coffres Légendaires à 2 h et 4 h). **Daily** : +25 % de pièces
+  par semaine de série, jusqu'à x2.
 
 ### Les quêtes
 
