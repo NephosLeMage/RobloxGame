@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local EggLooks = require(Shared:WaitForChild("EggLooks"))
 
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
@@ -27,36 +28,53 @@ local HatchController = {}
 local screen: ScreenGui
 local playing = false
 
-local function makeEgg(color: Color3): Model
+-- L'œuf de l'animation : le même dessin que les œufs posés dans le monde (EggSystem) :
+-- coquille brillante, bande en zigzag, gros pois et reflet blanc.
+local function makeEgg(eggId: string, color: Color3): Model
 	local model = Instance.new("Model")
-	local shell = Instance.new("Part")
-	shell.Size = Vector3.new(2.6, 3.4, 2.6)
-	shell.Color = color
-	shell.Material = Enum.Material.SmoothPlastic
-	shell.Reflectance = 0.15
-	shell.Anchored = true
+	local a, b = 1.3, 1.7 -- demi-largeur et demi-hauteur
+	local function piece(props: { [string]: any }): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.Material = Enum.Material.SmoothPlastic
+		for key, value in props do
+			(p :: any)[key] = value
+		end
+		p.Parent = model
+		return p
+	end
+	local shell =
+		piece({ Size = Vector3.new(a * 2, b * 2, a * 2), Color = color, Reflectance = 0.18 })
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = shell
-	shell.Parent = model
-	-- Petits pois blancs.
-	for i = 0, 5 do
-		local a = i / 6 * math.pi * 2
-		local dot = Instance.new("Part")
-		dot.Shape = Enum.PartType.Ball
-		dot.Size = Vector3.one * 0.5
-		dot.Color = Color3.new(1, 1, 1)
-		dot.Material = Enum.Material.SmoothPlastic
-		dot.Anchored = true
-		dot.CFrame = CFrame.new(math.cos(a) * 1.2, (i % 2) * 0.8 - 0.2, math.sin(a) * 1.2)
-		dot.Parent = model
-	end
+	-- Le même dessin que l'œuf posé dans le monde (shared/EggLooks).
+	EggLooks.decorate(eggId, color, CFrame.new(), a, b, model)
+	-- Reflet blanc (face à la caméra, qui regarde depuis -Z).
+	local shine = piece({
+		Size = Vector3.new(0.35, 0.65, 0.2),
+		Position = Vector3.new(-0.6, 0.8, -0.95),
+		Color = Color3.new(1, 1, 1),
+		Material = Enum.Material.Neon,
+		Transparency = 0.15,
+	})
+	local shineMesh = Instance.new("SpecialMesh")
+	shineMesh.MeshType = Enum.MeshType.Sphere
+	shineMesh.Parent = shine
 	model.PrimaryPart = shell
 	return model
 end
 
 -- Une case d'animation (un œuf) dans le cadre central.
-local function playOne(parent: Frame, index: number, total: number, eggColor: Color3, petId: string)
+local function playOne(
+	parent: Frame,
+	index: number,
+	total: number,
+	eggId: string,
+	eggColor: Color3,
+	petId: string
+)
 	-- Jusqu'à 3 œufs : une rangée. Au-delà (pass Ten Hatch) : une grille de 5 colonnes.
 	local columns = if total > 3 then 5 else total
 	local rows = math.ceil(total / columns)
@@ -79,7 +97,7 @@ local function playOne(parent: Frame, index: number, total: number, eggColor: Co
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 
-	local egg = makeEgg(eggColor)
+	local egg = makeEgg(eggId, eggColor)
 	egg.Parent = viewport
 	local start = os.clock()
 	-- L'œuf tremble de plus en plus fort pendant 0,9 s.
@@ -157,7 +175,7 @@ local function play(reward: Types.Reward)
 	TweenService:Create(shade, TweenInfo.new(0.2), { BackgroundTransparency = 0.5 }):Play()
 
 	for index, petId in pets do
-		task.spawn(playOne, frame, index, #pets, egg.color, petId)
+		task.spawn(playOne, frame, index, #pets, egg.id, egg.color, petId)
 	end
 	-- Flash blanc au moment où l'œuf s'ouvre.
 	task.delay(0.9, function()

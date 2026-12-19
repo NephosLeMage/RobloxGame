@@ -82,7 +82,7 @@ local function onFusePet(player: Player, petId: any, tier: any)
 		return
 	end
 	tier = math.floor(tier)
-	if GameData.Pets[petId] == nil or tier < 0 or tier >= GameData.MAX_TIER then
+	if GameData.Pets[petId] == nil or tier < 0 or tier >= GameData.FUSE_MAX_TIER then
 		return
 	end
 	local data = DataSystem.get(player)

@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local Format = require(Shared:WaitForChild("Format"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Quests = require(Shared:WaitForChild("Quests"))
 local Levels = require(Shared:WaitForChild("Levels"))
@@ -84,6 +85,8 @@ local function defaultData(): PlayerData
 		titles = {},
 		title = Titles.DEFAULT,
 		stats = {},
+		freeChests = {},
+		templeOpen = false,
 	}
 end
 
@@ -337,6 +340,14 @@ local function sanitize(raw: any): PlayerData
 			end
 		end
 	end
+	if typeof(raw.freeChests) == "table" then
+		for id, time in raw.freeChests do
+			if typeof(id) == "string" and #id <= 20 and isValidNumber(time) then
+				data.freeChests[id] = math.floor(time)
+			end
+		end
+	end
+	data.templeOpen = raw.templeOpen == true
 	if typeof(raw.title) == "string" then
 		local title = Titles.get(raw.title)
 		if title and Titles.has(title, data.level, data.titles) then
@@ -385,7 +396,9 @@ end
 local function createLeaderstats(player: Player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
-	local coins = Instance.new("IntValue")
+	-- Texte (« 1.5Sp ») et plus un IntValue : un IntValue s'arrête vers 9 Qi (2^63) et
+	-- bloquait l'affichage (bug du 19/12 : argent bloqué à 1Sp).
+	local coins = Instance.new("StringValue")
 	coins.Name = "Coins"
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
@@ -465,7 +478,10 @@ function DataSystem.getIncome(data: PlayerData): number
 	local income = 0
 	for _, cracking in data.benches do
 		if cracking.finishAt > now then
-			income += GameData.getChestIncome(cracking.chest, best, cracking.size)
+			income += GameData.getCrackingIncome(cracking.chest, best, cracking.size)
+		else
+			-- Craqué mais pas encore ouvert : 2 fois le revenu de base.
+			income += GameData.getCrackedIncome(cracking.chest, best, cracking.size)
 		end
 	end
 	return income
@@ -536,6 +552,7 @@ function DataSystem.getIncomeMultiplier(player: Player, data: PlayerData): numbe
 	return GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
 		* DataSystem.getDecoMultiplier(data)
 		* DataSystem.getCoinMultiplier(player, data)
+		* LuckyHour.coinMultiplier() -- événement Coin Rush
 end
 
 -- Revenu par seconde réel (celui du HUD).
@@ -661,8 +678,8 @@ function DataSystem.replicateCoins(player: Player)
 	player:SetAttribute("Coins", data.coins)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local coinsValue = leaderstats and leaderstats:FindFirstChild("Coins")
-	if coinsValue and coinsValue:IsA("IntValue") then
-		coinsValue.Value = math.floor(data.coins)
+	if coinsValue and coinsValue:IsA("StringValue") then
+		coinsValue.Value = Format.number(data.coins)
 	end
 end
 
@@ -675,6 +692,9 @@ function DataSystem.replicate(player: Player)
 	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
 	player:SetAttribute("Luck", DataSystem.getLuckMultiplier(data))
 	player:SetAttribute("BoostUntil", data.boostUntil)
+	-- Meilleur monde ouvert : le client s'en sert pour les œufs qui suivent la progression
+	-- (œufs Robux de la ville, œuf du Jardin VIP).
+	player:SetAttribute("BestWorld", DataSystem.getBestWorld(data))
 	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
 	local equippedIds = {}
 	for _, owned in data.pets do
@@ -711,6 +731,7 @@ function DataSystem.replicate(player: Player)
 		title = data.title,
 		stats = data.stats,
 		totalEarned = data.totalEarned,
+		templeOpen = data.templeOpen,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

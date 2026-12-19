@@ -1849,6 +1849,42 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 	vip = function(o, f)
 		rainbow(o + Vector3.new(-90, 0, 0), f)
 		goldenFountain(o + Vector3.new(80, 0, 50), f)
+		-- Entrée du Jardin refaite le 19/12 : une arche dorée « VIP LOUNGE » juste après
+		-- l'œuf VIP et le coffre VIP gratuit, et des couronnes dorées sur des colonnes.
+		Build.arch(
+			CFrame.lookAt(o + Vector3.new(0, 0, 105), o + Vector3.new(0, 0, 200)),
+			20,
+			rgb(255, 205, 60),
+			rgb(255, 255, 255),
+			f,
+			"VIP LOUNGE"
+		)
+		for _, x in { -34, 34 } do
+			for _, z in { 70, 20 } do
+				local base = o + Vector3.new(x, 0, z)
+				Build.gloss(
+					Build.cylinder(base + Vector3.new(0, 4, 0), 8, 3, rgb(255, 255, 255), f)
+				)
+				Build.gloss(
+					Build.cylinder(base + Vector3.new(0, 8.4, 0), 0.8, 4, rgb(255, 205, 60), f),
+					0.3
+				)
+				-- Couronne : un anneau doré et des pointes.
+				local ring =
+					Build.cylinder(base + Vector3.new(0, 9.4, 0), 1.2, 3.2, rgb(255, 205, 60), f)
+				Build.gloss(ring, 0.35)
+				for i = 0, 4 do
+					local angle = i / 5 * math.pi * 2
+					local tip = Build.ball(
+						base + Vector3.new(math.cos(angle) * 1.4, 10.6, math.sin(angle) * 1.4),
+						0.9,
+						if i % 2 == 0 then rgb(255, 90, 140) else rgb(255, 230, 120),
+						f
+					)
+					tip.Material = Enum.Material.Neon
+				end
+			end
+		end
 		for i = 1, 3 do
 			floatingIsland(
 				o + Vector3.new(if i % 2 == 0 then 90 else -90, 45 + i * 6, -100 + i * 50),
@@ -1896,29 +1932,7 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 			bulb.Material = Enum.Material.Neon
 			Build.light(bulb, accent, 20, 1)
 		end
-		for _, offset in { Vector3.new(45, 0, -60), Vector3.new(-50, 0, 70) } do
-			local center = origin + offset
-			Build.gloss(
-				Build.cylinder(center + Vector3.new(0, 0.5, 0), 1, 14, rgb(255, 255, 255), folder)
-			)
-			Build.gloss(
-				Build.cylinder(center + Vector3.new(0, 0.6, 0), 1.1, 12, rgb(120, 85, 60), folder)
-			)
-			-- Fleurs en blocs en rond (avant : boules en étoile, demande de Nephos du 16/12).
-			for i = 1, 8 do
-				local angle = i / 8 * math.pi * 2
-				local r = if i % 2 == 0 then 3 else 4.2
-				WorldProps.blockFlower(
-					center + Vector3.new(math.cos(angle) * r, 1, math.sin(angle) * r),
-					if i % 3 == 0
-						then rgb(255, 255, 255)
-						elseif i % 3 == 1 then accent
-						else rgb(255, 220, 80),
-					folder,
-					1.3
-				)
-			end
-		end
+		-- (Les parterres de fleurs ronds sont retirés : demande de Nephos du 19/12.)
 		Build.arch(
 			CFrame.lookAt(origin, origin + Vector3.zAxis),
 			20,

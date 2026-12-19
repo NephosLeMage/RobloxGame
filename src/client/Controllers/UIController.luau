@@ -33,6 +33,7 @@ local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
 local Titles = require(Shared:WaitForChild("Titles"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
+local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 
 local player = Players.LocalPlayer
 
@@ -75,6 +76,7 @@ local state: Types.ClientState = {
 	title = "newbie",
 	stats = {},
 	totalEarned = 0,
+	templeOpen = false,
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -416,13 +418,62 @@ local function clearList(list: ScrollingFrame)
 	end
 end
 
+-- Image 3D d'un pet (19/12 : les listes montraient un simple rond de couleur) : le vrai
+-- modèle du pet dans un ViewportFrame. Les modèles sont construits une fois puis copiés.
+-- known = false : silhouette noire (pets pas encore découverts dans l'Index).
+local previewTemplates: { [string]: Model | false } = {}
+local function petPreview(
+	petId: string,
+	tier: number?,
+	props: { [string]: any },
+	known: boolean?
+): ViewportFrame
+	local viewport = create("ViewportFrame", {
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(190, 190, 200),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-0.4, -1, 0.6),
+	})
+	for key, value in props do
+		if key ~= "Parent" then
+			(viewport :: any)[key] = value
+		end
+	end
+	local key = `{petId}:{tier or 0}`
+	local cached = previewTemplates[key]
+	if cached == nil then
+		local built = PetFollowController.buildPreview(petId, tier)
+		cached = if built then built else false
+		previewTemplates[key] = cached
+	end
+	if cached then
+		local model = (cached :: Model):Clone()
+		model.Parent = viewport
+		local box, size = model:GetBoundingBox()
+		local radius = math.max(size.Magnitude / 2, 0.5)
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 30
+		-- Le pet regarde vers -Z : la caméra est devant lui, un peu au-dessus.
+		local eye = box.Position + Vector3.new(radius * 0.9, radius * 0.9, -radius * 3.6)
+		camera.CFrame = CFrame.lookAt(eye, box.Position)
+		camera.Parent = viewport
+		viewport.CurrentCamera = camera
+	end
+	if known == false then
+		viewport.ImageColor3 = Color3.new(0, 0, 0)
+		viewport.ImageTransparency = 0.15
+	end
+	viewport.Parent = props.Parent
+	return viewport
+end
+
 local function petIcon(petId: string, parent: Instance, tier: number?)
 	local pet = GameData.Pets[petId]
 	-- Pets fusionnés : rond de la couleur du niveau (Golden, Shiny, God-like, Best Friend),
 	-- avec un contour de la même teinte.
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	local tint = if tierInfo then tierInfo.color else nil
-	create("Frame", {
+	local disc = create("Frame", {
 		Size = UDim2.fromScale(0.8, 0.8),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -435,6 +486,13 @@ local function petIcon(petId: string, parent: Instance, tier: number?)
 			Color = if tint then tint else GameData.Rarities[pet.rarity].color,
 			Thickness = if tint then 4 else 3,
 		}),
+	})
+	-- Le rond devient un fond clair, avec le pet en 3D par-dessus.
+	disc.BackgroundColor3 = (if tint then tint else pet.color):Lerp(Color3.new(1, 1, 1), 0.6)
+	petPreview(petId, tier, {
+		Size = UDim2.fromScale(1.15, 1.15),
+		Position = UDim2.fromScale(-0.075, -0.075),
+		Parent = disc,
 	})
 end
 
@@ -495,7 +553,7 @@ local function renderPets()
 		local tierName = GameData.PetTiers[tier].name
 		local groupKey = `{owned.id}:{tier}`
 		-- Rappel "Fuse at the machine" sur la première carte d'un groupe de 10 pets identiques.
-		local canFuse = tier < GameData.MAX_TIER
+		local canFuse = tier < GameData.FUSE_MAX_TIER
 			and (groupCount[groupKey] or 0) >= GameData.FUSE_COUNT
 			and not fuseShown[groupKey]
 		label({
@@ -563,7 +621,7 @@ local function renderFuse()
 	local order: { FuseGroup } = {}
 	for _, owned in state.pets do
 		local tier = owned.tier or 0
-		if tier < GameData.MAX_TIER then
+		if tier < GameData.FUSE_MAX_TIER then
 			local key = `{owned.id}:{tier}`
 			local group = groups[key]
 			if not group then
@@ -628,6 +686,168 @@ local function renderFuse()
 			if ready then
 				Remotes.FusePet:FireServer(group.id, group.tier)
 			end
+		end)
+	end
+end
+
+-- Fenêtre du Temple de Midas (autel du rituel, monde 20) : on touche les pets Soulbound à
+-- sacrifier (20 au plus), la chance s'affiche, puis « Sacrifice » et « Confirm ».
+-- Réussi : le meilleur des pets choisis revient en Midas Cursed. Le serveur vérifie tout.
+local templeSelected: { [number]: boolean } = {}
+local templeConfirm = false
+
+local function renderTemple()
+	local list = panelLists.temple
+	if not list then
+		return
+	end
+	clearList(list)
+	local midas = GameData.PetTiers[GameData.MIDAS_TIER]
+	local soulbound = GameData.PetTiers[GameData.FUSE_MAX_TIER]
+	-- Garde seulement les pets encore possédés et Soulbound.
+	local pets: { Types.OwnedPet } = {}
+	local stillThere: { [number]: boolean } = {}
+	for _, owned in state.pets do
+		if (owned.tier or 0) == GameData.FUSE_MAX_TIER then
+			table.insert(pets, owned)
+			stillThere[owned.uid] = true
+		end
+	end
+	local count = 0
+	for uid in templeSelected do
+		if stillThere[uid] then
+			count += 1
+		else
+			templeSelected[uid] = nil
+		end
+	end
+	if #pets == 0 then
+		templeConfirm = false
+		label({
+			Text = "You need Soulbound pets: fuse 10 Best Friend pets at the Fusion Machine.",
+			TextColor3 = Color3.fromRGB(235, 245, 255),
+			TextWrapped = true,
+			TextScaled = false,
+			TextSize = 18,
+			Size = UDim2.new(1, -8, 0, 50),
+			LayoutOrder = 1,
+			Parent = list,
+		})
+		return
+	end
+	local chance = GameData.getMidasChance(math.max(count, 1))
+	local chanceText = if count == 0
+		then "Tap the Soulbound pets to sacrifice"
+		elseif chance >= 1 then `{count} selected: 100%`
+		else `{count} selected: 1 in {math.floor(1 / chance + 0.5)}`
+	label({
+		Text = chanceText,
+		TextColor3 = midas.color,
+		Size = UDim2.new(1, -8, 0, 30),
+		LayoutOrder = 1,
+		Parent = list,
+	})
+	-- Boutons : tout choisir (20 au plus), rien, et sacrifier (2 appuis : Sacrifice puis Confirm).
+	local actions = create("Frame", {
+		Size = UDim2.new(1, -8, 0, 46),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = list,
+	})
+	local function action(text: string, color: Color3, x: number, width: number, onClick: () -> ())
+		local b = button({
+			Text = text,
+			BackgroundColor3 = color,
+			Size = UDim2.new(width, -4, 1, 0),
+			Position = UDim2.new(x, 0, 0, 0),
+			Parent = actions,
+		})
+		b.Activated:Connect(function()
+			onClick()
+		end)
+	end
+	action("Select max", Color3.fromRGB(120, 100, 200), 0, 0.3, function()
+		local picked = count
+		for _, owned in pets do
+			if picked >= GameData.TEMPLE_MAX_SACRIFICE then
+				break
+			end
+			if not templeSelected[owned.uid] then
+				templeSelected[owned.uid] = true
+				picked += 1
+			end
+		end
+		templeConfirm = false
+		renderTemple()
+	end)
+	action("Clear", GREY, 0.3, 0.2, function()
+		table.clear(templeSelected)
+		templeConfirm = false
+		renderTemple()
+	end)
+	action(
+		if templeConfirm then "Confirm?" else "Sacrifice",
+		if count > 0 then (if templeConfirm then RED else midas.color:Lerp(DARK, 0.15)) else GREY,
+		0.5,
+		0.5,
+		function()
+			if count == 0 then
+				return
+			end
+			if not templeConfirm then
+				templeConfirm = true
+				renderTemple()
+				return
+			end
+			local uids: { number } = {}
+			for uid in templeSelected do
+				table.insert(uids, uid)
+			end
+			table.clear(templeSelected)
+			templeConfirm = false
+			Remotes.TempleRitual:FireServer(uids)
+		end
+	)
+
+	for index, owned in pets do
+		local pet = GameData.Pets[owned.id]
+		local selected = templeSelected[owned.uid] == true
+		local card = row(list, 2 + index)
+		petIcon(owned.id, card, owned.tier)
+		label({
+			Text = `Soulbound {pet.name}`,
+			-- Violet clair : le violet Soulbound se lisait mal sur le fond bleu.
+			TextColor3 = soulbound.color:Lerp(Color3.new(1, 1, 1), 0.45),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.5, 0, 0.45, 0),
+			Position = UDim2.new(0, 70, 0.08, 0),
+			Parent = card,
+		})
+		label({
+			Text = `Midas Cursed: +{GameData.getPetLuck(owned.id, GameData.MIDAS_TIER)}% luck`,
+			TextColor3 = midas.color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.55, 0, 0.35, 0),
+			Position = UDim2.new(0, 70, 0.55, 0),
+			Parent = card,
+		})
+		local pick = button({
+			Text = if selected then "Selected" else "Select",
+			BackgroundColor3 = if selected
+				then midas.color:Lerp(DARK, 0.15)
+				else Color3.fromRGB(120, 100, 200),
+			Size = UDim2.fromScale(0.26, 0.6),
+			Position = UDim2.fromScale(0.72, 0.2),
+			Parent = card,
+		})
+		pick.Activated:Connect(function()
+			if selected then
+				templeSelected[owned.uid] = nil
+			elseif count < GameData.TEMPLE_MAX_SACRIFICE then
+				templeSelected[owned.uid] = true
+			end
+			templeConfirm = false
+			renderTemple()
 		end)
 	end
 end
@@ -711,6 +931,34 @@ local function shopRow(
 		Parent = card,
 	})
 	return card
+end
+
+-- Déco admin « Brilliant Move » : son icône est le rond turquoise « !! » (posé par-dessus
+-- l'icône de la ligne), et son nom en turquoise clair (la couleur Levy se lit mal).
+local function decoColor(deco: GameData.DecoInfo): Color3
+	return if deco.adminOnly
+		then Color3.fromRGB(120, 240, 225)
+		else GameData.Rarities[deco.rarity].color
+end
+
+local function brilliantIcon(card: Frame)
+	local badge = create("Frame", {
+		Size = UDim2.fromOffset(54, 54),
+		Position = UDim2.new(0, 10, 0.5, -27),
+		BackgroundColor3 = Color3.fromRGB(30, 185, 170),
+		ZIndex = 5,
+		Parent = card,
+	}, {
+		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }),
+	})
+	label({
+		Text = "!!",
+		Size = UDim2.fromScale(0.8, 0.8),
+		Position = UDim2.fromScale(0.1, 0.1),
+		ZIndex = 6,
+		Parent = badge,
+	})
 end
 
 local function sectionTitle(list: ScrollingFrame, order: number, text: string)
@@ -898,7 +1146,10 @@ local function renderCasino()
 					deco.name,
 					`Spot {index} · +{deco.bonus}% coins`
 				)
-				tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+				tintName(card, deco.name, decoColor(deco))
+				if deco.adminOnly then
+					brilliantIcon(card)
+				end
 				local remove = button({
 					Text = "Remove",
 					BackgroundColor3 = RED,
@@ -915,11 +1166,21 @@ local function renderCasino()
 
 	-- Décorations possédées.
 	local owned = 0
-	for _ in state.decos do
-		owned += 1
+	for decoId in state.decos do
+		local info = GameData.Decos[decoId]
+		if info and not info.adminOnly then
+			owned += 1
+		end
 	end
-	sectionTitle(list, nextOrder(), `Your decorations ({owned}/{#GameData.DecoOrder} found)`)
-	if owned == 0 then
+	-- La déco des admins ne compte pas dans le total à trouver.
+	local findable = 0
+	for _, decoId in GameData.DecoOrder do
+		if not GameData.Decos[decoId].adminOnly then
+			findable += 1
+		end
+	end
+	sectionTitle(list, nextOrder(), `Your decorations ({owned}/{findable} found)`)
+	if next(state.decos) == nil then
 		label({
 			Text = "Crack chests to find decorations! Each world has its own. Luck helps.",
 			TextColor3 = Color3.fromRGB(235, 245, 255),
@@ -952,7 +1213,10 @@ local function renderCasino()
 				deco.name,
 				`{deco.rarity} · +{deco.bonus}% coins · {available} to place (x{count})`
 			)
-			tintName(card, deco.name, GameData.Rarities[deco.rarity].color)
+			tintName(card, deco.name, decoColor(deco))
+			if deco.adminOnly then
+				brilliantIcon(card)
+			end
 			local canPlace = freeSpot and available > 0
 			local place = button({
 				Text = if available <= 0 then "Placed" elseif freeSpot then "Place" else "No spot",
@@ -1433,23 +1697,48 @@ local function renderDaily()
 		LayoutOrder = 2,
 		Parent = list,
 	})
+	-- Bouton centré (test du 19/12 : il était collé à gauche).
+	local claimHolder = create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -8, 0, 52),
+		LayoutOrder = 3,
+		Parent = list,
+	})
 	local claim = button({
 		Text = if ready then "Claim!" else "Come back tomorrow",
 		BackgroundColor3 = if ready then GREEN else GREY,
-		Size = UDim2.new(0.5, 0, 0, 52),
-		LayoutOrder = 3,
-		Parent = list,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(0.5, 0, 1, 0),
+		Parent = claimHolder,
 	})
 	claim.Activated:Connect(function()
 		if dailyStatus() then
 			Remotes.ClaimDaily:FireServer()
 		end
 	end)
+	-- Bonus de série (19/12) : semaine 2 = pièces x1.25... jusqu'à x2.
+	local streak = if ready
+		then (if state.lastDailyDay == Rewards.dayNumber(serverNow()) - 1
+			then state.dailyStreak + 1
+			else 1)
+		else state.dailyStreak
+	local weekBonus = Rewards.streakMultiplier(streak)
+	label({
+		Text = `Streak: {streak} day{if streak > 1 then "s" else ""}   ·   Coin gifts x{Format.multiplier(
+			weekBonus
+		)} (+25% every full week, up to x2)`,
+		TextColor3 = GOLD,
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 26),
+		LayoutOrder = 4,
+		Parent = list,
+	})
 	label({
 		Text = "Come back every day! Miss a day and you start again from day 1.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -8, 0, 24),
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 		Parent = list,
 	})
 	refreshTimers()
@@ -1464,7 +1753,11 @@ local function renderGifts()
 	table.clear(giftButtons)
 	for index, gift in Rewards.GIFTS do
 		local emoji, text = Rewards.describe(gift)
-		local card = shopRow(list, index, emoji, "", text, `After {gift.minutes} minutes of play`)
+		local hours = gift.minutes / 60
+		local when = if gift.minutes >= 60
+			then `{Format.multiplier(hours)} hour{if hours > 1 then "s" else ""}`
+			else `{gift.minutes} minutes`
+		local card = shopRow(list, index, emoji, "", text, `After {when} of play`)
 		local b = button({
 			Text = "",
 			BackgroundColor3 = GREY,
@@ -1940,7 +2233,9 @@ local function renderIndex()
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, 8),
 			Size = UDim2.fromOffset(54, 54),
-			BackgroundColor3 = if known then pet.color else Color3.fromRGB(60, 65, 90),
+			BackgroundColor3 = if known
+				then pet.color:Lerp(Color3.new(1, 1, 1), 0.6)
+				else Color3.fromRGB(150, 160, 195),
 			Parent = cell,
 		}, {
 			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -1951,11 +2246,19 @@ local function renderIndex()
 				Thickness = 3,
 			}),
 		})
-		if not known then
-			label({
-				Text = "?",
-				TextColor3 = Color3.fromRGB(150, 155, 185),
-				Size = UDim2.fromScale(1, 1),
+		-- Le pet en 3D ; pas encore trouvé : sa silhouette noire (19/12, plus de « ? »).
+		-- Sur téléphone, seuls les pets trouvés sont en 3D (test du 19/12 : 128 images 3D
+		-- d'un coup, c'est lourd) ; les autres ont un cadenas.
+		if known or not UserInputService.TouchEnabled then
+			petPreview(petId, nil, {
+				Size = UDim2.fromScale(1.15, 1.15),
+				Position = UDim2.fromScale(-0.075, -0.075),
+				Parent = disc,
+			}, known)
+		else
+			icon("lock", "", {
+				Size = UDim2.fromScale(0.6, 0.6),
+				Position = UDim2.fromScale(0.2, 0.2),
 				Parent = disc,
 			})
 		end
@@ -2040,6 +2343,8 @@ local function renderCurrent()
 		renderCasino()
 	elseif currentPanel == "fuse" then
 		renderFuse()
+	elseif currentPanel == "temple" then
+		renderTemple()
 	elseif currentPanel == "wheel" then
 		renderWheel()
 	elseif currentPanel == "donate" then
@@ -2722,6 +3027,31 @@ local function buildAdminPanel()
 	commandButton(quick, "All decos", Color3.fromRGB(255, 150, 90), function()
 		return `!deco {adminTargetName()} all`
 	end, 4)
+	-- Déco réservée aux admins (19/12) : seulement ici.
+	commandButton(quick, "Brilliant Move", Color3.fromRGB(30, 185, 170), function()
+		return `!deco {adminTargetName()} coupe`
+	end, 5)
+
+	-- Temple de Midas : l'ouvrir sans coffre Galaxy (pour tester).
+	commandButton(quick, "Open temple", Color3.fromRGB(255, 180, 30), function()
+		return `!temple {adminTargetName()}`
+	end, 6)
+
+	-- Niveau (19/12 : « les admins doivent pouvoir se give des levels »).
+	title("Level")
+	local levelRow = rowFrame(44)
+	local levelBox = textBox({
+		Text = "30",
+		PlaceholderText = "level (1-500)",
+		Size = UDim2.new(0.48, 0, 1, 0),
+		Parent = levelRow,
+	})
+	local setLevel = commandButton(levelRow, "Set level", Color3.fromRGB(120, 200, 255), function()
+		local level = (string.gsub(levelBox.Text, "[^%d]", ""))
+		return `!level {adminTargetName()} {if level == "" then "1" else level}`
+	end)
+	setLevel.Size = UDim2.new(0.5, 0, 1, 0)
+	setLevel.Position = UDim2.new(0.5, 0, 0, 0)
 
 	-- Téléportation.
 	title("Teleport")
@@ -3455,7 +3785,8 @@ local function build()
 	fitRoadBar()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoadBar)
-	local bubbles: { { frame: Frame, text: TextLabel, world: GameData.WorldInfo } } = {}
+	local bubbles: { { frame: Frame, text: TextLabel, lock: GuiObject, world: GameData.WorldInfo } } =
+		{}
 	for _, world in GameData.Worlds do
 		if world.index > 0 then
 			local fraction = (world.index - 0.5) / GameData.WORLD_COUNT
@@ -3476,6 +3807,14 @@ local function build()
 				ZIndex = 3,
 				Parent = bubble,
 			})
+			-- Prochain monde : un cadenas (image du pack) au lieu d'un « ? » écrit (19/12).
+			local lock = icon("lock", "", {
+				Size = UDim2.fromScale(0.8, 0.8),
+				Position = UDim2.fromScale(0.1, 0.1),
+				ZIndex = 3,
+				Visible = false,
+				Parent = bubble,
+			})
 			if world.index % 4 == 1 or world.index == GameData.WORLD_COUNT then
 				-- Le repère et les distances comptent depuis le début du monde 1 (bord de la ville).
 				local startDistance = GameData.WORLD_SIZE * (world.index - 1)
@@ -3487,7 +3826,7 @@ local function build()
 					Parent = progress,
 				})
 			end
-			table.insert(bubbles, { frame = bubble, text = text, world = world })
+			table.insert(bubbles, { frame = bubble, text = text, lock = lock, world = world })
 		end
 	end
 	-- Repère du joueur : un rond blanc qui avance sur la barre (plus de flèche « ▼ »
@@ -3495,9 +3834,10 @@ local function build()
 	local marker = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(16, 34),
+		-- Fin et SOUS les ronds des mondes (test du 19/12 : il cachait le « 1 »).
+		Size = UDim2.fromOffset(8, 34),
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = 4,
+		ZIndex = 1,
 		Parent = progress,
 	}, {
 		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -3506,7 +3846,7 @@ local function build()
 	local distanceLabel = label({
 		Text = "0m",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(0, -8, 0.5, 0),
+		Position = UDim2.new(0, -16, 0.5, 0),
 		Size = UDim2.fromOffset(64, 22),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = progress,
@@ -3524,7 +3864,8 @@ local function build()
 			end
 			local big = open or isNext
 			entry.frame.Size = if big then UDim2.fromOffset(26, 26) else UDim2.fromOffset(10, 10)
-			entry.text.Text = if open then tostring(world.index) elseif isNext then "?" else ""
+			entry.text.Text = if open then tostring(world.index) else ""
+			entry.lock.Visible = isNext
 			entry.frame.BackgroundColor3 = if open
 				then world.portalColor
 				elseif isNext then Color3.fromRGB(90, 90, 120)
@@ -3680,13 +4021,19 @@ local function build()
 
 	local fusePanel = makePanel("fuse", "Fusion Machine")
 	label({
-		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend > Soulbound!",
+		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend > Soulbound! Midas Cursed: Galaxy temple.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = fusePanel,
 	})
+
+	local templePanel = makePanel("temple", "Midas Temple")
+	panelHint(
+		templePanel,
+		"Sacrifice Soulbound pets: 1 = 1 in 1000, 20 = 100%. Win: your best one becomes Midas Cursed."
+	)
 
 	local dailyPanel = makePanel("daily", "Daily Gifts")
 	panelHint(dailyPanel, "A free gift every day. Day 7 is the best!")
@@ -3720,6 +4067,27 @@ local function build()
 	buildWheelPanel()
 	buildDonatePanel()
 	buildAdminPanel()
+
+	-- Taille des fenêtres (19/12, « corriger toute l'UI ») : le HUD est réduit par le
+	-- UIScale sur les petits écrans, et une taille « en part de l'écran » était réduite UNE
+	-- 2e FOIS. Sur téléphone, les fenêtres ne prenaient qu'un tiers de l'écran et leur liste
+	-- était coupée (Index, quêtes...). On calcule leur taille dans l'espace du HUD.
+	local function fitPanels()
+		local scale = math.max(uiScale.Scale, 0.01)
+		local canvas = screen.AbsoluteSize / scale
+		local touch = UserInputService.TouchEnabled
+		local width = canvas.X * (if touch then 0.62 else 0.55)
+		local height = canvas.Y - (if touch then 120 else 185)
+		for _, panel in panels do
+			panel.Size = UDim2.fromOffset(width, height)
+			if touch then
+				panel.Position = UDim2.new(0.5, 0, 0, 56)
+			end
+		end
+	end
+	fitPanels()
+	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitPanels)
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanels)
 
 	-- Colonne de droite : roue Robux, admin, et raccourcis des Game Pass qu'on n'a pas encore
 	-- (liste de Nephos du 15/12 : « Game pass sur le HUD »).
@@ -4097,17 +4465,19 @@ local function build()
 	updateIncome()
 	updateCarry()
 
-	-- Lucky Hour : « Lucky Hour 12:34 » avant, « LUCK x2 4:12 » pendant (doré).
+	-- Événements (19/12) : « Coin Rush 12:34 » avant le prochain, « COINS x2 4:12 » pendant
+	-- (aux couleurs de l'événement).
 	local normalColor = zoneLabel.BackgroundColor3
 	task.spawn(function()
 		while true do
 			local left = LuckyHour.secondsLeft()
 			local clock = string.format("%d:%02d", left // 60, left % 60)
-			if LuckyHour.isActive() then
-				zoneLabel.Text = `LUCK x{LuckyHour.MULTIPLIER}  {clock}`
-				zoneLabel.BackgroundColor3 = Color3.fromRGB(235, 170, 30)
+			local event = LuckyHour.current()
+			if event then
+				zoneLabel.Text = `{string.upper(event.effect)}  {clock}`
+				zoneLabel.BackgroundColor3 = event.color
 			else
-				zoneLabel.Text = `Lucky Hour  {clock}`
+				zoneLabel.Text = `{LuckyHour.nextEvent().name}  {clock}`
 				zoneLabel.BackgroundColor3 = normalColor
 			end
 			zoneLabel.Visible = true

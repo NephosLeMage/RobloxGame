@@ -1942,7 +1942,7 @@ local function refreshBase(base: Base)
 				local total = math.max(remaining, crackTimeFor(owner, data, cracking.chest))
 				-- Revenu réel de ce coffre (avec le pass x2, le boost et "Shiny Treasure"),
 				-- le même que celui du HUD.
-				local income = GameData.getChestIncome(
+				local income = GameData.getCrackingIncome(
 					cracking.chest,
 					DataSystem.getBestWorld(data),
 					cracking.size
@@ -1953,7 +1953,12 @@ local function refreshBase(base: Base)
 				barBack.Visible = true
 				bench.bar.Size = UDim2.fromScale(1 - remaining / total, 1)
 			else
-				bench.status.Text = "Cracked! Press E"
+				local income = GameData.getCrackedIncome(
+					cracking.chest,
+					DataSystem.getBestWorld(data),
+					cracking.size
+				) * DataSystem.getIncomeMultiplier(owner, data)
+				bench.status.Text = `Cracked! Press E  ·  +{Format.number(income)}/s (x2)`
 				bench.status.TextColor3 = Color3.fromRGB(120, 255, 140)
 				bench.prompt.ActionText = "Open chest"
 				barBack.Visible = false

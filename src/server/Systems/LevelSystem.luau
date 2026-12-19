@@ -28,7 +28,7 @@ local LevelSystem = {}
 local lastClaim: { [Player]: number } = {}
 
 -- Montre le niveau dans le classement Roblox (Tab) et au-dessus de la tête (attribut).
-local function showLevel(player: Player, data: Types.PlayerData)
+function LevelSystem.showLevel(player: Player, data: Types.PlayerData)
 	player:SetAttribute("Level", data.level)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then
@@ -63,7 +63,7 @@ function LevelSystem.addXp(player: Player, amount: number)
 		data.xp = 0
 	end
 	if leveled then
-		showLevel(player, data)
+		LevelSystem.showLevel(player, data)
 	end
 	DataSystem.replicate(player)
 end
@@ -104,7 +104,7 @@ end
 
 function LevelSystem.init()
 	DataSystem.onLoaded(function(player, data)
-		showLevel(player, data)
+		LevelSystem.showLevel(player, data)
 	end)
 end
 

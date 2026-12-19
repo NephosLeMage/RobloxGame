@@ -14,6 +14,7 @@
 --   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me pine tree 3
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
+--   !temple <joueur>            ouvre le Temple de Midas   ex. !temple me
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
 -- [niveau] : 0 à 5, ou golden, shiny, godlike, bestfriend, soulbound.
 -- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
@@ -32,14 +33,27 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
+local LevelSystem = require(script.Parent:WaitForChild("LevelSystem"))
+local TempleSystem = require(script.Parent:WaitForChild("TempleSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
-local MAX_COINS = 1e24
+local MAX_COINS = 1e45 -- (avant 1e24 = 1Sp : l'argent donné restait bloqué à 1Sp, 19/12)
 local MAX_PETS_AT_ONCE = 50
 local MAX_SPINS_AT_ONCE = 100
 local MAX_DECOS_AT_ONCE = 50
-local COMMANDS =
-	{ "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco", "mythic", "level" }
+local COMMANDS = {
+	"coins",
+	"pass",
+	"passes",
+	"tp",
+	"skins",
+	"pet",
+	"spins",
+	"deco",
+	"mythic",
+	"level",
+	"temple",
+}
 
 local AdminSystem = {}
 
@@ -201,7 +215,8 @@ local function giveDecos(player: Player, targets: { Player }, words: { string })
 	end
 end
 
--- Niveau de fusion : un nombre (0 à 5) ou un nom (golden, shiny, godlike, bestfriend, soulbound).
+-- Niveau de fusion : un nombre (0 à 6) ou un nom (golden, shiny, godlike, bestfriend,
+-- soulbound, midascursed).
 local function parseTier(word: string): number?
 	local number = tonumber(word)
 	if number then
@@ -312,6 +327,15 @@ local function runCommand(player: Player, message: string)
 		return
 	end
 
+	if command == "temple" then
+		for _, target in findTargets(player, words[2]) do
+			TempleSystem.open(target)
+			Remotes.Notify:FireClient(player, `Midas Temple opened for {target.DisplayName}.`)
+		end
+		print(`[AdminSystem] {player.Name} : {message}`)
+		return
+	end
+
 	if command == "level" then
 		local level = tonumber(words[3])
 		if not level or level ~= level or level < 1 then
@@ -323,10 +347,12 @@ local function runCommand(player: Player, message: string)
 			if data then
 				data.level = math.clamp(math.floor(level), 1, 500)
 				data.xp = 0
-				target:SetAttribute("Level", data.level)
+				-- Attribut ET classement Roblox (Tab) : avant, le Tab restait à l'ancien niveau.
+				LevelSystem.showLevel(target, data)
 				DataSystem.replicate(target)
 			end
 		end
+		print(`[AdminSystem] {player.Name} : {message}`)
 		return
 	end
 
@@ -375,6 +401,7 @@ local function runCommand(player: Player, message: string)
 				character:PivotTo(CFrame.new(entrance))
 			end
 		end
+		print(`[AdminSystem] {player.Name} : {message}`)
 		return
 	end
 

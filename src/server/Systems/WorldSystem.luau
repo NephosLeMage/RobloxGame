@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local FreeChests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FreeChests"))
 local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
 local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Landmarks"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
@@ -1251,6 +1252,18 @@ local function reserveEggStands(world: GameData.WorldInfo)
 			if stand then
 				WorldSystem.reserve(world, stand.Position, 9)
 			end
+		end
+	end
+	-- Temple de Midas (TempleSystem) dans le monde 20 : la pyramide et l'autel devant.
+	if world.index == GameData.TEMPLE_WORLD then
+		WorldSystem.reserve(world, GameData.getTemplePosition(), 42)
+	end
+	-- Coffres gratuits (FreeChestSystem) : leur place aussi.
+	for _, info in FreeChests.List do
+		local zone = GameData.getZoneAt(info.position)
+		if zone == world then
+			-- Large : les étiquettes des coffres du monde cachaient le panneau (test du 19/12).
+			WorldSystem.reserve(world, info.position, 16)
 		end
 	end
 end

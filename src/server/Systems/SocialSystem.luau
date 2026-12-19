@@ -2,8 +2,8 @@
 -- Bonus pour rester et jouer ensemble (carte blanche de Nephos du 16/12) :
 --   - membre du groupe du jeu (« La Team du Jour Férié ») : +10 % de chance ;
 --   - chaque ami dans le même serveur : +5 % de chance (4 amis au plus, donc +20 %) ;
---   - Lucky Hour (shared/LuckyHour.luau) : chance x2 pour tout le monde, 5 minutes toutes
---     les 30 minutes, avec une annonce au début et à la fin.
+--   - événements (shared/LuckyHour.luau) : Lucky Hour (chance x2), Coin Rush (pièces x2) et
+--     Egg Sale (œufs -30 %), 5 minutes toutes les 30 minutes, annoncés au début et à la fin.
 -- Rien n'est sauvegardé : le bonus est recalculé quand quelqu'un arrive ou part.
 
 local Players = game:GetService("Players")
@@ -106,20 +106,28 @@ function SocialSystem.start()
 		task.defer(refreshAll)
 	end)
 
-	-- Lucky Hour : annonce et mise à jour de la chance affichée au début et à la fin.
+	-- Événements (Lucky Hour, Coin Rush, Egg Sale) : annonce et mise à jour de la chance et
+	-- du revenu affichés au début et à la fin.
 	task.spawn(function()
-		local wasActive = LuckyHour.isActive()
+		local was = LuckyHour.current()
 		while true do
 			task.wait(1)
-			local active = LuckyHour.isActive()
-			if active ~= wasActive then
-				wasActive = active
-				Remotes.Announce:FireAllClients(
-					if active
-						then "LUCKY HOUR! Luck x2 for 5 minutes!"
-						else "Lucky Hour is over. Next one in 25 minutes!",
-					Color3.fromRGB(90, 220, 120)
-				)
+			local event = LuckyHour.current()
+			if event ~= was then
+				local ended = was
+				was = event
+				if event then
+					Remotes.Announce:FireAllClients(
+						`{string.upper(event.name)}! {event.effect} for 5 minutes!`,
+						event.color
+					)
+				elseif ended then
+					local nextEvent = LuckyHour.nextEvent()
+					Remotes.Announce:FireAllClients(
+						`{ended.name} is over. Next: {nextEvent.name} in 25 minutes!`,
+						nextEvent.color
+					)
+				end
 				for _, player in Players:GetPlayers() do
 					DataSystem.replicate(player)
 				end

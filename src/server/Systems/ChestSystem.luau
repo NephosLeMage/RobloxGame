@@ -1484,6 +1484,15 @@ function ChestSystem.takeCarried(player: Player): (string?, number?)
 	return carried.chest, carried.size
 end
 
+-- Le coffre porté, sans l'enlever : (id, taille, volé ?), ou nil.
+function ChestSystem.getCarried(player: Player): (string?, number?, boolean)
+	local carried = carrying[player]
+	if not carried then
+		return nil, nil, false
+	end
+	return carried.chest, carried.size, carried.stolenFrom ~= nil
+end
+
 function ChestSystem.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
