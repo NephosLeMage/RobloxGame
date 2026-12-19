@@ -22,6 +22,7 @@ local TitleSystem = {}
 type Tag = { gui: BillboardGui, title: TextLabel, name: TextLabel, coins: TextLabel }
 
 local tags: { [Player]: Tag } = {}
+local joinedAt: { [Player]: number } = {}
 local lastAction: { [Player]: number } = {}
 
 local function line(parent: Instance, order: number, height: number, color: Color3): TextLabel
@@ -92,11 +93,17 @@ local function unlock(player: Player)
 	end
 	local progress = (data :: any) :: Titles.Progress
 	local isAdmin = player:GetAttribute("IsAdmin") == true
+	-- Le rang HD Admin n'est sûr qu'après la 2e vérification d'AdminSystem (25 s après
+	-- l'arrivée) : avant, on ne retire pas le titre Admin (sinon un admin le perdrait).
+	local joined = joinedAt[player]
+	local adminChecked = player:GetAttribute("IsAdmin") == false
+		and joined ~= nil
+		and os.clock() - joined > 30
 	local changed = false
 	for _, title in Titles.List do
 		-- Titre admin : enlevé à qui n'est plus admin (et il ne le porte plus).
 		local index = table.find(data.titles, title.id)
-		if title.admin and index and not isAdmin then
+		if title.admin and index and adminChecked then
 			table.remove(data.titles, index)
 			if data.title == title.id then
 				data.title = Titles.DEFAULT
@@ -182,6 +189,7 @@ end
 
 function TitleSystem.init()
 	DataSystem.onLoaded(function(player, data)
+		joinedAt[player] = os.clock()
 		player:SetAttribute("Title", data.title)
 		refresh(player)
 		-- Les titres des Game Pass : une fois les pass du joueur vérifiés.
@@ -211,6 +219,7 @@ function TitleSystem.start()
 	Players.PlayerRemoving:Connect(function(player)
 		tags[player] = nil
 		lastAction[player] = nil
+		joinedAt[player] = nil
 	end)
 	-- L'argent change souvent : on met les étiquettes à jour chaque seconde.
 	task.spawn(function()

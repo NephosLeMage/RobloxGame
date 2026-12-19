@@ -126,6 +126,15 @@ function TexturePack.applyPart(part: BasePart, smooth: boolean?)
 	elseif not variant and (current == M.SmoothPlastic or current == M.Plastic) then
 		variant = if part.Transparency < 0.9 then DEFAULT_VARIANT else nil
 	end
+	-- Boules et cylindres : les gros picots s'étirent sur une surface ronde (passe du
+	-- 16/12 sur les textures), on prend les petits.
+	if
+		variant == "Studs"
+		and part:IsA("Part")
+		and (part.Shape == Enum.PartType.Ball or part.Shape == Enum.PartType.Cylinder)
+	then
+		variant = "StudsSmall"
+	end
 	if variant then
 		TexturePack.stud(part, variant)
 		if SHINY[current] and part.Reflectance < 0.2 then
