@@ -92,7 +92,13 @@ local function draw(board: BillboardGui)
 	if blocked then
 		table.insert(lines, { text = "Not available in your country", color = SOFT, height = 22 })
 	else
-		table.insert(lines, { text = `Pets of the {best.name}`, color = SOFT, height = 20 })
+		table.insert(lines, {
+			text = if isRobux
+				then `Pets of the {best.name}`
+				else `Your best egg ({best.name}), more rares + VIP pets`,
+			color = SOFT,
+			height = 20,
+		})
 		for _, odd in GameData.getOdds(drops) do
 			local info = GameData.Pets[odd.pet]
 			table.insert(lines, {
@@ -122,7 +128,7 @@ local function draw(board: BillboardGui)
 	frame.BackgroundColor3 = if isRobux
 		then Color3.fromRGB(30, 50, 80)
 		else Color3.fromRGB(70, 50, 30)
-	frame.BackgroundTransparency = 0.15
+	frame.BackgroundTransparency = 0 -- opaque : on lisait les enseignes derrière (test du 19/12)
 	frame.Parent = board
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0, 12)

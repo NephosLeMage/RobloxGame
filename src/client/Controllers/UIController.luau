@@ -1490,12 +1490,20 @@ local function renderDaily()
 		LayoutOrder = 2,
 		Parent = list,
 	})
+	-- Bouton centré (test du 19/12 : il était collé à gauche).
+	local claimHolder = create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -8, 0, 52),
+		LayoutOrder = 3,
+		Parent = list,
+	})
 	local claim = button({
 		Text = if ready then "Claim!" else "Come back tomorrow",
 		BackgroundColor3 = if ready then GREEN else GREY,
-		Size = UDim2.new(0.5, 0, 0, 52),
-		LayoutOrder = 3,
-		Parent = list,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(0.5, 0, 1, 0),
+		Parent = claimHolder,
 	})
 	claim.Activated:Connect(function()
 		if dailyStatus() then
@@ -2032,11 +2040,21 @@ local function renderIndex()
 			}),
 		})
 		-- Le pet en 3D ; pas encore trouvé : sa silhouette noire (19/12, plus de « ? »).
-		petPreview(petId, nil, {
-			Size = UDim2.fromScale(1.15, 1.15),
-			Position = UDim2.fromScale(-0.075, -0.075),
-			Parent = disc,
-		}, known)
+		-- Sur téléphone, seuls les pets trouvés sont en 3D (test du 19/12 : 128 images 3D
+		-- d'un coup, c'est lourd) ; les autres ont un cadenas.
+		if known or not UserInputService.TouchEnabled then
+			petPreview(petId, nil, {
+				Size = UDim2.fromScale(1.15, 1.15),
+				Position = UDim2.fromScale(-0.075, -0.075),
+				Parent = disc,
+			}, known)
+		else
+			icon("lock", "", {
+				Size = UDim2.fromScale(0.6, 0.6),
+				Position = UDim2.fromScale(0.2, 0.2),
+				Parent = disc,
+			})
+		end
 		local name = label({
 			Text = if known then pet.name else "???",
 			TextWrapped = true,
@@ -3582,9 +3600,10 @@ local function build()
 	local marker = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(16, 34),
+		-- Fin et SOUS les ronds des mondes (test du 19/12 : il cachait le « 1 »).
+		Size = UDim2.fromOffset(8, 34),
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = 4,
+		ZIndex = 1,
 		Parent = progress,
 	}, {
 		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -3593,7 +3612,7 @@ local function build()
 	local distanceLabel = label({
 		Text = "0m",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(0, -8, 0.5, 0),
+		Position = UDim2.new(0, -16, 0.5, 0),
 		Size = UDim2.fromOffset(64, 22),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = progress,

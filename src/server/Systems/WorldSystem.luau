@@ -1258,7 +1258,8 @@ local function reserveEggStands(world: GameData.WorldInfo)
 	for _, info in FreeChests.List do
 		local zone = GameData.getZoneAt(info.position)
 		if zone == world then
-			WorldSystem.reserve(world, info.position, 8)
+			-- Large : les étiquettes des coffres du monde cachaient le panneau (test du 19/12).
+			WorldSystem.reserve(world, info.position, 16)
 		end
 	end
 end
