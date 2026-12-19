@@ -10,6 +10,7 @@
 --   "deco"  : amount = nombre de décorations du meilleur monde ouvert
 --   "spin"  : amount = tours de la roue (des pièces à la place là où la roue est interdite)
 --   "pet"   : pet = le pet donné (battle pass)
+--   "chest" : amount = coffres Légendaires livrés sur l'établi (comme l'achat Robux)
 
 export type RewardInfo = {
 	kind: string,
@@ -41,7 +42,22 @@ Rewards.GIFTS = table.freeze({
 	{ minutes = 40, kind = "deco", amount = 1 },
 	{ minutes = 60, kind = "coins", amount = 60 },
 	{ minutes = 90, kind = "spin", amount = 1 },
+	-- 19/12 (« plus de trucs pour que les gens restent ») : des cadeaux jusqu'à 4 h de jeu.
+	{ minutes = 120, kind = "chest", amount = 1 },
+	{ minutes = 150, kind = "coins", amount = 150 },
+	{ minutes = 180, kind = "boost", amount = 30 },
+	{ minutes = 240, kind = "chest", amount = 2 },
 } :: { GiftInfo })
+
+-- Série de jours (Daily) : chaque semaine complète rend les pièces du cadeau plus grosses
+-- (+25 % par semaine, x2 au plus à partir de la 5e semaine). streak = jours de suite.
+Rewards.STREAK_BONUS_PER_WEEK = 0.25
+Rewards.MAX_STREAK_WEEKS = 4
+
+function Rewards.streakMultiplier(streak: number): number
+	local weeks = math.clamp(math.floor((math.max(streak, 1) - 1) / 7), 0, Rewards.MAX_STREAK_WEEKS)
+	return 1 + Rewards.STREAK_BONUS_PER_WEEK * weeks
+end
 
 -- Pièces minimum par minute de revenu (pour les tout nouveaux joueurs).
 Rewards.MIN_COINS_PER_MINUTE = 100
@@ -75,6 +91,9 @@ function Rewards.describe(info: RewardInfo): (string, string)
 		return "wheel", if info.amount > 1 then `{info.amount} Lucky Spins` else "Lucky Spin"
 	elseif info.kind == "pet" then
 		return "pets", "Exclusive pet"
+	elseif info.kind == "chest" then
+		return "chest",
+			if info.amount > 1 then `{info.amount} Legendary Chests` else "Legendary Chest"
 	end
 	return "gift", "Gift"
 end

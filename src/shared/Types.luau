@@ -65,6 +65,7 @@ export type PlayerData = {
 	titles: { string }, -- titres gagnés (en jouant ou avec un Game Pass, voir shared/Titles)
 	title: string, -- titre porté au-dessus de la tête
 	stats: { [string]: number }, -- compteurs pour les titres (coffres ouverts, œufs...)
+	freeChests: { [string]: number }, -- coffres gratuits (shared/FreeChests) : dernière ouverture
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.

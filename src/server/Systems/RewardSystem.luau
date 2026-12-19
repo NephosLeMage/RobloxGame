@@ -92,6 +92,15 @@ function RewardSystem.give(
 			Remotes.Notify:FireClient(player, "Your pet inventory is full! Sell a pet first.")
 			return false
 		end
+	elseif kind == "chest" then
+		-- Coffres Légendaires livrés sur l'établi (comme l'achat Robux « Legendary Chest »).
+		data.pendingChests += info.amount
+		Remotes.Notify:FireClient(
+			player,
+			`{source}: {if info.amount > 1
+				then `{info.amount} Legendary chests`
+				else "a Legendary chest"} delivered to your workbench!`
+		)
 	elseif kind == "spin" then
 		data.spins += info.amount
 		Remotes.Notify:FireClient(
@@ -119,7 +128,15 @@ local function onClaimDaily(player: Player)
 	local index = Rewards.nextDailyIndex(data.dailyStreak, data.lastDailyDay, today)
 	data.dailyStreak = if data.lastDailyDay == today - 1 then data.dailyStreak + 1 else 1
 	data.lastDailyDay = today
-	RewardSystem.give(player, data, Rewards.DAILY[index], `Daily gift (day {index})`)
+	-- Bonus de série (19/12) : les pièces grossissent à chaque semaine complète.
+	local info: Rewards.RewardInfo = Rewards.DAILY[index]
+	local multiplier = Rewards.streakMultiplier(data.dailyStreak)
+	if info.kind == "coins" and multiplier > 1 then
+		local boosted: Rewards.RewardInfo =
+			{ kind = "coins", amount = math.floor(info.amount * multiplier) }
+		info = boosted
+	end
+	RewardSystem.give(player, data, info, `Daily gift (day {index})`)
 	QuestEvents.fire(player, "daily", 1)
 end
 

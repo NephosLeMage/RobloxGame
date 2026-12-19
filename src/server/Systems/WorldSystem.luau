@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local FreeChests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FreeChests"))
 local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
 local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Landmarks"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
@@ -1251,6 +1252,13 @@ local function reserveEggStands(world: GameData.WorldInfo)
 			if stand then
 				WorldSystem.reserve(world, stand.Position, 9)
 			end
+		end
+	end
+	-- Coffres gratuits (FreeChestSystem) : leur place aussi.
+	for _, info in FreeChests.List do
+		local zone = GameData.getZoneAt(info.position)
+		if zone == world then
+			WorldSystem.reserve(world, info.position, 8)
 		end
 	end
 end

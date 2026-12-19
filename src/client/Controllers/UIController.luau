@@ -1445,11 +1445,28 @@ local function renderDaily()
 			Remotes.ClaimDaily:FireServer()
 		end
 	end)
+	-- Bonus de série (19/12) : semaine 2 = pièces x1.25... jusqu'à x2.
+	local streak = if ready
+		then (if state.lastDailyDay == Rewards.dayNumber(serverNow()) - 1
+			then state.dailyStreak + 1
+			else 1)
+		else state.dailyStreak
+	local weekBonus = Rewards.streakMultiplier(streak)
+	label({
+		Text = `Streak: {streak} day{if streak > 1 then "s" else ""}   ·   Coin gifts x{Format.multiplier(
+			weekBonus
+		)} (+25% every full week, up to x2)`,
+		TextColor3 = GOLD,
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 26),
+		LayoutOrder = 4,
+		Parent = list,
+	})
 	label({
 		Text = "Come back every day! Miss a day and you start again from day 1.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -8, 0, 24),
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 		Parent = list,
 	})
 	refreshTimers()
@@ -1464,7 +1481,11 @@ local function renderGifts()
 	table.clear(giftButtons)
 	for index, gift in Rewards.GIFTS do
 		local emoji, text = Rewards.describe(gift)
-		local card = shopRow(list, index, emoji, "", text, `After {gift.minutes} minutes of play`)
+		local hours = gift.minutes / 60
+		local when = if gift.minutes >= 60
+			then `{Format.multiplier(hours)} hour{if hours > 1 then "s" else ""}`
+			else `{gift.minutes} minutes`
+		local card = shopRow(list, index, emoji, "", text, `After {when} of play`)
 		local b = button({
 			Text = "",
 			BackgroundColor3 = GREY,

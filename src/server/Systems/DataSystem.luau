@@ -84,6 +84,7 @@ local function defaultData(): PlayerData
 		titles = {},
 		title = Titles.DEFAULT,
 		stats = {},
+		freeChests = {},
 	}
 end
 
@@ -334,6 +335,13 @@ local function sanitize(raw: any): PlayerData
 		for stat, value in raw.stats do
 			if typeof(stat) == "string" and Titles.COUNTED[stat] and isValidNumber(value) then
 				data.stats[stat] = math.floor(value)
+			end
+		end
+	end
+	if typeof(raw.freeChests) == "table" then
+		for id, time in raw.freeChests do
+			if typeof(id) == "string" and #id <= 20 and isValidNumber(time) then
+				data.freeChests[id] = math.floor(time)
 			end
 		end
 	end
