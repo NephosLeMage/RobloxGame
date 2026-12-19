@@ -79,6 +79,16 @@ function ShopSystem.rollRobuxEggPet(player: Player, size: string): string
 	return GameData.roll(GameData.getBoostedDrops(bestEgg.drops, size), random)
 end
 
+-- L'œuf Robux posé dans la ville qui correspond à un produit (pour l'animation d'éclosion).
+local function shopEggFor(key: string): GameData.EggInfo?
+	for _, egg in GameData.ShopEggs do
+		if egg.product == key then
+			return egg
+		end
+	end
+	return nil
+end
+
 -- Revenu de référence pour les gains en pièces achetés : au moins le revenu d'un coffre du
 -- meilleur monde ouvert (même sans coffre posé).
 function ShopSystem.coinReference(player: Player, data: Types.PlayerData): number
@@ -98,7 +108,15 @@ local function grantProduct(
 	if key == "eggSmall" or key == "eggBig" then
 		local petId = ShopSystem.rollRobuxEggPet(player, if key == "eggBig" then "big" else "small")
 		forceAddPet(player, data, petId)
-		local reward: Types.Reward = { pet = petId, source = product.name }
+		-- Même animation d'éclosion que les œufs du monde (19/12 : les œufs Robux sont de
+		-- vrais œufs dans la ville).
+		local egg = shopEggFor(key)
+		local reward: Types.Reward = {
+			pet = petId,
+			pets = { petId },
+			egg = if egg then egg.id else nil,
+			source = product.name,
+		}
 		Remotes.RewardGiven:FireClient(player, reward)
 	elseif key == "spin1" or key == "spin5" then
 		local count = if key == "spin5" then 5 else 1
@@ -257,6 +275,35 @@ function ShopSystem.promptPass(player: Player, key: string)
 	end
 end
 
+-- Propose un Developer Product (boutique, œufs Robux de la ville...).
+function ShopSystem.requestProduct(player: Player, key: string)
+	local product = Monetization.getProduct(key)
+	local data = DataSystem.get(player)
+	if not product or not data then
+		return
+	end
+	-- Skin de maison déjà acheté : on ne le fait pas payer une 2e fois.
+	for _, skin in GameData.HouseSkins do
+		if skin.product == product.key and table.find(data.skins, skin.id) then
+			Remotes.Notify:FireClient(player, "You already own this skin!")
+			return
+		end
+	end
+	if product.randomItem and restricted[player] ~= false then
+		Remotes.Notify:FireClient(player, "This purchase is not available in your country.")
+		return
+	end
+	if product.id ~= 0 then
+		MarketplaceService:PromptProductPurchase(player, product.id)
+	elseif studioTest() then
+		grantProduct(player, data, product)
+		DataSystem.replicate(player)
+		Remotes.Notify:FireClient(player, `(Studio test) "{product.name}" given for free.`)
+	else
+		Remotes.Notify:FireClient(player, "Coming soon!")
+	end
+end
+
 local function onRequestPurchase(player: Player, kind: any, key: any)
 	if typeof(kind) ~= "string" or typeof(key) ~= "string" then
 		return
@@ -270,31 +317,7 @@ local function onRequestPurchase(player: Player, kind: any, key: any)
 	if kind == "pass" then
 		ShopSystem.promptPass(player, key)
 	elseif kind == "product" then
-		local product = Monetization.getProduct(key)
-		local data = DataSystem.get(player)
-		if not product or not data then
-			return
-		end
-		-- Skin de maison déjà acheté : on ne le fait pas payer une 2e fois.
-		for _, skin in GameData.HouseSkins do
-			if skin.product == product.key and table.find(data.skins, skin.id) then
-				Remotes.Notify:FireClient(player, "You already own this skin!")
-				return
-			end
-		end
-		if product.randomItem and restricted[player] ~= false then
-			Remotes.Notify:FireClient(player, "This purchase is not available in your country.")
-			return
-		end
-		if product.id ~= 0 then
-			MarketplaceService:PromptProductPurchase(player, product.id)
-		elseif studioTest() then
-			grantProduct(player, data, product)
-			DataSystem.replicate(player)
-			Remotes.Notify:FireClient(player, `(Studio test) "{product.name}" given for free.`)
-		else
-			Remotes.Notify:FireClient(player, "Coming soon!")
-		end
+		ShopSystem.requestProduct(player, key)
 	end
 end
 

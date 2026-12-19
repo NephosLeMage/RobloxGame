@@ -39,8 +39,10 @@ export type ChestInfo = {
 	bonusShare: number,
 	petChance: number, -- chance de base (0 à 1) d'un pet à l'ouverture (voir getPetChance)
 	drops: { Drop }, -- pets du coffre (surtout des pets exclusifs)
-	-- true = suit le meilleur monde ouvert du joueur (coffre légendaire acheté en Robux).
-	dynamic: boolean?,
+	-- Suit le meilleur monde ouvert du joueur : revenu et chance d'un pet = dynamic x ceux du
+	-- coffre de ce monde (coffre légendaire Robux : x2 ; coffre du Jardin VIP : x1,5). Ses
+	-- pets = ceux du coffre de ce monde, plus les siens (drops).
+	dynamic: number?,
 	-- Taille du coffre (1 = normale) : plus il est rare, plus il est gros.
 	scale: number?,
 	deco: string?, -- décoration qu'on peut trouver dedans (clé dans GameData.Decos)
@@ -60,6 +62,10 @@ export type EggInfo = {
 	drops: { Drop },
 	position: Vector3?, -- endroit précis (sinon : à l'entrée du monde)
 	hidden: boolean?, -- œuf secret (jamais choisi comme "meilleur œuf")
+	-- Œuf qui suit la progression du joueur (voir GameData.resolveEgg) : "vip" = œuf du
+	-- Jardin VIP, "small" / "big" = œufs Robux (product = clé dans Monetization).
+	dynamic: string?,
+	product: string?,
 }
 
 export type ZoneInfo = {
@@ -744,17 +750,51 @@ table.insert(eggs, {
 })
 table.insert(eggs, {
 	id = "celeste",
-	name = "Sky Egg",
+	name = "VIP Sky Egg",
 	world = "vip",
-	price = 2000000,
-	color = rgb(255, 245, 200),
+	-- Refait le 19/12 : il suit le meilleur monde du joueur (voir GameData.resolveEgg).
+	-- Prix = 2 fois le meilleur œuf ; ses pets, avec plus de chances pour les rares, et
+	-- les 3 pets du Jardin en bonus.
+	price = 0,
+	color = rgb(255, 215, 90),
 	drops = {
-		{ pet = "nuageon", weight = 55 },
-		{ pet = "angelo", weight = 40 },
-		{ pet = "astralis", weight = 5 },
+		{ pet = "nuageon", weight = 4 },
+		{ pet = "angelo", weight = 2 },
+		{ pet = "astralis", weight = 0.4 },
 	},
+	dynamic = "vip",
 })
 GameData.Eggs = table.freeze(eggs)
+
+-- Les œufs Robux, posés en vrai dans la ville (demande de Nephos du 19/12). On les paie en
+-- Robux (Developer Products eggSmall et eggBig) : ils donnent un pet du meilleur œuf du
+-- joueur, sans les Communs (Small) ou seulement Épique et mieux (Big).
+GameData.ShopEggs = table.freeze({
+	{
+		id = "robuxSmall",
+		name = "Small Robux Egg",
+		world = "ville",
+		price = 0,
+		color = rgb(90, 200, 255),
+		drops = {},
+		dynamic = "small",
+		product = "eggSmall",
+	},
+	{
+		id = "robuxBig",
+		name = "Big Robux Egg",
+		world = "ville",
+		price = 0,
+		color = rgb(255, 190, 40),
+		drops = {},
+		dynamic = "big",
+		product = "eggBig",
+	},
+} :: { EggInfo })
+-- Place des œufs Robux dans la ville : sur le cercle des boutiques (rayon 95), à 157,5°,
+-- la seule place libre (entre la machine de fusion et la route du VIP).
+GameData.ROBUX_EGGS_ANGLE = 157.5
+GameData.ROBUX_EGGS_DISTANCE = 95
 
 function GameData.getEgg(eggId: string): EggInfo?
 	for _, egg in GameData.Eggs do
@@ -762,7 +802,42 @@ function GameData.getEgg(eggId: string): EggInfo?
 			return egg
 		end
 	end
+	for _, egg in GameData.ShopEggs do
+		if egg.id == eggId then
+			return egg
+		end
+	end
 	return nil
+end
+
+-- L'œuf normal du monde k (1 à 20), à l'entrée de ce monde.
+function GameData.getWorldEgg(k: number): EggInfo
+	return eggs[math.clamp(k, 1, #THEMES)]
+end
+
+-- Prix et pets d'un œuf pour un joueur dont le meilleur monde ouvert est bestWorld.
+-- Les œufs normaux ne changent pas ; les œufs « dynamic » suivent la progression.
+function GameData.resolveEgg(egg: EggInfo, bestWorld: number): (number, { Drop })
+	if not egg.dynamic then
+		return egg.price, egg.drops
+	end
+	local best = GameData.getWorldEgg(bestWorld)
+	if egg.dynamic == "vip" then
+		-- Œuf VIP : moins de Communs (poids / 2), plus de rares (x1,5), et les pets du Jardin.
+		local drops: { Drop } = {}
+		for _, drop in best.drops do
+			local order = GameData.Rarities[GameData.Pets[drop.pet].rarity].order
+			table.insert(drops, {
+				pet = drop.pet,
+				weight = if order <= 1 then drop.weight * 0.5 else drop.weight * 1.5,
+			})
+		end
+		for _, drop in egg.drops do
+			table.insert(drops, drop)
+		end
+		return nice(best.price * 2), drops
+	end
+	return 0, GameData.getBoostedDrops(best.drops, egg.dynamic)
 end
 
 -- Chances de chaque pet d'un œuf, en pourcentage, dans l'ordre.
@@ -904,11 +979,16 @@ local chests: { [string]: ChestInfo } = {
 		id = "celeste",
 		name = "Sky Chest",
 		color = rgb(255, 235, 150),
+		-- Refait le 19/12 (« le coin VIP n'est pas utilisé ») : avant, il rapportait comme un
+		-- coffre du monde 5 et ne servait plus à rien ensuite. Il suit maintenant le meilleur
+		-- monde du joueur : 1,5 fois le revenu et la chance d'un pet de son coffre, en 30 min.
 		crackTime = 30 * 60,
-		income = 6000, -- au total, comme un coffre du monde 5 (mais 30 minutes de craquage)
+		income = 0, -- dynamique
 		bonusShare = 0.3,
-		petChance = 0.25 / growth(8), -- difficile comme un coffre du monde 8
-		drops = { { pet = "agneauhalo", weight = 85 }, { pet = "astralis", weight = 15 } },
+		petChance = 0, -- dynamique
+		-- En plus des pets du coffre du meilleur monde : les pets du Jardin.
+		drops = { { pet = "agneauhalo", weight = 12 }, { pet = "astralis", weight = 3 } },
+		dynamic = 1.5,
 		scale = 1.85,
 		deco = "fontaine",
 	},
@@ -921,7 +1001,7 @@ local chests: { [string]: ChestInfo } = {
 		bonusShare = 0.3,
 		petChance = 0.4, -- dynamique : 2 fois la chance du coffre du meilleur monde ouvert
 		drops = {}, -- dynamique : les pets du coffre du meilleur monde ouvert
-		dynamic = true,
+		dynamic = 2,
 		scale = 2,
 	},
 }
@@ -1020,7 +1100,7 @@ function GameData.getChestIncome(chestId: string, bestWorld: number, size: numbe
 	end
 	local reward = GameData.getChestSize(size).reward
 	if chest.dynamic then
-		return 2 * GameData.getWorldChest(bestWorld).income * reward
+		return chest.dynamic * GameData.getWorldChest(bestWorld).income * reward
 	end
 	return chest.income * reward
 end
@@ -1123,7 +1203,7 @@ function GameData.getPetChance(chestId: string, bestWorld: number, luckMultiplie
 		return 0
 	end
 	local base = if chest.dynamic
-		then 2 * GameData.getWorldChest(bestWorld).petChance
+		then chest.dynamic * GameData.getWorldChest(bestWorld).petChance
 		else chest.petChance
 	base = math.clamp(base, 0, 1)
 	local chance = 1 - (1 - base) ^ math.max(1, luckMultiplier)
@@ -1134,7 +1214,11 @@ end
 function GameData.getChestDrops(chestId: string, bestWorld: number): { Drop }
 	local chest = GameData.Chests[chestId]
 	if chest.dynamic then
-		return GameData.getWorldChest(bestWorld).drops
+		local drops = table.clone(GameData.getWorldChest(bestWorld).drops)
+		for _, drop in chest.drops do
+			table.insert(drops, drop)
+		end
+		return drops
 	end
 	return chest.drops
 end
@@ -1146,7 +1230,9 @@ function GameData.getDecoChance(chestId: string, luckMultiplier: number): number
 	if not chest or not chest.deco then
 		return 0
 	end
-	local base = math.clamp(chest.petChance * GameData.DECO_CHANCE_RATIO, 0, 1)
+	-- Coffre VIP (dynamique) : une chance fixe, comme un coffre du monde 8.
+	local petChance = if chest.dynamic then 0.2 / growth(8) else chest.petChance
+	local base = math.clamp(petChance * GameData.DECO_CHANCE_RATIO, 0, 1)
 	local chance = 1 - (1 - base) ^ math.max(1, luckMultiplier)
 	return math.min(GameData.MAX_DECO_CHANCE, chance)
 end
@@ -1307,7 +1393,13 @@ function GameData.getBestEgg(canEnter: (WorldInfo) -> boolean): EggInfo
 	local best = GameData.Eggs[1]
 	for _, egg in GameData.Eggs do
 		local world = GameData.getWorld(egg.world)
-		if world and canEnter(world) and not egg.hidden and egg.price > best.price then
+		if
+			world
+			and canEnter(world)
+			and not egg.hidden
+			and not egg.dynamic
+			and egg.price > best.price
+		then
 			best = egg
 		end
 	end

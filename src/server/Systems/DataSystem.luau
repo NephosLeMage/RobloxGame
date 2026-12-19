@@ -536,6 +536,7 @@ function DataSystem.getIncomeMultiplier(player: Player, data: PlayerData): numbe
 	return GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
 		* DataSystem.getDecoMultiplier(data)
 		* DataSystem.getCoinMultiplier(player, data)
+		* LuckyHour.coinMultiplier() -- événement Coin Rush
 end
 
 -- Revenu par seconde réel (celui du HUD).
@@ -675,6 +676,9 @@ function DataSystem.replicate(player: Player)
 	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
 	player:SetAttribute("Luck", DataSystem.getLuckMultiplier(data))
 	player:SetAttribute("BoostUntil", data.boostUntil)
+	-- Meilleur monde ouvert : le client s'en sert pour les œufs qui suivent la progression
+	-- (œufs Robux de la ville, œuf du Jardin VIP).
+	player:SetAttribute("BestWorld", DataSystem.getBestWorld(data))
 	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
 	local equippedIds = {}
 	for _, owned in data.pets do

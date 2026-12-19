@@ -2,6 +2,11 @@
 -- Les œufs : posés sur la place de chaque monde. On s'approche, on appuie sur E,
 -- et si on a assez de pièces, un pet sort au hasard (chances affichées au-dessus de l'œuf).
 -- Le tirage est fait par le serveur.
+--
+-- 19/12 : l'œuf du Jardin VIP suit la progression du joueur (GameData.resolveEgg), et les
+-- œufs Robux sont de vrais œufs posés dans la ville (on les paie en Robux, avec la même
+-- animation d'éclosion). Le panneau de ces œufs est rempli par le client (EggBoardController),
+-- car leurs chances et leur prix changent d'un joueur à l'autre.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -17,9 +22,11 @@ local QuestEvents =
 local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
+local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
+local ShopSystem = require(script.Parent:WaitForChild("ShopSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local COOLDOWN = 2.2 -- secondes entre deux œufs (le temps de voir l'animation)
@@ -46,8 +53,6 @@ local function part(props: { [string]: any }, parent: Instance): Part
 	return p
 end
 
--- Ouvre 1 œuf (ou 3 avec le pass Triple Hatch, si on a assez de pièces et de place).
--- Renvoie false si ce n'est pas possible (pas assez de pièces, inventaire plein...).
 -- Combien d'œufs le joueur peut ouvrir d'un coup (selon ses pass).
 local function maxHatch(player: Player): number
 	if PassSystem.owns(player, "tenHatch") then
@@ -66,7 +71,8 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 	end
 
 	local data = DataSystem.get(player)
-	if not data then
+	-- Les œufs Robux se paient en Robux (ShopSystem), jamais en pièces.
+	if not data or egg.product then
 		return false
 	end
 	-- L'œuf caché de la pyramide (Levy) est réservé aux admins.
@@ -74,9 +80,16 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 		Remotes.Notify:FireClient(player, "This egg is for admins only!")
 		return false
 	end
-	if data.coins < egg.price then
-		Remotes.Notify:FireClient(player, `You need {Format.number(egg.price)} coins for this egg.`)
-		Remotes.Offer:FireClient(player, "coins", egg.price - data.coins)
+	if egg.dynamic == "vip" and not PassSystem.owns(player, "vipWorld") then
+		Remotes.Notify:FireClient(player, "This egg is for VIP players!")
+		return false
+	end
+	-- Prix et pets pour CE joueur (l'œuf VIP suit son meilleur monde), et Egg Sale.
+	local basePrice, drops = GameData.resolveEgg(egg, DataSystem.getBestWorld(data))
+	local price = math.max(1, math.floor(basePrice * LuckyHour.eggPriceFactor()))
+	if data.coins < price then
+		Remotes.Notify:FireClient(player, `You need {Format.number(price)} coins for this egg.`)
+		Remotes.Offer:FireClient(player, "coins", price - data.coins)
 		return false
 	end
 	local room = GameData.MAX_INVENTORY - #data.pets
@@ -85,11 +98,11 @@ local function hatch(player: Player, egg: GameData.EggInfo, wanted: number): boo
 		return false
 	end
 	lastHatch[player] = now
-	local count = math.min(wanted, room, math.floor(data.coins / egg.price))
+	local count = math.min(wanted, room, math.floor(data.coins / price))
 	local pets = {}
 	for _ = 1, count do
-		data.coins -= egg.price
-		local petId = GameData.roll(egg.drops, random)
+		data.coins -= price
+		local petId = GameData.roll(drops, random)
 		DataSystem.addPet(player, data, petId)
 		table.insert(pets, petId)
 	end
@@ -121,14 +134,13 @@ local function autoHatchLoop()
 	end
 end
 
-local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instance)
-	local model = Instance.new("Model")
-	model.Name = egg.name
-	-- L'œuf caché (admins seulement) est invisible chez les autres joueurs (AdminController).
-	if egg.hidden then
-		CollectionService:AddTag(model, "AdminOnly")
-	end
-
+-- Socle et œuf cartoon (le même pour tous les œufs). Renvoie le socle, la coquille et la
+-- demi-hauteur de l'œuf.
+local function buildEggVisual(
+	egg: GameData.EggInfo,
+	cframe: CFrame,
+	model: Model
+): (Part, BasePart, number)
 	local pedestal = part({
 		Name = "Socle",
 		Shape = Enum.PartType.Cylinder,
@@ -220,9 +232,35 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	Build.float(eggVisual, 0.6)
 	Build.spin(eggVisual, 0.5)
 	Build.particles(shell, egg.color:Lerp(Color3.new(1, 1, 1), 0.3), { Rate = 4 })
+	return pedestal, shell, b
+end
+
+-- Panneau vide au-dessus d'un œuf qui suit la progression : le client le remplit avec le
+-- prix et les chances de SON joueur (EggBoardController).
+local function dynamicBoard(egg: GameData.EggInfo, shell: BasePart, eggHalfHeight: number)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Panneau"
+	billboard.Size = UDim2.fromScale(8, 6)
+	billboard.StudsOffset = Vector3.new(0, eggHalfHeight + 4.4, 0)
+	billboard.MaxDistance = 70
+	billboard:SetAttribute("EggId", egg.id)
+	billboard:SetAttribute("EggHalfHeight", eggHalfHeight)
+	billboard.Parent = shell
+	CollectionService:AddTag(billboard, "DynamicEggBoard")
+end
+
+local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instance)
+	local model = Instance.new("Model")
+	model.Name = egg.name
+	-- L'œuf caché (admins seulement) est invisible chez les autres joueurs (AdminController).
+	if egg.hidden then
+		CollectionService:AddTag(model, "AdminOnly")
+	end
+	local pedestal, shell, b = buildEggVisual(egg, cframe, model)
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = `Hatch ({Format.number(egg.price)} coins)`
+	-- L'œuf VIP : le client écrit le prix de son joueur (EggBoardController).
+	prompt.ActionText = if egg.dynamic then "Hatch" else `Hatch ({Format.number(egg.price)} coins)`
 	prompt.ObjectText = if egg.hidden then `{egg.name} (admins only)` else egg.name
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -279,6 +317,13 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	end
 	standPositions[egg.id] = pedestal.Position
 
+	if egg.dynamic then
+		dynamicBoard(egg, shell, b)
+		model.PrimaryPart = pedestal
+		model.Parent = parent
+		return
+	end
+
 	-- Panneau avec le prix et les chances.
 	local billboard = Instance.new("BillboardGui")
 	-- Taille en studs (et plus en pixels) : on sait exactement où tombe le bas du panneau.
@@ -324,6 +369,65 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	model.Parent = parent
 end
 
+-- Les œufs Robux de la ville (demande de Nephos du 19/12 : « ajoute les œufs Robux comme
+-- de vrais œufs ») : deux œufs sous une arche « ROBUX EGGS », sur le cercle des boutiques.
+-- Touche E = acheter (fenêtre d'achat Roblox). Le pet sort avec l'animation d'éclosion.
+-- Cachés (invite éteinte, panneau « not available ») là où les achats au hasard sont
+-- interdits : le serveur refuse aussi (ShopSystem.requestProduct).
+local function buildRobuxEggs(parent: Instance)
+	local angle = math.rad(GameData.ROBUX_EGGS_ANGLE)
+	local ground = Vector3.new(math.sin(angle), 0, math.cos(angle)) * GameData.ROBUX_EGGS_DISTANCE
+	-- L'arche et les œufs regardent la place (le centre de la ville).
+	local facing = CFrame.lookAt(ground, Vector3.new(0, 0, 0))
+	local stall = Instance.new("Model")
+	stall.Name = "OeufsRobux"
+	-- Tapis doré sous les deux œufs.
+	Build.gloss(
+		Build.part({
+			Name = "Tapis",
+			Size = Vector3.new(28, 0.4, 14),
+			CFrame = facing * CFrame.new(0, 0.2, 0),
+			Color = Color3.fromRGB(255, 200, 60),
+		}, stall),
+		0.2
+	)
+	Build.arch(
+		facing * CFrame.new(0, 0, 2),
+		14,
+		Color3.fromRGB(90, 200, 255),
+		Color3.fromRGB(255, 200, 60),
+		stall,
+		"ROBUX EGGS"
+	)
+	for index, egg in GameData.ShopEggs do
+		local product = egg.product and Monetization.getProduct(egg.product)
+		local model = Instance.new("Model")
+		model.Name = egg.name
+		local cframe = facing * CFrame.new(if index == 1 then -6.5 else 6.5, 0, 0)
+		local pedestal, shell, b = buildEggVisual(egg, cframe, model)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "AcheterOeuf"
+		prompt.ActionText = if product then `Buy (R$ {product.price})` else "Buy"
+		prompt.ObjectText = egg.name
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("RobuxEgg", egg.id)
+		prompt.Parent = pedestal
+		-- Éteinte au départ : le client l'allume si les achats au hasard sont permis.
+		prompt.Enabled = false
+		CollectionService:AddTag(prompt, "RobuxEggPrompt")
+		prompt.Triggered:Connect(function(player)
+			if egg.product then
+				ShopSystem.requestProduct(player, egg.product)
+			end
+		end)
+		dynamicBoard(egg, shell, b)
+		model.PrimaryPart = pedestal
+		model.Parent = stall
+	end
+	stall.Parent = parent
+end
+
 function EggSystem.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Oeufs"
@@ -335,6 +439,7 @@ function EggSystem.start()
 			buildStand(egg, stand, folder)
 		end
 	end
+	buildRobuxEggs(folder)
 	folder.Parent = Workspace
 
 	Players.PlayerRemoving:Connect(function(player)
@@ -346,6 +451,7 @@ function EggSystem.start()
 		if
 			typeof(eggId) == "string"
 			and GameData.getEgg(eggId)
+			and not (GameData.getEgg(eggId) :: GameData.EggInfo).product
 			and PassSystem.owns(player, "autoHatch")
 		then
 			autoHatch[player] = eggId

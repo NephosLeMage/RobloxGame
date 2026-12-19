@@ -27,30 +27,68 @@ local HatchController = {}
 local screen: ScreenGui
 local playing = false
 
+-- L'œuf de l'animation : le même dessin que les œufs posés dans le monde (EggSystem) :
+-- coquille brillante, bande en zigzag, gros pois et reflet blanc.
 local function makeEgg(color: Color3): Model
 	local model = Instance.new("Model")
-	local shell = Instance.new("Part")
-	shell.Size = Vector3.new(2.6, 3.4, 2.6)
-	shell.Color = color
-	shell.Material = Enum.Material.SmoothPlastic
-	shell.Reflectance = 0.15
-	shell.Anchored = true
+	local a, b = 1.3, 1.7 -- demi-largeur et demi-hauteur
+	local function piece(props: { [string]: any }): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.Material = Enum.Material.SmoothPlastic
+		for key, value in props do
+			(p :: any)[key] = value
+		end
+		p.Parent = model
+		return p
+	end
+	local shell =
+		piece({ Size = Vector3.new(a * 2, b * 2, a * 2), Color = color, Reflectance = 0.18 })
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = shell
-	shell.Parent = model
-	-- Petits pois blancs.
-	for i = 0, 5 do
-		local a = i / 6 * math.pi * 2
-		local dot = Instance.new("Part")
-		dot.Shape = Enum.PartType.Ball
-		dot.Size = Vector3.one * 0.5
-		dot.Color = Color3.new(1, 1, 1)
-		dot.Material = Enum.Material.SmoothPlastic
-		dot.Anchored = true
-		dot.CFrame = CFrame.new(math.cos(a) * 1.2, (i % 2) * 0.8 - 0.2, math.sin(a) * 1.2)
-		dot.Parent = model
+	local light = color:Lerp(Color3.new(1, 1, 1), 0.55)
+	local dark = color:Lerp(Color3.new(0, 0, 0), 0.25)
+	local function bead(normal: Vector3, diameter: number, beadColor: Color3)
+		local surface = Vector3.new(normal.X * a, normal.Y * b, normal.Z * a)
+		piece({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * diameter,
+			Position = surface - normal.Unit * diameter * 0.3,
+			Color = beadColor,
+			Reflectance = 0.1,
+		})
 	end
+	-- Bande en zigzag autour du milieu.
+	for i = 0, 17 do
+		local angle = i / 18 * math.pi * 2
+		local y = if i % 2 == 0 then 0.12 else -0.12
+		local horizontal = math.sqrt(1 - y * y)
+		bead(Vector3.new(math.cos(angle) * horizontal, y, math.sin(angle) * horizontal), 0.4, light)
+	end
+	-- Gros pois en haut et en bas.
+	for i = 1, 8 do
+		local theta = i / 8 * math.pi * 2 + (if i % 2 == 0 then 0.4 else 0)
+		local phi = if i % 2 == 0 then math.rad(42) else math.rad(128)
+		local normal = Vector3.new(
+			math.cos(theta) * math.sin(phi),
+			math.cos(phi),
+			math.sin(theta) * math.sin(phi)
+		)
+		bead(normal, 0.6, if i % 3 == 0 then dark else Color3.new(1, 1, 1))
+	end
+	-- Reflet blanc (face à la caméra, qui regarde depuis -Z).
+	local shine = piece({
+		Size = Vector3.new(0.35, 0.65, 0.2),
+		Position = Vector3.new(-0.6, 0.8, -0.95),
+		Color = Color3.new(1, 1, 1),
+		Material = Enum.Material.Neon,
+		Transparency = 0.15,
+	})
+	local shineMesh = Instance.new("SpecialMesh")
+	shineMesh.MeshType = Enum.MeshType.Sphere
+	shineMesh.Parent = shine
 	model.PrimaryPart = shell
 	return model
 end
