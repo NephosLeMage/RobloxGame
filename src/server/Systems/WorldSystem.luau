@@ -1254,9 +1254,9 @@ local function reserveEggStands(world: GameData.WorldInfo)
 			end
 		end
 	end
-	-- Temple de Midas (TempleSystem) dans le monde 20 : 30 studs autour, avec son autel.
+	-- Temple de Midas (TempleSystem) dans le monde 20 : la pyramide et l'autel devant.
 	if world.index == GameData.TEMPLE_WORLD then
-		WorldSystem.reserve(world, GameData.getTemplePosition(), 32)
+		WorldSystem.reserve(world, GameData.getTemplePosition(), 42)
 	end
 	-- Coffres gratuits (FreeChestSystem) : leur place aussi.
 	for _, info in FreeChests.List do

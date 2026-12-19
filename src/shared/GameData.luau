@@ -955,15 +955,16 @@ for k, theme in DECO_THEMES do
 	table.insert(decoOrder, theme.id)
 end
 table.insert(decoOrder, "fontaine")
--- Coupe brillante des admins (demande du 19/12) : rareté Levy, dans aucun coffre (aucun
--- coffre n'a « deco = "coupe" »). On la donne seulement avec la fenêtre Admin (!deco).
+-- Déco des admins (demande du 19/12) : le « coup brillant » des échecs (rond turquoise avec
+-- « !! »), rareté Levy, dans aucun coffre (aucun coffre n'a « deco = "coupe" »). On la donne
+-- seulement avec la fenêtre Admin (!deco). L'id reste « coupe » (déjà sauvegardé).
 decos.coupe = {
 	id = "coupe",
-	name = "Shiny Trophy",
+	name = "Brilliant Move",
 	emoji = "",
 	rarity = "Levy",
 	bonus = 10,
-	color = rgb(255, 205, 50),
+	color = rgb(30, 185, 170),
 	chest = "",
 	adminOnly = true,
 }
@@ -1119,13 +1120,17 @@ function GameData.getChestIncome(chestId: string, bestWorld: number, size: numbe
 	return chest.income * reward
 end
 
--- Pièces par seconde PENDANT que le coffre craque sur l'établi : x2 (demande de Nephos du
--- 19/12 : « l'argent des coffres doit faire x2 jusqu'à ce qu'ils soient craqués »). Le bonus
--- à l'ouverture ne change pas.
-GameData.CRACKING_INCOME_MULTIPLIER = 2
+-- Revenu d'un coffre sur l'établi (précisé par Nephos le 19/12 à 19 h 22) : pendant qu'il
+-- craque, son revenu de base ; une fois CRACKÉ (« Cracked! Press E »), tant qu'on ne l'a pas
+-- ouvert, il rapporte 2 fois son revenu de base. Avant, un coffre cracké ne rapportait rien.
+GameData.CRACKED_INCOME_MULTIPLIER = 2
 
 function GameData.getCrackingIncome(chestId: string, bestWorld: number, size: number?): number
-	return GameData.getChestIncome(chestId, bestWorld, size) * GameData.CRACKING_INCOME_MULTIPLIER
+	return GameData.getChestIncome(chestId, bestWorld, size)
+end
+
+function GameData.getCrackedIncome(chestId: string, bestWorld: number, size: number?): number
+	return GameData.getChestIncome(chestId, bestWorld, size) * GameData.CRACKED_INCOME_MULTIPLIER
 end
 
 -- Tailles des coffres (demande de Nephos du 16/12) : les coffres apparaissent avec des
@@ -1757,23 +1762,22 @@ GameData.MAX_TIER = 6 -- plus haut niveau qu'un pet peut avoir
 GameData.FUSE_MAX_TIER = 5 -- plus haut niveau qu'on obtient par fusion (Soulbound)
 GameData.MIDAS_TIER = 6
 
--- Temple de Midas : dans le monde 20 (Galaxy), à gauche de la route. On y porte des coffres
--- du monde 20 (normal ou Mythique) et on les sacrifie sur l'autel devant la porte : le
--- premier ouvre la porte pour toujours, et chacun compte comme une offrande (20 au plus).
--- Dedans, on sacrifie 1 à 20 offrandes avec un pet Soulbound pour tenter d'en faire un pet
--- Midas Cursed : 1 offrande = 1 chance sur 1000, 20 offrandes = 100 %.
+-- Temple de Midas : une pyramide dans le monde 20 (Galaxy), à gauche de la route. Un coffre
+-- du monde 20 (normal ou Mythique) sacrifié devant l'entrée l'ouvre pour toujours. Dedans, on
+-- sacrifie 1 à 20 pets Soulbound pour tenter d'avoir un pet Midas Cursed :
+-- 1 pet = 1 chance sur 1000, 20 pets = 100 %.
 GameData.TEMPLE_WORLD = 20
-GameData.TEMPLE_MAX_OFFERING = 20
+GameData.TEMPLE_MAX_SACRIFICE = 20
 GameData.TEMPLE_OFFSET = Vector3.new(-100, 0, -30) -- depuis le centre du monde 20
 
--- Chance de réussir le rituel avec `count` offrandes : 1/1000 pour 1, 1/1 pour 20, et
--- entre les deux, la chance est multipliée par le même nombre à chaque offrande (x1,44).
+-- Chance de réussir le rituel avec `count` pets sacrifiés : 1/1000 pour 1, 1/1 pour 20, et
+-- entre les deux, la chance est multipliée par le même nombre à chaque pet en plus (x1,44).
 function GameData.getMidasChance(count: number): number
-	local n = math.clamp(math.floor(count), 1, GameData.TEMPLE_MAX_OFFERING)
-	if n >= GameData.TEMPLE_MAX_OFFERING then
+	local n = math.clamp(math.floor(count), 1, GameData.TEMPLE_MAX_SACRIFICE)
+	if n >= GameData.TEMPLE_MAX_SACRIFICE then
 		return 1
 	end
-	return 1000 ^ ((n - 1) / (GameData.TEMPLE_MAX_OFFERING - 1)) / 1000
+	return 1000 ^ ((n - 1) / (GameData.TEMPLE_MAX_SACRIFICE - 1)) / 1000
 end
 
 -- Machine de fusion : sur la place de la ville, sur le même cercle que la boutique.

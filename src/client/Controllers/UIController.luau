@@ -77,7 +77,6 @@ local state: Types.ClientState = {
 	stats = {},
 	totalEarned = 0,
 	templeOpen = false,
-	templeOffering = 0,
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -691,9 +690,11 @@ local function renderFuse()
 	end
 end
 
--- Fenêtre du Temple de Midas (autel du rituel, monde 20) : offrandes, nombre à sacrifier
--- (- / +), chance, et la liste des pets Soulbound à maudire. Le serveur vérifie tout.
-local templeCount = 1
+-- Fenêtre du Temple de Midas (autel du rituel, monde 20) : on touche les pets Soulbound à
+-- sacrifier (20 au plus), la chance s'affiche, puis « Sacrifice » et « Confirm ».
+-- Réussi : le meilleur des pets choisis revient en Midas Cursed. Le serveur vérifie tout.
+local templeSelected: { [number]: boolean } = {}
+local templeConfirm = false
 
 local function renderTemple()
 	local list = panelLists.temple
@@ -701,114 +702,153 @@ local function renderTemple()
 		return
 	end
 	clearList(list)
-	local offering = state.templeOffering or 0
 	local midas = GameData.PetTiers[GameData.MIDAS_TIER]
-	templeCount = math.clamp(templeCount, 1, math.max(1, offering))
+	local soulbound = GameData.PetTiers[GameData.FUSE_MAX_TIER]
+	-- Garde seulement les pets encore possédés et Soulbound.
+	local pets: { Types.OwnedPet } = {}
+	local stillThere: { [number]: boolean } = {}
+	for _, owned in state.pets do
+		if (owned.tier or 0) == GameData.FUSE_MAX_TIER then
+			table.insert(pets, owned)
+			stillThere[owned.uid] = true
+		end
+	end
+	local count = 0
+	for uid in templeSelected do
+		if stillThere[uid] then
+			count += 1
+		else
+			templeSelected[uid] = nil
+		end
+	end
+	if #pets == 0 then
+		templeConfirm = false
+		label({
+			Text = "You need Soulbound pets: fuse 10 Best Friend pets at the Fusion Machine.",
+			TextColor3 = Color3.fromRGB(235, 245, 255),
+			TextWrapped = true,
+			TextScaled = false,
+			TextSize = 18,
+			Size = UDim2.new(1, -8, 0, 50),
+			LayoutOrder = 1,
+			Parent = list,
+		})
+		return
+	end
+	local chance = GameData.getMidasChance(math.max(count, 1))
+	local chanceText = if count == 0
+		then "Tap the Soulbound pets to sacrifice"
+		elseif chance >= 1 then `{count} selected: 100%`
+		else `{count} selected: 1 in {math.floor(1 / chance + 0.5)}`
 	label({
-		Text = `Offerings: {offering}/{GameData.TEMPLE_MAX_OFFERING}  (Galaxy chests sacrificed outside)`,
+		Text = chanceText,
 		TextColor3 = midas.color,
 		Size = UDim2.new(1, -8, 0, 30),
 		LayoutOrder = 1,
 		Parent = list,
 	})
-	if offering <= 0 then
-		label({
-			Text = "Carry Galaxy chests to the Chest Altar in front of the temple. 1 chest = 1 offering.",
-			TextColor3 = Color3.fromRGB(235, 245, 255),
-			TextWrapped = true,
-			TextScaled = false,
-			TextSize = 18,
-			Size = UDim2.new(1, -8, 0, 50),
-			LayoutOrder = 2,
-			Parent = list,
-		})
-		return
-	end
-	-- Choix du nombre d'offrandes : - / nombre et chance / + / MAX.
-	local picker = create("Frame", {
+	-- Boutons : tout choisir (20 au plus), rien, et sacrifier (2 appuis : Sacrifice puis Confirm).
+	local actions = create("Frame", {
 		Size = UDim2.new(1, -8, 0, 46),
 		BackgroundTransparency = 1,
 		LayoutOrder = 2,
 		Parent = list,
 	})
-	local chance = GameData.getMidasChance(templeCount)
-	local function stepButton(text: string, x: number, width: number, delta: number?)
+	local function action(text: string, color: Color3, x: number, width: number, onClick: () -> ())
 		local b = button({
 			Text = text,
-			BackgroundColor3 = if delta then Color3.fromRGB(120, 100, 200) else midas.color,
-			Size = UDim2.new(width, 0, 1, 0),
+			BackgroundColor3 = color,
+			Size = UDim2.new(width, -4, 1, 0),
 			Position = UDim2.new(x, 0, 0, 0),
-			Parent = picker,
+			Parent = actions,
 		})
 		b.Activated:Connect(function()
-			templeCount = if delta then templeCount + delta else offering
-			renderTemple()
+			onClick()
 		end)
 	end
-	stepButton("-", 0, 0.14, -1)
-	label({
-		Text = `Use {templeCount}: {if chance >= 1
-			then "100%"
-			else `1 in {math.floor(1 / chance + 0.5)}`}`,
-		TextColor3 = midas.color,
-		Size = UDim2.new(0.5, 0, 1, 0),
-		Position = UDim2.new(0.16, 0, 0, 0),
-		Parent = picker,
-	})
-	stepButton("+", 0.68, 0.14, 1)
-	stepButton("MAX", 0.84, 0.16, nil)
-
-	-- Les pets Soulbound.
-	local order = 3
-	for _, owned in state.pets do
-		if (owned.tier or 0) == GameData.FUSE_MAX_TIER then
-			local pet = GameData.Pets[owned.id]
-			local card = row(list, order)
-			order += 1
-			petIcon(owned.id, card, owned.tier)
-			label({
-				Text = `Soulbound {pet.name}`,
-				-- Violet clair : le violet Soulbound se lisait mal sur le fond bleu.
-				TextColor3 = GameData.PetTiers[GameData.FUSE_MAX_TIER].color:Lerp(
-					Color3.new(1, 1, 1),
-					0.45
-				),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Size = UDim2.new(0.5, 0, 0.45, 0),
-				Position = UDim2.new(0, 70, 0.08, 0),
-				Parent = card,
-			})
-			label({
-				Text = `Midas Cursed: +{GameData.getPetLuck(owned.id, GameData.MIDAS_TIER)}% luck`,
-				TextColor3 = midas.color,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Size = UDim2.new(0.55, 0, 0.35, 0),
-				Position = UDim2.new(0, 70, 0.55, 0),
-				Parent = card,
-			})
-			local curse = button({
-				Text = "Sacrifice",
-				BackgroundColor3 = midas.color:Lerp(DARK, 0.15),
-				Size = UDim2.fromScale(0.26, 0.6),
-				Position = UDim2.fromScale(0.72, 0.2),
-				Parent = card,
-			})
-			curse.Activated:Connect(function()
-				Remotes.TempleRitual:FireServer(owned.uid, templeCount)
-			end)
+	action("Select max", Color3.fromRGB(120, 100, 200), 0, 0.3, function()
+		local picked = count
+		for _, owned in pets do
+			if picked >= GameData.TEMPLE_MAX_SACRIFICE then
+				break
+			end
+			if not templeSelected[owned.uid] then
+				templeSelected[owned.uid] = true
+				picked += 1
+			end
 		end
-	end
-	if order == 3 then
+		templeConfirm = false
+		renderTemple()
+	end)
+	action("Clear", GREY, 0.3, 0.2, function()
+		table.clear(templeSelected)
+		templeConfirm = false
+		renderTemple()
+	end)
+	action(
+		if templeConfirm then "Confirm?" else "Sacrifice",
+		if count > 0 then (if templeConfirm then RED else midas.color:Lerp(DARK, 0.15)) else GREY,
+		0.5,
+		0.5,
+		function()
+			if count == 0 then
+				return
+			end
+			if not templeConfirm then
+				templeConfirm = true
+				renderTemple()
+				return
+			end
+			local uids: { number } = {}
+			for uid in templeSelected do
+				table.insert(uids, uid)
+			end
+			table.clear(templeSelected)
+			templeConfirm = false
+			Remotes.TempleRitual:FireServer(uids)
+		end
+	)
+
+	for index, owned in pets do
+		local pet = GameData.Pets[owned.id]
+		local selected = templeSelected[owned.uid] == true
+		local card = row(list, 2 + index)
+		petIcon(owned.id, card, owned.tier)
 		label({
-			Text = "You need a Soulbound pet: fuse 10 Best Friend pets at the Fusion Machine.",
-			TextColor3 = Color3.fromRGB(235, 245, 255),
-			TextWrapped = true,
-			TextScaled = false,
-			TextSize = 18,
-			Size = UDim2.new(1, -8, 0, 50),
-			LayoutOrder = order,
-			Parent = list,
+			Text = `Soulbound {pet.name}`,
+			-- Violet clair : le violet Soulbound se lisait mal sur le fond bleu.
+			TextColor3 = soulbound.color:Lerp(Color3.new(1, 1, 1), 0.45),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.5, 0, 0.45, 0),
+			Position = UDim2.new(0, 70, 0.08, 0),
+			Parent = card,
 		})
+		label({
+			Text = `Midas Cursed: +{GameData.getPetLuck(owned.id, GameData.MIDAS_TIER)}% luck`,
+			TextColor3 = midas.color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.55, 0, 0.35, 0),
+			Position = UDim2.new(0, 70, 0.55, 0),
+			Parent = card,
+		})
+		local pick = button({
+			Text = if selected then "Selected" else "Select",
+			BackgroundColor3 = if selected
+				then midas.color:Lerp(DARK, 0.15)
+				else Color3.fromRGB(120, 100, 200),
+			Size = UDim2.fromScale(0.26, 0.6),
+			Position = UDim2.fromScale(0.72, 0.2),
+			Parent = card,
+		})
+		pick.Activated:Connect(function()
+			if selected then
+				templeSelected[owned.uid] = nil
+			elseif count < GameData.TEMPLE_MAX_SACRIFICE then
+				templeSelected[owned.uid] = true
+			end
+			templeConfirm = false
+			renderTemple()
+		end)
 	end
 end
 
@@ -1101,7 +1141,7 @@ local function renderCasino()
 			owned += 1
 		end
 	end
-	-- La coupe des admins ne compte pas dans le total à trouver.
+	-- La déco des admins ne compte pas dans le total à trouver.
 	local findable = 0
 	for _, decoId in GameData.DecoOrder do
 		if not GameData.Decos[decoId].adminOnly then
@@ -1142,12 +1182,13 @@ local function renderCasino()
 				deco.name,
 				`{deco.rarity} · +{deco.bonus}% coins · {available} to place (x{count})`
 			)
-			-- La couleur Levy (marron) se lisait mal sur le fond bleu : la coupe est en or clair.
+			-- La couleur Levy (marron) se lisait mal sur le fond bleu : la déco admin est en
+			-- turquoise clair, comme son badge.
 			tintName(
 				card,
 				deco.name,
 				if deco.adminOnly
-					then Color3.fromRGB(255, 225, 90)
+					then Color3.fromRGB(120, 240, 225)
 					else GameData.Rarities[deco.rarity].color
 			)
 			local canPlace = freeSpot and available > 0
@@ -2961,13 +3002,13 @@ local function buildAdminPanel()
 		return `!deco {adminTargetName()} all`
 	end, 4)
 	-- Déco réservée aux admins (19/12) : seulement ici.
-	commandButton(quick, "Shiny Trophy", Color3.fromRGB(255, 205, 50), function()
+	commandButton(quick, "Brilliant Move", Color3.fromRGB(30, 185, 170), function()
 		return `!deco {adminTargetName()} coupe`
 	end, 5)
 
-	-- Temple de Midas : 20 offrandes (comme 20 coffres Galaxy sacrifiés).
-	commandButton(quick, "20 offerings", Color3.fromRGB(255, 180, 30), function()
-		return `!offer {adminTargetName()} 20`
+	-- Temple de Midas : l'ouvrir sans coffre Galaxy (pour tester).
+	commandButton(quick, "Open temple", Color3.fromRGB(255, 180, 30), function()
+		return `!temple {adminTargetName()}`
 	end, 6)
 
 	-- Niveau (19/12 : « les admins doivent pouvoir se give des levels »).
@@ -3965,7 +4006,7 @@ local function build()
 	local templePanel = makePanel("temple", "Midas Temple")
 	panelHint(
 		templePanel,
-		"Sacrifice offerings with a Soulbound pet: 1 = 1 in 1000, 20 = 100%. Fail = offerings lost."
+		"Sacrifice Soulbound pets: 1 = 1 in 1000, 20 = 100%. Win: your best one becomes Midas Cursed."
 	)
 
 	local dailyPanel = makePanel("daily", "Daily Gifts")

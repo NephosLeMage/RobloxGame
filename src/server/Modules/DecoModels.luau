@@ -919,41 +919,55 @@ builders.fontaine = function(ctx: Ctx): number
 	return 3.6
 end
 
--- Déco admin (demande de Nephos du 19/12) : une coupe en or brillante, en blocs, avec des
--- étincelles. Seulement via la fenêtre Admin.
+-- Déco admin (demande de Nephos du 19/12) : le « coup brillant » des échecs, un rond
+-- turquoise avec « !! » en blanc, qui tourne et brille, sur un socle noir et or. Fait en
+-- Parts (aucune image). Seulement via la fenêtre Admin.
 builders.coupe = function(ctx: Ctx): number
-	local gold = rgb(255, 205, 50)
-	local deep = rgb(225, 160, 30)
-	local function shiny(p: Part): Part
-		p.Material = Enum.Material.Metal
-		p.Reflectance = 0.45
+	local teal = rgb(30, 185, 170)
+	local white = rgb(255, 255, 255)
+	local goldColor = rgb(255, 205, 50)
+	-- Socle noir à deux marches, liseré doré.
+	block(ctx, 0, 0, 0, 2.6, 0.4, 2.6, rgb(35, 30, 40))
+	block(ctx, 0, 0.4, 0, 2, 0.5, 2, rgb(50, 45, 55))
+	local rim = block(ctx, 0, 0.9, 0, 2.1, 0.12, 2.1, goldColor)
+	rim.Material = Enum.Material.Metal
+	rim.Reflectance = 0.4
+	block(ctx, 0, 1.02, 0, 0.4, 0.9, 0.4, goldColor).Reflectance = 0.3
+
+	-- Le badge, dans son propre modèle pour tourner.
+	local badge = Instance.new("Model")
+	badge.Name = "Brillant"
+	local centerY = 3.3
+	local function piece(cf: CFrame, size: Vector3, color: Color3, shape: Enum.PartType?): Part
+		local p = Build.part({
+			Name = "Bloc",
+			Size = size,
+			CFrame = ctx.at * CFrame.new(0, centerY, 0) * cf,
+			Color = color,
+			CanCollide = false,
+		}, badge)
+		if shape then
+			p.Shape = shape
+		end
+		p.CastShadow = false
 		return p
 	end
-	-- Socle noir à deux marches, plaque dorée.
-	block(ctx, 0, 0, 0, 2.6, 0.4, 2.6, rgb(35, 30, 40))
-	block(ctx, 0, 0.4, 0, 2, 0.4, 2, rgb(50, 45, 55))
-	shiny(block(ctx, 0, 0.45, -1.01, 1.2, 0.3, 0.05, gold))
-	-- Pied et tige.
-	shiny(block(ctx, 0, 0.8, 0, 1.3, 0.25, 1.3, deep))
-	shiny(block(ctx, 0, 1.05, 0, 0.45, 1, 0.45, gold))
-	shiny(block(ctx, 0, 1.55, 0, 0.75, 0.25, 0.75, deep))
-	-- Coupe : des étages de plus en plus larges.
-	local widths = { 0.9, 1.4, 1.75, 2, 2.15 }
-	for i, w in widths do
-		shiny(block(ctx, 0, 1.8 + (i - 1) * 0.35, 0, w, 0.35, w, if i % 2 == 0 then deep else gold))
+	-- Rond blanc (le bord) puis rond turquoise un peu plus petit, face à l'avant.
+	local disc = CFrame.Angles(0, math.rad(90), 0)
+	local edge = piece(disc, Vector3.new(0.45, 3.6, 3.6), white, Enum.PartType.Cylinder)
+	edge.Reflectance = 0.1
+	local face = piece(disc, Vector3.new(0.55, 3.2, 3.2), teal, Enum.PartType.Cylinder)
+	face.Material = Enum.Material.Neon
+	-- « !! » : deux barres et deux points blancs, visibles des deux côtés.
+	for _, x in { -0.45, 0.45 } do
+		piece(CFrame.new(x, 0.35, 0), Vector3.new(0.38, 1.25, 0.7), white)
+		piece(CFrame.new(x, -0.72, 0), Vector3.new(0.38, 0.38, 0.7), white)
 	end
-	-- Bord brillant.
-	neon(block(ctx, 0, 3.55, 0, 2.3, 0.12, 2.3, rgb(255, 240, 150)))
-	-- Anses de chaque côté.
-	for _, side in { -1, 1 } do
-		shiny(block(ctx, side * 1.35, 2.2, 0, 0.25, 1.2, 0.25, gold))
-		shiny(block(ctx, side * 1.15, 3.15, 0, 0.6, 0.25, 0.25, gold))
-		shiny(block(ctx, side * 1.15, 2.05, 0, 0.6, 0.25, 0.25, gold))
-	end
-	-- Étoile en haut, qui brille.
-	local star = neon(block(ctx, 0, 3.8, 0, 0.5, 0.5, 0.5, rgb(255, 250, 200)))
-	Build.light(star, rgb(255, 220, 120), 14, 1.6)
-	Build.particles(star, rgb(255, 235, 140), {
+	badge.PrimaryPart = face
+	badge.Parent = ctx.model
+	Build.spin(badge, 0.6)
+	Build.light(face, teal, 14, 1.6)
+	Build.particles(face, rgb(150, 255, 240), {
 		Rate = 10,
 		Speed = NumberRange.new(1, 2),
 		SpreadAngle = Vector2.new(180, 180),
@@ -963,7 +977,7 @@ builders.coupe = function(ctx: Ctx): number
 			NumberSequenceKeypoint.new(1, 0),
 		}),
 	})
-	return 4.6
+	return 5.4
 end
 
 -- Fabrique la déco `decoId` posée en `at` (le dessus de son socle). Renvoie le modèle et sa

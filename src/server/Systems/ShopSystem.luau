@@ -187,8 +187,9 @@ local function offlineHours(player: Player): number
 	return OFFLINE_HOURS
 end
 
--- Pendant l'absence, chaque coffre posé a continué de craquer et de rapporter des pièces,
--- jusqu'à la fin de son craquage, et pendant offlineHours() au plus.
+-- Pendant l'absence, chaque coffre posé a continué de rapporter des pièces : son revenu de
+-- base jusqu'à la fin du craquage, puis 2 fois plus une fois craqué, pendant offlineHours()
+-- au plus.
 local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
 	if data.lastOnline <= 0 then
 		return
@@ -202,6 +203,10 @@ local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
 		local seconds = math.min(cracking.finishAt, limit) - data.lastOnline
 		if seconds > 0 then
 			earned += GameData.getCrackingIncome(cracking.chest, best, cracking.size) * seconds
+		end
+		local crackedSeconds = limit - math.max(cracking.finishAt, data.lastOnline)
+		if crackedSeconds > 0 then
+			earned += GameData.getCrackedIncome(cracking.chest, best, cracking.size) * crackedSeconds
 		end
 	end
 	local multiplier = GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))

@@ -14,7 +14,7 @@
 --   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me pine tree 3
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
---   !offer <joueur> <nombre>    offrandes du Temple de Midas   ex. !offer me 20
+--   !temple <joueur>            ouvre le Temple de Midas   ex. !temple me
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
 -- [niveau] : 0 à 5, ou golden, shiny, godlike, bestfriend, soulbound.
 -- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
@@ -41,8 +41,19 @@ local MAX_COINS = 1e45 -- (avant 1e24 = 1Sp : l'argent donné restait bloqué à
 local MAX_PETS_AT_ONCE = 50
 local MAX_SPINS_AT_ONCE = 100
 local MAX_DECOS_AT_ONCE = 50
-local COMMANDS =
-	{ "coins", "pass", "passes", "tp", "skins", "pet", "spins", "deco", "mythic", "level", "offer" }
+local COMMANDS = {
+	"coins",
+	"pass",
+	"passes",
+	"tp",
+	"skins",
+	"pet",
+	"spins",
+	"deco",
+	"mythic",
+	"level",
+	"temple",
+}
 
 local AdminSystem = {}
 
@@ -316,14 +327,9 @@ local function runCommand(player: Player, message: string)
 		return
 	end
 
-	if command == "offer" then
-		local amount = tonumber(words[3])
-		if not amount or amount ~= amount then
-			Remotes.Notify:FireClient(player, "Usage: !offer me 20")
-			return
-		end
+	if command == "temple" then
 		for _, target in findTargets(player, words[2]) do
-			TempleSystem.giveOfferings(target, amount)
+			TempleSystem.open(target)
 		end
 		print(`[AdminSystem] {player.Name} : {message}`)
 		return

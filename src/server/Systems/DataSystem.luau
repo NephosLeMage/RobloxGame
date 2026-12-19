@@ -87,7 +87,6 @@ local function defaultData(): PlayerData
 		stats = {},
 		freeChests = {},
 		templeOpen = false,
-		templeOffering = 0,
 	}
 end
 
@@ -349,10 +348,6 @@ local function sanitize(raw: any): PlayerData
 		end
 	end
 	data.templeOpen = raw.templeOpen == true
-	if isValidNumber(raw.templeOffering) then
-		data.templeOffering =
-			math.clamp(math.floor(raw.templeOffering), 0, GameData.TEMPLE_MAX_OFFERING)
-	end
 	if typeof(raw.title) == "string" then
 		local title = Titles.get(raw.title)
 		if title and Titles.has(title, data.level, data.titles) then
@@ -484,6 +479,9 @@ function DataSystem.getIncome(data: PlayerData): number
 	for _, cracking in data.benches do
 		if cracking.finishAt > now then
 			income += GameData.getCrackingIncome(cracking.chest, best, cracking.size)
+		else
+			-- Craqué mais pas encore ouvert : 2 fois le revenu de base.
+			income += GameData.getCrackedIncome(cracking.chest, best, cracking.size)
 		end
 	end
 	return income
@@ -734,7 +732,6 @@ function DataSystem.replicate(player: Player)
 		stats = data.stats,
 		totalEarned = data.totalEarned,
 		templeOpen = data.templeOpen,
-		templeOffering = data.templeOffering,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end

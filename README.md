@@ -125,7 +125,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
 | `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
 | `server/Systems/RewardSystem` | Cadeau quotidien (Daily), cadeaux de temps de jeu (Rewards), codes et réglages |
-| `server/Systems/TempleSystem` | Temple de Midas (monde 20) : autel des coffres, porte, rituel Midas Cursed |
+| `server/Systems/TempleSystem` | Temple de Midas (pyramide du monde 20) : autel des coffres, porte, sacrifice de pets Soulbound |
 | `server/Systems/FreeChestSystem` | Coffres gratuits toutes les 12 h (Group Chest, VIP Chest) et bonus de pièces du Jardin VIP |
 | `server/Systems/QuestSystem` | Les quêtes (3 à la fois, une nouvelle après chaque récompense) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
@@ -282,13 +282,16 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 
 ### Ce qui a été ajouté le 19/12
 
-- **Temple de Midas** (monde 20, à gauche de la route) : on porte un coffre Galaxy (normal ou
-  Mythique) jusqu'à l'autel devant les marches et on le sacrifie (touche E maintenue). Le
-  premier coffre ouvre la porte pour toujours ; chaque coffre compte comme une offrande (20 au
-  plus). Dedans : un pet Midas Cursed exposé, et l'autel du rituel. On choisit un pet
-  Soulbound et le nombre d'offrandes : 1 = 1 chance sur 1000, 20 = 100 % (entre les deux, la
-  chance est multipliée par 1,44 à chaque offrande). Raté : les offrandes sont perdues, le pet
-  reste Soulbound. Admin : `!offer me 20` ou le bouton « 20 offerings ».
+- **Temple de Midas** (monde 20, à gauche de la route) : une pyramide noire et or. On porte
+  un coffre Galaxy (normal ou Mythique) jusqu'à l'autel devant l'entrée et on le sacrifie
+  (touche E maintenue) : ça ouvre la pyramide pour toujours. Dedans : un pet Midas Cursed
+  exposé, et l'autel du rituel. On choisit 1 à 20 pets Soulbound à sacrifier : 1 = 1 chance
+  sur 1000, 20 = 100 % (x1,44 à chaque pet en plus). Réussi : le meilleur des pets choisis
+  revient en Midas Cursed. Raté : ils sont perdus. Admin : `!temple me` ou « Open temple ».
+- **Coffres craqués** : tant qu'on ne les ouvre pas, ils rapportent 2 fois leur revenu de base
+  (pendant le craquage : le revenu de base). Aussi hors ligne.
+- **Déco admin « Brilliant Move »** : le « coup brillant » des échecs (rond turquoise « !! »),
+  rareté Levy, seulement via la fenêtre Admin.
 
 - **Œufs Robux dans la ville** : sous l'arche « ROBUX EGGS », sur la place (entre la machine de
   fusion et la route du VIP). Touche E = acheter. Le pet sort avec l'animation d'éclosion. Le

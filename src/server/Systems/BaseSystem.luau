@@ -1953,7 +1953,12 @@ local function refreshBase(base: Base)
 				barBack.Visible = true
 				bench.bar.Size = UDim2.fromScale(1 - remaining / total, 1)
 			else
-				bench.status.Text = "Cracked! Press E"
+				local income = GameData.getCrackedIncome(
+					cracking.chest,
+					DataSystem.getBestWorld(data),
+					cracking.size
+				) * DataSystem.getIncomeMultiplier(owner, data)
+				bench.status.Text = `Cracked! Press E  ·  +{Format.number(income)}/s (x2)`
 				bench.status.TextColor3 = Color3.fromRGB(120, 255, 140)
 				bench.prompt.ActionText = "Open chest"
 				barBack.Visible = false

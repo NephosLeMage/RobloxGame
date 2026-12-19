@@ -2,7 +2,7 @@
 -- Temple de Midas (monde 20, voir TempleSystem côté serveur) :
 -- - la porte devient traversable pour SON joueur quand il l'a ouverte (attribut TempleOpen) ;
 -- - un pet Midas Cursed tourne sur le présentoir (on voit la rareté dans le temple) ;
--- - l'autel des coffres montre ses offrandes (attribut TempleOffering).
+-- - l'invite de l'autel des coffres dit si la pyramide est ouverte.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -33,10 +33,8 @@ local function refresh()
 		door.CanCollide = not open
 		door.Transparency = if open then 0.7 else 0.45
 	end
-	local offering = player:GetAttribute("TempleOffering")
 	for _, prompt in prompts do
-		prompt.ObjectText =
-			`Offerings: {if typeof(offering) == "number" then offering else 0}/{GameData.TEMPLE_MAX_OFFERING}`
+		prompt.ObjectText = if open then "Temple open" else "Temple locked"
 	end
 end
 
@@ -48,7 +46,7 @@ local function addShowcase(anchor: Instance)
 	if not model then
 		return
 	end
-	model:ScaleTo(1.3) -- 2.2 dépassait du toit et du mur (test du 19/12)
+	model:ScaleTo(1.1) -- la salle de la pyramide fait 12 studs de haut
 	model.Parent = anchor
 	local base = anchor.CFrame
 	local _, size = model:GetBoundingBox()
@@ -102,7 +100,6 @@ function TempleController.start()
 	end)
 	watch("MidasShowcase", addShowcase)
 	player:GetAttributeChangedSignal("TempleOpen"):Connect(refresh)
-	player:GetAttributeChangedSignal("TempleOffering"):Connect(refresh)
 end
 
 return TempleController
