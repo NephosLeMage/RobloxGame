@@ -114,6 +114,7 @@ local function despawn(state: State)
 	local model = enemy.built.model
 	-- Petit nuage d'étincelles avant de disparaître.
 	enemy.built.stars:Emit(12)
+	enemy.built.smoke:Emit(20)
 	task.delay(0.3, function()
 		model:Destroy()
 	end)
@@ -172,6 +173,7 @@ local function spawn(
 	if built.root:CanSetNetworkOwnership() then
 		built.root:SetNetworkOwner(nil) -- le serveur décide où il est
 	end
+	built.smoke:Emit(25)
 
 	state.enemy = {
 		built = built,
@@ -205,6 +207,7 @@ local function catch(player: Player, enemy: Enemy, toPlayer: Vector3)
 	)
 	if ChestSystem.loseCarried(player) then
 		Remotes.Notify:FireClient(player, `The {enemy.info.name} stole your chest!`)
+		Remotes.Offer:FireClient(player, "stolen", 0)
 	end
 end
 

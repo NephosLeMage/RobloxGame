@@ -18,6 +18,7 @@ export type Built = {
 	radius: number, -- rayon du corps (pour le toucher avec le marteau)
 	status: TextLabel, -- petite ligne sous le nom (« Stunned! »...)
 	stars: ParticleEmitter, -- étoiles quand il est assommé
+	smoke: ParticleEmitter, -- fumée quand il apparaît ou disparaît
 }
 
 type Kit = {
@@ -550,6 +551,25 @@ function EnemyModels.build(
 	stars.SpreadAngle = Vector2.new(180, 180)
 	stars.Size = NumberSequence.new(0.7, 0)
 	stars.Parent = root
+	-- Nuage de fumée quand il apparaît ou disparaît (20/12, « plus d'effets »).
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "Fumee"
+	smoke.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.5))
+	smoke.Enabled = false
+	smoke.Speed = NumberRange.new(3, 7)
+	smoke.Lifetime = NumberRange.new(0.5, 0.9)
+	smoke.SpreadAngle = Vector2.new(180, 180)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-90, 90)
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.2 * scale),
+		NumberSequenceKeypoint.new(1, 3 * scale),
+	})
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Parent = root
 
 	return {
 		model = model,
@@ -559,6 +579,7 @@ function EnemyModels.build(
 		radius = radius,
 		status = status,
 		stars = stars,
+		smoke = smoke,
 	}
 end
 

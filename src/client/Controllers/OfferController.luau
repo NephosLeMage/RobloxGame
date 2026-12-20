@@ -388,6 +388,12 @@ function OfferController.start()
 
 	-- Il manque des pièces (le serveur le dit).
 	Remotes.Offer.OnClientEvent:Connect(function(kind: any, amount: any)
+		-- L'ennemi vient de prendre le coffre (EnemySystem, 20/12) : VIP Carrier = plus aucun
+		-- ralentissement avec un coffre, le meilleur moyen de lui échapper.
+		if kind == "stolen" then
+			propose("pass", "carrier", "Your chest got stolen! Never slow down with a chest:")
+			return
+		end
 		if kind ~= "coins" or typeof(amount) ~= "number" or amount <= 0 then
 			return
 		end

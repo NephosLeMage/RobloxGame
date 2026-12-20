@@ -217,6 +217,18 @@ local function button(props: { [string]: any }): TextButton
 	b.Activated:Connect(function()
 		bounce(b)
 	end)
+	-- Survol à la souris (20/12, « plus d'animations ») : le bouton grossit un peu.
+	local function hover(size: number)
+		local scale = b:FindFirstChildOfClass("UIScale") or create("UIScale", { Parent = b })
+		TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { Scale = size })
+			:Play()
+	end
+	b.MouseEnter:Connect(function()
+		hover(1.06)
+	end)
+	b.MouseLeave:Connect(function()
+		hover(1)
+	end)
 	create("UIPadding", {
 		PaddingLeft = UDim.new(0, 6),
 		PaddingRight = UDim.new(0, 6),
