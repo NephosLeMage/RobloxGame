@@ -2078,6 +2078,13 @@ function WorldSystem.init()
 			child:Destroy()
 		end
 	end
+	-- Aperçu du monde pour le mode Édition de Studio (demande de Nephos du 20/12) : il sert
+	-- seulement à voir où poser ses propres pièces (dans le dossier « MesModifs », qui reste
+	-- en jeu). Le vrai monde est reconstruit ici : l'aperçu est retiré pour ne rien doubler.
+	local preview = Workspace:FindFirstChild("ApercuMonde")
+	if preview then
+		preview:Destroy()
+	end
 
 	setupLighting()
 
