@@ -28,6 +28,25 @@ local GOLD = Color3.fromRGB(255, 215, 70)
 local SOFT = Color3.fromRGB(200, 210, 235)
 local STUDS_PER_POINT = 0.04
 
+-- Roblox n'affiche pas un ViewportFrame dans un BillboardGui rangé dans le Workspace
+-- (test du 20/12 : les pets 3D des panneaux restaient invisibles). On range donc le panneau
+-- dans le PlayerGui de ce joueur, toujours accroché à l'œuf par Adornee.
+local function mount(board: BillboardGui)
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local adornee = board.Adornee
+	if not playerGui or not adornee or board.Parent == playerGui then
+		return
+	end
+	board.ResetOnSpawn = false
+	board.Parent = playerGui
+	-- L'œuf disparaît (StreamingEnabled) : son panneau aussi (le serveur en renverra un).
+	adornee.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			board:Destroy()
+		end
+	end)
+end
+
 -- Le pet en 3D au début d'une ligne de chances (test du 20/12 : « les pets bien en icône » ;
 -- les panneaux des œufs n'avaient que du texte). Modèles construits une fois puis copiés.
 local templates: { [string]: Model | false } = {}
@@ -93,25 +112,6 @@ end
 
 local function restricted(): boolean
 	return player:GetAttribute("RandomItemsRestricted") ~= false
-end
-
--- Roblox n'affiche pas un ViewportFrame dans un BillboardGui rangé dans le Workspace
--- (test du 20/12 : les pets 3D des panneaux restaient invisibles). On range donc le panneau
--- dans le PlayerGui de ce joueur, toujours accroché à l'œuf par Adornee.
-local function mount(board: BillboardGui)
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local adornee = board.Adornee
-	if not playerGui or not adornee or board.Parent == playerGui then
-		return
-	end
-	board.ResetOnSpawn = false
-	board.Parent = playerGui
-	-- L'œuf disparaît (StreamingEnabled) : son panneau aussi (le serveur en renverra un).
-	adornee.AncestryChanged:Connect(function(_, parent)
-		if parent == nil then
-			board:Destroy()
-		end
-	end)
 end
 
 -- Le modèle de l'œuf (celui qui contient le socle).
