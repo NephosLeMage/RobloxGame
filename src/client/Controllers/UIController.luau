@@ -21,6 +21,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
 local Icons = require(Shared:WaitForChild("Icons"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
+local Trails = require(Shared:WaitForChild("Trails"))
 local LuckyWheel = require(Shared:WaitForChild("LuckyWheel"))
 local Rewards = require(Shared:WaitForChild("Rewards"))
 local Settings = require(Shared:WaitForChild("Settings"))
@@ -58,6 +59,8 @@ local state: Types.ClientState = {
 	pendingChests = 0,
 	skins = { "cottage" },
 	houseSkin = "cottage",
+	trails = {},
+	trail = "",
 	spins = 0,
 	robuxSpent = 0,
 	decos = {},
@@ -1063,6 +1066,70 @@ local function renderSkins()
 				Remotes.RequestPurchase:FireServer("product", product.key)
 			else
 				Remotes.SkinAction:FireServer("buy", skin.id)
+			end
+		end)
+	end
+
+	-- Traînées cosmétiques (demande du 20/12) : la moitié en pièces, la moitié en Robux, et
+	-- le damier des admins. Un dégradé de ses couleurs sert d'aperçu.
+	sectionTitle(list, nextOrder(), "Trails")
+	local trails = state.trails
+	local current = state.trail
+	for _, trail in Trails.List do
+		if trail.adminOnly and not isAdmin then
+			continue
+		end
+		local owned = isAdmin or table.find(trails, trail.id) ~= nil
+		local wearing = current == trail.id
+		local product = trail.product and Monetization.getProduct(trail.product)
+		local priceText = if trail.adminOnly
+			then "Admin"
+			elseif product then `R$ {product.price}`
+			else Format.number(trail.price)
+		local card = shopRow(
+			list,
+			nextOrder(),
+			"star",
+			"",
+			trail.name,
+			if trail.adminOnly
+				then "Admin-only checkmate trail"
+				elseif product then "Robux trail behind you (forever)"
+				else "Coin trail behind you (forever)"
+		)
+		local iconFrame = card:FindFirstChild("Icone")
+		if iconFrame and iconFrame:IsA("GuiObject") then
+			iconFrame.Visible = false
+		end
+		create("Frame", {
+			Size = UDim2.fromOffset(54, 54),
+			Position = UDim2.new(0, 10, 0.5, -27),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			Parent = card,
+		}, {
+			corner(27),
+			create("UIStroke", { Color = DARK, Thickness = 2 }),
+			create("UIGradient", { Color = Trails.colorSequence(trail), Rotation = 45 }),
+		})
+		local buy = button({
+			Text = if wearing then "Remove" elseif owned then "Wear" else priceText,
+			BackgroundColor3 = if wearing
+				then GREY
+				elseif owned then Color3.fromRGB(70, 150, 255)
+				else Color3.fromRGB(40, 180, 90),
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = card,
+		})
+		buy.Activated:Connect(function()
+			if wearing then
+				Remotes.TrailAction:FireServer("remove", trail.id)
+			elseif owned then
+				Remotes.TrailAction:FireServer("equip", trail.id)
+			elseif product then
+				Remotes.RequestPurchase:FireServer("product", product.key)
+			else
+				Remotes.TrailAction:FireServer("buy", trail.id)
 			end
 		end)
 	end
@@ -4089,7 +4156,7 @@ local function build()
 	local casinoPanel = makePanel("casino", "My Base")
 	panelHint(casinoPanel, "Place decorations at your base: each one gives more coins!")
 
-	local skinsPanel = makePanel("skins", "Base Skins")
+	local skinsPanel = makePanel("skins", "Skins & Trails")
 	label({
 		Text = "Change the look of your base. Admins get every skin for free.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),

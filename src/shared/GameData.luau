@@ -1251,7 +1251,8 @@ end
 -- coffres sont lourds »). Poids = monde du coffre x taille, moins 3 % par niveau de
 -- l'amélioration Strong Arms. Renvoie le facteur de vitesse (0.4 à 0.95).
 function GameData.getCarrySpeedFactor(chestId: string, size: number?, strengthLevel: number): number
-	local weight = (0.12 + 0.015 * GameData.getChestWorld(chestId))
+	-- (20/12 au soir : « plus t'avances, plus les coffres sont lourds » : 0,02 par monde.)
+	local weight = (0.12 + 0.02 * GameData.getChestWorld(chestId))
 		* GameData.getChestSize(size).weight
 		* (1 - 0.03 * math.min(strengthLevel, 25))
 	return math.clamp(1 - weight, 0.4, 0.95)
@@ -1926,9 +1927,16 @@ function GameData.getEnemyStats(k: number): EnemyStats
 	local n = math.clamp(k, 1, GameData.WORLD_COUNT)
 	local level =
 		math.floor((n - 1) * GameData.FINAL_ENEMY_LEVEL / (GameData.WORLD_COUNT - 1) + 0.5)
+	-- « Rien d'impossible, mais bien dur » : l'ennemi court comme un joueur Running Boots
+	-- `level` qui porterait le coffre de ce monde avec Strong Arms au niveau prévu à ce
+	-- stade (0 au monde 1, 25 au monde 20). Un joueur plus amélioré le distance un peu ; un
+	-- joueur moins amélioré doit l'assommer au marteau ou garder son avance.
+	local strength = math.floor((n - 1) * 25 / (GameData.WORLD_COUNT - 1) + 0.5)
+	local chest = GameData.getWorldChest(n)
 	return {
 		level = level,
-		speed = GameData.getWalkSpeed(level),
+		speed = GameData.getWalkSpeed(level)
+			* GameData.getCarrySpeedFactor(chest.id, GameData.NORMAL_SIZE, strength),
 		hits = 1,
 		scale = 1 + 0.035 * (n - 1),
 		reach = 4.5 + 0.05 * (n - 1),

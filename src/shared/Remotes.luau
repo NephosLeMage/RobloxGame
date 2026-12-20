@@ -45,6 +45,7 @@ return {
 	RequestSync = event("RequestSync"), -- () "renvoie-moi mon état"
 	RequestPurchase = event("RequestPurchase"), -- ("pass" | "product", clé) acheter en Robux
 	SkinAction = event("SkinAction"), -- ("buy" | "equip", skinId) skins de maison
+	TrailAction = event("TrailAction"), -- ("buy" | "equip" | "remove", trailId) traînées
 	SetAutoHatch = event("SetAutoHatch"), -- (eggId ou nil) éclosion automatique
 	Spin = event("Spin"), -- () utiliser un tour de la roue Robux
 	AdminCommand = event("AdminCommand"), -- (commande) depuis la fenêtre admin, ex. "!coins me 1000"

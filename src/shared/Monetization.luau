@@ -230,6 +230,53 @@ Monetization.Products = table.freeze({
 		randomItem = false,
 		oldIds = { 3746004122 }, -- ancien article « Inferno Casino skin », plus en vente
 	},
+	-- Traînées cosmétiques en Robux (20/12, voir shared/Trails.luau). Tant que l'ID vaut 0,
+	-- le bouton affiche « Coming soon! ».
+	{
+		key = "trailRainbow",
+		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 49 Robux)
+		name = "Rainbow trail",
+		description = "A rainbow trail behind you (forever)",
+		price = 49,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailFlame",
+		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 99 Robux)
+		name = "Blazing Flame trail",
+		description = "A glowing fire trail behind you (forever)",
+		price = 99,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailGalaxy",
+		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 149 Robux)
+		name = "Galaxy Dust trail",
+		description = "A sparkly purple space trail (forever)",
+		price = 149,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailNeon",
+		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 199 Robux)
+		name = "Neon Pulse trail",
+		description = "A bright neon cyan and pink trail (forever)",
+		price = 199,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailCandy",
+		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 249 Robux)
+		name = "Candy Swirl trail",
+		description = "A pink and white candy trail (forever)",
+		price = 249,
+		icon = "star",
+		randomItem = false,
+	},
 	-- Roue Robux (prix choisis par Nephos le 15/12). Objet au hasard : chances affichées,
 	-- cachée dans les pays qui l'interdisent.
 	{
@@ -298,10 +345,10 @@ Monetization.Products = table.freeze({
 	},
 } :: { ProductInfo })
 
--- Quelle famille d'article : "skin", "spin", "donate" ou "" (affichés dans des parties
+-- Quelle famille d'article : "skin", "spin", "donate", "trail" ou "" (affichés dans des parties
 -- différentes de la boutique).
 function Monetization.kindOf(key: string): string
-	for _, prefix in { "skin", "spin", "donate" } do
+	for _, prefix in { "skin", "spin", "donate", "trail" } do
 		if string.sub(key, 1, #prefix) == prefix then
 			return prefix
 		end

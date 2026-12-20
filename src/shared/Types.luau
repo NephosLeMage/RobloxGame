@@ -44,6 +44,8 @@ export type PlayerData = {
 	grantedPasses: { string }, -- Game Pass donnés par un admin (commande !pass)
 	skins: { string }, -- skins de maison achetés
 	houseSkin: string, -- skin de maison porté
+	trails: { string }, -- traînées achetées (shared/Trails)
+	trail: string, -- traînée portée ("" = aucune)
 	spins: number, -- tours de la roue Robux (Lucky Wheel) pas encore utilisés
 	robuxSpent: number, -- Robux dépensés dans le jeu, dons compris (classement des donateurs)
 	timePlayed: number, -- secondes de jeu en tout (classement du temps de jeu)
@@ -78,6 +80,8 @@ export type ClientState = {
 	pendingChests: number,
 	skins: { string },
 	houseSkin: string,
+	trails: { string },
+	trail: string,
 	spins: number,
 	robuxSpent: number,
 	decos: { [string]: number },

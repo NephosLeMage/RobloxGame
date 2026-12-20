@@ -28,7 +28,7 @@ local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 
 local SPAWN_DELAY = 1.5 -- secondes après avoir pris un coffre
 local SPAWN_MIN, SPAWN_MAX = 45, 70 -- distance d'apparition
-local LEASH = 150 -- trop loin derrière : il revient à 70 studs
+local LEASH = 200 -- trop loin derrière (téléporté...) : il revient à 45-70 studs
 local MARGIN = 6 -- reste à 6 studs du bord de son monde
 local STUN_TIME = 3 -- assommé par un coup de marteau
 local KNOCKBACK = 42
@@ -66,12 +66,36 @@ local function rootOf(player: Player): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- Garde une position dans son monde (rectangle : halfWidth en X, half en Z).
-local function clampToWorld(world: GameData.WorldInfo, position: Vector3): Vector3
-	local o = world.origin
-	local x = math.clamp(position.X, o.X - world.halfWidth + MARGIN, o.X + world.halfWidth - MARGIN)
-	local z = math.clamp(position.Z, o.Z - world.half + MARGIN, o.Z + world.half - MARGIN)
+-- Garde une position sur la route des mondes (du monde 1 au monde 20). L'ennemi suit son
+-- joueur loin, d'un monde à l'autre (demande de Nephos du 20/12 au soir), mais pas en ville.
+local firstWorld = GameData.getRoadWorld(1) :: GameData.WorldInfo
+local lastWorld = GameData.getRoadWorld(GameData.WORLD_COUNT) :: GameData.WorldInfo
+local function clampToRoad(position: Vector3): Vector3
+	local o = firstWorld.origin
+	local x = math.clamp(
+		position.X,
+		o.X - firstWorld.halfWidth + MARGIN,
+		o.X + firstWorld.halfWidth - MARGIN
+	)
+	local z = math.clamp(
+		position.Z,
+		o.Z - firstWorld.half + MARGIN,
+		lastWorld.origin.Z + lastWorld.half - MARGIN
+	)
 	return Vector3.new(x, 0, z)
+end
+
+-- Le monde d'où vient un coffre (son ennemi le poursuit), ou nil (coffre du VIP, de l'admin).
+local function chestWorld(chestId: string): GameData.WorldInfo?
+	local chest = GameData.Chests[chestId]
+	if chest and chest.world then
+		return GameData.getRoadWorld(chest.world)
+	end
+	local world = GameData.getWorld(chestId)
+	if world and world.index >= 1 and not world.vip then
+		return world
+	end
+	return nil
 end
 
 local function setStatus(enemy: Enemy, text: string)
@@ -102,7 +126,7 @@ local function spawnPoint(world: GameData.WorldInfo, root: BasePart): Vector3
 	local angle = base + random:NextNumber(-1.2, 1.2)
 	local distance = random:NextNumber(SPAWN_MIN, SPAWN_MAX)
 	local point = root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
-	return clampToWorld(world, point)
+	return clampToRoad(point)
 end
 
 local function spawn(
@@ -188,16 +212,21 @@ local function step(player: Player, state: State, now: number, dt: number)
 	local root = rootOf(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local world = if root then GameData.getZoneAt(root.Position) else nil
+	-- Seulement quand on porte un coffre, sur la route des mondes (pas en ville ni au VIP).
+	-- Un seul ennemi : celui du monde d'où vient le coffre (demandes du 20/12 au soir).
+	local zone = if root then GameData.getZoneAt(root.Position) else nil
+	local chestId = ChestSystem.getCarried(player)
+	local world = if chestId then chestWorld(chestId) else nil
 	local info = world and GameData.Enemies[world.id]
-	-- Seulement quand on porte un coffre (demande de Nephos du 20/12 au soir).
 	if
 		not root
 		or not humanoid
 		or humanoid.Health <= 0
+		or not zone
+		or zone.index < 1
+		or zone.vip
 		or not world
 		or not info
-		or not ChestSystem.isCarrying(player)
 	then
 		despawn(state)
 		state.spawnAt = nil
@@ -235,7 +264,7 @@ local function step(player: Player, state: State, now: number, dt: number)
 	if not stunned and distance > 1 then
 		local stride = math.min(distance - 1, enemy.stats.speed * dt)
 		enemy.facing = toPlayer.Unit
-		enemy.position = clampToWorld(world, enemy.position + enemy.facing * stride)
+		enemy.position = clampToRoad(enemy.position + enemy.facing * stride)
 		moving = true
 	end
 	setStatus(enemy, if stunned then "Stunned!" else "wants your chest!")
@@ -290,7 +319,7 @@ function EnemySystem.tryBonk(player: Player, root: BasePart, maxDistance: number
 	local now = os.clock()
 	enemy.stunnedUntil = now + STUN_TIME
 	local push = if flat.Magnitude > 0.1 then flat.Unit else root.CFrame.LookVector
-	enemy.position = clampToWorld(enemy.world, enemy.position + push * 10)
+	enemy.position = clampToRoad(enemy.position + push * 10)
 	enemy.built.stars:Emit(16)
 	return true
 end
