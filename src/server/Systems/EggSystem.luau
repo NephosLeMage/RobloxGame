@@ -142,7 +142,7 @@ local function buildEggVisual(
 	cframe: CFrame,
 	model: Model
 ): (Part, BasePart, number)
-	-- Taille de l'œuf (le Grandmaster Egg des admins est plus gros : scale 1.7).
+	-- Taille de l'œuf (champ scale de GameData, 1 par défaut).
 	local s = egg.scale or 1
 	local pedestal = part({
 		Name = "Socle",

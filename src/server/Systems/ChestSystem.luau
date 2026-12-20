@@ -1587,6 +1587,22 @@ function ChestSystem.dropCarried(player: Player)
 	end)
 end
 
+-- Le coffre porté est pris par l'ennemi du joueur (EnemySystem, 20/12). Il disparaît ; un
+-- coffre volé retourne chez son propriétaire. Renvoie true si un coffre a été pris.
+function ChestSystem.loseCarried(player: Player): boolean
+	local carried = carrying[player]
+	if not carried then
+		return false
+	end
+	clearCarried(player)
+	local owner = carried.stolenFrom
+	local giveBack = ChestSystem.returnToBase
+	if owner and owner.Parent and giveBack then
+		giveBack(owner, carried.chest, carried.size)
+	end
+	return true
+end
+
 local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function(character)
 		local humanoid = character:WaitForChild("Humanoid", 10)

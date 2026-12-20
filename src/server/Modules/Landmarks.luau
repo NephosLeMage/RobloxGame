@@ -296,8 +296,8 @@ end
 
 -- Salle décorée à l'intérieur des pyramides : sol en damier, tapis, colonnes, sarcophage,
 -- trésors, statues de chats, vases, torches et frises lumineuses.
--- mode = "eggs" (pyramide du désert) : le milieu reste libre pour l'œuf Mystery et le fond
--- pour le gros Grandmaster Egg (pas de sarcophage). mode = "temple" (Red Canyon) : le Temple
+-- mode = "eggs" : le milieu et le fond restent libres pour des œufs (plus utilisé depuis
+-- que les œufs admin sont retirés, 20/12). mode = "temple" (Red Canyon) : le Temple
 -- de Midas, pas de sarcophage sur l'estrade (le présentoir du pet Midas Cursed y est posé
 -- par TempleSystem, et l'autel du rituel au milieu).
 local SAND_LIGHT = rgb(240, 215, 150)
@@ -1694,10 +1694,12 @@ end
 
 -- Mondes moins larges (demande de Nephos du 20/12) : dans les mondes de la route, les
 -- monuments sont rapprochés de la route (x multiplié par GameData.ROAD_X_SCALE). La ville et
--- le Jardin VIP gardent leur taille. xScale est réglé par Landmarks.build.
+-- le Jardin VIP gardent leur taille. Depuis le 20/12 au soir, les mondes sont aussi plus
+-- courts : z multiplié par GameData.ROAD_Z_SCALE. Réglés par Landmarks.build.
 local xScale = 1
+local zScale = 1
 local function at(origin: Vector3, x: number, y: number, z: number): Vector3
-	return origin + Vector3.new(x * xScale, y, z)
+	return origin + Vector3.new(x * xScale, y, z * zScale)
 end
 
 local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
@@ -1716,8 +1718,8 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		pond(at(o, -90, 0, 40), 40, f)
 	end,
 	desert = function(o, f)
-		-- Pyramide des œufs admin : Mystery Egg au milieu, Grandmaster Egg au fond (20/12).
-		pyramid(o + GameData.DESERT_PYRAMID, f, "eggs")
+		-- Pyramide avec sa salle et son sarcophage (les œufs admin sont retirés le 20/12).
+		pyramid(o + GameData.DESERT_PYRAMID, f)
 		oasis(at(o, 90, 0, 70), f)
 	end,
 	canyon = function(o, f)
@@ -1793,7 +1795,8 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 	end,
 	volcan = function(o, f)
 		-- Mondes moins larges (20/12) : le volcan (72 de rayon) reste loin de la route.
-		volcano(o + Vector3.new(100, 0, 45), f) -- x fixe (pas d'at) : loin de la route
+		-- x fixe (pas de xScale) : loin de la route.
+		volcano(o + Vector3.new(100, 0, 45 * GameData.ROAD_Z_SCALE), f)
 		for i = 0, 3 do
 			brazier(at(o, if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
 		end
@@ -1918,7 +1921,9 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 	folder.Parent = parent
 	holes = {}
 	local info = GameData.getWorld(worldId)
-	xScale = if info and info.index >= 1 and not info.vip then GameData.ROAD_X_SCALE else 1
+	local road = info ~= nil and info.index >= 1 and not info.vip
+	xScale = if road then GameData.ROAD_X_SCALE else 1
+	zScale = if road then GameData.ROAD_Z_SCALE else 1
 	local builder = BUILDERS[worldId]
 	if builder then
 		builder(origin, folder)
@@ -1963,6 +1968,7 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 	local result = holes
 	holes = {}
 	xScale = 1
+	zScale = 1
 	return folder, result
 end
 

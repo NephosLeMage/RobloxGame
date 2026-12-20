@@ -1,16 +1,13 @@
 --!strict
--- Ennemis des mondes (demande de Nephos du 20/12) : « un ennemi qui sera plus fort à chaque
--- monde et qui est unique à chaque joueur ; les autres joueurs ont quand même un ennemi qui
--- ira les poursuivre ; l'ennemi est en rapport avec le biome et fait tomber le coffre de
--- l'hôte ».
---
--- Dans chaque monde de la route (pas en ville ni au VIP), chaque joueur a SON ennemi : il
--- apparaît à 45-70 studs, ne poursuit que lui, et seul ce joueur le voit (EnemyController
--- cache les ennemis des autres). Le dessin va avec le biome (GameData.Enemies, EnemyModels).
--- - Avec un coffre dans les bras, il court vite (GameData.getEnemyStats) et chaque fois qu'il
---   l'attrape, il le repousse. Au bout de 3 coups (mondes 1-6), 2 (7-13) ou 1 (14-20), le
---   joueur lâche son coffre. L'ennemi se repose alors quelques secondes.
--- - Sans coffre, il traîne derrière, plus lentement, et ne fait que bousculer.
+-- Ennemis des mondes (demandes de Nephos du 20/12). Dans chaque monde de la route (pas en
+-- ville ni au VIP), un joueur qui porte un coffre a SON ennemi : il apparaît derrière lui
+-- (45-70 studs), ne poursuit que lui, et seul ce joueur le voit (EnemyController cache les
+-- ennemis des autres). Le dessin va avec le biome (GameData.Enemies, EnemyModels).
+-- - Il ne poursuit que si on porte un coffre : sans coffre, il disparaît.
+-- - Plus rapide à chaque monde (GameData.getEnemyStats : au monde 20, la vitesse des Running
+--   Boots niveau 27 sur 30).
+-- - S'il attrape son joueur, il lui prend le coffre en un coup (un coffre volé retourne chez
+--   son propriétaire).
 -- - Un coup de marteau l'assomme 3 s (CombatSystem appelle EnemySystem.tryBonk).
 -- Personne ne meurt. Tout est décidé par le serveur.
 
@@ -29,14 +26,10 @@ local EnemyModels =
 local WorldSystem = require(script.Parent:WaitForChild("WorldSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 
-local SPAWN_DELAY = 4 -- secondes après l'arrivée dans un monde
+local SPAWN_DELAY = 1.5 -- secondes après avoir pris un coffre
 local SPAWN_MIN, SPAWN_MAX = 45, 70 -- distance d'apparition
 local LEASH = 150 -- trop loin derrière : il revient à 70 studs
 local MARGIN = 6 -- reste à 6 studs du bord de son monde
-local CATCH_COOLDOWN = 1.6 -- secondes entre deux coups (avec un coffre)
-local BUMP_COOLDOWN = 3.5 -- secondes entre deux bousculades (sans coffre)
-local HIT_MEMORY = 10 -- les coups s'oublient après 10 s
-local REST_AFTER_DROP = 6 -- il se repose après avoir fait tomber le coffre
 local STUN_TIME = 3 -- assommé par un coup de marteau
 local KNOCKBACK = 42
 
@@ -50,10 +43,7 @@ type Enemy = {
 	align: AlignPosition,
 	turn: AlignOrientation,
 	stunnedUntil: number,
-	restUntil: number,
 	nextCatch: number,
-	hits: number,
-	hitAt: number,
 	phase: number,
 	statusText: string,
 }
@@ -169,55 +159,28 @@ local function spawn(
 		align = align,
 		turn = turn,
 		stunnedUntil = 0,
-		restUntil = 0,
 		nextCatch = os.clock() + 1.5,
-		hits = 0,
-		hitAt = 0,
 		phase = random:NextNumber(0, math.pi * 2),
-		statusText = "is chasing you!",
+		statusText = "wants your chest!",
 	}
 	if not state.warned[world.id] then
 		state.warned[world.id] = true
 		Remotes.Notify:FireClient(
 			player,
-			`A {info.name} is after you! Don't let it catch you with a chest.`
+			`A {info.name} wants your chest! Run to your base, don't let it catch you!`
 		)
 	end
 end
 
--- L'ennemi attrape son joueur.
-local function catch(
-	player: Player,
-	enemy: Enemy,
-	toPlayer: Vector3,
-	carrying: boolean,
-	now: number
-)
+-- L'ennemi attrape son joueur : il lui prend son coffre en un coup.
+local function catch(player: Player, enemy: Enemy, toPlayer: Vector3)
 	local direction = if toPlayer.Magnitude > 0.1 then toPlayer.Unit else enemy.facing
-	local force = KNOCKBACK + enemy.world.index
-	if not carrying then
-		-- Sans coffre : il bouscule, rien de plus.
-		enemy.nextCatch = now + BUMP_COOLDOWN
-		Remotes.Knockback:FireClient(player, direction * force * 0.6 + Vector3.new(0, 18, 0))
-		return
-	end
-	enemy.nextCatch = now + CATCH_COOLDOWN
-	Remotes.Knockback:FireClient(player, direction * force + Vector3.new(0, 28, 0))
-	if now - enemy.hitAt > HIT_MEMORY then
-		enemy.hits = 0
-	end
-	enemy.hits += 1
-	enemy.hitAt = now
-	if enemy.hits >= enemy.stats.hits then
-		enemy.hits = 0
-		enemy.restUntil = now + REST_AFTER_DROP
-		ChestSystem.dropCarried(player) -- prévient le joueur (« You dropped your chest! »)
-	else
-		local left = enemy.stats.hits - enemy.hits
-		Remotes.Notify:FireClient(
-			player,
-			`The {enemy.info.name} got you! {left} more and you drop your chest!`
-		)
+	Remotes.Knockback:FireClient(
+		player,
+		direction * (KNOCKBACK + enemy.world.index) + Vector3.new(0, 28, 0)
+	)
+	if ChestSystem.loseCarried(player) then
+		Remotes.Notify:FireClient(player, `The {enemy.info.name} stole your chest!`)
 	end
 end
 
@@ -227,7 +190,15 @@ local function step(player: Player, state: State, now: number, dt: number)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local world = if root then GameData.getZoneAt(root.Position) else nil
 	local info = world and GameData.Enemies[world.id]
-	if not root or not humanoid or humanoid.Health <= 0 or not world or not info then
+	-- Seulement quand on porte un coffre (demande de Nephos du 20/12 au soir).
+	if
+		not root
+		or not humanoid
+		or humanoid.Health <= 0
+		or not world
+		or not info
+		or not ChestSystem.isCarrying(player)
+	then
 		despawn(state)
 		state.spawnAt = nil
 		state.worldId = nil
@@ -259,26 +230,15 @@ local function step(player: Player, state: State, now: number, dt: number)
 		toPlayer = Vector3.new(target.X - enemy.position.X, 0, target.Z - enemy.position.Z)
 		distance = toPlayer.Magnitude
 	end
-	local carrying = ChestSystem.isCarrying(player)
 	local stunned = now < enemy.stunnedUntil
-	local resting = now < enemy.restUntil
 	local moving = false
-	if not stunned and not resting and distance > 1 then
-		local speed = if carrying then enemy.stats.speed else enemy.stats.calmSpeed
-		local stride = math.min(distance - 1, speed * dt)
+	if not stunned and distance > 1 then
+		local stride = math.min(distance - 1, enemy.stats.speed * dt)
 		enemy.facing = toPlayer.Unit
 		enemy.position = clampToWorld(world, enemy.position + enemy.facing * stride)
 		moving = true
 	end
-	if stunned then
-		setStatus(enemy, "Stunned!")
-	elseif resting then
-		setStatus(enemy, "Ha ha ha!")
-	elseif carrying then
-		setStatus(enemy, "wants your chest!")
-	else
-		setStatus(enemy, "is chasing you!")
-	end
+	setStatus(enemy, if stunned then "Stunned!" else "wants your chest!")
 
 	-- Attrape le joueur (pas s'il est perché bien plus haut).
 	local built = enemy.built
@@ -286,12 +246,11 @@ local function step(player: Player, state: State, now: number, dt: number)
 	local reach = enemy.stats.reach + built.radius * 0.5
 	if
 		not stunned
-		and not resting
 		and distance <= reach
 		and now >= enemy.nextCatch
 		and target.Y - ground < built.height + 8
 	then
-		catch(player, enemy, toPlayer, carrying, now)
+		catch(player, enemy, toPlayer)
 	end
 
 	-- Position et petite animation : les volants flottent, les autres sautillent en marchant.

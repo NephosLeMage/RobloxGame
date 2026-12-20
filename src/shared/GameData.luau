@@ -133,9 +133,6 @@ GameData.Rarities = table.freeze({
 	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
 	-- Les meilleurs pets du jeu (16/12) : seulement dans les coffres Mythiques.
 	["Celestial"] = { order = 6, color = rgb(120, 240, 255) },
-	-- Pets des admins (demande du 20/12 : « le gros œuf admin [...] les meilleurs pets du
-	-- jeu ») : pièces d'échecs, seulement dans le Grandmaster Egg et le coffre Blunder.
-	["Grandmaster"] = { order = 7, color = rgb(255, 75, 75) },
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
@@ -476,15 +473,21 @@ local function nice(n: number): number
 end
 
 -- Les chiffres de chaque monde (k = numéro du monde, de 1 à 20).
-GameData.WORLD_SIZE = 350 -- longueur de chaque monde le long de la route (Z)
+-- Longueur de chaque monde le long de la route (Z). Demande de Nephos du 20/12 au soir : « les
+-- mondes un peu plus courts sans enlever les gros bouts de décor » : 300 au lieu de 350, et
+-- les grands décors sont rapprochés du milieu d'autant (ROAD_Z_SCALE). Le Jardin VIP garde
+-- sa taille (VIP_HALF).
+GameData.WORLD_SIZE = 300
+GameData.ROAD_Z_SCALE = 300 / 350
+GameData.VIP_HALF = 175
 -- Largeur des mondes de la route (X) : 250 au lieu de 350 depuis le 20/12. Les monuments
 -- sont rapprochés de la route d'autant (ROAD_X_SCALE : x = 90 devient x = 67,5).
 GameData.WORLD_WIDTH = 250
 GameData.ROAD_X_SCALE = 0.75
 -- Pyramides (monuments) : celle du désert (monde 4, œufs des admins) et celle du Red Canyon
 -- (monde 5, la « pyramide mesa », Temple de Midas depuis le 20/12). Depuis le centre du monde.
-GameData.DESERT_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -40)
-GameData.CANYON_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -45)
+GameData.DESERT_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -40 * GameData.ROAD_Z_SCALE)
+GameData.CANYON_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -45 * GameData.ROAD_Z_SCALE)
 GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number
 	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
@@ -507,7 +510,6 @@ local LUCK_BASE: { [string]: number } = {
 	Exclusive = 45,
 	Secret = 80,
 	Celestial = 140,
-	Grandmaster = 320,
 }
 -- Valeur de revente selon la rareté (en "parts" de la valeur d'un pet Commun du monde).
 local VALUE_PARTS: { [string]: number } = {
@@ -519,7 +521,6 @@ local VALUE_PARTS: { [string]: number } = {
 	Exclusive = 25,
 	Secret = 50,
 	Celestial = 120,
-	Grandmaster = 400,
 }
 -- Croissance par monde : +15 % de chance pour les pets du monde k, et des coffres du monde k
 -- d'autant plus durs (leur chance de base de donner un pet est divisée d'autant).
@@ -711,84 +712,6 @@ for _, celestial in CELESTIALS do
 	pets[celestial.id] = info
 end
 GameData.CELESTIALS = CELESTIALS
--- Pets des admins (demande de Nephos du 20/12 : « le gros œuf admin doit avoir des pets
--- différents du premier, qui seront les meilleurs pets du jeu »). Des pièces d'échecs, comme
--- le reste du contenu admin (pet Levy, déco Brilliant Move, coffre Blunder). Ce sont les pets
--- les plus forts du jeu (la Reine et le Roi bien au-dessus des Célestes). On les trouve
--- seulement dans le Grandmaster Egg (pyramide du désert) et dans le coffre Blunder.
-export type ChessPet = {
-	id: string,
-	name: string,
-	color: Color3,
-	style: string, -- forme dessinée par PetFollowController (pawn, knight, bishop...)
-	power: number, -- chance du pet = power x celle d'un pet Grandmaster du monde 20
-	weight: number, -- poids dans le Grandmaster Egg et le coffre Blunder
-}
-local CHESS_PETS: { ChessPet } = {
-	{
-		id = "pionechecs",
-		name = "Grand Pawn",
-		color = rgb(245, 238, 220),
-		style = "pawn",
-		power = 1,
-		weight = 45,
-	},
-	{
-		id = "fouechecs",
-		name = "Mad Bishop",
-		color = rgb(55, 45, 70),
-		style = "bishop",
-		power = 1.2,
-		weight = 25,
-	},
-	{
-		id = "cavalierechecs",
-		name = "Dark Knight",
-		color = rgb(245, 238, 220),
-		style = "knight",
-		power = 1.45,
-		weight = 16,
-	},
-	{
-		id = "tourechecs",
-		name = "Royal Rook",
-		color = rgb(55, 45, 70),
-		style = "rook",
-		power = 1.75,
-		weight = 9,
-	},
-	{
-		id = "dameechecs",
-		name = "Chess Queen",
-		color = rgb(250, 235, 205),
-		style = "queen",
-		power = 2.2,
-		weight = 4,
-	},
-	{
-		id = "roiechecs",
-		name = "Checkmate King",
-		color = rgb(35, 28, 45),
-		style = "king",
-		power = 3,
-		weight = 1,
-	},
-}
-for _, piece in CHESS_PETS do
-	pets[piece.id] = pet(
-		piece.name,
-		"Grandmaster",
-		math.floor(luckFor("Grandmaster", 20) * piece.power + 0.5),
-		nice(commonValue(20) * VALUE_PARTS.Grandmaster * piece.power),
-		piece.color,
-		piece.style
-	)
-end
-GameData.CHESS_PETS = table.freeze(CHESS_PETS)
-local chessDrops: { Drop } = {}
-for _, piece in CHESS_PETS do
-	table.insert(chessDrops, { pet = piece.id, weight = piece.weight })
-end
 GameData.Pets = table.freeze(pets)
 
 ------------------------------------------------------------------------
@@ -831,37 +754,6 @@ for k, theme in THEMES do
 		drops = drops,
 	})
 end
--- Œufs des admins, dans la salle de la pyramide du désert (monde 4). Invisibles pour les
--- autres joueurs (AdminController) et refusés par le serveur (EggSystem).
-local desertPyramid = Vector3.new(
-	0,
-	0,
-	GameData.CITY_HALF + GameData.WORLD_SIZE / 2 + GameData.WORLD_SIZE * 3
-) + GameData.DESERT_PYRAMID
--- Le premier œuf admin, au milieu de la salle : le pet troll Levy.
-table.insert(eggs, {
-	id = "levy",
-	name = "Mystery Egg",
-	world = "desert",
-	price = 40,
-	color = rgb(170, 120, 80),
-	drops = { { pet = "levy", weight = 100 } },
-	position = desertPyramid + Vector3.new(0, 1, 0),
-	hidden = true,
-})
--- Le gros œuf admin (20/12), au fond de la salle, à la place du sarcophage : les pièces
--- d'échecs, les meilleurs pets du jeu.
-table.insert(eggs, {
-	id = "grandmaster",
-	name = "Grandmaster Egg",
-	world = "desert",
-	price = 100,
-	color = rgb(235, 60, 70),
-	drops = chessDrops,
-	position = desertPyramid + Vector3.new(0, 1, 18),
-	hidden = true,
-	scale = 1.7,
-})
 table.insert(eggs, {
 	id = "celeste",
 	name = "VIP Sky Egg",
@@ -1136,7 +1028,7 @@ local chests: { [string]: ChestInfo } = {
 	-- Coffre Blunder (demande de Nephos du 20/12 : « les admins peuvent se give des coffres
 	-- blunder (??) que seuls eux peuvent avoir ») : le « ?? » des échecs, l'erreur grave. Les
 	-- admins se le donnent avec la fenêtre Admin (!blunder). Il suit le meilleur monde de
-	-- l'admin (4 fois son coffre) et peut donner les pièces d'échecs et la déco Brilliant
+	-- l'admin (4 fois son coffre : revenu, chance de pet) et peut donner la déco Brilliant
 	-- Move. Les coffres Mythiques restent les meilleurs (voir plus bas).
 	blunder = {
 		id = "blunder",
@@ -1145,8 +1037,8 @@ local chests: { [string]: ChestInfo } = {
 		crackTime = 10 * 60,
 		income = 0, -- dynamique
 		bonusShare = 0.5,
-		petChance = 0.75, -- 75 % (pas dynamique : coffre des admins)
-		drops = chessDrops, -- seulement les pièces d'échecs du Grandmaster Egg
+		petChance = 0, -- dynamique
+		drops = {}, -- les pets du coffre du meilleur monde de l'admin
 		dynamic = 4,
 		scale = 1.9,
 		deco = "coupe",
@@ -1373,7 +1265,7 @@ function GameData.getPetChance(chestId: string, bestWorld: number, luckMultiplie
 	if not chest then
 		return 0
 	end
-	local base = if chest.dynamic and not chest.adminOnly
+	local base = if chest.dynamic
 		then chest.dynamic * GameData.getWorldChest(bestWorld).petChance
 		else chest.petChance
 	base = math.clamp(base, 0, 1)
@@ -1384,8 +1276,7 @@ end
 -- Pets qu'on peut trouver dans un coffre.
 function GameData.getChestDrops(chestId: string, bestWorld: number): { Drop }
 	local chest = GameData.Chests[chestId]
-	-- Le coffre Blunder des admins ne donne que ses pièces d'échecs.
-	if chest.dynamic and not chest.adminOnly then
+	if chest.dynamic then
 		local drops = table.clone(GameData.getWorldChest(bestWorld).drops)
 		for _, drop in chest.drops do
 			table.insert(drops, drop)
@@ -1458,7 +1349,7 @@ for k, theme in THEMES do
 				minDistance = 0,
 				maxDistance = half,
 				chest = theme.id,
-				chestCount = 16,
+				chestCount = 10, -- moins de coffres (demande du 20/12 au soir ; avant 16)
 				groundColor = theme.ground,
 			},
 		},
@@ -1468,9 +1359,10 @@ table.insert(worlds, {
 	id = "vip",
 	name = "VIP Sky Garden",
 	index = -1,
-	origin = Vector3.new(0, 0, -(GameData.CITY_HALF + half)),
-	half = half,
-	halfWidth = half, -- le Jardin VIP garde sa largeur (ses coffres gratuits sont placés)
+	origin = Vector3.new(0, 0, -(GameData.CITY_HALF + GameData.VIP_HALF)),
+	half = GameData.VIP_HALF,
+	-- Le Jardin VIP garde sa taille (ses coffres gratuits et ses décors sont placés).
+	halfWidth = GameData.VIP_HALF,
 	unlockPrice = 0,
 	vip = true,
 	portalColor = rgb(255, 215, 70),
@@ -1479,9 +1371,9 @@ table.insert(worlds, {
 			id = "vip",
 			name = "VIP Sky Garden",
 			minDistance = 0,
-			maxDistance = half,
+			maxDistance = GameData.VIP_HALF,
 			chest = "celeste",
-			chestCount = 18,
+			chestCount = 12,
 			groundColor = rgb(238, 226, 190),
 		},
 	},
@@ -1987,11 +1879,10 @@ end
 ------------------------------------------------------------------------
 -- Ennemis (demande de Nephos du 20/12)
 ------------------------------------------------------------------------
--- Dans chaque monde de la route, chaque joueur a SON ennemi : il ne poursuit que lui, et un
--- autre joueur a le sien. Il va avec le biome (abeille dans la prairie, momie dans le désert,
--- golem de glace au glacier...). S'il attrape son joueur pendant qu'il porte un coffre, il le
--- lui fait tomber (après quelques coups). Plus fort à chaque monde : plus rapide, plus gros,
--- et moins de coups pour faire tomber le coffre. Personne ne meurt. Voir EnemySystem.
+-- Dans chaque monde de la route, chaque joueur qui porte un coffre a SON ennemi : il ne
+-- poursuit que lui. Il va avec le biome (abeille dans la prairie, momie dans le désert, golem
+-- de glace au glacier...). S'il attrape son joueur, il lui prend son coffre en un coup. Plus
+-- rapide et plus gros à chaque monde. Personne ne meurt. Voir EnemySystem.
 export type EnemyInfo = { name: string, kind: string, color: Color3, accent: Color3 }
 local function enemy(name: string, kind: string, color: Color3, accent: Color3): EnemyInfo
 	return { name = name, kind = kind, color = color, accent = accent }
@@ -2019,24 +1910,26 @@ GameData.Enemies = table.freeze({
 	galaxie = enemy("Void Eye", "eye", rgb(30, 15, 50), rgb(190, 90, 255)),
 } :: { [string]: EnemyInfo })
 
--- Force de l'ennemi du monde k (1 à 20).
+-- Force de l'ennemi du monde k (1 à 20). Demande de Nephos du 20/12 au soir : « l'ennemi
+-- final doit être level 27 vitesse sur 30, tous les ennemis sont de plus en plus rapides et
+-- surtout il t'enlève le coffre en un coup ». Sa vitesse = celle d'un joueur avec Running
+-- Boots au niveau `level` (0 au monde 1, 27 au monde 20, sur 30 niveaux).
 export type EnemyStats = {
-	speed: number, -- vitesse quand son joueur porte un coffre
-	calmSpeed: number, -- vitesse sinon
-	hits: number, -- coups pour faire tomber le coffre
+	level: number, -- niveau de vitesse (comme l'amélioration Running Boots)
+	speed: number, -- vitesse de course
+	hits: number, -- coups pour prendre le coffre
 	scale: number, -- taille du modèle
 	reach: number, -- distance pour attraper son joueur
 }
+GameData.FINAL_ENEMY_LEVEL = 27
 function GameData.getEnemyStats(k: number): EnemyStats
 	local n = math.clamp(k, 1, GameData.WORLD_COUNT)
+	local level =
+		math.floor((n - 1) * GameData.FINAL_ENEMY_LEVEL / (GameData.WORLD_COUNT - 1) + 0.5)
 	return {
-		-- 12 au monde 1, 33 au monde 20. Un joueur sans amélioration court à 16, moins vite
-		-- avec un coffre : il faut les améliorations Speed et Strong Arms pour aller loin.
-		speed = 12 + 1.1 * (n - 1),
-		-- Sans coffre, il traîne derrière : on peut chercher les coffres tranquille.
-		calmSpeed = 7 + 0.6 * (n - 1),
-		-- 3 coups (mondes 1 à 6), 2 (mondes 7 à 13), 1 seul (mondes 14 à 20).
-		hits = if n <= 6 then 3 elseif n <= 13 then 2 else 1,
+		level = level,
+		speed = GameData.getWalkSpeed(level),
+		hits = 1,
 		scale = 1 + 0.035 * (n - 1),
 		reach = 4.5 + 0.05 * (n - 1),
 	}

@@ -639,12 +639,7 @@ function DataSystem.addPet(
 	-- (un peu après, pour ne pas gâcher l'animation de l'œuf).
 	local info = GameData.Pets[petId]
 	local rarity = GameData.Rarities[info.rarity]
-	-- (Pas pour les pièces d'échecs des admins : le contenu admin reste discret.)
-	if
-		rarity.order >= GameData.Rarities.Legendary.order
-		and info.rarity ~= "Grandmaster"
-		and not silent
-	then
+	if rarity.order >= GameData.Rarities.Legendary.order and not silent then
 		task.delay(2, function()
 			Remotes.Announce:FireAllClients(
 				`{player.DisplayName} just got a {string.upper(info.rarity)} {info.name}!`,

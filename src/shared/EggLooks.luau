@@ -42,8 +42,6 @@ local LOOKS: { [string]: Look } = {
 	neon = { pattern = "neonStripes", topper = "antenna", second = rgb(0, 255, 230) },
 	galaxie = { pattern = "stars", topper = "planetRing", second = rgb(200, 160, 255) },
 	levy = { pattern = "checker", topper = "kingCross", second = rgb(30, 30, 35) },
-	-- Grand œuf admin (20/12) : damier rouge et blanc, couronne en or.
-	grandmaster = { pattern = "checker", topper = "goldCrown", second = WHITE },
 	celeste = { pattern = "dots", topper = "halo", second = rgb(255, 230, 140) },
 	robuxSmall = { pattern = "stripes", topper = "coin", second = rgb(255, 215, 60) },
 	robuxBig = { pattern = "spiral", topper = "crown", second = rgb(255, 255, 255) },
@@ -374,13 +372,9 @@ function EggLooks.decorate(
 			Transparency = 0.35,
 		})
 		ringPart.Name = "Anneau"
-	elseif topper == "kingCross" or topper == "crown" or topper == "goldCrown" then
+	elseif topper == "kingCross" or topper == "crown" then
 		-- Couronne violette : en or, elle disparaissait sur le Big Robux Egg (doré).
-		-- En or sur le Grandmaster Egg (rouge), où elle se voit bien.
-		local c = if topper == "kingCross"
-			then rgb(30, 30, 35)
-			elseif topper == "goldCrown" then rgb(255, 200, 40)
-			else rgb(150, 60, 230)
+		local c = if topper == "kingCross" then rgb(30, 30, 35) else rgb(150, 60, 230)
 		piece({
 			Shape = Enum.PartType.Cylinder,
 			Size = Vector3.new(0.35, 1.3, 1.3) * k,

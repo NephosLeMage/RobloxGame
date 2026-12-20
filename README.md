@@ -310,26 +310,24 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 
 ### Ce qui a été ajouté le 20/12
 
-- **Mondes moins larges** : 250 studs de large au lieu de 350 (toujours 350 de long). Les
-  grands décors (pyramides, temples...) sont rapprochés de la route.
+- **Mondes plus petits** : 250 studs de large et 300 de long (avant 350 x 350). Les grands
+  décors (pyramides, temples...) sont gardés et rapprochés. Moins de coffres : 10 par monde
+  (avant 16), 12 au Jardin VIP.
 - **Transitions entre les mondes**, comme les biomes de Minecraft : la frontière ondule, le sol
   se mélange en petits blocs (couleurs et matières des deux mondes), les falaises, le chemin et
   les décors de chaque monde débordent un peu chez le voisin, et le ciel change peu à peu.
-- **Ennemis** : dans chaque monde, chaque joueur a SON ennemi qui ne poursuit que lui (abeille
-  dans la prairie, momie dans le désert, golem de glace, œil du vide au monde 20...). Seul son
-  joueur le voit. Avec un coffre, il court vite et chaque fois qu'il t'attrape il te repousse :
-  3 coups (mondes 1 à 6), 2 (mondes 7 à 13) ou 1 seul (mondes 14 à 20) et tu lâches ton coffre.
-  Plus fort à chaque monde (plus rapide, plus gros). Un coup de marteau l'assomme 3 s. Réglages
-  dans `GameData.Enemies` et `GameData.getEnemyStats`.
+- **Ennemis** : quand tu portes un coffre dans un monde, TON ennemi arrive (abeille dans la
+  prairie, momie dans le désert, golem de glace, œil du vide au monde 20...). Seul toi le vois.
+  S'il t'attrape, il te prend le coffre en un coup. Plus rapide à chaque monde : au monde 20,
+  il court comme un joueur avec Running Boots niveau 27 (sur 30). Un coup de marteau l'assomme
+  3 s. Sans coffre, il disparaît. Réglages : `GameData.Enemies` et `GameData.getEnemyStats`.
 - **Coffres Mythiques** (ceux qui apparaissent au hasard) : les meilleurs coffres du jeu. Revenu
   x25, plus de pièces à l'ouverture et 6 fois plus de chances d'avoir un pet.
 - **Blunder Chest « ?? »** (la gaffe aux échecs) : un coffre rouge à damier, seulement pour les
   admins (`!blunder me`, ou « Blunder chest ?? » dans la fenêtre Admin). Personne d'autre ne peut
-  le ramasser. Il donne les pets du Grandmaster Egg.
-- **Grandmaster Egg** : le gros œuf admin, au fond de la pyramide du désert (monde 4). Ses pets
-  sont des pièces d'échecs (Grand Pawn, Mad Bishop, Dark Knight, Royal Rook, Chess Queen,
-  Checkmate King), de la nouvelle rareté Grandmaster : les meilleurs pets du jeu. Invisible pour
-  les joueurs qui ne sont pas admins.
+  le ramasser.
+- **Retirés** : l'œuf Mystery (Levy) et le pet Levy dans l'Index. Le pet Levy se donne encore
+  avec la fenêtre Admin.
 
 ### Les quêtes
 
