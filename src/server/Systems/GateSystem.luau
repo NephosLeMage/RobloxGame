@@ -112,7 +112,7 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		return
 	end
 	local toPrevious = (previous.origin - world.origin).Unit
-	local width = math.min(world.half, previous.half) * 2
+	local width = math.min(world.halfWidth, previous.halfWidth) * 2
 	local center = world.origin + toPrevious * world.half
 	local base = CFrame.lookAt(center, center - toPrevious) -- regarde vers l'intérieur du monde
 	local color = world.portalColor

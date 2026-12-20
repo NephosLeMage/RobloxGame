@@ -32,7 +32,8 @@ local visuals: { [Player]: { PetVisual } } = {}
 local folder: Folder
 
 -- Taille de la tête selon la rareté.
-local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7 }
+-- Taille selon la rareté (order 1 à 7 ; le 7 = Grandmaster, les pièces d'échecs des admins).
+local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7, 3 }
 local DARK = Color3.fromRGB(35, 25, 45)
 local WHITE = Color3.new(1, 1, 1)
 
@@ -249,7 +250,9 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		}, CFrame.new(x, y, -s / 2 - depth) * CFrame.Angles(0, math.rad(90), 0))
 	end
 
-	local isSecret = info.rarity == "Secret" or info.rarity == "Celestial"
+	local isSecret = info.rarity == "Secret"
+		or info.rarity == "Celestial"
+		or info.rarity == "Grandmaster"
 	-- Les formes spéciales (chien, télé...) gardent la tête carrée.
 	local shape = if info.style then "cube" else shapeOf(petId)
 	local head: BasePart
@@ -460,8 +463,139 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		}, offset)
 	end
 	local front = -s / 2
+	-- Pièces d'échecs du Grandmaster Egg (20/12) : collier en damier autour du cou et le haut
+	-- de la pièce sur la tête (boule du pion, mitre du fou, tête de cheval, créneaux de la
+	-- tour, couronnes de la dame et du roi).
+	local function chessPiece(kind: string)
+		local color = info.color
+		local light = color.R + color.G + color.B > 1.5
+		local other = if light then Color3.fromRGB(40, 35, 50) else Color3.fromRGB(245, 238, 220)
+		local gold = Color3.fromRGB(255, 205, 50)
+		local red = GameData.Rarities.Grandmaster.color
+		for face = 0, 3 do
+			local turn = CFrame.Angles(0, face * math.pi / 2, 0)
+			for j = -1, 1 do
+				add({
+					Size = Vector3.new(s * 0.34, s * 0.14, 0.06),
+					Color = if (face + j) % 2 == 0 then other else color:Lerp(WHITE, 0.25),
+				}, turn * CFrame.new(j * s * 0.34, -s * 0.43, -s / 2 - 0.03))
+			end
+		end
+		local function cylinder(height: number, diameter: number, c: Color3, y: number)
+			add({
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(height, diameter, diameter),
+				Color = c,
+				Reflectance = 0.2,
+			}, CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		end
+		if kind == "pawn" then
+			cylinder(s * 0.12, s * 0.55, color, s * 0.56)
+			cylinder(s * 0.2, s * 0.3, color, s * 0.66)
+			ball(s * 0.48, color, CFrame.new(0, s * 0.9, 0))
+		elseif kind == "bishop" then
+			cylinder(s * 0.1, s * 0.5, other, s * 0.56)
+			local mitre = add(
+				{ Size = Vector3.new(s * 0.45, s * 0.7, s * 0.45), Color = color },
+				CFrame.new(0, s * 0.92, 0)
+			)
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = mitre
+			-- L'entaille du fou.
+			add(
+				{ Size = Vector3.new(s * 0.06, s * 0.36, s * 0.47), Color = other },
+				CFrame.new(s * 0.05, s * 1.02, 0) * CFrame.Angles(0, 0, math.rad(-35))
+			)
+			ball(s * 0.16, gold, CFrame.new(0, s * 1.3, 0), true)
+		elseif kind == "knight" then
+			-- Tête de cheval qui regarde devant (-Z).
+			add(
+				{ Size = Vector3.new(s * 0.36, s * 0.55, s * 0.36), Color = color },
+				CFrame.new(0, s * 0.78, s * 0.08) * CFrame.Angles(math.rad(-12), 0, 0)
+			)
+			add(
+				{ Size = Vector3.new(s * 0.3, s * 0.24, s * 0.5), Color = color },
+				CFrame.new(0, s * 0.98, -s * 0.16) * CFrame.Angles(math.rad(14), 0, 0)
+			)
+			disc(s * 0.12, other, 0, s * 0.95, -s * 0.4 + 0.02)
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.09, s * 0.2, s * 0.09), Color = color },
+					CFrame.new(side * s * 0.1, s * 1.14, s * 0.06)
+						* CFrame.Angles(0, 0, math.rad(side * -12))
+				)
+				ball(s * 0.07, red, CFrame.new(side * s * 0.16, s * 1.02, -s * 0.22), true)
+			end
+			-- Crinière.
+			for k = 0, 3 do
+				add(
+					{ Size = Vector3.new(s * 0.1, s * 0.16, s * 0.12), Color = other },
+					CFrame.new(0, s * (1.08 - k * 0.14), s * (0.18 + k * 0.05))
+				)
+			end
+		elseif kind == "rook" then
+			add(
+				{ Size = Vector3.new(s * 0.84, s * 0.16, s * 0.84), Color = color },
+				CFrame.new(0, s * 0.6, 0)
+			)
+			for _, x in { -1, 1 } do
+				for _, z in { -1, 1 } do
+					add(
+						{ Size = Vector3.one * s * 0.24, Color = color },
+						CFrame.new(x * s * 0.3, s * 0.8, z * s * 0.3)
+					)
+				end
+			end
+			-- Petit drapeau rouge au milieu.
+			add(
+				{ Size = Vector3.new(0.08, s * 0.6, 0.08), Color = gold },
+				CFrame.new(0, s * 0.95, 0)
+			)
+			add({
+				Size = Vector3.new(0.05, s * 0.22, s * 0.34),
+				Color = red,
+				Material = Enum.Material.Neon,
+			}, CFrame.new(0, s * 1.12, s * 0.18))
+		elseif kind == "queen" or kind == "king" then
+			cylinder(s * 0.14, s * 0.72, gold, s * 0.58)
+			local points = if kind == "queen" then 8 else 4
+			for i = 0, points - 1 do
+				local angle = i / points * math.pi * 2
+				local x, z = math.cos(angle) * s * 0.3, math.sin(angle) * s * 0.3
+				add({
+					Size = Vector3.new(s * 0.1, s * 0.22, s * 0.1),
+					Color = gold,
+					Reflectance = 0.3,
+				}, CFrame.new(x, s * 0.72, z))
+				ball(s * 0.1, if i % 2 == 0 then red else WHITE, CFrame.new(x, s * 0.86, z), true)
+			end
+			ball(s * 0.34, other, CFrame.new(0, s * 0.76, 0))
+			if kind == "king" then
+				add(
+					{ Size = Vector3.new(s * 0.1, s * 0.45, s * 0.1), Color = gold },
+					CFrame.new(0, s * 1.08, 0)
+				)
+				add(
+					{ Size = Vector3.new(s * 0.32, s * 0.1, s * 0.1), Color = gold },
+					CFrame.new(0, s * 1.14, 0)
+				)
+			else
+				ball(s * 0.14, gold, CFrame.new(0, s * 0.98, 0), true)
+			end
+		end
+	end
 	local function decorate(kind: string)
-		if kind == "dog" then
+		if
+			kind == "pawn"
+			or kind == "bishop"
+			or kind == "knight"
+			or kind == "rook"
+			or kind == "queen"
+			or kind == "king"
+		then
+			chessPiece(kind)
+		elseif kind == "dog" then
 			-- Chien roi : oreilles tombantes, museau, truffe et couronne.
 			for _, side in { -1, 1 } do
 				add(
@@ -1475,8 +1609,9 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 
 	-- Aura qui brille pour les pets rares.
 	if order >= 3 then
-		local color = if isSecret
-			then info.color:Lerp(Color3.fromRGB(255, 60, 200), 0.5)
+		local color = if info.rarity == "Grandmaster"
+			then GameData.Rarities.Grandmaster.color
+			elseif isSecret then info.color:Lerp(Color3.fromRGB(255, 60, 200), 0.5)
 			else GameData.Rarities[info.rarity].color
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Color = ColorSequence.new(color)

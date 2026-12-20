@@ -4,6 +4,7 @@
 -- Tout est vérifié par le serveur : portée, direction, temps entre deux coups.
 -- Depuis le 16/12 (demande de Nephos) : la ville est une zone sûre. On ne frappe et on n'est
 -- frappé que dans les mondes.
+-- Depuis le 20/12 : un coup de marteau assomme aussi l'ennemi qui nous poursuit (EnemySystem).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +17,7 @@ local QuestEvents =
 
 local BaseSystem = require(script.Parent:WaitForChild("BaseSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
+local EnemySystem = require(script.Parent:WaitForChild("EnemySystem"))
 
 local HIT_RANGE = 8 -- distance max pour toucher
 local COOLDOWN = 0.7 -- secondes entre deux coups
@@ -32,7 +34,7 @@ local hits: { [Player]: { count: number, at: number } } = {}
 local function makeHammer(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = "Bonk Hammer"
-	tool.ToolTip = "Click to bonk! 3 bonks = they drop their chest"
+	tool.ToolTip = "Click to bonk! 3 bonks = they drop their chest. Bonk your enemy to stun it"
 	tool.CanBeDropped = false
 	tool:SetAttribute("Icon", "hammer") -- icône dans la barre d'objets (Icons.luau)
 	tool.Grip = CFrame.new(0, -1, 0)
@@ -149,14 +151,22 @@ local function swing(tool: Tool, player: Player)
 			end
 		end
 	end
+	local head = tool:FindFirstChild("Tete")
+	local stars = head and head:FindFirstChild("Etoiles")
+	-- Son ennemi (s'il est plus près que le joueur visé) : il est assommé 3 s.
+	if EnemySystem.tryBonk(player, root, if best then bestDistance else HIT_RANGE) then
+		if stars and stars:IsA("ParticleEmitter") then
+			stars:Emit(14)
+		end
+		return
+	end
+
 	local target = best
 	local targetRoot = target and rootOf(target)
 	if not target or not targetRoot then
 		return
 	end
 
-	local head = tool:FindFirstChild("Tete")
-	local stars = head and head:FindFirstChild("Etoiles")
 	if stars and stars:IsA("ParticleEmitter") then
 		stars:Emit(14)
 	end

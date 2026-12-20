@@ -44,14 +44,20 @@ function PetIndex.sectionOf(petId: string): string
 	if rarity == "Levy" then
 		return "Secret"
 	end
+	-- Les pièces d'échecs des admins (Grandmaster Egg, 20/12) vont avec les Celestial :
+	-- une partie à elles serait un titre vide chez les autres joueurs.
+	if rarity == "Grandmaster" then
+		return "Celestial"
+	end
 	return rarity
 end
 
--- Pet réservé aux admins (le pet troll de l'œuf caché) : caché de l'Index des autres joueurs
--- et jamais demandé par un palier (demande de Nephos du 16/12).
+-- Pets réservés aux admins (le pet troll de l'œuf caché, et les pièces d'échecs du
+-- Grandmaster Egg) : cachés de l'Index des autres joueurs et jamais demandés par un palier
+-- (demandes de Nephos du 16/12 et du 20/12).
 function PetIndex.isAdminPet(petId: string): boolean
 	local pet = GameData.Pets[petId]
-	return pet ~= nil and pet.rarity == "Levy"
+	return pet ~= nil and (pet.rarity == "Levy" or pet.rarity == "Grandmaster")
 end
 
 -- Tous les pets, partie par partie, du plus faible au plus fort (= dans l'ordre de la route).

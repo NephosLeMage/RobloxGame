@@ -1,5 +1,5 @@
 --!strict
--- Temple de Midas (monde 20, voir TempleSystem côté serveur) :
+-- Temple de Midas (pyramide du Red Canyon, monde 5, voir TempleSystem côté serveur) :
 -- - la porte devient traversable pour SON joueur quand il l'a ouverte (attribut TempleOpen) ;
 -- - un pet Midas Cursed tourne sur le présentoir (on voit la rareté dans le temple) ;
 -- - l'invite de l'autel des coffres dit si la pyramide est ouverte.
@@ -46,7 +46,7 @@ local function addShowcase(anchor: Instance)
 	if not model then
 		return
 	end
-	model:ScaleTo(1.1) -- la salle de la pyramide fait 12 studs de haut
+	model:ScaleTo(1.6) -- la salle de la pyramide du Red Canyon fait 20 studs de haut
 	model.Parent = anchor
 	local base = anchor.CFrame
 	local _, size = model:GetBoundingBox()

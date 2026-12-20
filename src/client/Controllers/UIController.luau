@@ -690,7 +690,7 @@ local function renderFuse()
 	end
 end
 
--- Fenêtre du Temple de Midas (autel du rituel, monde 20) : on touche les pets Soulbound à
+-- Fenêtre du Temple de Midas (autel du rituel, pyramide du Red Canyon) : on touche les pets Soulbound à
 -- sacrifier (20 au plus), la chance s'affiche, puis « Sacrifice » et « Confirm ».
 -- Réussi : le meilleur des pets choisis revient en Midas Cursed. Le serveur vérifie tout.
 local templeSelected: { [number]: boolean } = {}
@@ -3037,6 +3037,14 @@ local function buildAdminPanel()
 		return `!temple {adminTargetName()}`
 	end, 6)
 
+	-- Coffre Blunder « ?? » (20/12) : réservé aux admins, il arrive au-dessus de la tête.
+	commandButton(quick, "Blunder chest ??", Color3.fromRGB(230, 55, 50), function()
+		return `!blunder {adminTargetName()}`
+	end, 7)
+	commandButton(quick, "Huge Blunder ??", Color3.fromRGB(180, 30, 40), function()
+		return `!blunder {adminTargetName()} huge`
+	end, 8)
+
 	-- Niveau (19/12 : « les admins doivent pouvoir se give des levels »).
 	title("Level")
 	local levelRow = rowFrame(44)
@@ -4021,7 +4029,7 @@ local function build()
 
 	local fusePanel = makePanel("fuse", "Fusion Machine")
 	label({
-		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend > Soulbound! Midas Cursed: Galaxy temple.",
+		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend > Soulbound! Midas Cursed: temple in the Red Canyon pyramid.",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),

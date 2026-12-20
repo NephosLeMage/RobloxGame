@@ -15,6 +15,7 @@
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
 --   !temple <joueur>            ouvre le Temple de Midas   ex. !temple me
+--   !blunder <joueur> [taille]  donne un coffre Blunder (admins seulement)   ex. !blunder me huge
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
 -- [niveau] : 0 à 5, ou golden, shiny, godlike, bestfriend, soulbound.
 -- Les mêmes commandes partent de la fenêtre admin (bouton Admin du HUD, admins seulement).
@@ -53,6 +54,7 @@ local COMMANDS = {
 	"mythic",
 	"level",
 	"temple",
+	"blunder",
 }
 
 local AdminSystem = {}
@@ -331,6 +333,39 @@ local function runCommand(player: Player, message: string)
 		for _, target in findTargets(player, words[2]) do
 			TempleSystem.open(target)
 			Remotes.Notify:FireClient(player, `Midas Temple opened for {target.DisplayName}.`)
+		end
+		print(`[AdminSystem] {player.Name} : {message}`)
+		return
+	end
+
+	-- Coffre Blunder (demande du 20/12) : seuls les admins peuvent l'avoir. Il arrive au-dessus
+	-- de la tête, comme un coffre ramassé : il reste à le poser sur un établi de sa base.
+	if command == "blunder" then
+		local sizeWord = (words[3] or ""):lower()
+		local size = GameData.NORMAL_SIZE
+		for index, info in GameData.ChestSizes do
+			if info.name ~= "" and info.name:lower() == sizeWord then
+				size = index
+			end
+		end
+		for _, target in findTargets(player, words[2]) do
+			if target:GetAttribute("IsAdmin") ~= true then
+				Remotes.Notify:FireClient(
+					player,
+					`{target.DisplayName} is not an admin: Blunder chests are for admins only.`
+				)
+			elseif ChestSystem.isCarrying(target) then
+				Remotes.Notify:FireClient(
+					player,
+					`{target.DisplayName} is already carrying a chest.`
+				)
+			else
+				ChestSystem.giveCarried(target, "blunder", nil, size)
+				Remotes.Notify:FireClient(
+					target,
+					"Blunder Chest (??) received! Put it on a workbench in your base."
+				)
+			end
 		end
 		print(`[AdminSystem] {player.Name} : {message}`)
 		return

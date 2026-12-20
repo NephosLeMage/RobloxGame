@@ -142,17 +142,19 @@ local function buildEggVisual(
 	cframe: CFrame,
 	model: Model
 ): (Part, BasePart, number)
+	-- Taille de l'œuf (le Grandmaster Egg des admins est plus gros : scale 1.7).
+	local s = egg.scale or 1
 	local pedestal = part({
 		Name = "Socle",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(2, 9, 9),
+		Size = Vector3.new(2, 9 * s, 9 * s),
 		CFrame = cframe * CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(255, 255, 255),
 	}, model)
 	part({
 		Name = "Anneau",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.6, 9.6, 9.6),
+		Size = Vector3.new(0.6, 9.6 * s, 9.6 * s),
 		CFrame = cframe * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = egg.color,
 		Material = Enum.Material.Neon,
@@ -163,8 +165,8 @@ local function buildEggVisual(
 	local eggVisual = Instance.new("Model")
 	eggVisual.Name = "OeufVisuel"
 	eggVisual.Parent = model
-	local center = cframe * CFrame.new(0, 5.6, 0)
-	local a, b = 2.6, 3.4 -- demi-largeur et demi-hauteur de l'œuf
+	local center = cframe * CFrame.new(0, 2 + 3.6 * s, 0)
+	local a, b = 2.6 * s, 3.4 * s -- demi-largeur et demi-hauteur de l'œuf
 	local shell = Build.gloss(
 		Build.oval(center.Position, Vector3.new(a * 2, b * 2, a * 2), egg.color, eggVisual),
 		0.18
@@ -174,8 +176,8 @@ local function buildEggVisual(
 	EggLooks.decorate(egg.id, egg.color, center, a, b, eggVisual)
 	-- Reflet blanc en haut à gauche (donne l'effet "brillant" cartoon).
 	local shine = Build.oval(
-		(center * CFrame.new(-1.2, 1.6, -1.6)).Position,
-		Vector3.new(0.7, 1.3, 0.4),
+		(center * CFrame.new(-1.2 * s, 1.6 * s, -1.6 * s)).Position,
+		Vector3.new(0.7, 1.3, 0.4) * s,
 		Color3.new(1, 1, 1),
 		eggVisual
 	)

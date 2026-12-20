@@ -4,8 +4,10 @@
 -- matériau lisse (SmoothPlastic).
 --
 -- La Ville des bases est au centre. Une longue route part vers +Z et traverse les 20 mondes,
--- chacun un carré de 350 studs (voir GameData.Worlds). Les barrières entre les mondes sont
--- construites par GateSystem. La zone VIP est de l'autre côté de la ville (-Z).
+-- chacun 250 studs de large et 350 de long (voir GameData.Worlds). Les barrières entre les
+-- mondes sont construites par GateSystem. La zone VIP est de l'autre côté de la ville (-Z).
+-- Entre deux mondes, le sol, les falaises, la route et le décor se mélangent sur une bande,
+-- comme entre deux biomes de Minecraft (voir « Transitions entre les mondes »).
 --
 -- Ordre de construction d'un monde : sol, bords, monuments (avec les étangs creusés), puis
 -- collines, décors et détails du sol, chacun sur une place libre (rien ne se superpose).
@@ -92,8 +94,10 @@ function WorldSystem.randomPoint(
 	rng: Random?
 ): Vector3
 	local r = rng or random
+	-- Les mondes sont moins larges que longs : même marge sur les côtés que devant/derrière.
+	local maxX = math.max(1, math.min(maxDistance, world.halfWidth - (world.half - maxDistance)))
 	for _ = 1, 50 do
-		local x = r:NextNumber(-maxDistance, maxDistance)
+		local x = r:NextNumber(-maxX, maxX)
 		local z = r:NextNumber(-maxDistance, maxDistance)
 		local distance = math.max(math.abs(x), math.abs(z))
 		if distance >= minDistance and distance < maxDistance then
@@ -864,13 +868,14 @@ function WorldSystem.findFreeSpot(
 	rng: Random?
 ): Vector3?
 	local r = rng or random
-	local limit = world.half - margin
-	if limit <= 0 then
+	local limitX = world.halfWidth - margin
+	local limitZ = world.half - margin
+	if limitX <= 0 or limitZ <= 0 then
 		return nil
 	end
 	for _ = 1, 40 do
-		local x = r:NextNumber(-limit, limit)
-		local z = r:NextNumber(-limit, limit)
+		local x = r:NextNumber(-limitX, limitX)
+		local z = r:NextNumber(-limitZ, limitZ)
 		local nearCity = world.index == 0 and math.sqrt(x * x + z * z) < 215 -- place et bases
 		if math.abs(x) > ROAD_CLEARANCE + radius and not nearCity then
 			local p = world.origin + Vector3.new(x, 0, z)
@@ -993,22 +998,133 @@ local function shadeColor(color: Color3, amount: number): Color3
 	return Color3.fromHSV(h, s, math.clamp(v + amount, 0, 1))
 end
 
+------------------------------------------------------------------------
+-- Transitions entre les mondes (demande de Nephos du 20/12 : « une transition entre les
+-- mondes, genre comme les biomes Minecraft »)
+------------------------------------------------------------------------
+-- Entre deux mondes de la route, plus de coupure toute droite : la frontière ondule, et sur
+-- une bande de chaque côté le sol est fait de petits blocs mélangés (de plus en plus de blocs
+-- du voisin en s'approchant de la frontière), les couleurs se rapprochent, les falaises et la
+-- route changent de couleur petit à petit, et le décor du voisin déborde un peu. Les deux
+-- mondes calculent la même frontière : elle se raccorde parfaitement.
+local BLEND = 64 -- largeur du mélange (de 0 % à 100 % du voisin)
+local WAVE = 14 -- la frontière ondule de ±14 studs
+local BLEND_CELL = 8 -- taille des petits blocs du sol près de la frontière
+
+type BlendSide = { neighbor: GameData.WorldInfo, direction: number } -- direction : +1 ou -1 (Z)
+local blendCache: { [string]: { BlendSide } } = {}
+
+-- Les voisins avec qui un monde de la route se mélange (pas la ville ni le Jardin VIP).
+local function blendSides(world: GameData.WorldInfo): { BlendSide }
+	local cached = blendCache[world.id]
+	if cached then
+		return cached
+	end
+	local sides: { BlendSide } = {}
+	if world.index >= 1 and not world.vip then
+		for _, neighbor in GameData.getNeighbors(world) do
+			if neighbor.world.index >= 1 and not neighbor.world.vip then
+				table.insert(sides, { neighbor = neighbor.world, direction = neighbor.direction.Z })
+			end
+		end
+	end
+	blendCache[world.id] = sides
+	return sides
+end
+
+-- Nombre entre 0 et 1, toujours le même pour une position (le mélange ne change pas).
+local function hash01(x: number, z: number): number
+	local n = math.sin(x * 12.9898 + z * 78.233) * 43758.5453
+	return n - math.floor(n)
+end
+
+-- Part du voisin (0 à 1) en un point (coordonnées du jeu) : 0,5 sur la frontière ondulée,
+-- 0 à BLEND/2 de là dans le monde, 1 à BLEND/2 de l'autre côté.
+local function neighborShare(
+	world: GameData.WorldInfo,
+	side: BlendSide,
+	x: number,
+	z: number
+): number
+	local edgeZ = world.origin.Z + side.direction * world.half
+	local seed = math.min(world.index, side.neighbor.index) * 1.37
+	local wave = (math.sin(x * 0.045 + seed) * 0.6 + math.sin(x * 0.11 + seed * 2.3) * 0.4) * WAVE
+	local past = (z - (edgeZ + wave)) * side.direction
+	return math.clamp(0.5 + past / BLEND, 0, 1)
+end
+
+-- Le voisin qui déborde le plus en ce point (coordonnées du jeu), et sa part (0 à 1).
+local function strongestNeighbor(
+	world: GameData.WorldInfo,
+	x: number,
+	z: number
+): (GameData.WorldInfo?, number)
+	local best: GameData.WorldInfo? = nil
+	local bestShare = 0
+	for _, side in blendSides(world) do
+		local share = neighborShare(world, side, x, z)
+		if share > bestShare then
+			best, bestShare = side.neighbor, share
+		end
+	end
+	return best, bestShare
+end
+
+local function groundStyle(world: GameData.WorldInfo): GroundStyle
+	return GROUND_STYLES[world.zones[1].id]
+		or { cell = 50, pattern = "bandes", contrast = 0.03 } :: GroundStyle
+end
+
+-- Couleur d'un petit bloc du sol du monde voisin (avec son motif : damier, losanges...).
+local function neighborBlockColor(neighbor: GameData.WorldInfo, x: number, z: number): Color3
+	local style = groundStyle(neighbor)
+	local base = neighbor.zones[1].groundColor
+	local roll = hash01(z * 0.37, x * 0.61)
+	local second = style.second
+	if second and (style.pattern == "damier" or style.pattern == "losanges") and roll < 0.5 then
+		return second
+	end
+	return shadeColor(base, (roll - 0.5) * (style.contrast or 0.04) * 3)
+end
+
 local function buildGround(world: GameData.WorldInfo, parent: Instance)
 	local groundZone = world.zones[1]
-	local style: GroundStyle = GROUND_STYLES[groundZone.id]
-		or { cell = 50, pattern = "bandes", contrast = 0.03 } :: GroundStyle
+	local style = groundStyle(world)
 	-- La taille des dalles est ajustée pour tomber pile sur le bord du monde : sinon le sol
 	-- dépasse chez le voisin et les deux sols se chevauchent (bords en dents de scie).
-	local count = math.max(1, math.floor(world.half * 2 / style.cell + 0.5))
-	local cell = world.half * 2 / count
+	-- Les mondes de la route sont moins larges que longs : un compte en X, un autre en Z.
+	local countX = math.max(1, math.floor(world.halfWidth * 2 / style.cell + 0.5))
+	local countZ = math.max(1, math.floor(world.half * 2 / style.cell + 0.5))
+	local cellX = world.halfWidth * 2 / countX
+	local cellZ = world.half * 2 / countZ
 	local base = groundZone.groundColor
 	local second = style.second or base
 	-- Un peu plus de contraste entre les dalles : le sol ne fait plus une grande plaque unie.
 	local contrast = (style.contrast or 0.04) * 1.6
-	for ix = 0, count - 1 do
-		for iz = 0, count - 1 do
-			local x = -world.half + (ix + 0.5) * cell
-			local z = -world.half + (iz + 0.5) * cell
+	local material = GROUND_MATERIALS[groundZone.id] or M.Grass
+	local sides = blendSides(world)
+
+	local function tile(
+		x: number,
+		z: number,
+		sizeX: number,
+		sizeZ: number,
+		color: Color3,
+		mat: Enum.Material
+	)
+		part({
+			Name = "Sol",
+			Size = Vector3.new(sizeX, GROUND_THICKNESS, sizeZ),
+			Position = world.origin + Vector3.new(x, -GROUND_THICKNESS / 2, z),
+			Color = color,
+			Material = mat,
+		}, parent)
+	end
+
+	for ix = 0, countX - 1 do
+		for iz = 0, countZ - 1 do
+			local x = -world.halfWidth + (ix + 0.5) * cellX
+			local z = -world.half + (iz + 0.5) * cellZ
 			local color
 			if style.pattern == "damier" then
 				color = if (ix + iz) % 2 == 0 then base else second
@@ -1023,13 +1139,58 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 			else
 				color = shadeColor(base, random:NextNumber(-contrast, contrast))
 			end
-			part({
-				Name = "Sol",
-				Size = Vector3.new(cell, GROUND_THICKNESS, cell),
-				Position = world.origin + Vector3.new(x, -GROUND_THICKNESS / 2, z),
-				Color = color,
-				Material = GROUND_MATERIALS[groundZone.id] or M.Grass,
-			}, parent)
+			-- Près d'un monde voisin : la dalle est coupée en petits blocs mélangés.
+			local near = false
+			for _, side in sides do
+				if math.abs(side.direction * world.half - z) < BLEND / 2 + WAVE + cellZ / 2 then
+					near = true
+				end
+			end
+			if not near then
+				tile(x, z, cellX, cellZ, color, material)
+				continue
+			end
+			local subX = math.max(1, math.floor(cellX / BLEND_CELL + 0.5))
+			local subZ = math.max(1, math.floor(cellZ / BLEND_CELL + 0.5))
+			local sizeX, sizeZ = cellX / subX, cellZ / subZ
+			-- Dalle encore loin de la frontière ondulée (rien du voisin) : une seule pièce,
+			-- pas de petits blocs (moins de pièces dans le jeu).
+			local touched = false
+			for jx = 0, subX - 1 do
+				for jz = 0, subZ - 1 do
+					local gx = world.origin.X + x - cellX / 2 + (jx + 0.5) * sizeX
+					local gz = world.origin.Z + z - cellZ / 2 + (jz + 0.5) * sizeZ
+					local _, share = strongestNeighbor(world, gx, gz)
+					if share > 0 then
+						touched = true
+					end
+				end
+			end
+			if not touched then
+				tile(x, z, cellX, cellZ, color, material)
+				continue
+			end
+			for jx = 0, subX - 1 do
+				for jz = 0, subZ - 1 do
+					local px = x - cellX / 2 + (jx + 0.5) * sizeX
+					local pz = z - cellZ / 2 + (jz + 0.5) * sizeZ
+					local gx, gz = world.origin.X + px, world.origin.Z + pz
+					local neighbor, share = strongestNeighbor(world, gx, gz)
+					local blockColor, blockMaterial = color, material
+					if neighbor and share > 0 then
+						local other = neighborBlockColor(neighbor, gx, gz)
+						if hash01(gx, gz) < share then
+							-- Un bloc du monde voisin (sa couleur et sa matière).
+							blockColor = other:Lerp(color, 0.2 * (1 - share))
+							blockMaterial = GROUND_MATERIALS[neighbor.zones[1].id] or M.Grass
+						else
+							-- Un bloc d'ici, un peu teinté par le voisin.
+							blockColor = color:Lerp(other, 0.45 * share)
+						end
+					end
+					tile(px, pz, sizeX, sizeZ, blockColor, blockMaterial)
+				end
+			end
 		end
 	end
 end
@@ -1037,13 +1198,11 @@ end
 local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
 	local topColor = BORDER_TOPS[world.id] or Color3.fromRGB(110, 200, 80)
-	-- Les falaises mordent un peu sur le sol (pas de fente entre le sol et la falaise).
-	local edge = world.half + 14
 	local neighbors = GameData.getNeighbors(world)
 	-- Grande dalle sous tout le monde et ses falaises : plus aucun trou sur les côtés.
 	local underground = part({
 		Name = "SousSol",
-		Size = Vector3.new(world.half * 2 + 140, 4, world.half * 2 + 140),
+		Size = Vector3.new(world.halfWidth * 2 + 140, 4, world.half * 2 + 140),
 		Position = world.origin + Vector3.new(0, -GROUND_THICKNESS - 1.5, 0),
 		Color = color,
 		Material = CLIFF_MATERIALS[world.id] or M.Rock,
@@ -1053,19 +1212,65 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 	local function gapOn(direction: Vector3): number
 		for _, neighbor in neighbors do
 			if neighbor.direction == direction then
-				return math.min(world.half, neighbor.world.half)
+				return math.min(world.halfWidth, neighbor.world.halfWidth)
 			end
 		end
 		return 0
 	end
+	-- Voisin plus large de ce côté (la ville, pour le monde 1) : les falaises et les murs des
+	-- côtés ne débordent pas chez lui (ils seraient au milieu de la ville).
+	local function widerOn(direction: Vector3): boolean
+		for _, neighbor in neighbors do
+			if neighbor.direction == direction then
+				return neighbor.world.halfWidth > world.halfWidth
+			end
+		end
+		return false
+	end
 
 	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
-	local cliffMaterial = CLIFF_MATERIALS[world.id] or M.Rock
-	local topMaterial = GROUND_MATERIALS[world.id] or M.Grass
 	-- Demande de Nephos du 15/12 : des textures comme les props en blocs de sa capture. Sur la
 	-- face tournée vers le monde : des carrés de terre plus clairs ou plus foncés, et l'herbe
 	-- (ou la neige...) qui coule un peu sur le bord.
-	local function cliffDetails(base: Vector3, width: number, height: number, inward: Vector3)
+	type CliffLook = {
+		rock: Color3,
+		top: Color3,
+		rockMaterial: Enum.Material,
+		topMaterial: Enum.Material,
+	}
+	local ownLook: CliffLook = {
+		rock = color,
+		top = topColor,
+		rockMaterial = CLIFF_MATERIALS[world.id] or M.Rock,
+		topMaterial = GROUND_MATERIALS[world.id] or M.Grass,
+	}
+	-- Près d'un monde voisin, les falaises prennent petit à petit ses couleurs (transition).
+	local function lookAt(position: Vector3): CliffLook
+		local neighbor, share = strongestNeighbor(world, position.X, position.Z)
+		if not neighbor or share <= 0 then
+			return ownLook
+		end
+		local id = neighbor.zones[1].id
+		local mix = share * share * (3 - 2 * share) -- mélange doux
+		return {
+			rock = color:Lerp(BORDER_COLORS[id] or color, mix),
+			top = topColor:Lerp(BORDER_TOPS[id] or topColor, mix),
+			rockMaterial = if share >= 0.5
+				then CLIFF_MATERIALS[id] or M.Rock
+				else ownLook.rockMaterial,
+			topMaterial = if share >= 0.5
+				then GROUND_MATERIALS[id] or M.Grass
+				else ownLook.topMaterial,
+		}
+	end
+
+	local function cliffDetails(
+		base: Vector3,
+		width: number,
+		height: number,
+		inward: Vector3,
+		look: CliffLook
+	)
 		local face = CFrame.lookAt(base + inward * (width / 2), base + inward * (width / 2 + 1))
 		local folder = Instance.new("Model")
 		folder.Name = "DetailsFalaise"
@@ -1079,12 +1284,14 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 						-0.12
 					),
 				Vector3.new(size, size, 0.3),
-				if random:NextNumber() < 0.6 then darker(color, 0.18) else lighter(color, 0.12),
+				if random:NextNumber() < 0.6
+					then darker(look.rock, 0.18)
+					else lighter(look.rock, 0.12),
 				folder,
 				false
 			)
 			patch.CastShadow = false
-			styled(patch, cliffMaterial)
+			styled(patch, look.rockMaterial)
 		end
 		for _ = 1, 3 do
 			local drip = random:NextNumber(2, 5)
@@ -1096,35 +1303,36 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 						-0.2
 					),
 				Vector3.new(random:NextNumber(2.5, 5), drip, 0.5),
-				vary(topColor, 0.04),
+				vary(look.top, 0.04),
 				folder,
 				false
 			)
 			piece.CastShadow = false
-			styled(piece, topMaterial)
+			styled(piece, look.topMaterial)
 		end
 		folder.Parent = parent
 	end
 
 	local function cliff(base: Vector3, width: number, height: number, inward: Vector3?)
+		local look = lookAt(base)
 		local rockPart = block(
 			CFrame.new(base + Vector3.new(0, height / 2, 0)),
 			Vector3.new(width, height, width),
-			vary(color, 0.05),
+			vary(look.rock, 0.05),
 			parent
 		)
 		rockPart.Name = "Falaise"
-		styled(rockPart, cliffMaterial)
+		styled(rockPart, look.rockMaterial)
 		local topPart = block(
 			CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
 			Vector3.new(width + 1, 3, width + 1),
-			vary(topColor, 0.05),
+			vary(look.top, 0.05),
 			parent
 		)
 		topPart.Name = "Falaise"
-		styled(topPart, topMaterial)
+		styled(topPart, look.topMaterial)
 		if inward then
-			cliffDetails(base, width, height, inward)
+			cliffDetails(base, width, height, inward, look)
 		end
 	end
 
@@ -1141,10 +1349,25 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 	local step = 34
 	for _, direction in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
 		local side = Vector3.new(math.abs(direction.Z), 0, math.abs(direction.X)) -- le long du bord
+		local frontBack = direction.Z ~= 0 -- bord avant/arrière (il s'étend le long de X)
+		local reach = if frontBack then world.halfWidth else world.half -- demi-longueur du bord
+		local depth = if frontBack then world.half else world.halfWidth -- du centre au bord
 		local gap = gapOn(direction)
-		if gap < world.half then
+		if gap < reach then
+			-- Les falaises mordent un peu sur le sol (pas de fente entre le sol et la falaise).
+			local edge = depth + 14
+			local from, to = -reach - step, reach + step
+			local wallFrom, wallTo = -reach - 50, reach + 50
+			if not frontBack then
+				if widerOn(-Vector3.zAxis) then
+					from, wallFrom = -reach, -reach
+				end
+				if widerOn(Vector3.zAxis) then
+					to, wallTo = reach, reach
+				end
+			end
 			-- Falaises (sauf devant le passage vers le monde voisin).
-			for along = -world.half - step, world.half + step, step do
+			for along = from, to, step do
 				local width = random:NextNumber(36, 48)
 				if math.abs(along) - width / 2 >= gap - 4 or gap == 0 then
 					cliff(
@@ -1157,12 +1380,14 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			end
 			-- Murs invisibles pour ne pas sortir.
 			local thick = Vector3.new(math.abs(direction.X), 0, math.abs(direction.Z)) * 4
-			local center = world.origin + direction * (world.half + 5)
-			local fullLength = world.half * 2 + 100
+			local center = world.origin + direction * (depth + 5)
 			if gap == 0 then
-				invisibleWall(center, thick + side * fullLength + Vector3.new(0, wallHeight, 0))
+				invisibleWall(
+					center + side * ((wallFrom + wallTo) / 2),
+					thick + side * (wallTo - wallFrom) + Vector3.new(0, wallHeight, 0)
+				)
 			else
-				local pieceLength = fullLength / 2 - gap
+				local pieceLength = (wallTo - wallFrom) / 2 - gap
 				for _, sign in { -1, 1 } do
 					invisibleWall(
 						center + side * sign * (gap + pieceLength / 2),
@@ -1186,7 +1411,7 @@ local function buildHills(world: GameData.WorldInfo, parent: Instance)
 	end
 	local h, s, v = zone.groundColor:ToHSV()
 	local color = Color3.fromHSV(h, s, math.clamp(v - 0.06, 0, 1))
-	local count = math.floor(hills * (world.half / 150) ^ 2 + 0.5)
+	local count = math.floor(hills * world.halfWidth * world.half / 150 ^ 2 + 0.5)
 	for _ = 1, count do
 		local diameter = random:NextNumber(50, 90)
 		local height = random:NextNumber(5, 10)
@@ -1254,9 +1479,10 @@ local function reserveEggStands(world: GameData.WorldInfo)
 			end
 		end
 	end
-	-- Temple de Midas (TempleSystem) dans le monde 20 : la pyramide et l'autel devant.
+	-- Temple de Midas (TempleSystem), dans la pyramide du Red Canyon : l'autel des coffres
+	-- devant l'entrée (la pyramide est un monument, sa place est déjà prise).
 	if world.index == GameData.TEMPLE_WORLD then
-		WorldSystem.reserve(world, GameData.getTemplePosition(), 42)
+		WorldSystem.reserve(world, GameData.getTemplePosition() + GameData.TEMPLE_ALTAR, 9)
 	end
 	-- Coffres gratuits (FreeChestSystem) : leur place aussi.
 	for _, info in FreeChests.List do
@@ -1567,20 +1793,57 @@ local DECOR_RADIUS: { [Builder]: number } = {
 	[Landmarks.palm] = 6,
 }
 
+-- Plus de décor dans les grands mondes (les nombres sont prévus pour 300 x 300).
+local function decorScale(world: GameData.WorldInfo): number
+	return if world.index == 0 then 1 else world.halfWidth * world.half / 150 ^ 2
+end
+
 local function buildDecor(world: GameData.WorldInfo, parent: Instance)
 	local list = DECOR[world.id]
-	if not list then
-		return
+	if list then
+		local scale = decorScale(world)
+		for _, entry in list do
+			local radius = DECOR_RADIUS[entry.builder] or 4
+			for _ = 1, math.floor(entry.count * scale) do
+				local p = WorldSystem.findFreeSpot(world, 20, radius)
+				if p then
+					-- Transition : près d'un monde voisin, le décor d'ici se fait plus rare...
+					local _, share = strongestNeighbor(world, p.X, p.Z)
+					if random:NextNumber() >= share then
+						WorldSystem.reserve(world, p, radius)
+						entry.builder(p, parent)
+					end
+				end
+			end
+		end
 	end
-	-- Plus de décor dans les grands mondes (les nombres sont prévus pour 300 x 300).
-	local scale = if world.index == 0 then 1 else (world.half / 150) ^ 2
-	for _, entry in list do
-		local radius = DECOR_RADIUS[entry.builder] or 4
-		for _ = 1, math.floor(entry.count * scale) do
-			local p = WorldSystem.findFreeSpot(world, 20, radius)
-			if p then
-				WorldSystem.reserve(world, p, radius)
-				entry.builder(p, parent)
+	-- ... et celui du voisin déborde un peu chez nous (des sapins qui arrivent dans la neige,
+	-- des cactus au bord de la plage...), de plus en plus près de la frontière.
+	local depth = BLEND / 2 + WAVE
+	for _, side in blendSides(world) do
+		local otherList = DECOR[side.neighbor.id]
+		if otherList then
+			-- Nombre d'essais : deux fois la part du décor du voisin qui tiendrait dans la bande.
+			local bandPart = 2 * depth / (side.neighbor.half * 2)
+			for _, entry in otherList do
+				local radius = DECOR_RADIUS[entry.builder] or 4
+				local tries = math.floor(entry.count * decorScale(side.neighbor) * bandPart + 0.5)
+				for _ = 1, tries do
+					local limitX = world.halfWidth - 20
+					local x = random:NextNumber(-limitX, limitX)
+					local z = side.direction * (world.half - random:NextNumber(4, depth))
+					local p = world.origin + Vector3.new(x, 0, z)
+					local _, there = strongestNeighbor(world, p.X, p.Z)
+					if
+						math.abs(x) > ROAD_CLEARANCE + radius
+						and random:NextNumber() < there * 1.6
+						and WorldSystem.isFree(world, p, radius)
+					then
+						local spot = Vector3.new(p.X, WorldSystem.groundHeight(p.X, p.Z), p.Z)
+						WorldSystem.reserve(world, spot, radius)
+						entry.builder(spot, parent)
+					end
+				end
 			end
 		end
 	end
@@ -1600,7 +1863,7 @@ local function skyClouds(world: GameData.WorldInfo, parent: Instance)
 		model.Name = "Nuage"
 		local center = world.origin
 			+ Vector3.new(
-				random:NextNumber(-world.half, world.half),
+				random:NextNumber(-world.halfWidth, world.halfWidth),
 				random:NextNumber(70, 100),
 				random:NextNumber(-world.half, world.half)
 			)
@@ -1671,6 +1934,11 @@ local function pathSegment(
 	local zone = zoneAtDistance(world, GameData.distanceFromCenter(world, mid))
 	local length = (b - a).Magnitude
 	local color = PATH_COLORS[zone.id] or Color3.fromRGB(235, 215, 170)
+	-- Transition : la route prend petit à petit la couleur du monde voisin.
+	local neighbor, share = strongestNeighbor(world, mid.X, mid.Z)
+	if neighbor and share > 0 then
+		color = color:Lerp(PATH_COLORS[neighbor.zones[1].id] or color, share)
+	end
 	local h, sat, v = color:ToHSV()
 	-- Chaque morceau est un poil plus haut que le précédent : là où deux morceaux se
 	-- croisent, l'un passe au-dessus au lieu de clignoter (bords en dents de scie).

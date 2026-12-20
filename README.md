@@ -125,7 +125,8 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
 | `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
 | `server/Systems/RewardSystem` | Cadeau quotidien (Daily), cadeaux de temps de jeu (Rewards), codes et réglages |
-| `server/Systems/TempleSystem` | Temple de Midas (pyramide du monde 20) : autel des coffres, porte, sacrifice de pets Soulbound |
+| `server/Systems/TempleSystem` | Temple de Midas (dans la pyramide du Red Canyon, monde 5) : autel des coffres, porte, sacrifice de pets Soulbound |
+| `server/Systems/EnemySystem` | L'ennemi de chaque joueur dans les mondes : il le poursuit et lui fait tomber son coffre (dessins dans `server/Modules/EnemyModels`) |
 | `server/Systems/FreeChestSystem` | Coffres gratuits toutes les 12 h (Group Chest, VIP Chest) et bonus de pièces du Jardin VIP |
 | `server/Systems/QuestSystem` | Les quêtes (3 à la fois, une nouvelle après chaque récompense) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
@@ -282,8 +283,8 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 
 ### Ce qui a été ajouté le 19/12
 
-- **Temple de Midas** (monde 20, à gauche de la route) : une pyramide noire et or. On porte
-  un coffre Galaxy (normal ou Mythique) jusqu'à l'autel devant l'entrée et on le sacrifie
+- **Temple de Midas** (depuis le 20/12 : dans la pyramide du Red Canyon, monde 5). On porte
+  un coffre Galaxy du monde 20 (normal ou Mythique) jusqu'à l'autel devant l'entrée et on le sacrifie
   (touche E maintenue) : ça ouvre la pyramide pour toujours. Dedans : un pet Midas Cursed
   exposé, et l'autel du rituel. On choisit 1 à 20 pets Soulbound à sacrifier : 1 = 1 chance
   sur 1000, 20 = 100 % (x1,44 à chaque pet en plus). Réussi : le meilleur des pets choisis
@@ -306,6 +307,29 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
   Egg Sale (œufs -30 %) à la demie. Réglages dans `src/shared/LuckyHour.luau`.
 - **Rewards** jusqu'à 4 h de jeu (coffres Légendaires à 2 h et 4 h). **Daily** : +25 % de pièces
   par semaine de série, jusqu'à x2.
+
+### Ce qui a été ajouté le 20/12
+
+- **Mondes moins larges** : 250 studs de large au lieu de 350 (toujours 350 de long). Les
+  grands décors (pyramides, temples...) sont rapprochés de la route.
+- **Transitions entre les mondes**, comme les biomes de Minecraft : la frontière ondule, le sol
+  se mélange en petits blocs (couleurs et matières des deux mondes), les falaises, le chemin et
+  les décors de chaque monde débordent un peu chez le voisin, et le ciel change peu à peu.
+- **Ennemis** : dans chaque monde, chaque joueur a SON ennemi qui ne poursuit que lui (abeille
+  dans la prairie, momie dans le désert, golem de glace, œil du vide au monde 20...). Seul son
+  joueur le voit. Avec un coffre, il court vite et chaque fois qu'il t'attrape il te repousse :
+  3 coups (mondes 1 à 6), 2 (mondes 7 à 13) ou 1 seul (mondes 14 à 20) et tu lâches ton coffre.
+  Plus fort à chaque monde (plus rapide, plus gros). Un coup de marteau l'assomme 3 s. Réglages
+  dans `GameData.Enemies` et `GameData.getEnemyStats`.
+- **Coffres Mythiques** (ceux qui apparaissent au hasard) : les meilleurs coffres du jeu. Revenu
+  x25, plus de pièces à l'ouverture et 6 fois plus de chances d'avoir un pet.
+- **Blunder Chest « ?? »** (la gaffe aux échecs) : un coffre rouge à damier, seulement pour les
+  admins (`!blunder me`, ou « Blunder chest ?? » dans la fenêtre Admin). Personne d'autre ne peut
+  le ramasser. Il donne les pets du Grandmaster Egg.
+- **Grandmaster Egg** : le gros œuf admin, au fond de la pyramide du désert (monde 4). Ses pets
+  sont des pièces d'échecs (Grand Pawn, Mad Bishop, Dark Knight, Royal Rook, Chess Queen,
+  Checkmate King), de la nouvelle rareté Grandmaster : les meilleurs pets du jeu. Invisible pour
+  les joueurs qui ne sont pas admins.
 
 ### Les quêtes
 
@@ -331,6 +355,7 @@ visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseu
 | `!passes` | | Liste des noms de pass |
 | `!skins <joueur>` | `!skins me` | Donne tous les skins de casino Robux |
 | `!tp <monde> [joueur]` | `!tp 5`, `!tp town`, `!tp vip` | Téléporte (et débloque le monde) |
+| `!blunder <joueur> [taille]` | `!blunder me huge` | Donne un Blunder Chest (admins seulement) |
 
 ### Les icônes de l'interface
 

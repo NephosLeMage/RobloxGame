@@ -1,9 +1,12 @@
 --!strict
--- Temple de Midas (demandes de Nephos du 19/12), dans le monde 20 (Galaxy), à gauche de la
--- route : une pyramide noire et or (ce n'est pas la salle de Levy, dans la pyramide du désert).
+-- Temple de Midas (demandes de Nephos du 19/12). Depuis le 20/12 (« dans une pyramide qui
+-- existe déjà, pas une pyramide au monde 20, genre la pyramide mesa »), il est dans la
+-- pyramide du Red Canyon (monde 5), à gauche de la route. Ce n'est pas la salle de Levy
+-- (pyramide du désert, monde 4).
 --
 -- 1. Devant l'entrée, un autel : on y porte un coffre du monde 20 (normal ou Mythique) et on
---    le sacrifie. Ça ouvre la porte pour toujours (le coffre sert seulement à l'activer).
+--    le sacrifie. Ça ouvre la porte pour toujours (le coffre sert seulement à l'activer). On
+--    passe devant la pyramide en rentrant du monde 20 vers la ville.
 -- 2. Dedans, on voit la rareté Midas Cursed (un pet exposé, fait par le client) et l'autel du
 --    rituel : on sacrifie 1 à 20 pets Soulbound (1 = 1 chance sur 1000, 20 = 100 %).
 --    Réussi : le meilleur des pets sacrifiés revient en Midas Cursed. Raté : ils sont perdus.
@@ -36,7 +39,6 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 local BLACK = rgb(30, 25, 38)
-local STONE = rgb(48, 40, 58)
 local GOLD = rgb(255, 195, 50)
 local GLOW = rgb(255, 180, 40)
 
@@ -54,12 +56,16 @@ local function allowed(player: Player): boolean
 	return true
 end
 
--- Construction (en Parts, aucune image) : une pyramide à étages noire et or (demande de
--- Nephos du 19/12, 19 h 22 : « il doit être dans une pyramide »), avec une salle au milieu.
+-- Construction (en Parts, aucune image). Depuis le 20/12, le temple est DANS la pyramide du
+-- Red Canyon (monument construit par Landmarks, mode "temple") : ici on ajoute seulement le
+-- voile doré de l'entrée, l'enseigne, l'autel du rituel au milieu de la salle, le présentoir
+-- du pet Midas Cursed sur l'estrade du fond, et l'autel des coffres devant l'entrée.
+-- Repère : centre de la pyramide au sol, l'entrée regarde -Z (vers la ville).
+-- La salle : sol à y = 0,4, plafond à y = 20 ; le couloir d'entrée va de z = -41,5 à -33,
+-- il fait 10 de large et 11,4 de haut ; l'estrade du fond est à z = 20 (dessus à y = 1,6).
 local function build(): BasePart
 	local center = GameData.getTemplePosition()
-	-- L'entrée regarde la route (x = 0 du monde) : -Z local = vers +X du monde.
-	local cf = CFrame.lookAt(center, center + Vector3.xAxis)
+	local cf = CFrame.new(center)
 	local folder = Instance.new("Model")
 	folder.Name = "TempleMidas"
 
@@ -80,110 +86,39 @@ local function build(): BasePart
 		p.CastShadow = false
 		return p
 	end
+	local floorY = 0.4
 
-	-- Socle.
-	block(0, 0, 0, Vector3.new(62, 1, 62), BLACK)
-	local floorY = 1
-	gold(block(0, floorY - 0.05, 0, Vector3.new(26, 0.1, 26), GOLD)).Name = "Sol"
-
-	-- 10 étages de 3 studs, de plus en plus petits. Les 4 premiers sont creux (la salle fait
-	-- 26 x 26 et 12 de haut) ; les 3 premiers ont une porte de 8 de large devant.
-	local LAYER = 3
-	local ROOM = 13 -- demi-largeur de la salle
-	local DOOR = 4 -- demi-largeur de la porte
-	for i = 0, 9 do
-		local h = 28 - 2.5 * i
-		local y = floorY + LAYER * i
-		local color = if i % 2 == 0 then BLACK else STONE
-		if i <= 3 then
-			local depth = h - ROOM
-			local mid = (ROOM + h) / 2
-			block(0, y, mid, Vector3.new(2 * h, LAYER, depth), color)
-			for _, side in { -1, 1 } do
-				block(side * mid, y, 0, Vector3.new(depth, LAYER, 2 * ROOM), color)
-			end
-			if i <= 2 then
-				for _, side in { -1, 1 } do
-					block(
-						side * (h + DOOR) / 2,
-						y,
-						-mid,
-						Vector3.new(h - DOOR, LAYER, depth),
-						color
-					)
-				end
-			else
-				block(0, y, -mid, Vector3.new(2 * h, LAYER, depth), color)
-			end
-		else
-			block(0, y, 0, Vector3.new(2 * h, LAYER, 2 * h), color)
-		end
-		-- Liseré doré sur le bord de chaque étage.
-		for _, side in { -1, 1 } do
-			gold(block(0, y + LAYER - 0.3, side * (h - 0.3), Vector3.new(2 * h, 0.35, 0.7), GOLD))
-			gold(block(side * (h - 0.3), y + LAYER - 0.3, 0, Vector3.new(0.7, 0.35, 2 * h), GOLD))
-		end
-	end
-	-- Pointe dorée et gemme qui brille.
-	local top = floorY + LAYER * 10
-	gold(block(0, top, 0, Vector3.new(6, 2, 6), GOLD))
-	gold(block(0, top + 2, 0, Vector3.new(3, 2, 3), GOLD))
-	local gem = neon(block(0, top + 4.5, 0, Vector3.new(2.6, 2.6, 2.6), GLOW))
-	gem.CFrame = gem.CFrame * CFrame.Angles(math.rad(45), 0, math.rad(45))
-	Build.light(gem, GLOW, 40, 2)
-
-	-- Enseigne au-dessus de la porte (sur la face du 4e étage).
-	local sign = block(0, floorY + 9.3, -20.8, Vector3.new(14, 2.4, 0.4), BLACK)
+	-- Enseigne sur le devant du couloir d'entrée.
+	local sign = block(0, 11.5, -41.95, Vector3.new(13.6, 2.2, 0.3), BLACK)
 	Build.label(sign, "MIDAS TEMPLE", { Enum.NormalId.Front }, GOLD, rgb(60, 30, 0))
-	-- Deux colonnes dorées de chaque côté de l'entrée.
-	for _, side in { -1, 1 } do
-		local base = (cf * CFrame.new(side * 6.5, floorY, -29.5)).Position
-		Build.gloss(Build.cylinder(base + Vector3.new(0, 5, 0), 10, 2, BLACK, folder))
-		gold(Build.cylinder(base + Vector3.new(0, 10.4, 0), 0.8, 2.8, GOLD, folder))
-		local flame = neon(Build.cylinder(base + Vector3.new(0, 11.3, 0), 1, 1.6, GLOW, folder))
-		Build.light(flame, GLOW, 18, 1.4)
-	end
 
-	-- La porte : un voile doré. Le client la rend traversable quand le joueur l'a ouverte
-	-- (attribut TempleOpen) ; pour les autres, elle reste un mur.
-	local door = neon(block(0, floorY, -ROOM - 0.4, Vector3.new(8, 9, 0.6), GLOW))
+	-- La porte : un voile doré au fond du couloir. Le client la rend traversable quand le
+	-- joueur l'a ouverte (attribut TempleOpen) ; pour les autres, elle reste un mur.
+	local door = neon(block(0, 0, -36, Vector3.new(10, 11.4, 0.6), GLOW))
 	door.Name = "PorteTemple"
 	door.Transparency = 0.45
 	CollectionService:AddTag(door, "TempleDoor")
 
-	-- Torches dorées sur les murs intérieurs.
-	for _, z in { -7, 0, 7 } do
-		for _, side in { -1, 1 } do
-			local torch = gold(block(side * 12.4, floorY + 5, z, Vector3.new(1, 2, 1), GOLD))
-			local flame = neon(block(side * 12.4, floorY + 7, z, Vector3.new(0.8, 1, 0.8), GLOW))
-			Build.light(flame, GLOW, 16, 1.2)
-			Build.particles(flame, GLOW, {
-				Rate = 6,
-				EmissionDirection = Enum.NormalId.Top,
-				Speed = NumberRange.new(1, 2),
-				Lifetime = NumberRange.new(0.4, 0.8),
-			})
-			torch.Name = "Torche"
-		end
-	end
-
-	-- Présentoir du pet Midas Cursed, au fond (le client pose le pet sur « MidasShowcase »).
-	block(0, floorY, 8, Vector3.new(7, 0.6, 7), BLACK)
-	gold(Build.cylinder((cf * CFrame.new(0, floorY + 1.3, 8)).Position, 1.4, 4.5, GOLD, folder))
-	neon(Build.cylinder((cf * CFrame.new(0, floorY + 2.05, 8)).Position, 0.1, 4.6, GLOW, folder))
+	-- Présentoir du pet Midas Cursed, sur l'estrade du fond (le client pose le pet sur
+	-- « MidasShowcase »).
+	local dais = 1.6
+	block(0, dais, 20, Vector3.new(7, 0.6, 7), BLACK)
+	gold(Build.cylinder((cf * CFrame.new(0, dais + 1.3, 20)).Position, 1.4, 4.5, GOLD, folder))
+	neon(Build.cylinder((cf * CFrame.new(0, dais + 2.05, 20)).Position, 0.1, 4.6, GLOW, folder))
 	local showcase = Build.part({
 		Name = "PresentoirMidas",
 		Size = Vector3.one,
-		CFrame = cf * CFrame.new(0, floorY + 2.1, 8) * CFrame.Angles(0, math.pi, 0),
+		CFrame = cf * CFrame.new(0, dais + 2.1, 20) * CFrame.Angles(0, math.pi, 0),
 		Transparency = 1,
 		CanCollide = false,
 		CanQuery = false,
 	}, folder)
 	CollectionService:AddTag(showcase, "MidasShowcase")
 	Build.particles(showcase, GOLD, { Rate = 8, Speed = NumberRange.new(0.5, 1.5) })
+	Build.light(showcase, GLOW, 24, 1.6)
 	local showcaseBoard = Instance.new("BillboardGui")
 	showcaseBoard.Size = UDim2.fromOffset(260, 60)
-	showcaseBoard.StudsOffset = Vector3.new(0, 8.5, 0)
+	showcaseBoard.StudsOffset = Vector3.new(0, 10.5, 0)
 	showcaseBoard.AlwaysOnTop = true -- les cornes du pet le cachaient (test du 19/12)
 	showcaseBoard.MaxDistance = 60
 	showcaseBoard.LightInfluence = 0
@@ -213,6 +148,7 @@ local function build(): BasePart
 		Lifetime = NumberRange.new(0.6, 1),
 		SpreadAngle = Vector2.new(20, 20),
 	})
+	Build.light(bowl, GLOW, 20, 1.2)
 	local ritualPrompt = Instance.new("ProximityPrompt")
 	ritualPrompt.ActionText = "Ritual"
 	ritualPrompt.ObjectText = "Midas Altar"
@@ -221,11 +157,21 @@ local function build(): BasePart
 	ritualPrompt:SetAttribute("OpenPanel", "temple")
 	ritualPrompt.Parent = altar
 
-	-- Autel des coffres, devant les marches : on y sacrifie les coffres Galaxy portés.
-	local offering = block(0, 0, -37, Vector3.new(6, 3, 6), BLACK)
+	-- Deux flammes dorées de chaque côté de l'entrée, dehors.
+	for _, side in { -1, 1 } do
+		local base = (cf * CFrame.new(side * 9, 0, -45)).Position
+		Build.gloss(Build.cylinder(base + Vector3.new(0, 4, 0), 8, 2, BLACK, folder))
+		gold(Build.cylinder(base + Vector3.new(0, 8.4, 0), 0.8, 2.8, GOLD, folder))
+		local flame = neon(Build.cylinder(base + Vector3.new(0, 9.3, 0), 1, 1.6, GLOW, folder))
+		Build.light(flame, GLOW, 18, 1.4)
+	end
+
+	-- Autel des coffres, devant l'entrée : on y sacrifie les coffres Galaxy portés.
+	local spot = GameData.TEMPLE_ALTAR
+	local offering = block(spot.X, 0, spot.Z, Vector3.new(6, 3, 6), BLACK)
 	offering.Name = "AutelCoffres"
-	gold(block(0, 3, -37, Vector3.new(6.4, 0.4, 6.4), GOLD))
-	local fire = neon(block(0, 3.4, -37, Vector3.new(3, 0.6, 3), GLOW))
+	gold(block(spot.X, 3, spot.Z, Vector3.new(6.4, 0.4, 6.4), GOLD))
+	local fire = neon(block(spot.X, 3.4, spot.Z, Vector3.new(3, 0.6, 3), GLOW))
 	Build.light(fire, GLOW, 18, 1.5)
 	Build.particles(fire, GLOW, {
 		Rate = 18,
@@ -246,7 +192,7 @@ local function build(): BasePart
 	boardText.Font = Enum.Font.FredokaOne
 	boardText.TextScaled = true
 	boardText.TextColor3 = Color3.new(1, 1, 1)
-	boardText.Text = "CHEST ALTAR\nSacrifice a Galaxy chest to open the pyramid"
+	boardText.Text = "CHEST ALTAR\nSacrifice a Galaxy chest (world 20) to open the temple"
 	boardText.Parent = board
 	local boardStroke = Instance.new("UIStroke")
 	boardStroke.Color = rgb(60, 30, 0)

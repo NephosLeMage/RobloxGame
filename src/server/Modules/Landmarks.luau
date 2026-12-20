@@ -296,14 +296,18 @@ end
 
 -- Salle décorée à l'intérieur des pyramides : sol en damier, tapis, colonnes, sarcophage,
 -- trésors, statues de chats, vases, torches et frises lumineuses.
--- withEgg = vrai : le milieu reste libre pour le présentoir de l'œuf Mystery.
+-- mode = "eggs" (pyramide du désert) : le milieu reste libre pour l'œuf Mystery et le fond
+-- pour le gros Grandmaster Egg (pas de sarcophage). mode = "temple" (Red Canyon) : le Temple
+-- de Midas, pas de sarcophage sur l'estrade (le présentoir du pet Midas Cursed y est posé
+-- par TempleSystem, et l'autel du rituel au milieu).
 local SAND_LIGHT = rgb(240, 215, 150)
 local SAND_DARK = rgb(215, 180, 110)
 local TURQUOISE = rgb(40, 200, 200)
 local GOLD = rgb(255, 205, 60)
 local CAT = rgb(40, 34, 50)
 
-local function pyramidRoom(position: Vector3, m: Model, withEgg: boolean?)
+local function pyramidRoom(position: Vector3, m: Model, mode: string?)
+	local withEgg = mode == "eggs"
 	local tile = 10
 	for ix = -3, 2 do
 		for iz = -3, 2 do
@@ -354,32 +358,37 @@ local function pyramidRoom(position: Vector3, m: Model, withEgg: boolean?)
 			)
 		end
 	end
-	-- Sarcophage doré sur une estrade, au fond.
+	-- Sarcophage doré sur une estrade, au fond (pas dans les pyramides des admins ni du temple).
 	local back = position + Vector3.new(0, 0.4, 20)
-	part({
-		Size = Vector3.new(14, 1.2, 10),
-		Position = back + Vector3.new(0, 0.6, 0),
-		Color = SAND_DARK,
-	}, m)
-	Build.gloss(
-		part(
-			{ Size = Vector3.new(6, 3, 9), Position = back + Vector3.new(0, 2.7, 0), Color = GOLD },
-			m
-		),
-		0.25
-	)
-	part({
-		Size = Vector3.new(5.2, 1, 8.2),
-		Position = back + Vector3.new(0, 4.7, 0),
-		Color = TURQUOISE,
-	}, m)
-	for _, z in { -3, 0, 3 } do
+	if mode ~= "eggs" then
 		part({
-			Size = Vector3.new(5.4, 0.4, 0.6),
-			Position = back + Vector3.new(0, 5.25, z),
-			Color = GOLD,
-			CanCollide = false,
+			Size = Vector3.new(14, 1.2, 10),
+			Position = back + Vector3.new(0, 0.6, 0),
+			Color = SAND_DARK,
 		}, m)
+	end
+	if mode == nil then
+		Build.gloss(
+			part({
+				Size = Vector3.new(6, 3, 9),
+				Position = back + Vector3.new(0, 2.7, 0),
+				Color = GOLD,
+			}, m),
+			0.25
+		)
+		part({
+			Size = Vector3.new(5.2, 1, 8.2),
+			Position = back + Vector3.new(0, 4.7, 0),
+			Color = TURQUOISE,
+		}, m)
+		for _, z in { -3, 0, 3 } do
+			part({
+				Size = Vector3.new(5.4, 0.4, 0.6),
+				Position = back + Vector3.new(0, 5.25, z),
+				Color = GOLD,
+				CanCollide = false,
+			}, m)
+		end
 	end
 	-- Statues de chats noirs de chaque côté du sarcophage (ils regardent la porte).
 	for _, x in { -10, 10 } do
@@ -492,8 +501,8 @@ local function pyramidRoom(position: Vector3, m: Model, withEgg: boolean?)
 	Build.light(sun, rgb(255, 215, 150), 45, 1.4)
 end
 
--- Pyramide à marches, creuse, avec sa salle décorée (porte côté -Z).
-local function pyramid(position: Vector3, parent: Instance, withEgg: boolean?)
+-- Pyramide à marches, creuse, avec sa salle décorée (porte côté -Z). mode : voir pyramidRoom.
+local function pyramid(position: Vector3, parent: Instance, mode: string?)
 	local m = model("Pyramide", parent)
 	local layers = 10
 	local roomLayers = 4 -- 4 étages de 5 = salle de 20 de haut
@@ -590,7 +599,7 @@ local function pyramid(position: Vector3, parent: Instance, withEgg: boolean?)
 		Position = position + Vector3.new(0, 11.4, -41.7),
 		Color = GOLD,
 	}, m)
-	pyramidRoom(position, m, withEgg)
+	pyramidRoom(position, m, mode)
 end
 
 -- Palmier : tronc courbé en anneaux, grandes feuilles qui retombent et noix de coco.
@@ -1683,69 +1692,79 @@ local function city(origin: Vector3, folder: Instance)
 	balloon(origin + Vector3.new(78, 95, 221), Color3.fromRGB(255, 210, 80), folder)
 end
 
+-- Mondes moins larges (demande de Nephos du 20/12) : dans les mondes de la route, les
+-- monuments sont rapprochés de la route (x multiplié par GameData.ROAD_X_SCALE). La ville et
+-- le Jardin VIP gardent leur taille. xScale est réglé par Landmarks.build.
+local xScale = 1
+local function at(origin: Vector3, x: number, y: number, z: number): Vector3
+	return origin + Vector3.new(x * xScale, y, z)
+end
+
 local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 	ville = city,
 	prairie = function(o, f)
-		windmill(o + Vector3.new(95, 0, 40), f)
-		windmill(o + Vector3.new(-100, 0, -60), f)
-		balloon(o + Vector3.new(-60, 80, 80), Color3.fromRGB(255, 150, 80), f)
+		windmill(at(o, 95, 0, 40), f)
+		windmill(at(o, -100, 0, -60), f)
+		balloon(at(o, -60, 80, 80), Color3.fromRGB(255, 150, 80), f)
 	end,
 	foret = function(o, f)
-		ancientTree(o + Vector3.new(-90, 0, 30), f)
-		pond(o + Vector3.new(90, 0, -60), 26, f, rgb(215, 200, 145))
+		ancientTree(at(o, -90, 0, 30), f)
+		pond(at(o, 90, 0, -60), 26, f, rgb(215, 200, 145))
 	end,
 	plage = function(o, f)
-		oasis(o + Vector3.new(90, 0, 0), f)
-		pond(o + Vector3.new(-90, 0, 40), 40, f)
+		oasis(at(o, 90, 0, 0), f)
+		pond(at(o, -90, 0, 40), 40, f)
 	end,
 	desert = function(o, f)
-		pyramid(o + Vector3.new(-90, 0, -40), f, true) -- avec l'œuf Mystery au milieu
-		oasis(o + Vector3.new(90, 0, 70), f)
+		-- Pyramide des œufs admin : Mystery Egg au milieu, Grandmaster Egg au fond (20/12).
+		pyramid(o + GameData.DESERT_PYRAMID, f, "eggs")
+		oasis(at(o, 90, 0, 70), f)
 	end,
 	canyon = function(o, f)
-		cone(o + Vector3.new(90, 0, -60), 40, 50, rgb(200, 100, 65), 4, f)
-		cone(o + Vector3.new(-95, 0, 50), 55, 60, rgb(185, 90, 60), 5, f)
-		pyramid(o + Vector3.new(-90, 0, -45), f)
+		cone(at(o, 90, 0, -60), 40, 50, rgb(200, 100, 65), 4, f)
+		cone(at(o, -95, 0, 50), 55, 60, rgb(185, 90, 60), 5, f)
+		-- La « pyramide mesa » : le Temple de Midas est dedans depuis le 20/12 (TempleSystem).
+		pyramid(o + GameData.CANYON_PYRAMID, f, "temple")
 	end,
 	neige = function(o, f)
-		igloo(o + Vector3.new(80, 0, 40), f)
-		igloo(o + Vector3.new(-80, 0, -50), f)
+		igloo(at(o, 80, 0, 40), f)
+		igloo(at(o, -80, 0, -50), f)
 	end,
 	glacier = function(o, f)
-		iceCastle(o + Vector3.new(-90, 0, 20), f)
-		igloo(o + Vector3.new(85, 0, -70), f)
+		iceCastle(at(o, -90, 0, 20), f)
+		igloo(at(o, 85, 0, -70), f)
 	end,
 	marais = function(o, f)
-		pond(o + Vector3.new(80, 0, 50), 40, f, rgb(150, 140, 100))
-		pond(o + Vector3.new(-80, 0, -60), 34, f, rgb(150, 140, 100))
-		ancientTree(o + Vector3.new(-90, 0, 70), f)
+		pond(at(o, 80, 0, 50), 40, f, rgb(150, 140, 100))
+		pond(at(o, -80, 0, -60), 34, f, rgb(150, 140, 100))
+		ancientTree(at(o, -90, 0, 70), f)
 	end,
 	champignons = function(o, f)
 		-- Maisons champignons en blocs (liste de Nephos du 15/12 : « champi pas cool »).
-		WorldProps.giantMushroom(o + Vector3.new(90, 0, -50), f, 8)
-		WorldProps.giantMushroom(o + Vector3.new(-90, 0, 60), f, 6.5)
-		WorldProps.giantMushroom(o + Vector3.new(-100, 0, -90), f, 4)
+		WorldProps.giantMushroom(at(o, 90, 0, -50), f, 8)
+		WorldProps.giantMushroom(at(o, -90, 0, 60), f, 6.5)
+		WorldProps.giantMushroom(at(o, -100, 0, -90), f, 4)
 	end,
 	cristaux = function(o, f)
-		crystalArch(o + Vector3.new(-80, 0, -30), f)
-		crystalArch(o + Vector3.new(80, 0, 60), f)
+		crystalArch(at(o, -80, 0, -30), f)
+		crystalArch(at(o, 80, 0, 60), f)
 	end,
 	bonbons = function(o, f)
 		-- Liste de Nephos du 15/12 : « l'île des bonbons à fix ». Avant, il n'y avait que des
 		-- boules de spores et des champignons : maintenant une maison en pain d'épices, des
 		-- sucettes géantes et des beignets.
-		WorldProps.candyHouse(o + Vector3.new(-90, 0, -40), f)
-		WorldProps.lollipop(o + Vector3.new(90, 0, 60), f, 3)
-		WorldProps.lollipop(o + Vector3.new(85, 0, -80), f, 2.4)
-		WorldProps.lollipop(o + Vector3.new(-95, 0, 85), f, 2.8)
-		WorldProps.donut(o + Vector3.new(60, 0, -10), f)
-		balloon(o + Vector3.new(80, 70, 0), Color3.fromRGB(255, 120, 200), f)
-		balloon(o + Vector3.new(-80, 80, -60), Color3.fromRGB(130, 230, 255), f)
+		WorldProps.candyHouse(at(o, -90, 0, -40), f)
+		WorldProps.lollipop(at(o, 90, 0, 60), f, 3)
+		WorldProps.lollipop(at(o, 85, 0, -80), f, 2.4)
+		WorldProps.lollipop(at(o, -95, 0, 85), f, 2.8)
+		WorldProps.donut(at(o, 60, 0, -10), f)
+		balloon(at(o, 80, 70, 0), Color3.fromRGB(255, 120, 200), f)
+		balloon(at(o, -80, 80, -60), Color3.fromRGB(130, 230, 255), f)
 	end,
 	ruines = function(o, f)
-		pyramid(o + Vector3.new(95, 0, 40), f)
+		pyramid(at(o, 95, 0, 40), f)
 		for i = 0, 3 do
-			brazier(o + Vector3.new(if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
+			brazier(at(o, if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
 		end
 	end,
 	cendres = function(o, f)
@@ -1764,7 +1783,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 				end
 			end
 			if free then
-				obsidianSpike(o + offset, f)
+				obsidianSpike(at(o, offset.X, 0, offset.Z), f)
 				placed += 1
 				if placed >= 12 then
 					break
@@ -1773,51 +1792,48 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		end
 	end,
 	volcan = function(o, f)
-		volcano(o + Vector3.new(112, 0, 45), f)
+		-- Mondes moins larges (20/12) : le volcan (72 de rayon) reste loin de la route.
+		volcano(o + Vector3.new(100, 0, 45), f) -- x fixe (pas d'at) : loin de la route
 		for i = 0, 3 do
-			brazier(o + Vector3.new(if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
+			brazier(at(o, if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
 		end
 	end,
 	etoiles = function(o, f)
 		for i = 1, 4 do
 			local side = if i % 2 == 0 then 1 else -1
-			floatingIsland(
-				o + Vector3.new(side * 90, 40 + i * 8, -110 + i * 50),
-				f,
-				ISLANDS.etoiles
-			)
+			floatingIsland(at(o, side * 90, 40 + i * 8, -110 + i * 50), f, ISLANDS.etoiles)
 		end
-		rainbow(o + Vector3.new(-90, 0, 0), f)
+		rainbow(at(o, -90, 0, 0), f)
 	end,
 	jungle = function(o, f)
-		ancientTree(o + Vector3.new(-90, 0, 60), f)
-		ancientTree(o + Vector3.new(95, 0, -70), f)
-		pond(o + Vector3.new(85, 0, 60), 36, f, rgb(215, 200, 145))
+		ancientTree(at(o, -90, 0, 60), f)
+		ancientTree(at(o, 95, 0, -70), f)
+		pond(at(o, 85, 0, 60), 36, f, rgb(215, 200, 145))
 		for i = 1, 6 do
-			palm(o + Vector3.new(if i % 2 == 0 then 45 else -45, 0, -120 + i * 38), f)
+			palm(at(o, if i % 2 == 0 then 45 else -45, 0, -120 + i * 38), f)
 		end
 	end,
 	recif = function(o, f)
-		coralGarden(o + Vector3.new(-85, 0, -40), f)
-		coralGarden(o + Vector3.new(90, 0, 50), f)
+		coralGarden(at(o, -85, 0, -40), f)
+		coralGarden(at(o, 90, 0, 50), f)
 		for i = 1, 6 do
 			local side = if i % 2 == 0 then 1 else -1
 			sporeOrb(
-				o
-					+ Vector3.new(
-						side * random:NextNumber(30, 120),
-						random:NextNumber(8, 30),
-						random:NextNumber(-130, 130)
-					),
+				at(
+					o,
+					side * random:NextNumber(30, 120),
+					random:NextNumber(8, 30),
+					random:NextNumber(-130, 130)
+				),
 				f
 			)
 		end
 	end,
 	arcenciel = function(o, f)
-		rainbow(o + Vector3.new(-90, 0, -40), f)
-		rainbow(o + Vector3.new(90, 0, 60), f)
-		balloon(o + Vector3.new(70, 75, -60), Color3.fromRGB(255, 140, 220), f)
-		balloon(o + Vector3.new(-70, 85, 80), Color3.fromRGB(140, 220, 255), f)
+		rainbow(at(o, -90, 0, -40), f)
+		rainbow(at(o, 90, 0, 60), f)
+		balloon(at(o, 70, 75, -60), Color3.fromRGB(255, 140, 220), f)
+		balloon(at(o, -70, 85, 80), Color3.fromRGB(140, 220, 255), f)
 	end,
 	neon = function(o, f)
 		local colors = { rgb(0, 255, 220), rgb(255, 60, 200), rgb(255, 230, 60), rgb(120, 90, 255) }
@@ -1833,7 +1849,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		}
 		for i, spot in spots do
 			neonTower(
-				o + Vector3.new(spot.X, 0, spot.Y),
+				at(o, spot.X, 0, spot.Y),
 				random:NextNumber(30, 70),
 				colors[(i - 1) % #colors + 1],
 				f
@@ -1841,18 +1857,18 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		end
 	end,
 	galaxie = function(o, f)
-		blackHole(o + Vector3.new(95, 45, 0), f)
+		blackHole(at(o, 95, 45, 0), f)
 		for i = 1, 3 do
-			floatingIsland(o + Vector3.new(-90, 40 + i * 10, -100 + i * 55), f, ISLANDS.galaxie)
+			floatingIsland(at(o, -90, 40 + i * 10, -100 + i * 55), f, ISLANDS.galaxie)
 		end
 	end,
 	vip = function(o, f)
-		rainbow(o + Vector3.new(-90, 0, 0), f)
-		goldenFountain(o + Vector3.new(80, 0, 50), f)
+		rainbow(at(o, -90, 0, 0), f)
+		goldenFountain(at(o, 80, 0, 50), f)
 		-- Entrée du Jardin refaite le 19/12 : une arche dorée « VIP LOUNGE » juste après
 		-- l'œuf VIP et le coffre VIP gratuit, et des couronnes dorées sur des colonnes.
 		Build.arch(
-			CFrame.lookAt(o + Vector3.new(0, 0, 105), o + Vector3.new(0, 0, 200)),
+			CFrame.lookAt(at(o, 0, 0, 105), at(o, 0, 0, 200)),
 			20,
 			rgb(255, 205, 60),
 			rgb(255, 255, 255),
@@ -1861,7 +1877,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		)
 		for _, x in { -34, 34 } do
 			for _, z in { 70, 20 } do
-				local base = o + Vector3.new(x, 0, z)
+				local base = at(o, x, 0, z)
 				Build.gloss(
 					Build.cylinder(base + Vector3.new(0, 4, 0), 8, 3, rgb(255, 255, 255), f)
 				)
@@ -1887,7 +1903,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		end
 		for i = 1, 3 do
 			floatingIsland(
-				o + Vector3.new(if i % 2 == 0 then 90 else -90, 45 + i * 6, -100 + i * 50),
+				at(o, if i % 2 == 0 then 90 else -90, 45 + i * 6, -100 + i * 50),
 				f,
 				ISLANDS.vip
 			)
@@ -1901,13 +1917,14 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 	folder.Name = "Monuments"
 	folder.Parent = parent
 	holes = {}
+	local info = GameData.getWorld(worldId)
+	xScale = if info and info.index >= 1 and not info.vip then GameData.ROAD_X_SCALE else 1
 	local builder = BUILDERS[worldId]
 	if builder then
 		builder(origin, folder)
 	end
 	-- Dans chaque monde : des lampadaires bonbons le long de la route, des parterres de fleurs,
 	-- une arche au-dessus de la route avec le nom du monde, et un dé, aux couleurs du monde.
-	local info = GameData.getWorld(worldId)
 	if info and info.index ~= 0 then
 		local accent = info.portalColor
 		for z = -info.half + 30, info.half - 30, 40 do
@@ -1941,10 +1958,11 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 			folder,
 			info.name
 		)
-		giantDie(origin + Vector3.new(-120, 0, -110), 16, accent, rgb(255, 255, 255), folder)
+		giantDie(at(origin, -120, 0, -110), 16, accent, rgb(255, 255, 255), folder)
 	end
 	local result = holes
 	holes = {}
+	xScale = 1
 	return folder, result
 end
 
