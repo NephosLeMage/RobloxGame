@@ -227,11 +227,15 @@ local function setupAutoButton()
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = buttonGui
 
+	-- Le bouton OFF ne s'affiche que près d'un œuf (test du 20/12 : il restait partout, même
+	-- en ville). Allumé (ON), il reste visible pour pouvoir l'éteindre.
+	local nearEggs: { [ProximityPrompt]: boolean } = {}
 	local function refresh()
 		local on = player:GetAttribute("AutoHatch") ~= nil
+		local nearEgg = next(nearEggs) ~= nil
 		-- Caché quand une fenêtre est ouverte (test du 15/12 : il cachait des boutons).
 		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true
-			and (lastEgg ~= nil or on)
+			and ((lastEgg ~= nil and nearEgg) or on)
 			and not UIController.isPanelOpen()
 		buttonGui.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
 		buttonGui.BackgroundColor3 = if on
@@ -243,6 +247,18 @@ local function setupAutoButton()
 			Remotes.SetAutoHatch:FireServer(nil)
 		elseif lastEgg then
 			Remotes.SetAutoHatch:FireServer(lastEgg)
+		end
+	end)
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if typeof(prompt:GetAttribute("EggId")) == "string" then
+			nearEggs[prompt] = true
+			refresh()
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		if nearEggs[prompt] then
+			nearEggs[prompt] = nil
+			refresh()
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)

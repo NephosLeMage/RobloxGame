@@ -167,7 +167,7 @@ local function spawn(
 		state.warned[world.id] = true
 		Remotes.Notify:FireClient(
 			player,
-			`A {info.name} wants your chest! Run to your base, don't let it catch you!`
+			`{if string.find(info.name, "^[AEIOU]") then "An" else "A"} {info.name} wants your chest! Run to your base, don't let it catch you!`
 		)
 	end
 end

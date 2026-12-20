@@ -43,8 +43,9 @@ return table.freeze({
 	superLuck = 17368085981,
 	ultraLuck = 17368085294,
 	deco = 17368490346, -- pinceau (décorations)
-	-- Test du 20/12 : le bras musclé ne ressemblait pas au marteau. Icône « Kills » du pack.
-	hammer = 17368093079,
+	-- Bras musclé (force). Le pack n'a pas de marteau ; l'icône « Kills » essayée le 20/12 est
+	-- une tête de mort, pire.
+	hammer = 15403007921,
 	speed = 17368052918,
 	offline = 15937828418, -- sablier
 	slots = 17368183719, -- « Expand » (20/12 : la patte servait déjà au bouton Pets)

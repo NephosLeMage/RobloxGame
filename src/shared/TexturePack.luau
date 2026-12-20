@@ -190,6 +190,11 @@ function TexturePack.watch(root: Instance)
 			descendant:IsA("BasePart")
 			and not descendant:IsA("Terrain") -- le terrain a ses propres matières
 			and descendant.Parent
+			-- Test du 20/12 : un aperçu de pet est posé puis retiré tout de suite (il n'est
+			-- plus dans root quand on passe), et les modèles dans un ViewportFrame (panneaux
+			-- des œufs) sont des images : on n'y touche pas, ils restent lisses.
+			and descendant:IsDescendantOf(root)
+			and not descendant:FindFirstAncestorWhichIsA("ViewportFrame")
 			and not TexturePack.inCharacter(descendant)
 		then
 			-- Les pets qui suivent les joueurs restent lisses.

@@ -4356,15 +4356,11 @@ local function build()
 			child:Destroy()
 		end
 		if pass.pet and GameData.Pets[pass.pet] then
-			petPreview(
-				pass.pet,
-				nil,
-				{
-					Size = UDim2.fromScale(1.2, 1.2),
-					Position = UDim2.fromScale(-0.1, -0.1),
-					Parent = adIconHolder,
-				}
-			)
+			petPreview(pass.pet, nil, {
+				Size = UDim2.fromScale(1.2, 1.2),
+				Position = UDim2.fromScale(-0.1, -0.1),
+				Parent = adIconHolder,
+			})
 		else
 			icon(pass.icon, "", { Size = UDim2.fromScale(1, 1), Parent = adIconHolder })
 		end

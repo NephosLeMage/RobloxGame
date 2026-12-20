@@ -223,7 +223,10 @@ local function dynamicBoard(egg: GameData.EggInfo, shell: BasePart, eggHalfHeigh
 	billboard.MaxDistance = 70
 	billboard:SetAttribute("EggId", egg.id)
 	billboard:SetAttribute("EggHalfHeight", eggHalfHeight)
-	billboard.Parent = shell
+	-- Accroché à l'œuf par Adornee, mais rangé HORS du modèle de l'œuf : l'œuf flotte et
+	-- tourne avec PivotTo, qui déplaçait aussi les pets en 3D du panneau (test du 20/12).
+	billboard.Adornee = shell
+	billboard.Parent = (shell.Parent :: Instance).Parent
 	CollectionService:AddTag(billboard, "DynamicEggBoard")
 end
 
@@ -311,7 +314,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	billboard.Size = UDim2.fromScale(8, panelHeight)
 	billboard.StudsOffset = Vector3.new(0, b + 1.4 + panelHeight / 2, 0)
 	billboard.MaxDistance = 70
-	billboard.Parent = shell
+	billboard.Adornee = shell -- hors du modèle de l'œuf (voir dynamicBoard)
+	billboard.Parent = model
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundColor3 = Color3.fromRGB(40, 42, 60)
