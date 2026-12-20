@@ -1769,16 +1769,19 @@ end
 
 -- Étiquette au-dessus du pet (demande de Nephos du 16/12) : son rang de fusion (Golden,
 -- God-like...), son nom et sa rareté, en couleurs. Visible de près seulement (35 studs).
-local function addTag(visual: PetVisual, petId: string, tier: number?)
+-- own = pets du joueur local : étiquette plus petite (test du 20/12 : les noms passaient sur
+-- les boutons du HUD, la caméra étant tout près de ses propres pets).
+local function addTag(visual: PetVisual, petId: string, tier: number?, own: boolean?)
 	local info = GameData.Pets[petId]
 	local order = GameData.Rarities[info.rarity].order
 	local s = SIZES[order] or 1.6
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "EtiquettePet"
-	gui.Size = UDim2.fromScale(4.2, if tierInfo then 1.5 else 1.05) -- en studs
+	local k = if own then 0.7 else 1
+	gui.Size = UDim2.fromScale(4.2 * k, (if tierInfo then 1.5 else 1.05) * k) -- en studs
 	gui.StudsOffset = Vector3.new(0, s * 0.75 + (if tierInfo then 1 else 0.75), 0)
-	gui.MaxDistance = 35
+	gui.MaxDistance = if own then 25 else 35
 	gui.LightInfluence = 0
 	gui.Parent = visual.root
 	local layout = Instance.new("UIListLayout")
@@ -1825,7 +1828,7 @@ local function rebuildPets(player: Player)
 		local tier = tonumber(pieces[2])
 		if GameData.Pets[petId] then
 			local visual = makePet(petId, player == Players.LocalPlayer, tier)
-			addTag(visual, petId, tier)
+			addTag(visual, petId, tier, player == Players.LocalPlayer)
 			table.insert(list, visual)
 		end
 	end

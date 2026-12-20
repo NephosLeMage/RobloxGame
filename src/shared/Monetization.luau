@@ -14,6 +14,7 @@ export type PassInfo = {
 	description: string,
 	price: number, -- prix conseillé (le vrai prix se règle sur le Creator Dashboard)
 	icon: string, -- nom de l'icône (voir Icons.luau)
+	pet: string?, -- pet donné par le pass : montré en 3D à la place de l'icône
 }
 
 export type ProductInfo = {
@@ -42,6 +43,7 @@ Monetization.GamePasses = table.freeze({
 		description = "The exclusive pet Starry, 5,000 coins and a 30 min x2 boost",
 		price = 299,
 		icon = "gift",
+		pet = "etoilou",
 	},
 	{
 		key = "coins2x",

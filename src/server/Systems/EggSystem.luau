@@ -324,8 +324,13 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = frame
 
-	local function line(text: string, color: Color3, height: number)
+	local function line(text: string, color: Color3, height: number, petId: string?)
 		local label = Instance.new("TextLabel")
+		-- Ligne d'un pet : le client y ajoute le pet en 3D (EggBoardController, 20/12).
+		if petId then
+			label:SetAttribute("PetId", petId)
+			CollectionService:AddTag(label, "EggPetLine")
+		end
 		-- Hauteur en part du panneau (le panneau a une taille en studs).
 		label.Size = UDim2.new(0.95, 0, height / (60 + 24 * #egg.drops), 0)
 		label.BackgroundTransparency = 1
@@ -340,7 +345,12 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
 		-- Chance en « 1 sur n » (demande de Nephos du 15/12).
-		line(`{info.name} : {Format.odds(odd.percent)}`, GameData.Rarities[info.rarity].color, 22)
+		line(
+			`{info.name} : {Format.odds(odd.percent)}`,
+			GameData.Rarities[info.rarity].color,
+			22,
+			odd.pet
+		)
 	end
 
 	model.PrimaryPart = pedestal

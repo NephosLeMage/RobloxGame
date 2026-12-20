@@ -17,6 +17,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Format = require(Shared:WaitForChild("Format"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 
 local player = Players.LocalPlayer
 
@@ -26,6 +27,57 @@ local WHITE = Color3.new(1, 1, 1)
 local GOLD = Color3.fromRGB(255, 215, 70)
 local SOFT = Color3.fromRGB(200, 210, 235)
 local STUDS_PER_POINT = 0.04
+
+-- Le pet en 3D au début d'une ligne de chances (test du 20/12 : « les pets bien en icône » ;
+-- les panneaux des œufs n'avaient que du texte). Modèles construits une fois puis copiés.
+local templates: { [string]: Model | false } = {}
+local function addPetIcon(label: TextLabel, petId: string)
+	if label:FindFirstChild("IconePet") then
+		return
+	end
+	local cached = templates[petId]
+	if cached == nil then
+		local built = PetFollowController.buildPreview(petId)
+		cached = if built then built else false
+		templates[petId] = cached
+	end
+	if not cached then
+		return
+	end
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "IconePet"
+	viewport.BackgroundTransparency = 1
+	viewport.Ambient = Color3.fromRGB(150, 150, 160)
+	viewport.LightDirection = Vector3.new(-0.4, -1, 0.6)
+	viewport.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	viewport.Size = UDim2.fromScale(1.25, 1.25)
+	viewport.AnchorPoint = Vector2.new(0, 0.5)
+	viewport.Position = UDim2.fromScale(0, 0.5)
+	local model = (cached :: Model):Clone()
+	model.Parent = viewport
+	local box, size = model:GetBoundingBox()
+	local radius = math.max(size.Magnitude / 2, 0.5)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.CFrame = CFrame.lookAt(
+		box.Position + Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1),
+		box.Position
+	)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	-- Le texte se pousse à droite pour laisser la place au pet.
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.14, 0)
+	padding.Parent = label
+	viewport.Parent = label
+end
+
+local function watchPetLine(label: Instance)
+	local petId = label:GetAttribute("PetId")
+	if label:IsA("TextLabel") and typeof(petId) == "string" and GameData.Pets[petId] then
+		addPetIcon(label, petId)
+	end
+end
 
 -- Clé de ce qui est affiché sur chaque panneau : on ne redessine que si elle change.
 local drawn: { [BillboardGui]: string } = {}
@@ -70,7 +122,7 @@ local function draw(board: BillboardGui)
 	local basePrice, drops = GameData.resolveEgg(egg, k)
 	local price = math.max(1, math.floor(basePrice * saleFactor))
 	local best = GameData.getWorldEgg(k)
-	local lines: { { text: string, color: Color3, height: number } } = {
+	local lines: { { text: string, color: Color3, height: number, pet: string? } } = {
 		{ text = egg.name, color = WHITE, height = 26 },
 	}
 	if isRobux then
@@ -105,6 +157,7 @@ local function draw(board: BillboardGui)
 				text = `{info.name} : {Format.odds(odd.percent)}`,
 				color = GameData.Rarities[info.rarity].color,
 				height = 22,
+				pet = odd.pet,
 			})
 		end
 	end
@@ -152,6 +205,10 @@ local function draw(board: BillboardGui)
 		label.Text = line.text
 		label.LayoutOrder = index
 		label.Parent = frame
+		local petId = line.pet
+		if petId then
+			addPetIcon(label, petId)
+		end
 	end
 
 	-- Prix de l'œuf VIP sur le bouton (x1). Les boutons x3 et x10 gardent leur texte.
@@ -183,6 +240,10 @@ local function refreshAll()
 end
 
 function EggBoardController.start()
+	CollectionService:GetInstanceAddedSignal("EggPetLine"):Connect(watchPetLine)
+	for _, label in CollectionService:GetTagged("EggPetLine") do
+		watchPetLine(label)
+	end
 	CollectionService:GetInstanceAddedSignal("DynamicEggBoard"):Connect(function(board)
 		if board:IsA("BillboardGui") then
 			drawn[board] = nil

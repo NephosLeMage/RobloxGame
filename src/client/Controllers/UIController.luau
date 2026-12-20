@@ -430,7 +430,8 @@ local function petPreview(
 ): ViewportFrame
 	local viewport = create("ViewportFrame", {
 		BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(190, 190, 200),
+		-- Lumière moins forte (test du 20/12 : pets pâles dans la fenêtre Pets).
+		Ambient = Color3.fromRGB(150, 150, 160),
 		LightColor = Color3.new(1, 1, 1),
 		LightDirection = Vector3.new(-0.4, -1, 0.6),
 	})
@@ -454,7 +455,8 @@ local function petPreview(
 		local camera = Instance.new("Camera")
 		camera.FieldOfView = 30
 		-- Le pet regarde vers -Z : la caméra est devant lui, un peu au-dessus.
-		local eye = box.Position + Vector3.new(radius * 0.9, radius * 0.9, -radius * 3.6)
+		-- Caméra plus proche (test du 20/12 : pets trop petits dans les cartes).
+		local eye = box.Position + Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1)
 		camera.CFrame = CFrame.lookAt(eye, box.Position)
 		camera.Parent = viewport
 		viewport.CurrentCamera = camera
@@ -488,10 +490,11 @@ local function petIcon(petId: string, parent: Instance, tier: number?)
 		}),
 	})
 	-- Le rond devient un fond clair, avec le pet en 3D par-dessus.
-	disc.BackgroundColor3 = (if tint then tint else pet.color):Lerp(Color3.new(1, 1, 1), 0.6)
+	-- Fond moins clair : le pet ressort mieux (test du 20/12).
+	disc.BackgroundColor3 = (if tint then tint else pet.color):Lerp(Color3.new(1, 1, 1), 0.3)
 	petPreview(petId, tier, {
-		Size = UDim2.fromScale(1.15, 1.15),
-		Position = UDim2.fromScale(-0.075, -0.075),
+		Size = UDim2.fromScale(1.3, 1.3),
+		Position = UDim2.fromScale(-0.15, -0.15),
 		Parent = disc,
 	})
 end
@@ -910,11 +913,12 @@ local function shopRow(
 		LayoutOrder = order,
 		Parent = list,
 	}, { corner(10) })
-	icon(
-		iconName,
-		emoji,
-		{ Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0, 10, 0.5, -27), Parent = card }
-	)
+	icon(iconName, emoji, {
+		Name = "Icone",
+		Size = UDim2.fromOffset(54, 54),
+		Position = UDim2.new(0, 10, 0.5, -27),
+		Parent = card,
+	})
 	label({
 		Text = name,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1251,6 +1255,19 @@ local function renderShop()
 	sectionTitle(list, nextOrder(), "Game Pass (forever)")
 	for _, pass in Monetization.GamePasses do
 		local card = shopRow(list, nextOrder(), pass.icon, "", pass.name, pass.description)
+		-- Pass qui donne un pet (Starter pack) : le pet en 3D par-dessus l'icône (20/12).
+		if pass.pet and GameData.Pets[pass.pet] then
+			local iconFrame = card:FindFirstChild("Icone")
+			if iconFrame and iconFrame:IsA("GuiObject") then
+				iconFrame.Visible = false
+			end
+			petPreview(pass.pet, nil, {
+				Size = UDim2.fromOffset(64, 64),
+				Position = UDim2.new(0, 5, 0.5, -32),
+				ZIndex = 3,
+				Parent = card,
+			})
+		end
 		local owned = player:GetAttribute(`Pass_{pass.key}`) == true
 		local buy = button({
 			Text = if owned then "Owned" else `R$ {pass.price}`,
@@ -2058,11 +2075,20 @@ local function renderBattlePass()
 			if petInfo then
 				text = petInfo.name
 			end
-			icon(iconName, "", {
-				Size = UDim2.fromOffset(38, 38),
-				Position = UDim2.new(0, 6, 0.5, -19),
-				Parent = cell,
-			})
+			-- Un pet en récompense : le vrai pet en 3D (test du 20/12 : une patte noire).
+			if reward.pet and petInfo then
+				petPreview(reward.pet, nil, {
+					Size = UDim2.fromOffset(46, 46),
+					Position = UDim2.new(0, 2, 0.5, -23),
+					Parent = cell,
+				})
+			else
+				icon(iconName, "", {
+					Size = UDim2.fromOffset(38, 38),
+					Position = UDim2.new(0, 6, 0.5, -19),
+					Parent = cell,
+				})
+			end
 			label({
 				Text = text,
 				TextWrapped = true,
@@ -4215,7 +4241,9 @@ local function build()
 	adminButton.Activated:Connect(function()
 		openPanel("admin")
 	end)
-	local moreCell, moreButton = sideButton(50, "vip", "", "Passes", Color3.fromRGB(255, 200, 60))
+	-- Ticket (20/12) : la couronne servait déjà au bouton Titles.
+	local moreCell, moreButton =
+		sideButton(50, "ticket", "", "Passes", Color3.fromRGB(255, 200, 60))
 	moreButton.Activated:Connect(function()
 		openPanel("shop")
 	end)
@@ -4327,7 +4355,19 @@ local function build()
 		for _, child in adIconHolder:GetChildren() do
 			child:Destroy()
 		end
-		icon(pass.icon, "", { Size = UDim2.fromScale(1, 1), Parent = adIconHolder })
+		if pass.pet and GameData.Pets[pass.pet] then
+			petPreview(
+				pass.pet,
+				nil,
+				{
+					Size = UDim2.fromScale(1.2, 1.2),
+					Position = UDim2.fromScale(-0.1, -0.1),
+					Parent = adIconHolder,
+				}
+			)
+		else
+			icon(pass.icon, "", { Size = UDim2.fromScale(1, 1), Parent = adIconHolder })
+		end
 		adName.Text = pass.name
 		adPrice.Text = `R$ {pass.price}`
 		if animate then
