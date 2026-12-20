@@ -76,6 +76,10 @@ local function watchPetLine(label: Instance)
 	local petId = label:GetAttribute("PetId")
 	if label:IsA("TextLabel") and typeof(petId) == "string" and GameData.Pets[petId] then
 		addPetIcon(label, petId)
+		local board = label:FindFirstAncestorWhichIsA("BillboardGui")
+		if board then
+			mount(board)
+		end
 	end
 end
 
@@ -91,9 +95,28 @@ local function restricted(): boolean
 	return player:GetAttribute("RandomItemsRestricted") ~= false
 end
 
+-- Roblox n'affiche pas un ViewportFrame dans un BillboardGui rangé dans le Workspace
+-- (test du 20/12 : les pets 3D des panneaux restaient invisibles). On range donc le panneau
+-- dans le PlayerGui de ce joueur, toujours accroché à l'œuf par Adornee.
+local function mount(board: BillboardGui)
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local adornee = board.Adornee
+	if not playerGui or not adornee or board.Parent == playerGui then
+		return
+	end
+	board.ResetOnSpawn = false
+	board.Parent = playerGui
+	-- L'œuf disparaît (StreamingEnabled) : son panneau aussi (le serveur en renverra un).
+	adornee.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			board:Destroy()
+		end
+	end)
+end
+
 -- Le modèle de l'œuf (celui qui contient le socle).
-local function standOf(board: Instance): Instance?
-	local current = board.Parent
+local function standOf(board: BillboardGui): Instance?
+	local current = board.Adornee or board.Parent
 	while current and current ~= workspace do
 		if current:FindFirstChild("Socle") then
 			return current
@@ -248,7 +271,10 @@ function EggBoardController.start()
 		if board:IsA("BillboardGui") then
 			drawn[board] = nil
 			-- L'attribut EggId peut arriver juste après le panneau.
-			task.defer(draw, board)
+			task.defer(function()
+				mount(board)
+				draw(board)
+			end)
 		end
 	end)
 	CollectionService:GetInstanceRemovedSignal("DynamicEggBoard"):Connect(function(board)
