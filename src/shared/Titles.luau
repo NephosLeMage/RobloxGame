@@ -36,7 +36,7 @@ export type Progress = {
 local rgb = Color3.fromRGB
 
 Titles.List = table.freeze({
-	{ id = "newbie", text = "Newbie", color = rgb(200, 200, 210), level = 1 },
+	{ id = "newbie", text = "Newbie", color = rgb(235, 235, 245), level = 1 },
 	{ id = "explorer", text = "Explorer", color = rgb(120, 220, 120), level = 10 },
 	{ id = "hunter", text = "Chest Hunter", color = rgb(255, 190, 90), level = 25 },
 	{ id = "tamer", text = "Pet Tamer", color = rgb(255, 140, 200), level = 50 },

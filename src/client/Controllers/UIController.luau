@@ -2418,7 +2418,11 @@ local function renderTitles()
 				elseif owned then "Wear"
 				elseif pass then "Get pass"
 				else "Locked",
-			BackgroundColor3 = if worn then GREY elseif owned or canBuyPass then GREEN else GREY,
+			-- « Worn » en bleu : on ne le confond plus avec « Locked » (contrôle du 20/12).
+			BackgroundColor3 = if worn
+				then Color3.fromRGB(70, 150, 230)
+				elseif owned or canBuyPass then GREEN
+				else GREY,
 			Size = UDim2.fromScale(0.28, 0.64),
 			Position = UDim2.fromScale(0.69, 0.18),
 			Parent = card,
@@ -2475,6 +2479,9 @@ local function renderCurrent()
 	end
 end
 
+-- Appelés quand une fenêtre s'ouvre ou se ferme (nil = plus de fenêtre).
+local panelChanged: { (string?) -> () } = {}
+
 local function openPanel(name: string?)
 	if currentPanel == name then
 		name = nil -- recliquer sur le bouton referme la fenêtre
@@ -2493,6 +2500,9 @@ local function openPanel(name: string?)
 				{ Scale = 1 }
 			):Play()
 		end
+	end
+	for _, callback in panelChanged do
+		callback(name)
 	end
 	renderCurrent()
 end
@@ -3079,6 +3089,14 @@ local function buildAdminPanel()
 		})
 		-- Même taille de texte pour tous (capture du 15/12 : « Town » petit, « VIP » énorme).
 		create("UITextSizeConstraint", { MaxTextSize = 18, Parent = b })
+		-- Texte foncé sur les boutons clairs (jaune, bleu clair) : blanc illisible avant.
+		if color.R * 0.3 + color.G * 0.59 + color.B * 0.11 > 0.65 then
+			b.TextColor3 = Color3.fromRGB(35, 30, 45)
+			local stroke = b:FindFirstChildOfClass("UIStroke")
+			if stroke and stroke.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual then
+				stroke.Enabled = false
+			end
+		end
 		b.Activated:Connect(function()
 			adminSend(command())
 		end)
@@ -4191,8 +4209,10 @@ local function build()
 		local touch = UserInputService.TouchEnabled
 		local width = canvas.X * (if touch then 0.62 else 0.55)
 		local height = canvas.Y - (if touch then 120 else 185)
-		for _, panel in panels do
-			panel.Size = UDim2.fromOffset(width, height)
+		-- Fenêtres avec peu de contenu : moins hautes (contrôle du 20/12, Codes presque vide).
+		local compact: { [string]: number } = { codes = 300, daily = 420 }
+		for name, panel in panels do
+			panel.Size = UDim2.fromOffset(width, math.min(height, compact[name] or height))
 			if touch then
 				panel.Position = UDim2.new(0.5, 0, 0, 56)
 			end
@@ -4219,6 +4239,13 @@ local function build()
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		}),
 	})
+	-- Sur téléphone, la colonne de droite passait sous la fenêtre ouverte et sur le bouton
+	-- de saut : on la cache tant qu'une fenêtre est ouverte (contrôle du 20/12).
+	if UserInputService.TouchEnabled then
+		table.insert(panelChanged, function(name: string?)
+			rightColumn.Visible = name == nil
+		end)
+	end
 	local function sideButton(
 		order: number,
 		iconName: string,

@@ -328,6 +328,26 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
   le ramasser.
 - **Retirés** : l'œuf Mystery (Levy) et le pet Levy dans l'Index. Le pet Levy se donne encore
   avec la fenêtre Admin.
+- **Ennemi du monde du coffre** : un seul ennemi à la fois, celui du monde d'où vient ton
+  coffre. Il te poursuit loin (sur toute la route, même dans les mondes d'avant). Les coffres
+  sont plus lourds plus on avance (`GameData` : poids 0,12 + 0,02 x monde). Vitesse de
+  l'ennemi : 14 au monde 1, 40 au monde 10, 58 au monde 20 : dur mais faisable en courant
+  droit et avec un coup de marteau. Un contour sombre le rend visible sur tous les sols.
+- **Boutique de traînées** (fenêtre « Skins & Trails ») : 5 traînées en pièces, 5 en Robux,
+  et « Checkmate » (damier) pour les admins. Liste : `src/shared/Trails.luau`.
+- **Pour vendre plus** : quand ton coffre est volé, la pub du pass Carrier s'affiche ; le
+  Starter Pack montre le pet Starry en 3D.
+
+**À créer sur le Creator Dashboard** (Developer Products), puis mettre l'ID dans
+`src/shared/Monetization.luau` (sinon le bouton affiche « Coming soon ») :
+
+| Clé | Nom | Prix |
+| --- | --- | --- |
+| `trailRainbow` | Rainbow trail | 49 R$ |
+| `trailFlame` | Blazing Flame trail | 99 R$ |
+| `trailGalaxy` | Galaxy Dust trail | 149 R$ |
+| `trailNeon` | Neon Pulse trail | 199 R$ |
+| `trailCandy` | Candy Swirl trail | 249 R$ |
 
 ### Les quêtes
 

@@ -544,9 +544,11 @@ local function pyramid(position: Vector3, parent: Instance, mode: string?)
 				}, m)
 			end
 		else
+			-- Décalé de 0,03 : le plafond ne tremble plus contre le haut des murs (contrôle
+			-- du 20/12, faces au même niveau à y = 20).
 			part({
 				Size = Vector3.new(size, 5, size),
-				Position = position + Vector3.new(0, y, 0),
+				Position = position + Vector3.new(0, y + 0.03 * (i - roomLayers + 1), 0),
 				Color = color,
 			}, m)
 		end

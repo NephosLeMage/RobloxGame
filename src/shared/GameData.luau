@@ -132,7 +132,7 @@ GameData.Rarities = table.freeze({
 	["Exclusive"] = { order = 4, color = rgb(40, 230, 190) }, -- seulement dans les coffres
 	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
 	-- Les meilleurs pets du jeu (16/12) : seulement dans les coffres Mythiques.
-	["Celestial"] = { order = 6, color = rgb(120, 240, 255) },
+	["Celestial"] = { order = 6, color = rgb(70, 215, 255) },
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------

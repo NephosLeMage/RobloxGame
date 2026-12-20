@@ -1778,7 +1778,7 @@ local function addTag(visual: PetVisual, petId: string, tier: number?, own: bool
 	local tierInfo = if tier and tier > 0 then GameData.PetTiers[tier] else nil
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "EtiquettePet"
-	local k = if own then 0.7 else 1
+	local k = if own then 0.85 else 1.1 -- noms un peu plus grands (contrôle du 20/12)
 	gui.Size = UDim2.fromScale(4.2 * k, (if tierInfo then 1.5 else 1.05) * k) -- en studs
 	gui.StudsOffset = Vector3.new(0, s * 0.75 + (if tierInfo then 1 else 0.75), 0)
 	gui.MaxDistance = if own then 25 else 35
