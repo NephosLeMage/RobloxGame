@@ -31,20 +31,30 @@ local STUDS_PER_POINT = 0.04
 -- Roblox n'affiche pas un ViewportFrame dans un BillboardGui rangé dans le Workspace
 -- (test du 20/12 : les pets 3D des panneaux restaient invisibles). On range donc le panneau
 -- dans le PlayerGui de ce joueur, toujours accroché à l'œuf par Adornee.
+local mounted: { [BillboardGui]: boolean } = {}
 local function mount(board: BillboardGui)
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local adornee = board.Adornee
-	if not playerGui or not adornee or board.Parent == playerGui then
+	if mounted[board] then
 		return
 	end
-	board.ResetOnSpawn = false
-	board.Parent = playerGui
-	-- L'œuf disparaît (StreamingEnabled) : son panneau aussi (le serveur en renverra un).
-	adornee.AncestryChanged:Connect(function(_, parent)
-		if parent == nil then
-			board:Destroy()
+	mounted[board] = true
+	local function place()
+		local playerGui = player:FindFirstChildOfClass("PlayerGui")
+		-- Sans son œuf (pas encore chargé), un panneau se dessine au point (0, 0, 0) : caché.
+		board.Enabled = board.Adornee ~= nil
+		if playerGui and board.Adornee and board.Parent ~= playerGui then
+			board.ResetOnSpawn = false
+			board.Parent = playerGui
+		end
+	end
+	board:GetPropertyChangedSignal("Adornee"):Connect(place)
+	-- L'œuf revient (streaming) et le serveur remet le panneau dans son modèle : on le
+	-- range de nouveau dans le PlayerGui.
+	board:GetPropertyChangedSignal("Parent"):Connect(function()
+		if board.Parent then
+			task.defer(place)
 		end
 	end)
+	place()
 end
 
 -- Le pet en 3D au début d'une ligne de chances (test du 20/12 : « les pets bien en icône » ;
@@ -65,11 +75,16 @@ local function addPetIcon(label: TextLabel, petId: string)
 	end
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "IconePet"
-	viewport.BackgroundTransparency = 1
+	-- Rond clair derrière le pet : les pets sombres se voyaient à peine (contrôle du 20/12).
+	viewport.BackgroundTransparency = 0.35
+	viewport.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = viewport
 	viewport.Ambient = Color3.fromRGB(150, 150, 160)
 	viewport.LightDirection = Vector3.new(-0.4, -1, 0.6)
 	viewport.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	viewport.Size = UDim2.fromScale(1.25, 1.25)
+	viewport.Size = UDim2.fromScale(1.5, 1.5)
 	viewport.AnchorPoint = Vector2.new(0, 0.5)
 	viewport.Position = UDim2.fromScale(0, 0.5)
 	local model = (cached :: Model):Clone()
@@ -86,8 +101,9 @@ local function addPetIcon(label: TextLabel, petId: string)
 	viewport.CurrentCamera = camera
 	-- Le texte se pousse à droite pour laisser la place au pet.
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0.14, 0)
+	padding.PaddingLeft = UDim.new(0.17, 0)
 	padding.Parent = label
+	label.TextXAlignment = Enum.TextXAlignment.Left
 	viewport.Parent = label
 end
 
@@ -263,6 +279,11 @@ local function refreshAll()
 end
 
 function EggBoardController.start()
+	for _, board in CollectionService:GetTagged("DynamicEggBoard") do
+		if board:IsA("BillboardGui") then
+			mount(board)
+		end
+	end
 	CollectionService:GetInstanceAddedSignal("EggPetLine"):Connect(watchPetLine)
 	for _, label in CollectionService:GetTagged("EggPetLine") do
 		watchPetLine(label)

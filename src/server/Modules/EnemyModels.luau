@@ -551,6 +551,14 @@ function EnemyModels.build(
 	stars.SpreadAngle = Vector2.new(180, 180)
 	stars.Size = NumberSequence.new(0.7, 0)
 	stars.Parent = root
+	-- Contour sombre : il ne se fond plus dans le sol de son monde (contrôle du 20/12 : le
+	-- scorpion rouge sur le sol rouge du canyon).
+	local outline = Instance.new("Highlight")
+	outline.FillTransparency = 1
+	outline.OutlineColor = Color3.fromRGB(25, 15, 30)
+	outline.OutlineTransparency = 0
+	outline.DepthMode = Enum.HighlightDepthMode.Occluded
+	outline.Parent = model
 	-- Nuage de fumée quand il apparaît ou disparaît (20/12, « plus d'effets »).
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Name = "Fumee"

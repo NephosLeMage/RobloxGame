@@ -1182,7 +1182,8 @@ local function makePickup(
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(160, 36)
 	billboard.StudsOffset = Vector3.new(0, topOffset(model) + 1.5, 0)
-	billboard.MaxDistance = 120
+	-- 60 studs (contrôle du 20/12 : de loin, les noms s'empilaient en un pâté illisible).
+	billboard.MaxDistance = 60
 	billboard.Parent = body
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -1389,6 +1390,7 @@ function ChestSystem.spawnMythic(k: number?): GameData.WorldInfo?
 	if billboard then
 		billboard.MaxDistance = 600
 		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 400 -- le coffre Mythique se voit de loin
 		local text = billboard:FindFirstChildOfClass("TextLabel")
 		if text then
 			text.Text = `Mythic Chest x{GameData.MYTHIC_INCOME} (level {chest.minLevel}+)`

@@ -232,6 +232,9 @@ end
 
 local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instance)
 	local model = Instance.new("Model")
+	-- L'œuf et son panneau arrivent ensemble chez le joueur (StreamingEnabled) : sinon le
+	-- panneau, sans son œuf, se dessinait au point (0, 0, 0), sur la fontaine de la ville.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Name = egg.name
 	-- L'œuf caché (admins seulement) est invisible chez les autres joueurs (AdminController).
 	if egg.hidden then
@@ -394,6 +397,9 @@ local function buildRobuxEggs(parent: Instance)
 	for index, egg in GameData.ShopEggs do
 		local product = egg.product and Monetization.getProduct(egg.product)
 		local model = Instance.new("Model")
+		-- L'œuf et son panneau arrivent ensemble chez le joueur (StreamingEnabled) : sinon le
+		-- panneau, sans son œuf, se dessinait au point (0, 0, 0), sur la fontaine de la ville.
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		model.Name = egg.name
 		local cframe = facing * CFrame.new(if index == 1 then -6.5 else 6.5, 0, 0)
 		local pedestal, shell, b = buildEggVisual(egg, cframe, model)

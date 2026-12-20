@@ -2089,6 +2089,7 @@ function WorldSystem.init()
 	root.Parent = Workspace
 
 	for _, world in GameData.Worlds do
+		WorldProps.rockTint = world.zones[1].groundColor
 		local worldFolder = Instance.new("Folder")
 		worldFolder.Name = world.name
 		local ground = Instance.new("Folder")

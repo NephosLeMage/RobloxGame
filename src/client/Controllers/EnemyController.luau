@@ -25,6 +25,8 @@ local function hide(item: Instance)
 		item.Transparency = NumberSequence.new(1)
 	elseif item:IsA("Light") then
 		item.Enabled = false
+	elseif item:IsA("Highlight") then
+		item.Enabled = false
 	end
 end
 
