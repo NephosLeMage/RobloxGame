@@ -9,6 +9,7 @@
 -- Toutes les bases sont au milieu, dans la ville. C'est une zone sûre : depuis le 16/12, un
 -- coffre posé sur un établi ne peut plus être volé.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -173,6 +174,7 @@ local function buildBench(slot: string, cframe: CFrame, parent: Instance): Bench
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = bench
+	CollectionService:AddTag(prompt, "BenchPrompt") -- lu par BaseMarkerController
 
 	-- Gros minuteur au-dessus du coffre, toujours visible (même à travers la porte).
 	local billboard = Instance.new("BillboardGui")

@@ -5,28 +5,24 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
+local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
 
 local AnnounceController = {}
 
 local SHOW_TIME = 5 -- secondes à l'écran
 -- Hauteur de la bannière : sous la barre des mondes et les petits messages du HUD (Toast).
--- Le HUD est plus petit sur téléphone.
-local SHOW_Y = if UserInputService.TouchEnabled then 94 else 152
+-- Même échelle que le HUD (HudKit.screen) : ils ne se touchent sur aucun écran.
+local SHOW_Y = 174
 
 local banner: TextLabel
 local queue: { { text: string, color: Color3 } } = {}
 local showing = false
 
 local function build()
-	local screen = Instance.new("ScreenGui")
-	screen.Name = "Annonces"
-	screen.ResetOnSpawn = false
-	screen.DisplayOrder = 20
-	screen.IgnoreGuiInset = false
+	local screen = HudKit.screen("Annonces", 20, 1.2)
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	banner = Instance.new("TextLabel")
@@ -34,9 +30,7 @@ local function build()
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.Position = UDim2.new(0.5, 0, 0, -80)
 	-- Plus étroite (test du 15/12 : elle touchait les boutons sur les côtés).
-	banner.Size = if UserInputService.TouchEnabled
-		then UDim2.new(0.45, 0, 0, 36)
-		else UDim2.new(0.4, 0, 0, 46)
+	banner.Size = UDim2.fromOffset(510, 52)
 	banner.BackgroundColor3 = Color3.fromRGB(38, 28, 62) -- comme les cartes du HUD
 	banner.BackgroundTransparency = 0.08
 	banner.Font = Enum.Font.FredokaOne

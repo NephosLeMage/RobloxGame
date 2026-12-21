@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
@@ -570,7 +571,7 @@ local function buildChips()
 			eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
 			event.BackgroundColor3 = if active then shown.color else Color.card
 
-			local left = attributeNumber("BoostUntil", 0) - os.time()
+			local left = attributeNumber("BoostUntil", 0) - Workspace:GetServerTimeNow()
 			boost.Visible = left > 0
 			boostText.Text = `Boost x2 {clock(left)}`
 			task.wait(1)
@@ -696,7 +697,8 @@ local function buildObjective(parent: Instance)
 		local learned = chestOpened or next(state.worlds) ~= nil or #state.pets >= 4
 		local step, message, iconName = 0, "", "chest"
 		if typeof(carried) == "string" then
-			step, message, iconName = 3, `Bring the {carried} back to your base!`, "base"
+			-- Sans le nom du coffre (écrit au-dessus de la tête) : la phrase tient sur une ligne.
+			step, message, iconName = 3, "Bring your chest back to your base!", "base"
 		elseif learned or not UIController.isSynced() then
 			step = 0
 		elseif #state.pets == 0 then

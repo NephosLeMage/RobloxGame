@@ -10,6 +10,8 @@ local HudKit = require(script.Parent:WaitForChild("HudKit"))
 
 local SHOW_TIME = 3 -- secondes à l'écran
 local BACKGROUND = 0.08 -- transparence du fond
+local WIDTH = 470
+local ONE_LINE = 42 -- lettres qui tiennent sur une ligne
 local TOP = UDim2.new(0.5, 0, 0, 100)
 local BOTTOM = UDim2.new(0.5, 0, 1, -24)
 
@@ -29,7 +31,7 @@ local function build(): Frame
 	-- Au-dessus des fenêtres, pour qu'un message envoyé depuis une fenêtre se voie.
 	local screen = HudKit.screen("Messages", 15, 1.2)
 	local frame = HudKit.card({
-		Size = UDim2.fromOffset(470, 40),
+		Size = UDim2.fromOffset(WIDTH, 40),
 		Visible = false,
 		Parent = screen,
 	}, 20)
@@ -65,6 +67,8 @@ function Toast.show(text: string, color: Color3?)
 	token += 1
 	local mine = token
 	message.Text = text
+	-- Un long message tient sur deux lignes : la carte grandit, le texte reste lisible.
+	frame.Size = UDim2.fromOffset(WIDTH, if #text > ONE_LINE then 64 else 40)
 	message.TextColor3 = color or HudKit.Color.white
 	frame.Visible = true
 	fade(frame, false, TweenInfo.new(0.08))

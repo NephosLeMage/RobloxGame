@@ -2043,13 +2043,41 @@ local function watchPlayer(player: Player)
 	rebuildPets(player)
 end
 
-local function update(dt: number)
+-- Toutes les pièces des pets sont bougées en une seule fois par image (BulkMoveTo) : avec
+-- 10 joueurs et beaucoup de pets, c'est bien plus léger que pièce par pièce.
+local movedParts: { BasePart } = {}
+local movedFrames: { CFrame } = {}
+
+-- Pets loin de la caméra : mis à jour 5 fois par seconde seulement.
+local FAR_DISTANCE = 180
+local FAR_STEP = 0.2
+local lastFar: { [Player]: number } = {}
+
+local function update(frameTime: number)
 	local t = os.clock()
-	local turn = 1 - math.exp(-dt * 10) -- vitesse à laquelle le pet se tourne
+	local camera = Workspace.CurrentCamera
+	table.clear(movedParts)
+	table.clear(movedFrames)
 	for player, list in visuals do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local dt = frameTime
+		if
+			root
+			and camera
+			and (root.Position - camera.CFrame.Position).Magnitude > FAR_DISTANCE
+		then
+			local since = t - (lastFar[player] or 0)
+			if since < FAR_STEP then
+				continue
+			end
+			lastFar[player] = t
+			dt = math.min(since, 1)
+		end
 		if root then
+			-- Mêmes vitesses à 30, 60 ou 144 images par seconde.
+			local turn = 1 - math.exp(-dt * 10) -- vitesse à laquelle le pet se tourne
+			local follow = 1 - math.exp(-dt * 10) -- et à laquelle il suit le joueur
 			local look = root.CFrame.LookVector
 			-- Hauteur du sol sous le joueur (par rapport au centre de son HumanoidRootPart).
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -2071,7 +2099,7 @@ local function update(dt: number)
 					* CFrame.new(side * x, ground + visual.feet + 0.05, 0.8 + x * 0.25 + row * 4)
 				local current = visual.last
 				-- Après un portail, le pet se téléporte aussi au lieu de traverser la carte.
-				local alpha = if (current - target.Position).Magnitude > 100 then 1 else 0.15
+				local alpha = if (current - target.Position).Magnitude > 100 then 1 else follow
 				local nextPosition = current:Lerp(target.Position, alpha)
 				local move = nextPosition - current
 				local flat = Vector3.new(move.X, 0, move.Z)
@@ -2104,10 +2132,14 @@ local function update(dt: number)
 					if entry.orbit then
 						offset = CFrame.Angles(0, t * entry.orbit, 0) * offset
 					end
-					entry.part.CFrame = cframe * offset
+					table.insert(movedParts, entry.part)
+					table.insert(movedFrames, cframe * offset)
 				end
 			end
 		end
+	end
+	if #movedParts > 0 then
+		Workspace:BulkMoveTo(movedParts, movedFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 
@@ -2131,7 +2163,10 @@ function PetFollowController.start()
 	folder.Parent = Workspace
 
 	Players.PlayerAdded:Connect(watchPlayer)
-	Players.PlayerRemoving:Connect(clearPets)
+	Players.PlayerRemoving:Connect(function(player)
+		clearPets(player)
+		lastFar[player] = nil
+	end)
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
 	end

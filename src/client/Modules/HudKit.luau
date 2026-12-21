@@ -39,6 +39,20 @@ HudKit.MARGIN = 16 -- espace avec le bord de l'écran
 -- Téléphone ou tablette (mêmes règles que les fenêtres).
 HudKit.touch = UserInputService.TouchEnabled
 
+-- Taille du HUD sur cet écran (1 = écran de 1280 x 720).
+function HudKit.scaleFor(max: number?): number
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return 1
+	end
+	local size = camera.ViewportSize
+	return math.clamp(
+		math.min(size.X / 1280, size.Y / 720),
+		if HudKit.touch then 0.62 else 0.5,
+		max or 1
+	)
+end
+
 -- Largeur de n boutons côte à côte.
 function HudKit.span(count: number): number
 	return count * HudKit.TILE + (count - 1) * HudKit.GAP
@@ -75,6 +89,21 @@ function HudKit.border(thickness: number?, color: Color3?): UIStroke
 	})
 end
 
+-- Taille maximale des textes : sur un grand écran le HUD est agrandi, mais Roblox garde ces
+-- tailles en pixels (test dans Studio du 21/12 : textes trop petits dans de gros boutons).
+local textLimits: { [UITextSizeConstraint]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function limitText(limit: UITextSizeConstraint)
+	limit.MaxTextSize = math.floor(textLimits[limit] * math.max(1, HudKit.scaleFor(1.2)) + 0.5)
+end
+
+local function limitFor(max: number): UITextSizeConstraint
+	local limit = create("UITextSizeConstraint", {})
+	textLimits[limit] = max
+	limitText(limit)
+	return limit
+end
+
 -- Texte blanc à contour sombre. Max = taille de texte à ne pas dépasser.
 function HudKit.text(props: { [string]: any }): TextLabel
 	local base: { [string]: any } = {
@@ -97,7 +126,7 @@ function HudKit.text(props: { [string]: any }): TextLabel
 			Thickness = if HudKit.touch then 1.5 else 2,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
 		}),
-		create("UITextSizeConstraint", { MaxTextSize = max }),
+		limitFor(max),
 	})
 end
 
@@ -270,6 +299,9 @@ function HudKit.screen(name: string, order: number, max: number?): (ScreenGui, U
 	local scale = create("UIScale", { Parent = screen })
 	local function update()
 		scale.Scale = HudKit.scaleFor(max)
+		for limit in textLimits do
+			limitText(limit)
+		end
 	end
 	update()
 	local camera = Workspace.CurrentCamera
@@ -277,19 +309,6 @@ function HudKit.screen(name: string, order: number, max: number?): (ScreenGui, U
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 	end
 	return screen, scale
-end
-
-function HudKit.scaleFor(max: number?): number
-	local camera = Workspace.CurrentCamera
-	if not camera then
-		return 1
-	end
-	local size = camera.ViewportSize
-	return math.clamp(
-		math.min(size.X / 1280, size.Y / 720),
-		if HudKit.touch then 0.62 else 0.5,
-		max or 1
-	)
 end
 
 return HudKit

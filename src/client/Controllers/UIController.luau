@@ -50,6 +50,11 @@ local GOLD = Color3.fromRGB(255, 215, 60)
 local BANNER = Color3.fromRGB(255, 165, 50) -- bandeau de titre
 local FONT = Enum.Font.FredokaOne
 local PANEL_TOP = 132 -- haut des fenêtres sur PC, sous la barre des mondes du HUD
+-- Lignes des listes : plus hautes sur téléphone, où les descriptions étaient trop petites
+-- pour être lues (test dans Studio du 21/12 : 7 pixels).
+local TOUCH = UserInputService.TouchEnabled
+local ROW_HEIGHT = if TOUCH then 84 else 64
+local SHOP_ROW_HEIGHT = if TOUCH then 96 else 74
 
 local state: Types.ClientState = {
 	pets = {},
@@ -485,7 +490,7 @@ end
 
 local function row(list: ScrollingFrame, order: number): Frame
 	return create("Frame", {
-		Size = UDim2.new(1, -8, 0, 64),
+		Size = UDim2.new(1, -8, 0, ROW_HEIGHT),
 		BackgroundColor3 = CARD,
 		LayoutOrder = order,
 		Parent = list,
@@ -853,23 +858,23 @@ local function renderUpgrades()
 		label({
 			Text = `{upgrade.name}  (lvl {level}/{upgrade.maxLevel})`,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0.58, 0, 0.45, 0),
-			Position = UDim2.new(0, 12, 0.08, 0),
+			Size = UDim2.new(0.6, 0, 0.4, 0),
+			Position = UDim2.new(0, 12, 0.07, 0),
 			Parent = card,
 		})
 		label({
 			Text = upgrade.description,
 			TextColor3 = Color3.fromRGB(235, 245, 255),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0.58, 0, 0.35, 0),
-			Position = UDim2.new(0, 12, 0.55, 0),
+			Size = UDim2.new(0.6, 0, 0.44, 0),
+			Position = UDim2.new(0, 12, 0.5, 0),
 			Parent = card,
 		})
 		local buy = button({
 			Text = if isMax then "MAX" else `{Format.number(price)}`,
 			BackgroundColor3 = if isMax then GOLD elseif coins() >= price then GREEN else GREY,
-			Size = UDim2.fromScale(0.32, 0.6),
-			Position = UDim2.fromScale(0.66, 0.2),
+			Size = UDim2.fromScale(0.3, 0.6),
+			Position = UDim2.fromScale(0.68, 0.2),
 			Parent = card,
 		})
 		if not isMax then
@@ -892,7 +897,7 @@ local function shopRow(
 	description: string
 ): Frame
 	local card = create("Frame", {
-		Size = UDim2.new(1, -8, 0, 74),
+		Size = UDim2.new(1, -8, 0, SHOP_ROW_HEIGHT),
 		BackgroundColor3 = CARD,
 		LayoutOrder = order,
 		Parent = list,
@@ -914,16 +919,16 @@ local function shopRow(
 	label({
 		Text = name,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(0.6, -70, 0.4, 0),
-		Position = UDim2.new(0, 74, 0.08, 0),
+		Size = UDim2.new(0.6, -70, 0.37, 0),
+		Position = UDim2.new(0, 74, 0.07, 0),
 		Parent = card,
 	})
 	label({
 		Text = description,
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(0.66, -70, 0.42, 0),
-		Position = UDim2.new(0, 74, 0.5, 0),
+		Size = UDim2.new(0.68, -70, 0.48, 0),
+		Position = UDim2.new(0, 74, 0.46, 0),
 		Parent = card,
 	})
 	return card
@@ -1457,7 +1462,7 @@ local function renderShop()
 		local card = shopRow(list, nextOrder(), product.icon, "", product.name, description)
 		-- Œufs Robux : carte plus haute, les chances étaient illisibles (contrôle du 21/12).
 		if product.randomItem then
-			card.Size = UDim2.new(1, -8, 0, 120)
+			card.Size = UDim2.new(1, -8, 0, if TOUCH then 150 else 120)
 			for _, child in card:GetChildren() do
 				if child:IsA("TextLabel") and child.Text == description then
 					child.Size = UDim2.new(0.68, -70, 0.6, 0)
@@ -2506,8 +2511,8 @@ local function renderTitles()
 			Text = `[ {title.text} ]`,
 			TextColor3 = title.color,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0.62, -12, 0.5, 0),
-			Position = UDim2.new(0, 14, 0.08, 0),
+			Size = UDim2.new(0.62, -12, 0.42, 0),
+			Position = UDim2.new(0, 14, 0.07, 0),
 			Parent = card,
 		})
 		local pass = if title.pass then Monetization.getPass(title.pass) else nil
@@ -2515,8 +2520,8 @@ local function renderTitles()
 			Text = if owned then "Unlocked" else Titles.describe(title, state, pass and pass.name),
 			TextColor3 = Color3.fromRGB(230, 240, 255),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0.62, -12, 0.36, 0),
-			Position = UDim2.new(0, 14, 0.56, 0),
+			Size = UDim2.new(0.62, -12, 0.42, 0),
+			Position = UDim2.new(0, 14, 0.52, 0),
 			Parent = card,
 		})
 		local canBuyPass = not owned and pass ~= nil
@@ -2991,8 +2996,9 @@ local function buildWheelPanel()
 	-- (Un carré rouge tourné, la pointe en bas : plus de symbole « ▼ ».)
 	create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 2),
-		Size = UDim2.fromOffset(26, 26),
+		-- Assez bas pour que la pointe du haut ne soit pas coupée par le bord de la liste.
+		Position = UDim2.new(0.5, 0, 0, 6),
+		Size = UDim2.fromOffset(22, 22),
 		Rotation = 45,
 		BackgroundColor3 = RED,
 		ZIndex = 4,
@@ -3428,11 +3434,11 @@ local function build()
 
 	-- Les fenêtres sont dessinées pour un écran de 1280 x 720, et réduites sur les petits
 	-- écrans (mêmes règles que le HUD).
-	local uiScale = create("UIScale", { Scale = HudKit.scaleFor(), Parent = screen })
+	local uiScale = create("UIScale", { Scale = HudKit.scaleFor(1.2), Parent = screen })
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-			uiScale.Scale = HudKit.scaleFor()
+			uiScale.Scale = HudKit.scaleFor(1.2)
 		end)
 	end
 

@@ -86,7 +86,7 @@ function Rewards.describe(info: RewardInfo): (string, string)
 	elseif info.kind == "boost" then
 		return "boost", `Boost x2 {info.amount} min`
 	elseif info.kind == "deco" then
-		return "deco", if info.amount > 1 then `{info.amount} decorations` else "Decoration"
+		return "deco", if info.amount > 1 then `{info.amount} decorations` else "Base deco"
 	elseif info.kind == "spin" then
 		return "wheel", if info.amount > 1 then `{info.amount} Lucky Spins` else "Lucky Spin"
 	elseif info.kind == "pet" then

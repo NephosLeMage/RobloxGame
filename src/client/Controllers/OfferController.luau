@@ -10,8 +10,9 @@
 --   - Fast Crack après le 2e coffre ouvert ;
 --   - VIP Carrier quand on porte son 3e coffre ;
 --   - Boost x2 quand le boost se termine ;
+--   - les packs après 8, 20 et 45 minutes de jeu ;
 --   - un paquet de pièces quand il manque des pièces (le serveur envoie Remotes.Offer).
--- Règles : au plus une offre toutes les 4 minutes, chaque offre une seule fois par partie
+-- Règles : au plus une offre toutes les 3 minutes, chaque offre une seule fois par partie
 -- (sauf les pièces : toutes les 10 minutes), jamais pendant qu'une fenêtre est ouverte ou
 -- qu'un œuf éclot, et le réglage « Shop offers » les coupe toutes.
 
@@ -19,9 +20,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
+local GameData = require(Shared:WaitForChild("GameData"))
 local Icons = require(Shared:WaitForChild("Icons"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -196,7 +199,7 @@ local function build()
 	card = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 1.6, 0),
-		Size = UDim2.fromOffset(440, 250),
+		Size = UDim2.fromOffset(440, 270),
 		BackgroundColor3 = Color3.fromRGB(80, 150, 240),
 		Parent = screen,
 	}, {
@@ -268,7 +271,7 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextWrapped = true,
-		Size = UDim2.new(1, -150, 0, 56),
+		Size = UDim2.new(1, -150, 0, 92),
 		Position = UDim2.fromOffset(136, 86),
 		Parent = card,
 	})
@@ -328,8 +331,14 @@ end
 -- Le plus petit paquet de pièces qui couvre ce qui manque (nil si aucun ne suffit : on ne
 -- propose pas un paquet trop petit).
 local function coinPackFor(missing: number): string?
+	-- Même calcul que le serveur (ShopSystem.coinReference) : au moins le revenu d'un coffre
+	-- du meilleur monde ouvert.
 	local income = player:GetAttribute("Income")
-	local perSecond = if typeof(income) == "number" then income else 0
+	local best = player:GetAttribute("BestWorld")
+	local perSecond = math.max(
+		if typeof(income) == "number" then income else 0,
+		if typeof(best) == "number" then GameData.getWorldChest(best).income else 0
+	)
 	for _, key in { "coinsSmall", "coinsMedium", "coinsLarge" } do
 		if Monetization.getCoinPackAmount(key, perSecond) >= missing then
 			return key
@@ -399,7 +408,8 @@ function OfferController.start()
 		while true do
 			task.wait(5)
 			local untilTime = player:GetAttribute("BoostUntil")
-			local boosted = typeof(untilTime) == "number" and untilTime > os.time()
+			local boosted = typeof(untilTime) == "number"
+				and untilTime > Workspace:GetServerTimeNow()
 			if wasBoosted and not boosted then
 				shownKeys.boost = nil -- le boost peut être proposé à chaque fin de boost
 				propose("product", "boost", "Your Boost x2 ended. Keep it going?")
