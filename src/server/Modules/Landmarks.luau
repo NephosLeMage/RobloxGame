@@ -504,6 +504,8 @@ end
 -- Pyramide à marches, creuse, avec sa salle décorée (porte côté -Z). mode : voir pyramidRoom.
 local function pyramid(position: Vector3, parent: Instance, mode: string?)
 	local m = model("Pyramide", parent)
+	-- Place à garder libre devant la porte (un cactus la bouchait, vu le 21/12 ; WorldSystem).
+	m:SetAttribute("Devant", position + Vector3.new(0, 0, -52))
 	local layers = 10
 	local roomLayers = 4 -- 4 étages de 5 = salle de 20 de haut
 	for i = 0, layers - 1 do

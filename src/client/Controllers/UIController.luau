@@ -680,6 +680,13 @@ local function renderFuse()
 			end
 		end)
 	end
+	label({
+		Text = "After Soulbound: Midas Cursed, at the Red Canyon pyramid!",
+		TextColor3 = GameData.PetTiers[GameData.MIDAS_TIER].color,
+		Size = UDim2.new(1, -8, 0, 24),
+		LayoutOrder = 100000,
+		Parent = list,
+	})
 end
 
 -- Fenêtre du Temple de Midas (autel du rituel, pyramide du Red Canyon) : on touche les pets Soulbound à
@@ -979,13 +986,41 @@ local renderMore: () -> ()
 local openWheel: () -> ()
 local openDonate: () -> ()
 
--- Chances de la roue en une ligne (affichées avant l'achat, comme Roblox le demande).
-local function wheelOddsText(): string
-	local parts = {}
-	for _, segment in LuckyWheel.Segments do
-		table.insert(parts, `{segment.name} {LuckyWheel.percent(segment)}`)
+-- Chances de la roue, affichées avant l'achat comme Roblox le demande : une carte sur deux
+-- colonnes. (Contrôle du 21/12 : tout sur une ligne, elles faisaient 6 à 10 px de haut.)
+local function wheelOddsCard(list: ScrollingFrame, order: number): Frame
+	local rowHeight = if TOUCH then 28 else 24
+	local rows = math.ceil(#LuckyWheel.Segments / 2)
+	local card = create("Frame", {
+		Name = "Chances",
+		Size = UDim2.new(1, -8, 0, 58 + rows * rowHeight),
+		BackgroundColor3 = CARD,
+		LayoutOrder = order,
+		Parent = list,
+	}, {
+		corner(10),
+		create("UIStroke", { Color = Color3.fromRGB(40, 70, 140), Thickness = 2 }),
+	})
+	label({
+		Text = "Rewards and odds",
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(0.68, -14, 0, 28),
+		Position = UDim2.fromOffset(14, 10),
+		Parent = card,
+	})
+	for index, segment in LuckyWheel.Segments do
+		local column = (index - 1) % 2
+		local row = (index - 1) // 2
+		label({
+			Text = `{segment.name}: {LuckyWheel.percent(segment)}`,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.5, -20, 0, rowHeight - 4),
+			Position = UDim2.new(0.5 * column, 14, 0, 52 + row * rowHeight),
+			Parent = card,
+		})
 	end
-	return table.concat(parts, "  ")
+	return card
 end
 
 -- Chances affichées pour les œufs Robux (pets Dominus, les mêmes que sur le serveur).
@@ -1506,17 +1541,22 @@ local function renderShop()
 	-- Roue Robux : un achat au hasard, donc chances affichées et cachée si c'est interdit.
 	if randomAllowed then
 		sectionTitle(list, nextOrder(), "Lucky Wheel")
+		local open = wheelOddsCard(list, nextOrder())
+		local openButton = button({
+			Text = "Open",
+			BackgroundColor3 = Color3.fromRGB(255, 120, 200),
+			Size = UDim2.new(0.26, 0, 0, 36),
+			Position = UDim2.new(0.72, 0, 0, 8),
+			Parent = open,
+		})
+		openButton.Activated:Connect(function()
+			openWheel()
+		end)
 		for _, key in { "spin1", "spin5" } do
 			local product = Monetization.getProduct(key)
 			if product then
-				local card = shopRow(
-					list,
-					nextOrder(),
-					product.icon,
-					"",
-					product.name,
-					`{product.description}\nOdds: {wheelOddsText()}`
-				)
+				local card =
+					shopRow(list, nextOrder(), product.icon, "", product.name, product.description)
 				local buy = button({
 					Text = `R$ {product.price}`,
 					BackgroundColor3 = Color3.fromRGB(40, 180, 90),
@@ -1529,24 +1569,6 @@ local function renderShop()
 				end)
 			end
 		end
-		local open = shopRow(
-			list,
-			nextOrder(),
-			"wheel",
-			"",
-			"See the wheel",
-			"All the rewards and their odds"
-		)
-		local openButton = button({
-			Text = "Open",
-			BackgroundColor3 = Color3.fromRGB(255, 120, 200),
-			Size = UDim2.new(0.26, 0, 0.56, 0),
-			Position = UDim2.new(0.72, 0, 0.22, 0),
-			Parent = open,
-		})
-		openButton.Activated:Connect(function()
-			openWheel()
-		end)
 	end
 
 	sectionTitle(list, nextOrder(), "Support the game")
@@ -3485,20 +3507,10 @@ local function build()
 	})
 
 	local fusePanel = makePanel("fuse", "Fusion Machine")
-	label({
-		Text = "10 identical pets = 1 better pet: Golden > Shiny > God-like > Best Friend > Soulbound! Midas Cursed: temple in the Red Canyon pyramid.",
-		TextColor3 = Color3.fromRGB(235, 245, 255),
-		Size = UDim2.new(1, -32, 0, 26),
-		Position = UDim2.new(0, 16, 0, 36),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = fusePanel,
-	})
+	panelHint(fusePanel, "Fuse 10 identical pets into 1 better pet!")
 
 	local templePanel = makePanel("temple", "Midas Temple")
-	panelHint(
-		templePanel,
-		"Sacrifice Soulbound pets: 1 = 1 in 1000, 20 = 100%. Win: your best one becomes Midas Cursed."
-	)
+	panelHint(templePanel, "20 Soulbound pets = 100% chance of a Midas Cursed pet!")
 
 	local dailyPanel = makePanel("daily", "Daily Gifts")
 	panelHint(dailyPanel, "A free gift every day. Day 7 is the best!")

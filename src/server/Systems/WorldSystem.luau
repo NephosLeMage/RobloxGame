@@ -837,6 +837,11 @@ end
 -- Réserve la place de toutes les pièces qui touchent le sol sous `root` (monuments...).
 local function reserveParts(world: GameData.WorldInfo, root: Instance, padding: number)
 	for _, descendant in root:GetDescendants() do
+		-- Monument où l'on entre : la place devant sa porte reste libre.
+		local front = descendant:GetAttribute("Devant")
+		if typeof(front) == "Vector3" then
+			WorldSystem.reserve(world, front, 11)
+		end
 		if descendant:IsA("BasePart") then
 			local cf, half = descendant.CFrame, descendant.Size / 2
 			local rx, ry, rz = cf.XVector, cf.YVector, cf.ZVector
@@ -1377,8 +1382,9 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			end
 			-- Falaises (sauf devant le passage vers le monde voisin). Une étroite, une large, et
 			-- jamais deux hauteurs égales à la suite : les faces de deux falaises voisines ne
-			-- tombent jamais au même endroit (sinon elles clignotent).
-			local wide = false
+			-- tombent jamais au même endroit (sinon elles clignotent). Un monde sur deux commence
+			-- par une large, pour la même raison à la frontière.
+			local wide = sunk > 0
 			local lastHeight = 0
 			for along = from, to, step do
 				local width = if wide then random:NextNumber(43, 48) else random:NextNumber(36, 41)

@@ -91,7 +91,9 @@ end
 
 -- Taille maximale des textes : sur un grand écran le HUD est agrandi, mais Roblox garde ces
 -- tailles en pixels (test dans Studio du 21/12 : textes trop petits dans de gros boutons).
-local textLimits: { [UITextSizeConstraint]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- (Pas de table à clés faibles : Luau y oublie les objets Roblox au bout de quelques minutes,
+-- et les textes ne changeaient plus de taille. On retire chaque texte quand il est détruit.)
+local textLimits: { [UITextSizeConstraint]: number } = {}
 
 local function limitText(limit: UITextSizeConstraint)
 	limit.MaxTextSize = math.floor(textLimits[limit] * math.max(1, HudKit.scaleFor(1.2)) + 0.5)
@@ -100,6 +102,9 @@ end
 local function limitFor(max: number): UITextSizeConstraint
 	local limit = create("UITextSizeConstraint", {})
 	textLimits[limit] = max
+	limit.Destroying:Connect(function()
+		textLimits[limit] = nil
+	end)
 	limitText(limit)
 	return limit
 end

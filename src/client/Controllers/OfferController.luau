@@ -16,6 +16,7 @@
 -- (sauf les pièces : toutes les 10 minutes), jamais pendant qu'une fenêtre est ouverte ou
 -- qu'un œuf éclot, et le réglage « Shop offers » les coupe toutes.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -31,6 +32,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
+local Toast = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Toast"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local player = Players.LocalPlayer
@@ -45,10 +48,16 @@ local FIRST_DELAY = 2 * 60 -- aucune offre pendant les 2 premières minutes
 
 local OfferController = {}
 
-type Pending = { kind: string, key: string, reason: string }
+type Pending = {
+	kind: string,
+	key: string,
+	reason: string,
+	target: number?, -- offre de pièces : le prix que le joueur veut atteindre
+}
 
 local screen: ScreenGui
 local card: Frame
+local cardScale: UIScale
 local iconHolder: Frame
 local titleLabel: TextLabel
 local reasonLabel: TextLabel
@@ -102,8 +111,35 @@ local function owns(key: string): boolean
 	return player:GetAttribute(`Pass_{key}`) == true
 end
 
+-- Pièces qui manquent encore pour une offre de pièces (0 = le joueur a assez maintenant).
+local function missingFor(offer: Pending): number
+	local coins = player:GetAttribute("Coins")
+	return math.max(0, (offer.target or 0) - (if typeof(coins) == "number" then coins else 0))
+end
+
+local function coinReason(missing: number): string
+	return `You need {Format.number(missing)} more coins!`
+end
+
+-- Hauteur de la carte à l'écran. Sur PC, sous les messages et les annonces du haut (ils
+-- s'arrêtent à 226, à l'échelle du HUD) : elle les cachait (vu dans Studio le 21/12). Sur
+-- téléphone il n'y a pas la place : un peu plus bas que le milieu, sous la barre des mondes.
+local function restPosition(): UDim2
+	local camera = Workspace.CurrentCamera
+	if UserInputService.TouchEnabled or not camera then
+		return UDim2.new(0.5, 0, 0.58, 0)
+	end
+	local height = camera.ViewportSize.Y
+	local half = card.Size.Y.Offset / 2 * cardScale.Scale
+	local inset = GuiService:GetGuiInset().Y
+	local lowest = height - half - 12
+	local wanted = inset + 226 * HudKit.scaleFor(1.2) + 8 + 24 * cardScale.Scale + half
+	return UDim2.new(0.5, 0, 0, math.min(math.max(height / 2, wanted), lowest))
+end
+
 local function hide()
 	current = nil
+	Toast.setOfferOpen(false)
 	TweenService:Create(card, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 1.6, 0) }):Play()
 	task.delay(0.2, function()
 		if not current then
@@ -145,12 +181,12 @@ local function show(offer: Pending)
 	descriptionLabel.Text = info.description
 	buyButton.Text = `R$ {info.price}`
 	screen.Enabled = true
+	Toast.setOfferOpen(true)
 	card.Position = UDim2.new(0.5, 0, 1.6, 0)
 	TweenService:Create(
 		card,
 		TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		-- Sur téléphone, un peu plus bas : la carte cachait la barre des mondes en haut.
-		{ Position = UDim2.new(0.5, 0, if UserInputService.TouchEnabled then 0.58 else 0.5, 0) }
+		{ Position = restPosition() }
 	):Play()
 end
 
@@ -192,7 +228,7 @@ local function build()
 		Name = "Offres",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
-		DisplayOrder = 20,
+		DisplayOrder = 18, -- sous les annonces (20)
 		Enabled = false,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
@@ -211,13 +247,16 @@ local function build()
 		}),
 	})
 	-- Sur petit écran, la carte rapetisse.
-	local scale = create("UIScale", { Parent = card })
+	cardScale = create("UIScale", { Parent = card })
 	local function fit()
 		local camera = workspace.CurrentCamera
 		if camera then
 			local size = camera.ViewportSize
 			-- Téléphone (750 x 381) : environ 0,7, pour ne pas cacher les compteurs.
-			scale.Scale = math.clamp(math.min(size.X / 700, size.Y / 520), 0.5, 1)
+			cardScale.Scale = math.clamp(math.min(size.X / 700, size.Y / 520), 0.5, 1)
+			if current then
+				card.Position = restPosition()
+			end
 		end
 	end
 	fit()
@@ -316,6 +355,8 @@ local function build()
 		create("UIPadding", {
 			PaddingTop = UDim.new(0, 10),
 			PaddingBottom = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 14),
+			PaddingRight = UDim.new(0, 14),
 		}),
 	})
 	buyButton.Activated:Connect(function()
@@ -436,15 +477,21 @@ function OfferController.start()
 		if not key then
 			return
 		end
+		local coins = player:GetAttribute("Coins")
+		local target = amount + (if typeof(coins) == "number" then coins else 0)
+		-- Une offre de pièces attend déjà : elle prend le dernier prix demandé.
 		for _, waiting in queue do
-			if string.sub(waiting.key, 1, 5) == "coins" then
+			if waiting.target then
+				waiting.key = key
+				waiting.target = target
 				return
 			end
 		end
 		table.insert(queue, {
 			kind = "product",
 			key = key,
-			reason = `You need {Format.number(amount)} more coins!`,
+			reason = coinReason(amount),
+			target = target,
 		})
 	end)
 
@@ -456,9 +503,32 @@ function OfferController.start()
 			if current and UIController.isPanelOpen() then
 				hide()
 			end
+			-- Offre de pièces affichée : le montant suit les gains, et la carte se ferme dès
+			-- que le joueur a assez.
+			local shown = current
+			if shown and shown.target then
+				local missing = missingFor(shown)
+				if missing <= 0 then
+					hide()
+				else
+					reasonLabel.Text = coinReason(missing)
+				end
+			end
 			if #queue > 0 and canShowNow() then
 				local offer = table.remove(queue, 1) :: Pending
-				if not (offer.kind == "pass" and owns(offer.key)) then
+				local wanted = not (offer.kind == "pass" and owns(offer.key))
+				if offer.target then
+					-- Le joueur a pu gagner des pièces pendant l'attente : on recompte.
+					local missing = missingFor(offer)
+					local key = if missing > 0 then coinPackFor(missing) else nil
+					if key then
+						offer.key = key
+						offer.reason = coinReason(missing)
+					else
+						wanted = false
+					end
+				end
+				if wanted then
 					show(offer)
 				end
 			end

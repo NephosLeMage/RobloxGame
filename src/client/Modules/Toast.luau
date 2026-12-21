@@ -1,7 +1,7 @@
 --!strict
 -- Les petits messages du jeu (« You need 5K coins », « Safe zone »...). Un seul à la fois, au
--- même endroit : en haut sous la barre des mondes, ou en bas quand une fenêtre est ouverte
--- (sinon il cacherait son titre).
+-- même endroit : en haut sous la barre des mondes, ou en bas quand une fenêtre ou une offre
+-- est ouverte (sinon l'un cacherait l'autre).
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -21,10 +21,12 @@ local holder: Frame? = nil
 local message: TextLabel
 local token = 0
 local windowOpen = false
+local offerOpen = false
 
 local function place(target: Frame)
-	target.AnchorPoint = Vector2.new(0.5, if windowOpen then 1 else 0)
-	target.Position = if windowOpen then BOTTOM else TOP
+	local low = windowOpen or offerOpen
+	target.AnchorPoint = Vector2.new(0.5, if low then 1 else 0)
+	target.Position = if low then BOTTOM else TOP
 end
 
 local function build(): Frame
@@ -90,6 +92,17 @@ function Toast.setWindowOpen(open: boolean)
 	if holder then
 		place(holder)
 	end
+end
+
+function Toast.setOfferOpen(open: boolean)
+	offerOpen = open
+	if holder then
+		place(holder)
+	end
+end
+
+function Toast.isOfferOpen(): boolean
+	return offerOpen
 end
 
 return Toast

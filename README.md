@@ -392,6 +392,8 @@ Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization
   les prochains décors : décaler de 0,03 stud ou plus deux faces qui se touchent.
 - **Picots** : gros sur les grandes pièces, petits sur les petites et les rondes, rien sur les pièces
   de moins d'un demi-stud (`src/shared/TexturePack.luau`).
+- **Métal** : il a maintenant sa propre texture (Weld). Avant, il avait la même que le bois.
+- **Offres de pièces** : la carte se ferme toute seule dès que le joueur a assez de pièces.
 
 ### Les quêtes
 

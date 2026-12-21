@@ -220,7 +220,8 @@ function WorldProps.grassBlock(position: Vector3, parent: Instance)
 				* CFrame.new(
 					random:NextNumber(-along / 3, along / 3),
 					random:NextNumber(1, h - 2),
-					half + random:NextNumber(0.1, 0.5)
+					-- Deux plaques du même côté : jamais au même niveau.
+					half + random:NextNumber(0.1, 0.28) + (if i > 4 then 0.22 else 0)
 				),
 			Vector3.new(random:NextNumber(2, 4), random:NextNumber(1.5, 3), 1),
 			dirtShades[random:NextInteger(1, #dirtShades)],
@@ -239,21 +240,13 @@ function WorldProps.grassBlock(position: Vector3, parent: Instance)
 		local side = CFrame.Angles(0, math.rad(90 * i), 0)
 		local half = if i % 2 == 0 then d / 2 else w / 2
 		local along = if i % 2 == 0 then w else d
-		for _ = 1, 2 do
+		for k = 1, 2 do
 			local drip = random:NextNumber(1, 2.5)
-			stud(
-				m,
-				CFrame.new(position)
-					* side
-					* CFrame.new(
-						random:NextNumber(-along / 2.5, along / 2.5),
-						h - drip / 2,
-						half + 0.45
-					),
-				Vector3.new(random:NextNumber(1.2, 2.4), drip, 0.6),
-				rgb(97, 149, 0),
-				"Studs"
-			)
+			stud(m, CFrame.new(position) * side * CFrame.new(
+				random:NextNumber(-along / 2.5, along / 2.5),
+				h - drip / 2,
+				half + 0.41 + k * 0.04 -- l'une passe devant l'autre
+			), Vector3.new(random:NextNumber(1.2, 2.4), drip, 0.6), rgb(97, 149, 0), "Studs")
 		end
 	end
 end
@@ -725,6 +718,7 @@ end
 -- Maison en pain d'épices (monument) : murs bruns, toit glacé, bonbons partout.
 function WorldProps.candyHouse(position: Vector3, parent: Instance)
 	local m = model("MaisonBonbons", parent)
+	m:SetAttribute("Devant", position + Vector3.new(0, 0, -22)) -- porte à garder libre
 	local wall = rgb(185, 115, 60)
 	local cf = CFrame.new(position)
 	-- Murs (creux : on peut entrer par la porte).

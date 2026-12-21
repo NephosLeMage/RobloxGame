@@ -681,7 +681,6 @@ local function buildObjective(parent: Instance)
 	})
 
 	local chestOpened = false
-	local hadChest = false
 	local shownText = ""
 	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
 		if reward.chest then
@@ -691,9 +690,6 @@ local function buildObjective(parent: Instance)
 	local function refresh()
 		local state = UIController.getState()
 		local carried = player:GetAttribute("Carrying")
-		if carried ~= nil then
-			hadChest = true
-		end
 		local learned = chestOpened or next(state.worlds) ~= nil or #state.pets >= 4
 		local step, message, iconName = 0, "", "chest"
 		if typeof(carried) == "string" then
@@ -703,7 +699,9 @@ local function buildObjective(parent: Instance)
 			step = 0
 		elseif #state.pets == 0 then
 			step, message, iconName = 1, "Hatch an egg at the start of the Meadow!", "egg"
-		elseif hadChest then
+		elseif attributeNumber("Income", 0) > 0 then
+			-- Seul un coffre posé sur un établi rapporte. (Avant : il suffisait d'en avoir porté
+			-- un, donc le message restait même quand l'ennemi l'avait pris, vu le 21/12.)
 			step, message, iconName = 4, "Crack the chest on your workbench!", "unlock"
 		else
 			step, message = 2, "Follow the road and grab a chest!"
@@ -718,7 +716,11 @@ local function buildObjective(parent: Instance)
 		end
 	end
 	UIController.onStateChanged(refresh)
-	onAttribute("Carrying", refresh)
+	onAttribute("Income", refresh)
+	-- Un court délai : quand on pose le coffre, le revenu arrive juste après.
+	onAttribute("Carrying", function()
+		task.delay(0.3, refresh)
+	end)
 end
 
 -- Bouton « Auto Hatch » (pass du même nom) : visible près d'un œuf déjà utilisé, et tant

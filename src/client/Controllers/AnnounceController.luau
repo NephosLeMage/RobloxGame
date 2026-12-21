@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
+local Toast = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Toast"))
 
 local AnnounceController = {}
 
@@ -63,6 +64,10 @@ local function showNext()
 		return
 	end
 	showing = true
+	-- Téléphone : pas la place pour une offre et une annonce, elle attend que l'offre se ferme.
+	while HudKit.touch and Toast.isOfferOpen() do
+		task.wait(1)
+	end
 	local item = table.remove(queue, 1) :: { text: string, color: Color3 }
 	banner.Text = item.text
 	local stroke = banner:FindFirstChild("Contour") :: UIStroke

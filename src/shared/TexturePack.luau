@@ -6,7 +6,7 @@
 -- dans MaterialService par default.project.json) :
 --   - Studs (picots) : herbe, feuillage, et tout ce qui était en plastique ;
 --   - StudsSmall (petits picots) : neige, formes rondes et petites pièces ; Universal : terre, roche, sable, marbre... ; Inlet : bois, tuiles ;
---   - Weld : tissu, cuir, caoutchouc ; Inlets : métaux (avec un peu de reflet).
+--   - Glue (presque lisse) : tissu, cuir, caoutchouc ; Weld : métaux (avec un peu de reflet).
 -- On garde seulement : néon, verre et champ de force. La glace devient du verre.
 -- Les pets restent lisses (pour leurs visages), et les nuages aussi (attribut « Lisse »).
 --
@@ -60,7 +60,7 @@ local VARIANTS: { [Enum.Material]: string } = {
 	[M.Wood] = "Inlet",
 	[M.WoodPlanks] = "Inlet",
 	[M.RoofShingles] = "Inlet",
-	[M.Fabric] = "Weld",
+	[M.Fabric] = "Glue",
 	-- Ajouts du 16/12 (« toutes les textures à 100 % ») : plus aucune matière sans le pack.
 	[M.Marble] = "Universal",
 	[M.Pavement] = "Universal",
@@ -69,24 +69,17 @@ local VARIANTS: { [Enum.Material]: string } = {
 	[M.Cardboard] = "Universal",
 	[M.ClayRoofTiles] = "Inlet",
 	[M.CeramicTiles] = "Inlet",
-	[M.Carpet] = "Weld",
-	[M.Leather] = "Weld",
-	[M.Rubber] = "Weld",
-	-- Métaux : plaques à trous du pack, avec un peu de reflet (voir applyPart).
-	[M.Foil] = "Inlets",
-	[M.Metal] = "Inlets",
-	[M.DiamondPlate] = "Inlets",
-	[M.CorrodedMetal] = "Inlets",
+	[M.Carpet] = "Glue",
+	[M.Leather] = "Glue",
+	[M.Rubber] = "Glue",
+	-- Métaux : soudures du pack, avec un peu de reflet (voir applyPart). Jusqu'au 21/12 ils
+	-- avaient la même image que le bois ; comparés côte à côte dans Studio, Weld se lit le mieux.
+	[M.Foil] = "Weld",
+	[M.Metal] = "Weld",
+	[M.DiamondPlate] = "Weld",
+	[M.CorrodedMetal] = "Weld",
 }
 TexturePack.VARIANTS = VARIANTS
-
--- Met une pièce au style du pack : plastique + texture du pack.
-function TexturePack.stud(part: BasePart, variant: string)
-	part.Material = Enum.Material.Plastic
-	part.MaterialVariant = variant
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-end
 
 -- Matières métalliques : en plastique lisse, elles gardent un peu de reflet.
 local SHINY: { [Enum.Material]: boolean } = {
@@ -140,6 +133,24 @@ local function studsFor(part: BasePart): string?
 		return "StudsSmall"
 	end
 	return "Studs"
+end
+
+-- Met une pièce au style du pack : plastique + texture du pack. Les picots suivent la taille
+-- de la pièce (petits, ou aucun sur une pièce très étroite).
+function TexturePack.stud(part: BasePart, variant: string)
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	if variant == "Studs" or variant == "StudsSmall" then
+		local fitted = studsFor(part)
+		if not fitted then
+			part.Material = Enum.Material.SmoothPlastic
+			return
+		elseif fitted == "StudsSmall" then
+			variant = fitted
+		end
+	end
+	part.Material = Enum.Material.Plastic
+	part.MaterialVariant = variant
 end
 
 -- Applique le pack à une pièce. smooth = true : garder lisse (pets).
