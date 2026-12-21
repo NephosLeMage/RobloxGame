@@ -244,7 +244,7 @@ function WorldProps.grassBlock(position: Vector3, parent: Instance)
 			local drip = random:NextNumber(1, 2.5)
 			stud(m, CFrame.new(position) * side * CFrame.new(
 				random:NextNumber(-along / 2.5, along / 2.5),
-				h - drip / 2,
+				h - drip / 2 - k * 0.04,
 				half + 0.41 + k * 0.04 -- l'une passe devant l'autre
 			), Vector3.new(random:NextNumber(1.2, 2.4), drip, 0.6), rgb(97, 149, 0), "Studs")
 		end
