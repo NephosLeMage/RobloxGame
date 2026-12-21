@@ -174,7 +174,7 @@ function WorldProps.blockTree(position: Vector3, parent: Instance)
 	local top = CFrame.new(position + Vector3.new(0, height + 2 * scale, 0))
 		* CFrame.Angles(math.rad(random:NextNumber(-10, 10)), math.rad(random:NextNumber(0, 90)), 0)
 	stud(m, top, Vector3.new(7, 7, 6.75) * scale, rgb(87, 149, 6), "Universal")
-	for _ = 1, 5 do
+	for i = 1, 5 do
 		local size = random:NextNumber(3, 5) * scale
 		stud(
 			m,
@@ -183,7 +183,9 @@ function WorldProps.blockTree(position: Vector3, parent: Instance)
 					random:NextNumber(-3.5, 3.5) * scale,
 					random:NextNumber(-2.5, 3.5) * scale,
 					random:NextNumber(-3.4, 3.4) * scale
-				),
+				)
+				-- Chaque cube est un peu tourné : deux faces ne sont jamais au même niveau.
+				* CFrame.Angles(math.rad((i - 3.5) * 0.8), math.rad((i - 3.5) * 2), 0),
 			Vector3.one * size,
 			rgb(73, 125, 5),
 			"Universal"
@@ -422,20 +424,17 @@ local function voxelMushroom(position: Vector3, parent: Instance, scale: number,
 	)
 	-- Pois sur le dessus et sur les côtés du premier étage.
 	local spots: { Part } = {}
-	for _ = 1, 4 do
+	for i = 1, 4 do
 		local s = random:NextNumber(0.9, 1.4) * scale
 		table.insert(
 			spots,
 			box(
 				m,
-				CFrame.new(
-					position
-						+ Vector3.new(
-							random:NextNumber(-1.2, 1.2) * scale,
-							top + 0.08,
-							random:NextNumber(-1.2, 1.2) * scale
-						)
-				),
+				CFrame.new(position + Vector3.new(
+					random:NextNumber(-1.2, 1.2) * scale,
+					top + 0.05 + i * 0.025, -- chacun sa hauteur : ils peuvent se croiser
+					random:NextNumber(-1.2, 1.2) * scale
+				)),
 				Vector3.new(s, 0.2, s),
 				style.spots
 			)
@@ -650,11 +649,16 @@ function WorldProps.cupcake(position: Vector3, parent: Instance)
 	end
 	Build.ball(position + Vector3.new(0, y + 0.5, 0), 1.2, rgb(220, 30, 50), m, false)
 	-- Vermicelles colorés.
-	for _ = 1, 6 do
+	for i = 1, 6 do
 		box(
 			m,
 			CFrame.new(
-				position + Vector3.new(random:NextNumber(-2, 2), 4.1, random:NextNumber(-2, 2))
+				position
+					+ Vector3.new(
+						random:NextNumber(-2, 2),
+						4.08 + i * 0.015,
+						random:NextNumber(-2, 2)
+					)
 			) * CFrame.Angles(0, random:NextNumber(0, 3), 0),
 			Vector3.new(0.6, 0.15, 0.2),
 			CANDY_COLORS[random:NextInteger(1, #CANDY_COLORS)]
@@ -669,8 +673,16 @@ function WorldProps.donut(position: Vector3, parent: Instance)
 	for i = 0, 7 do
 		local angle = i / 8 * math.pi * 2
 		local cf = CFrame.new(position) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, 3.2)
-		box(m, cf * CFrame.new(0, 0.9, 0), Vector3.new(2.9, 1.8, 2.2), rgb(215, 150, 80), true)
-		box(m, cf * CFrame.new(0, 1.9, 0), Vector3.new(2.95, 0.3, 2.1), icing)
+		-- Un bloc sur deux un peu plus haut : les blocs se croisent sans clignoter.
+		local lift = (i % 2) * 0.04
+		box(
+			m,
+			cf * CFrame.new(0, 0.9 + lift / 2, 0),
+			Vector3.new(2.9, 1.8 + lift, 2.2),
+			rgb(215, 150, 80),
+			true
+		)
+		box(m, cf * CFrame.new(0, 1.9 + lift, 0), Vector3.new(2.95, 0.3, 2.1), icing)
 		if i % 2 == 0 then
 			box(
 				m,
@@ -761,7 +773,7 @@ function WorldProps.candyHouse(position: Vector3, parent: Instance)
 		)
 		box(
 			m,
-			cf * CFrame.new(x, h / 2 + 2, -d / 2 - 0.9),
+			cf * CFrame.new(x, h / 2 + 2, -d / 2 - 0.93),
 			Vector3.new(3.4, 0.4, 0.3),
 			rgb(255, 255, 255)
 		)
@@ -772,7 +784,7 @@ function WorldProps.candyHouse(position: Vector3, parent: Instance)
 		local roof = box(
 			m,
 			cf * CFrame.new(side * w / 4.2, h + 1 + 4.2, 0) * CFrame.Angles(0, 0, -side * roofAngle),
-			Vector3.new(w / 2 + 5, 1.6, d + 4),
+			Vector3.new(w / 2 + 5, 1.6, d + 4 + side * 0.05), -- les deux bouts ne clignotent pas
 			rgb(255, 170, 205),
 			true
 		)
@@ -858,13 +870,13 @@ function WorldProps.lavaPool(position: Vector3, parent: Instance)
 	)
 	core.CastShadow = false
 	-- Croûtes sombres qui flottent.
-	for _ = 1, random:NextInteger(3, 5) do
+	for i = 1, random:NextInteger(3, 5) do
 		box(
 			m,
 			cf
 				* CFrame.new(
 					random:NextNumber(-0.3, 0.3) * size,
-					0.6,
+					0.57 + i * 0.03, -- chacune sa hauteur : elles peuvent se croiser
 					random:NextNumber(-0.3, 0.3) * size
 				)
 				* CFrame.Angles(0, random:NextNumber(0, 3), 0),
@@ -1058,14 +1070,12 @@ function WorldProps.worldsGate(cframe: CFrame, colors: { Color3 }, parent: Insta
 	ring.PrimaryPart = hub
 	for i = 0, 15 do
 		local angle = i / 16 * math.pi * 2
-		local p = neon(
-			box(
-				ring,
-				center * CFrame.Angles(0, 0, angle) * CFrame.new(0, 8, 0),
-				Vector3.new(3.4, 1.4, 1.4),
-				colors[(i % #colors) + 1]
-			)
-		)
+		local p = neon(box(
+			ring,
+			center * CFrame.Angles(0, 0, angle) * CFrame.new(0, 8, 0),
+			Vector3.new(3.4, 1.4, 1.4 + (i % 2) * 0.08), -- morceaux croisés sans clignoter
+			colors[(i % #colors) + 1]
+		))
 		p.CastShadow = false
 	end
 	ring:SetAttribute("SpinAxis", "Z") -- tourne dans son plan, face à la route

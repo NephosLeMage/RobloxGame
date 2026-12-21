@@ -304,7 +304,7 @@ function EggLooks.decorate(
 		})
 		piece({
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.27, 0.6, 0.6) * k,
+			Size = Vector3.new(0.33, 0.6, 0.6) * k,
 			CFrame = CFrame.new(at(0, 1.4, 0)),
 			Color = WHITE,
 		})

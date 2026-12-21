@@ -116,7 +116,8 @@ local function buildChest(info: FreeChests.FreeChestInfo, parent: Instance)
 	local lid = Build.gloss(Build.part({
 		Name = "Couvercle",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(5.6, 4, 4),
+		-- Un poil plus grand que le corps, pour que leurs faces ne clignotent pas.
+		Size = Vector3.new(5.7, 4.06, 4.06),
 		-- Le cylindre est couché le long de X : c'est le couvercle arrondi du coffre.
 		CFrame = facing * CFrame.new(0, 4.2, 0),
 		Color = wood:Lerp(white, 0.15),

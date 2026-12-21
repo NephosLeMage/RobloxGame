@@ -107,7 +107,7 @@ SHAPES.prairie = function(k: Kit, c: Color3)
 	end
 	for _, y in { -0.6, 0.4 } do
 		k.add(
-			{ Size = Vector3.new(4.02, 0.12, 3.02), Color = c:Lerp(DARK, 0.35) },
+			{ Size = Vector3.new(4.08, 0.12, 3.06), Color = c:Lerp(DARK, 0.35) },
 			CFrame.new(0, y, 0)
 		)
 	end
@@ -127,8 +127,8 @@ SHAPES.foret = function(k: Kit, _c: Color3)
 	local bark = rgb(115, 78, 45)
 	k.body({ Shape = CYLINDER, Size = Vector3.new(2.8, 3.6, 3.6), Color = bark }, VERTICAL)
 	k.cyl(0.3, 3.4, rgb(225, 185, 125), Vector3.new(0, 1.4, 0)).Name = "Couvercle"
-	k.cyl(0.32, 2.3, rgb(195, 150, 95), Vector3.new(0, 1.4, 0))
-	k.cyl(0.34, 1.1, rgb(225, 185, 125), Vector3.new(0, 1.4, 0))
+	k.cyl(0.38, 2.3, rgb(195, 150, 95), Vector3.new(0, 1.4, 0))
+	k.cyl(0.46, 1.1, rgb(225, 185, 125), Vector3.new(0, 1.4, 0))
 	for i = 0, 7 do
 		local a = (i + 0.5) / 8 * math.pi * 2
 		k.add(

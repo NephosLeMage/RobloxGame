@@ -790,7 +790,7 @@ builders.tableau = function(ctx: Ctx): number
 	for _, side in { -1, 1 } do
 		blockAt(
 			ctx,
-			CFrame.new(side * 0.85, 1.65, -0.15)
+			CFrame.new(side * 0.85, 1.65, -0.1)
 				* CFrame.Angles(math.rad(10), 0, math.rad(side * -6)),
 			Vector3.new(0.2, 3.4, 0.2),
 			wood

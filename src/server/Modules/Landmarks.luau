@@ -564,10 +564,11 @@ local function pyramid(position: Vector3, parent: Instance, mode: string?)
 	-- avec deux murs et un toit, de la face de la pyramide jusqu'à la salle. Avant, on
 	-- voyait les marches en escalier à travers l'ouverture.
 	local entrance = rgb(215, 175, 95)
+	-- (Murs à 5,95 et cadre à 5,5 : pas au même niveau que le mur de la pyramide, à 5.)
 	for _, side in { -1, 1 } do
 		part({
 			Size = Vector3.new(2, 12, 8.5),
-			Position = position + Vector3.new(side * 6, 6, -37.25),
+			Position = position + Vector3.new(side * 5.95, 6, -37.25),
 			Color = entrance,
 		}, m)
 	end
@@ -589,7 +590,7 @@ local function pyramid(position: Vector3, parent: Instance, mode: string?)
 		Material = Enum.Material.Neon,
 	}, m)
 	-- Cadre doré autour de la porte.
-	for _, x in { -5.6, 5.6 } do
+	for _, x in { -5.5, 5.5 } do
 		part({
 			Size = Vector3.new(1.2, 11.4, 1.2),
 			Position = position + Vector3.new(x, 5.7, -41.7),
@@ -762,7 +763,7 @@ local function iceCastle(position: Vector3, parent: Instance)
 	}, m)
 	part({
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1, 8, 8),
+		Size = Vector3.new(0.94, 8, 8),
 		CFrame = base * CFrame.new(0, 12, -16.6) * CFrame.Angles(0, math.rad(90), 0),
 		Color = doorColor,
 	}, m)
@@ -969,8 +970,9 @@ local function shopBuilding(
 	Build.gloss(
 		part({
 			Shape = Enum.PartType.Cylinder,
+			-- Dépasse de 0,1 devant ET derrière le disque doré (avant, l'arrière clignotait).
 			Size = Vector3.new(1.2, 9.6, 9.6),
-			CFrame = signCenter * CFrame.new(0, 0, -0.1) * CFrame.Angles(0, math.rad(90), 0),
+			CFrame = signCenter * CFrame.Angles(0, math.rad(90), 0),
 			Color = roofColor,
 		}, m),
 		0.15
@@ -1598,7 +1600,8 @@ local function blackHole(position: Vector3, parent: Instance)
 	for i = 0, segments - 1 do
 		local a = i / segments * math.pi * 2
 		local piece = part({
-			Size = Vector3.new(4, 1.2, 2 * math.pi * 24 / segments + 0.5),
+			-- Un morceau sur deux un peu plus épais : ils se croisent sans clignoter.
+			Size = Vector3.new(4, 1.2 + (i % 2) * 0.08, 2 * math.pi * 24 / segments + 0.5),
 			CFrame = CFrame.new(position)
 				* CFrame.Angles(math.rad(20), 0, 0)
 				* CFrame.Angles(0, a, 0)
@@ -1640,7 +1643,7 @@ local function trailStand(position: Vector3, lookAt: Vector3, parent: Instance)
 	for _, x in { -5.8, 5.8 } do
 		part({
 			Size = Vector3.new(0.6, 8, 0.6),
-			CFrame = facing * CFrame.new(x, 4, 1.2),
+			CFrame = facing * CFrame.new(x, 4, 1.25),
 			Color = wood,
 		}, m)
 	end

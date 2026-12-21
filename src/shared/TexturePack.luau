@@ -5,7 +5,7 @@
 -- Chaque pièce devient du plastique avec une des textures du pack (MaterialVariant déclarées
 -- dans MaterialService par default.project.json) :
 --   - Studs (picots) : herbe, feuillage, et tout ce qui était en plastique ;
---   - StudsSmall : neige ; Universal : terre, roche, sable, marbre... ; Inlet : bois, tuiles ;
+--   - StudsSmall (petits picots) : neige, formes rondes et petites pièces ; Universal : terre, roche, sable, marbre... ; Inlet : bois, tuiles ;
 --   - Weld : tissu, cuir, caoutchouc ; Inlets : métaux (avec un peu de reflet).
 -- On garde seulement : néon, verre et champ de force. La glace devient du verre.
 -- Les pets restent lisses (pour leurs visages), et les nuages aussi (attribut « Lisse »).
@@ -109,6 +109,39 @@ end
 -- les métaux (dorés, brillants) et les pets (gardés lisses pour leurs visages).
 local DEFAULT_VARIANT = "Studs"
 
+-- Un picot fait 1 stud de large (0,5 pour StudsSmall). Sur une pièce trop étroite on n'en voit
+-- qu'un bout, comme une tache (contrôle du 21/12 : 6 000 petites pièces, tiges de fleurs, bords
+-- de coffres...). On choisit donc la texture selon la taille de la plus grande face.
+local SMALL_STUDS_BELOW = 1.5 -- moins large : petits picots
+local SMOOTH_BELOW = 0.5 -- encore moins large : lisse
+
+-- Boules, cylindres et ovales (pièce avec un SpecialMesh en sphère).
+local function isRound(part: BasePart): boolean
+	if not part:IsA("Part") then
+		return false
+	end
+	if part.Shape == Enum.PartType.Ball or part.Shape == Enum.PartType.Cylinder then
+		return true
+	end
+	local mesh = part:FindFirstChildOfClass("SpecialMesh")
+	return mesh ~= nil and mesh.MeshType == Enum.MeshType.Sphere
+end
+
+-- Les picots qui vont à cette pièce (nil = trop petite, elle reste lisse).
+local function studsFor(part: BasePart): string?
+	local size = part.Size
+	-- Largeur de la plus grande face : la dimension du milieu.
+	local width = math.max(math.min(size.X, size.Y), math.min(math.max(size.X, size.Y), size.Z))
+	if width < SMOOTH_BELOW then
+		return nil
+	end
+	-- Les gros picots s'étirent sur une surface ronde (passe du 16/12) : on prend les petits.
+	if width < SMALL_STUDS_BELOW or isRound(part) then
+		return "StudsSmall"
+	end
+	return "Studs"
+end
+
 -- Applique le pack à une pièce. smooth = true : garder lisse (pets).
 function TexturePack.applyPart(part: BasePart, smooth: boolean?)
 	-- Pièce déjà au style du pack, ou gardée lisse exprès (nuages) : on n'y touche pas.
@@ -126,14 +159,8 @@ function TexturePack.applyPart(part: BasePart, smooth: boolean?)
 	elseif not variant and (current == M.SmoothPlastic or current == M.Plastic) then
 		variant = if part.Transparency < 0.9 then DEFAULT_VARIANT else nil
 	end
-	-- Boules et cylindres : les gros picots s'étirent sur une surface ronde (passe du
-	-- 16/12 sur les textures), on prend les petits.
-	if
-		variant == "Studs"
-		and part:IsA("Part")
-		and (part.Shape == Enum.PartType.Ball or part.Shape == Enum.PartType.Cylinder)
-	then
-		variant = "StudsSmall"
+	if variant == "Studs" then
+		variant = studsFor(part)
 	end
 	if variant then
 		TexturePack.stud(part, variant)
