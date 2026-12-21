@@ -23,7 +23,7 @@ local MAX_FRIENDS = 4
 local SocialSystem = {}
 
 local inGroup: { [Player]: boolean } = {}
--- Paires d'amis déjà vérifiées (IsFriendsWith attend une réponse de Roblox).
+-- Paires d'amis déjà vérifiées (IsFriendsWithAsync attend une réponse de Roblox).
 local friendCache: { [Player]: { [Player]: boolean } } = {}
 
 local function areFriends(a: Player, b: Player): boolean
@@ -32,9 +32,13 @@ local function areFriends(a: Player, b: Player): boolean
 		return known
 	end
 	local ok, result = pcall(function()
-		return a:IsFriendsWith(b.UserId)
+		return a:IsFriendsWithAsync(b.UserId)
 	end)
-	local friends = ok and result == true
+	-- Pas de réponse (on redemandera la prochaine fois), ou l'un des deux est parti.
+	if not ok or not a.Parent or not b.Parent then
+		return false
+	end
+	local friends = result == true
 	friendCache[a] = friendCache[a] or {}
 	friendCache[b] = friendCache[b] or {}
 	friendCache[a][b] = friends
@@ -69,8 +73,11 @@ end
 
 local function onPlayerAdded(player: Player)
 	local ok, result = pcall(function()
-		return player:IsInGroup(GROUP_ID)
+		return player:IsInGroupAsync(GROUP_ID)
 	end)
+	if not player.Parent then
+		return
+	end
 	inGroup[player] = ok and result == true
 	refreshAll()
 	-- Petit rappel des bonus, un peu après l'arrivée.

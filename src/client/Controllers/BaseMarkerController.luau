@@ -1,8 +1,9 @@
 --!strict
--- Affiche "TA BASE" au-dessus de la base du joueur, visible de très loin
+-- Affiche "YOUR BASE" au-dessus de la base du joueur, visible de très loin
 -- (même à travers les arbres), pour retrouver son chemin avec un coffre.
 -- Cache aussi les invites des établis des autres joueurs.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
@@ -13,17 +14,18 @@ local BaseMarkerController = {}
 local marker: BillboardGui? = nil
 
 -- Sur sa propre base : on dépose ses coffres. Les établis des autres ne font rien (plus de
--- vol dans la ville depuis le 16/12).
+-- vol dans la ville depuis le 16/12). Les invites des établis portent l'étiquette
+-- "BenchPrompt" (BaseSystem) : pas besoin de fouiller les milliers de pièces des 10 bases.
 local function refreshPrompts(bases: Instance)
-	for _, base in bases:GetChildren() do
-		if base:IsA("Model") then
-			local mine = base:GetAttribute("OwnerUserId") == player.UserId
-			for _, prompt in base:GetDescendants() do
-				if prompt:IsA("ProximityPrompt") and prompt.Name == "Etabli" then
-					-- "Active" = false : établi pas encore débloqué (décidé par le serveur).
-					prompt.Enabled = mine and prompt:GetAttribute("Active") ~= false
-				end
+	for _, prompt in CollectionService:GetTagged("BenchPrompt") do
+		if prompt:IsA("ProximityPrompt") then
+			local base = prompt:FindFirstAncestorWhichIsA("Model")
+			while base and base.Parent ~= bases do
+				base = base:FindFirstAncestorWhichIsA("Model")
 			end
+			local mine = base ~= nil and base:GetAttribute("OwnerUserId") == player.UserId
+			-- "Active" = false : établi pas encore débloqué (décidé par le serveur).
+			prompt.Enabled = mine and prompt:GetAttribute("Active") ~= false
 		end
 	end
 end

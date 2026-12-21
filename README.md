@@ -83,7 +83,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 3. **Dans Roblox Studio** : ouvre une place (par exemple *Baseplate*), clique sur **Rojo** dans
    l'onglet Plugins, puis sur **Connect**. Le code apparaît dans l'Explorer.
 4. **Tester** : clique sur **Play**. Dans la fenêtre **Output** (menu *View > Output*), tu dois voir
-   `[WorldSystem] 17 mondes construits`, `[Serveur] démarré` puis `[Client] démarré`.
+   `[WorldSystem] 22 mondes construits`, `[Serveur] démarré` puis `[Client] démarré`.
    Le premier lancement peut prendre quelques secondes (le monde est construit par le code).
 
 > **Important** : les scripts sous `ServerScriptService/Server`, `StarterPlayerScripts/Client` et
@@ -112,8 +112,8 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/WorldSystem` | Construit la ville, les 20 mondes de la route et la zone VIP en blocs : sol, route, décors, falaises |
 | `server/Systems/GateSystem` | Les barrières entre les mondes, le déblocage et le pass VIP |
 | `server/Systems/EggSystem` | Les œufs sur les places et le tirage des pets |
-| `server/Systems/BaseSystem` | Les 10 bases (mini casinos) au milieu de la ville, l'établi qui craque le code des coffres, le vol de coffres, les récompenses |
-| `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête, voleurs rattrapés |
+| `server/Systems/BaseSystem` | Les 10 bases (mini casinos) au milieu de la ville, l'établi qui craque le code des coffres, les skins, les récompenses |
+| `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête |
 | `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
 | `server/Systems/EconomySystem` | Les pièces par seconde des coffres qui craquent sur les établis |
 | `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
@@ -129,15 +129,24 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/EnemySystem` | L'ennemi de chaque joueur dans les mondes : il le poursuit et lui fait tomber son coffre (dessins dans `server/Modules/EnemyModels`) |
 | `server/Systems/FreeChestSystem` | Coffres gratuits toutes les 12 h (Group Chest, VIP Chest) et bonus de pièces du Jardin VIP |
 | `server/Systems/QuestSystem` | Les quêtes (3 à la fois, une nouvelle après chaque récompense) |
+| `server/Systems/LevelSystem` | Le niveau du joueur, l'XP et le battle pass |
+| `server/Systems/IndexSystem` | L'Index : les pets déjà trouvés et ses récompenses |
+| `server/Systems/TitleSystem` | Les titres au-dessus de la tête |
+| `server/Systems/TrailSystem` | Les traînées (stand TRAILS) |
+| `server/Systems/TextureSystem` | Met les textures du « Stud pack » partout (réglages dans `shared/TexturePack`) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
 | `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
-| `server/Modules/DecoModels` | Les 21 décorations en blocs (sapin, caisses, cactus, planète...) |
+| `server/Modules/DecoModels` | Les 22 décorations en blocs (sapin, caisses, cactus, planète...), aussi copiées dans la fenêtre Base |
 | `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
 | `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
 | `server/Modules/WorldProps` | Décors en blocs des mondes (sapins, champignons, bonbons, lave), eau plate, porte des mondes |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
-| `client/Controllers/UIController` | Toute l'interface |
-| `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9, case Pets) |
+| `client/Controllers/HudController` | Le HUD : tout ce qui reste affiché (pièces, boutons, barre des mondes, objectif, niveau) |
+| `client/Controllers/UIController` | Les fenêtres (Pets, Shop, Quests, More...) et les gains au milieu de l'écran |
+| `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9) |
+| `client/Modules/HudKit` | Le style du HUD : couleurs, tailles, boutons. C'est ici qu'on change son apparence |
+| `client/Modules/MenuKit` | Le style des fenêtres (Shop, Pets, Quests...) : cadre, cartes, boutons, une couleur par menu |
+| `client/Modules/Toast` | Les petits messages (« You need 5K more coins ») |
 | `client/Controllers/AnimationController` | L'animation de course « Best Run » |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
@@ -155,54 +164,57 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
 
 1. Tu apparais sur **ta base**, dans la **Ville des bases** (Base Town) au milieu de la carte. Toutes les bases des joueurs sont là.
    Un marqueur vert « TA BASE » la montre de loin.
-2. Une grande **route** part de la ville et traverse **20 mondes** à la suite. Chaque monde a son œuf (3 pets),
-   posé à son entrée. Avec tes 100 pièces de départ, ouvre l'Œuf Prairie (touche **E**) : un pet sort au hasard
+2. Une grande **route** part de la ville et traverse **20 mondes** à la suite. Chaque monde a son œuf,
+   posé à son entrée. Avec tes 150 pièces de départ, ouvre l'œuf du premier monde (touche **E**) : un pet sort au hasard
    (les chances sont écrites au-dessus de l'œuf). Les pets équipés ne rapportent pas de pièces : ils donnent de la
-   **chance** (🍀). Plus tu as de chance, plus les coffres te donnent des **pets exclusifs**.
+   **chance** (luck). Plus tu as de chance, plus les coffres te donnent des **pets exclusifs**.
 3. Entre deux mondes, il y a une **barrière**. Elle se débloque une fois pour toutes avec des pièces (touche **E** devant).
    Une fois ouverte, tu passes à travers.
 4. Approche-toi d'un coffre et maintiens **E** pour le ramasser. Il se met sur ta tête.
    **Pas de téléportation : il faut le ramener à pied !** Plus le monde est loin, meilleur est le coffre,
    mais plus le retour est long. Achète les **Bottes de course** (Améliorations) pour courir plus vite.
-   Si tu meurs en route, tu perds le coffre !
+   Un **ennemi** te poursuit pendant que tu portes un coffre : s'il t'attrape, il te le prend.
 5. Ramène-le sur l'**établi** de ta base et appuie sur **E** : le code se craque. Ça prend 3 minutes au monde 1,
    et de plus en plus quand tu avances : plus de 7 heures au monde 20. **Pendant tout ce temps, le coffre te
    rapporte des pièces chaque seconde**, même quand tu es déconnecté. Hors ligne, il rapporte pendant 6 h au plus,
    24 h avec le pass Offline Earnings, ou 72 h avec le pass Super Offline.
 6. Quand c'est prêt, appuie encore sur **E** : tu gagnes un **bonus de pièces**. Avec un peu de chance, tu gagnes
    aussi un **pet exclusif**, qu'on ne trouve dans aucun œuf.
-7. **Vol !** Pendant que ton coffre craque, les autres peuvent le voler (touche **F** maintenue sur ton établi)
-   et l'emporter dans leur base. **Rattrape le voleur** (touche-le) pour reprendre ton coffre.
-   Si le voleur meurt ou quitte le jeu, le coffre revient sur ton établi. Toi aussi, tu peux voler les autres !
-   (Le coffre légendaire acheté en Robux ne peut pas être volé.)
-8. Dépense tes pièces en œufs et en **⬆️ Améliorations** (vitesse, craquage plus rapide, places de pets, plus de pièces).
+7. **La ville est une zone sûre** : personne ne peut voler les coffres posés sur ton établi. Un coffre craqué
+   que tu n'ouvres pas tout de suite rapporte 2 fois son revenu de base.
+8. Dépense tes pièces en œufs et en **améliorations** (Upgrades : vitesse, craquage plus rapide, places de pets, plus de pièces).
 9. **Fusion** : va à la **machine de fusion** (Fusion Machine) sur la place de la ville et appuie sur **E** sur le rond rose.
    10 pets identiques donnent 1 pet qui donne plus de chance : Golden (x1,5), puis Shiny (x2,25), puis God-like (x3,5),
-   puis Best Friend (x5).
+   puis Best Friend (x5), puis Soulbound (x7,5). Midas Cursed (x12) s'obtient seulement au Temple de Midas.
 
-| Monde | Ouvrir la barrière | Prix de l'œuf | Pets (Commun, Rare, Épique/Légendaire) |
+| Monde | Ouvrir la barrière | Prix de l'œuf | Pets principaux |
 | --- | --- | --- | --- |
-| 1. Meadow | gratuit | 100 | Gloopy, Twiggy, Pompom |
-| 2. Forest | 1.8K | 600 | Leafy, Hazel, Hootsy |
-| 3. Beach | 11K | 3.6K | Crabby, Shelly, Dolphy |
-| 4. Desert | 66K | 22K | Scarab, Cactoo, Mirage |
-| 5. Red Canyon | 390K | 130K | Rocky, Lizardo, Pharaoh |
-| 6. Snowy Peaks | 2.3M | 780K | Flake, Penguo, Yetoo |
-| 7. Glacier | 14M | 4.7M | Icy, Walrusy, Aurora |
-| 8. Swamp | 84M | 28M | Froggo, Flitter, Crocco |
-| 9. Mushroom Valley | 510M | 170M | Spora, Morel, Glowcap |
-| 10. Amethyst Cave | 3B | 1B | Gemmy, Prisma, Cristallo |
-| 11. Sugar Fields | 18B | 6B | Sugarpop, Mallowby, Chocowolf |
-| 12. Lost Ruins | 110B | 36B | Totemi, Golemy, Sphinxy |
-| 13. Ash Plains | 660B | 220B | Embery, Puffsmoke, Magmo |
-| 14. Volcano Core | 3.9T | 1.3T | Draco, Pyros, Volcanix |
-| 15. Star Kingdom | 23T | 7.8T | Comety, Nebula, Solaria |
-| VIP Sky Garden (de l'autre côté de la ville) | Game Pass « Monde VIP » | 2 x ton meilleur œuf | Pets de ton meilleur œuf (plus de rares) + Cloudy, Angelo, Astralis |
+| 1. Meadow | gratuit | 150 | Gloopy, Twiggy, Pompom |
+| 2. Forest | 8.8K | 1.1K | Leafy, Hazel, Hootsy |
+| 3. Beach | 59K | 7.4K | Crabby, Shelly, Dolphy |
+| 4. Desert | 410K | 51K | Scarab, Cactoo, Mirage |
+| 5. Red Canyon | 2.9M | 360K | Rocky, Lizardo, Pharaoh |
+| 6. Snowy Peaks | 20M | 2.5M | Flake, Penguo, Yetoo |
+| 7. Glacier | 140M | 18M | Icy, Walrusy, Aurora |
+| 8. Swamp | 960M | 120M | Froggo, Flitter, Crocco |
+| 9. Mushroom Valley | 6.9B | 860M | Spora, Morel, Glowcap |
+| 10. Amethyst Cave | 49B | 6.1B | Gemmy, Prisma, Cristallo |
+| 11. Sugar Fields | 340B | 42B | Sugarpop, Mallowby, Chocowolf |
+| 12. Lost Ruins | 2.4T | 300B | Totemi, Golemy, Sphinxy |
+| 13. Ash Plains | 17T | 2.1T | Embery, Puffsmoke, Magmo |
+| 14. Volcano Core | 120T | 15T | Draco, Pyros, Volcanix |
+| 15. Star Kingdom | 800T | 100T | Comety, Nebula, Solaria |
+| 16. Wild Jungle | 5.7Qa | 710T | Bananu, Toucana, Jagzy |
+| 17. Coral Reef | 40Qa | 5Qa | Bubbles, Octo, Neptuno |
+| 18. Rainbow Land | 280Qa | 35Qa | Puffle, Prismo, Unicorny |
+| 19. Neon City | 1.9Qi | 240Qa | Glitchy, Bytebot, Laserfox |
+| 20. Black Hole | 14Qi | 1.7Qi | Orbit, Quasar, Singularis |
+| VIP Sky Garden (de l'autre côté de la ville) | Game Pass « VIP World » | 2 x ton meilleur œuf | Pets de ton meilleur œuf (plus de rares) + Cloudy, Angelo, Astralis |
 
 ### Les achats Robux (Game Pass et Developer Products)
 
 Tout est dans `src/shared/Monetization.luau` (liste, descriptions, prix conseillés) et codé dans
-`ShopSystem` et `PassSystem`. On les achète dans le menu **🛒 Boutique**.
+`ShopSystem` et `PassSystem`. On les achète dans la fenêtre **Shop**.
 
 | Game Pass | Prix | Effet |
 | --- | --- | --- |
@@ -217,10 +229,13 @@ Tout est dans `src/shared/Monetization.luau` (liste, descriptions, prix conseill
 | Triple Hatch | 350 | Ouvrir 3 œufs d'un coup |
 | Ten Hatch | 999 | Ouvrir 10 œufs d'un coup |
 | Auto Hatch | 359 | Les œufs s'ouvrent tout seuls quand on est à côté |
+| Premium Pass | 499 | Récompenses Premium du battle pass (Royal Lion au palier 30) |
 
 | Developer Product | Prix | Effet |
 | --- | --- | --- |
-| Small / Big Robux Egg | 119 / 359 | Un pet de ton meilleur œuf, avec de meilleures chances |
+| Small / Big Robux Egg | 119 / 359 | Un pet Dominus, les plus forts du jeu |
+| Packs Adventurer / Treasure / Mega | 149 / 399 / 999 | Revenu de coffres + coffres Légendaires + Boost x2 |
+| Traînées | 49 à 249 | Rainbow, Blazing Flame, Galaxy Dust, Neon Pulse, Candy Swirl |
 | Paquets de pièces | 59 / 239 / 599 | 15 min / 1 h / 4 h du revenu des coffres |
 | Legendary Chest | 239 | Livré sur l'établi de ta base |
 | Boost x2 | 119 | Pièces doublées 30 min |
@@ -239,7 +254,7 @@ gratuitement.
 
 ### La roue Robux, les classements et l'allée des Game Pass
 
-- **Roue Robux (Lucky Wheel)** : bouton 🎡 à droite de l'écran, ou la grande roue de la ville (à gauche
+- **Roue Robux (Lucky Wheel)** : bouton **More** puis **Spin**, ou la grande roue de la ville (à gauche
   de la route du Jardin VIP). Les tours s'achètent en Robux et restent dans la sauvegarde. 8 cases, avec
   leurs chances écrites sous la roue : pièces, boost, coffre légendaire, pet d'œuf Robux, le pet
   exclusif **Lucky Cat** (5,5 %), un **Game Pass au hasard** (2 %) et le pet secret **Jackpot Dragon**
@@ -249,25 +264,51 @@ gratuitement.
   panneau des donateurs ouvre la fenêtre des dons. Dans Studio, les achats de test ne comptent pas.
 - **Allée des Game Pass** : sous l'arche « GAME PASSES », sur la route du Jardin VIP, une plaque par
   pass. Marcher dessus propose le pass. Les pass qu'on a déjà affichent « OWNED ».
-- **HUD** : à droite de l'écran, les 3 meilleurs pass qu'on n'a pas encore, avec leur prix.
+- **HUD** : une carte dorée montre à tour de rôle les pass qu'on n'a pas encore, avec leur prix.
 
 ### Les décorations et le Casino Upgrade
 
 - **Décorations** : chaque monde a sa décoration (Grass Block, Pine Tree, Cactus Pot, Snowman, Mini
   Planet...), et le Sky Chest du Jardin VIP donne la Sky Fountain. Elle sort parfois quand un coffre de
-  ce monde finit de craquer. La chance des pets (🍀 luck) aide aussi pour les décos.
-- Bouton **🏨 Casino** à gauche de l'écran : on pose ses décos sur les socles devant son casino. Chaque
+  ce monde finit de craquer. La chance des pets (luck) aide aussi pour les décos.
+- Bouton **Base** à gauche de l'écran : on pose ses décos sur les socles devant son casino. Chaque
   déco posée donne **+2 % à +11 % de pièces** (selon le monde). On peut la retirer pour en mettre une autre.
-- **Casino Upgrade** (3 niveaux, dans la fenêtre Casino ou Upgrades) : une tour d'hôtel pousse derrière
+- **Casino Upgrade** (3 niveaux, dans la fenêtre Base ou Upgrades) : une tour d'hôtel pousse derrière
   le casino (3, 5 puis 7 étages, enseigne HOTEL, couronne et projecteurs au niveau 3) et donne **2 places
   de déco** en plus par niveau (4 au départ, 10 au maximum).
 - Les chiffres sont dans `GameData.luau` (`DECO_THEMES`, `getDecoChance`, `getDecoSpots`).
 
-### Le HUD : Daily, Codes, Rewards, Settings
+### Le HUD
 
-Le menu en bas à gauche a 10 boutons (inspiré du kit gratuit « Free Main HUD Kit », refait en code) :
-Pets, Upgrades, Shop, Casino, Skins, Spin, **Daily**, **Codes**, **Rewards**, **Settings**. Une pastille
-rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
+Refait de zéro le 21/12, avec une seule règle : tout est aligné sur la même grille, avec les mêmes boutons
+et peu de couleurs.
+
+- **Bloc de gauche** : les pièces, le revenu et la chance, puis 6 boutons : Shop, Pets, Upgrades, Base,
+  Index et **More**. « More » ouvre les menus moins utilisés : Spin, Skins, Trails, Titles, Codes, Settings
+  (et Admin, visible seulement par les admins).
+- **Bloc de droite** : ce qui se réclame (Quests, Pass, Daily, Rewards) et l'offre du moment.
+- **En haut** : la barre des mondes (une case par monde), le prochain monde et son prix, l'événement et
+  le Boost.
+- **En bas** : l'objectif du moment, le niveau et la barre d'objets.
+
+Sur PC, les deux blocs sont en bas de l'écran. Sur téléphone, ils sont en haut, loin du joystick et du bouton
+de saut. Une pastille rouge montre combien de choses attendent le joueur. Pour changer une couleur ou une
+taille partout d'un coup : `src/client/Modules/HudKit.luau`.
+
+### Les fenêtres
+
+Refaites le 21/12. Toutes les fenêtres ont le même style, écrit à un seul endroit : `src/client/Modules/MenuKit.luau`.
+
+- Un fond violet calme, un bandeau de couleur avec la grosse icône du menu. Chaque menu a sa
+  couleur : pour la changer, c'est le tableau `MenuKit.Accents`.
+- Les objets sont des **cartes** (pets, skins, traînées, cadeaux, pass...) et les listes sont des
+  **lignes** (améliorations, quêtes, réglages).
+- Vert = prendre ou acheter, bleu = porter, turquoise = déjà porté ou déjà à toi, rouge = vendre ou
+  enlever, violet gris = pas possible pour l'instant. Un bord doré = quelque chose à prendre.
+- Les pets et les décorations sont montrés en 3D (les vrais modèles du jeu, aucune image).
+- La boutique a des onglets (Packs, Passes, Items, Wheel, Donate) qui font défiler la liste.
+
+Ce qu'on trouve dans certaines fenêtres :
 
 - **Daily** : un cadeau par jour, 7 jours de suite (jour 7 : un tour de roue). Si on rate un jour, on
   recommence au jour 1. Les cadeaux sont dans `src/shared/Rewards.luau`.
@@ -275,8 +316,7 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 - **Codes** : la liste est dans `src/server/Modules/Codes.luau` (une ligne par code, en MAJUSCULES).
   Codes de départ : `RELEASE`, `CASINO`, `LUCKY`, `JOURFERIE`. Chaque joueur peut utiliser un code une fois.
 - **Settings** : pets des autres joueurs, météo, annonces du serveur, animation Best Run.
-- **Barre d'objets** (en bas au centre, idée du kit « Full Custom Inventory ») : le marteau (touche 1)
-  et une case Pets.
+- **Barre d'objets** (en bas au centre) : le marteau (touche 1).
 - **Animation de course Best Run** : il faut mettre son numéro dans `src/shared/Animations.luau`. Roblox
   ne joue que les animations du propriétaire du jeu : il faut donc la publier avec le groupe (les étapes
   sont écrites en haut du fichier). Tant que le numéro vaut 0, l'animation normale reste.
@@ -335,19 +375,10 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
   droit et avec un coup de marteau. Un contour sombre le rend visible sur tous les sols.
 - **Boutique de traînées** (fenêtre « Skins & Trails ») : 5 traînées en pièces, 5 en Robux,
   et « Checkmate » (damier) pour les admins. Liste : `src/shared/Trails.luau`.
-- **Pour vendre plus** : quand ton coffre est volé, la pub du pass Carrier s'affiche ; le
+- **Pour vendre plus** : quand un ennemi prend ton coffre, la pub du pass Carrier s'affiche ; le
   Starter Pack montre le pet Starry en 3D.
 
-**À créer sur le Creator Dashboard** (Developer Products), puis mettre l'ID dans
-`src/shared/Monetization.luau` (sinon le bouton affiche « Coming soon ») :
-
-| Clé | Nom | Prix |
-| --- | --- | --- |
-| `trailRainbow` | Rainbow trail | 49 R$ |
-| `trailFlame` | Blazing Flame trail | 99 R$ |
-| `trailGalaxy` | Galaxy Dust trail | 149 R$ |
-| `trailNeon` | Neon Pulse trail | 199 R$ |
-| `trailCandy` | Candy Swirl trail | 249 R$ |
+Les Developer Products des traînées sont créés (IDs dans `src/shared/Monetization.luau`).
 
 ### Ce qui a été ajouté le 21/12
 
@@ -364,14 +395,21 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 - Corrections : plaques de pass qui faisaient une tache blanche, étiquettes « Levy / Levy »,
   plus que 8 étiquettes de pets à la fois, coffre Blunder invisible pour les non-admins.
 
-**Packs à créer sur le Creator Dashboard** (Developer Products), puis mettre l'ID dans
-`src/shared/Monetization.luau` :
+Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization.luau`).
 
-| Clé | Nom | Prix |
-| --- | --- | --- |
-| `packAdventurer` | Adventurer Pack | 149 R$ |
-| `packTreasure` | Treasure Pack | 399 R$ |
-| `packMega` | Mega Pack | 999 R$ |
+**Vérification complète du 21/12 au soir** (code et textures) :
+
+- **Sauvegarde** : un seul serveur à la fois peut écrire la sauvegarde d'un joueur. Avant, changer
+  vite de serveur pouvait faire perdre les derniers gains.
+- **Achats Robux** : Roblox reçoit « livré » seulement une fois l'achat sauvegardé. Si la sauvegarde
+  est en panne, l'achat est redonné plus tard (jamais deux fois).
+- **Établis du jardin** : ils reçoivent aussi les coffres Légendaires achetés.
+- **Textures** : plus de surfaces qui clignotent (deux faces exactement au même endroit). Règle pour
+  les prochains décors : décaler de 0,03 stud ou plus deux faces qui se touchent.
+- **Picots** : gros sur les grandes pièces, petits sur les petites et les rondes, rien sur les pièces
+  de moins d'un demi-stud (`src/shared/TexturePack.luau`).
+- **Métal** : il a maintenant sa propre texture (Weld). Avant, il avait la même que le bois.
+- **Offres de pièces** : la carte se ferme toute seule dès que le joueur a assez de pièces.
 
 ### Les quêtes
 
@@ -384,7 +422,7 @@ dans `src/shared/Quests.luau`.
 ### Les commandes admin
 
 Pour les admins (rang Admin ou plus dans HD Admin, le propriétaire du groupe, et tout le monde dans
-Studio). Elles marchent dans le chat, et avec la fenêtre **🛠️ Admin** (bouton à droite de l'écran,
+Studio). Elles marchent dans le chat, et avec la fenêtre **Admin** (bouton **More** à gauche de l'écran,
 visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseudo.
 
 | Commande | Exemple | Effet |
@@ -401,15 +439,9 @@ visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseu
 
 ### Les icônes de l'interface
 
-Les icônes viennent de [game-icons.net](https://game-icons.net) (auteurs **Lorc** et **Delapouite**,
-licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) : gratuites, à condition de citer
-les auteurs (par exemple dans la description du jeu). Elles sont dans `assets/icons/`, coloriées pour le jeu.
-
-Pour les afficher dans le jeu :
-1. Dans Studio : *View > Asset Manager*, puis le bouton **Bulk Import**, et choisis les 14 PNG de `assets/icons/`.
-2. Clic droit sur chaque image > **Copy Asset ID**, et colle le numéro dans `src/shared/Icons.luau` à la place du `0`.
-
-Tant qu'une icône vaut `0`, l'interface affiche un emoji à la place.
+Les icônes viennent du pack gratuit « Simulator Icon Pack » de DevJoob (Creator Store). Leurs numéros sont dans
+`src/shared/Icons.luau`. Si une image ne s'affiche plus, mets son numéro à `0` : l'interface dessine une pastille
+de couleur avec l'initiale à la place.
 
 ### Tester la sauvegarde dans Studio
 

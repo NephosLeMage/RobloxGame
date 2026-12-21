@@ -61,16 +61,6 @@
           "MaterialPattern": "Regular"
         }
       },
-      "Inlets": {
-        "$className": "MaterialVariant",
-        "$properties": {
-          "BaseMaterial": "Plastic",
-          "ColorMap": "rbxassetid://10509827175",
-          "NormalMap": "rbxassetid://10509827228",
-          "StudsPerTile": 1,
-          "MaterialPattern": "Regular"
-        }
-      },
       "Glue": {
         "$className": "MaterialVariant",
         "$properties": {

@@ -204,6 +204,8 @@ local function buildTownWheel()
 	local cuts = 3
 	for index, segment in LuckyWheel.Segments do
 		local center = (index - 1) * step
+		-- Trois épaisseurs qui se suivent : deux cases voisines ne clignotent pas au bord.
+		local thickness = 0.6 + (index % 3) * 0.03
 		for cut = 0, cuts - 1 do
 			local a1 = center - step / 2 + cut * step / cuts
 			local a2 = a1 + step / cuts
@@ -211,8 +213,8 @@ local function buildTownWheel()
 			local p2 = point(a2, TOWN_WHEEL_RADIUS, 0)
 			local m = (p1 + p2) / 2
 			local center3 = point(0, 0, 0)
-			Build.rightTriangle(center3, m, p1, 0.6, segment.color, wheel)
-			Build.rightTriangle(center3, m, p2, 0.6, segment.color, wheel)
+			Build.rightTriangle(center3, m, p1, thickness, segment.color, wheel)
+			Build.rightTriangle(center3, m, p2, thickness, segment.color, wheel)
 		end
 		-- Séparation blanche entre deux cases.
 		local edge = math.rad(center - step / 2)

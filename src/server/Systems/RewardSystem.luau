@@ -47,6 +47,16 @@ local function coinsFor(player: Player, data: Types.PlayerData, minutes: number)
 	return math.floor(math.max(Rewards.MIN_COINS_PER_MINUTE * minutes, perSecond * minutes * 60))
 end
 
+-- Faux (et message) si la récompense est un pet et que l'inventaire est plein : le joueur
+-- garde sa récompense et la reprend après avoir vendu un pet.
+local function hasRoom(player: Player, data: Types.PlayerData, info: Rewards.RewardInfo): boolean
+	if info.kind == "pet" and #data.pets >= GameData.MAX_INVENTORY then
+		Remotes.Notify:FireClient(player, "Your pet inventory is full! Sell a pet first.")
+		return false
+	end
+	return true
+end
+
 -- Donne une récompense et prévient le joueur. source = texte du popup ("Daily gift"...).
 function RewardSystem.give(
 	player: Player,
@@ -126,6 +136,9 @@ local function onClaimDaily(player: Player)
 		return
 	end
 	local index = Rewards.nextDailyIndex(data.dailyStreak, data.lastDailyDay, today)
+	if not hasRoom(player, data, Rewards.DAILY[index]) then
+		return
+	end
 	data.dailyStreak = if data.lastDailyDay == today - 1 then data.dailyStreak + 1 else 1
 	data.lastDailyDay = today
 	-- Bonus de série (19/12) : les pièces grossissent à chaque semaine complète.
@@ -153,6 +166,9 @@ local function onClaimGift(player: Player, index: any)
 	end
 	if os.time() - started < gift.minutes * 60 then
 		Remotes.Notify:FireClient(player, "This gift is not ready yet!")
+		return
+	end
+	if not hasRoom(player, data, gift) then
 		return
 	end
 	claimed[index] = true
@@ -184,6 +200,9 @@ local function onRedeemCode(player: Player, text: any)
 	end
 	if table.find(data.codes, code) then
 		Remotes.Notify:FireClient(player, "You already used this code!")
+		return
+	end
+	if not hasRoom(player, data, info) then
 		return
 	end
 	if #data.codes >= MAX_SAVED_CODES then

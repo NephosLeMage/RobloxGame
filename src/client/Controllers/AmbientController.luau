@@ -19,12 +19,23 @@ local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local player = Players.LocalPlayer
 
 local ANIMATION_DISTANCE = 350 -- on n'anime que ce qui est proche (économie de calcul)
+local NEAR_DISTANCE = 140 -- plus loin : une image sur trois suffit
+local REFRESH_TIME = 2 -- secondes entre deux lectures des réglages d'un décor
 
 local AmbientController = {}
 
-type Animated = { base: CFrame, phase: number }
+type Animated = {
+	base: CFrame,
+	phase: number,
+	turn: number, -- 0, 1 ou 2 : son tour quand il est loin
+	readAt: number, -- dernière lecture des réglages (attributs)
+	float: number, -- hauteur du flottement (0 = ne flotte pas)
+	spin: number, -- vitesse de rotation (0 = ne tourne pas)
+	spinZ: boolean, -- tourne comme une roue (axe Z) au lieu d'une toupie
+}
 
 local animated: { [Instance]: Animated } = {}
+local frame = 0
 local weatherPart: Part
 local weatherEmitter: ParticleEmitter
 local currentWeather = ""
@@ -41,7 +52,15 @@ local function track(instance: Instance)
 	end
 	local base = instance:GetAttribute("BaseCFrame")
 	if typeof(base) == "CFrame" then
-		animated[instance] = { base = base, phase = math.random() * 10 }
+		animated[instance] = {
+			base = base,
+			phase = math.random() * 10,
+			turn = math.random(0, 2),
+			readAt = 0,
+			float = 0,
+			spin = 0,
+			spinZ = false,
+		}
 	else
 		-- Pas encore reçu : on attend l'attribut.
 		local connection: RBXScriptConnection? = nil
@@ -58,6 +77,22 @@ local function untrack(instance: Instance)
 	animated[instance] = nil
 end
 
+-- Les réglages d'un décor (attributs posés par le serveur), relus de temps en temps : les
+-- lire à chaque image pour des centaines de décors coûtait cher sur téléphone.
+local function readSettings(instance: Instance, info: Animated, now: number)
+	info.readAt = now
+	local amplitude = instance:GetAttribute("FloatAmplitude")
+	info.float = if typeof(amplitude) == "number"
+			and CollectionService:HasTag(instance, "Float")
+		then amplitude
+		else 0
+	local speed = instance:GetAttribute("SpinSpeed")
+	info.spin = if typeof(speed) == "number" and CollectionService:HasTag(instance, "Spin")
+		then speed
+		else 0
+	info.spinZ = instance:GetAttribute("SpinAxis") == "Z"
+end
+
 local function animate()
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -65,29 +100,31 @@ local function animate()
 	end
 	local cameraPosition = camera.CFrame.Position
 	local t = os.clock()
+	frame = (frame + 1) % 3
 	for instance, info in animated do
 		if instance.Parent == nil then
 			animated[instance] = nil -- sorti du jeu (streaming) : on l'oublie
-		elseif (info.base.Position - cameraPosition).Magnitude < ANIMATION_DISTANCE then
-			local cf = info.base
-			local amplitude = instance:GetAttribute("FloatAmplitude")
-			if typeof(amplitude) == "number" and CollectionService:HasTag(instance, "Float") then
-				cf *= CFrame.new(0, math.sin(t * 1.2 + info.phase) * amplitude, 0)
-			end
-			local speed = instance:GetAttribute("SpinSpeed")
-			if typeof(speed) == "number" and CollectionService:HasTag(instance, "Spin") then
-				local angle = (t + info.phase) * speed
-				if instance:GetAttribute("SpinAxis") == "Z" then
-					cf *= CFrame.Angles(0, 0, angle)
-				else
-					cf *= CFrame.Angles(0, angle, 0)
-				end
-			end
-			if instance:IsA("Model") then
-				instance:PivotTo(cf)
-			elseif instance:IsA("BasePart") then
-				instance.CFrame = cf
-			end
+			continue
+		end
+		local distance = (info.base.Position - cameraPosition).Magnitude
+		if distance > ANIMATION_DISTANCE or (distance > NEAR_DISTANCE and info.turn ~= frame) then
+			continue
+		end
+		if t - info.readAt > REFRESH_TIME then
+			readSettings(instance, info, t)
+		end
+		local cf = info.base
+		if info.float ~= 0 then
+			cf *= CFrame.new(0, math.sin(t * 1.2 + info.phase) * info.float, 0)
+		end
+		if info.spin ~= 0 then
+			local angle = (t + info.phase) * info.spin
+			cf *= if info.spinZ then CFrame.Angles(0, 0, angle) else CFrame.Angles(0, angle, 0)
+		end
+		if instance:IsA("Model") then
+			instance:PivotTo(cf)
+		elseif instance:IsA("BasePart") then
+			instance.CFrame = cf
 		end
 	end
 end

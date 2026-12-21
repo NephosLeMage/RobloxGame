@@ -1,10 +1,10 @@
 --!strict
 -- Construit tous les mondes au démarrage du serveur, uniquement avec des Parts
--- (aucune image, aucun modèle importé). Style cartoon : couleurs vives, formes rondes,
--- matériau lisse (SmoothPlastic).
+-- (aucun modèle importé). Style cartoon : couleurs vives, blocs avec les textures du « Stud
+-- pack » (shared/TexturePack).
 --
 -- La Ville des bases est au centre. Une longue route part vers +Z et traverse les 20 mondes,
--- chacun 250 studs de large et 350 de long (voir GameData.Worlds). Les barrières entre les
+-- chacun 250 studs de large et 300 de long (voir GameData.Worlds). Les barrières entre les
 -- mondes sont construites par GateSystem. La zone VIP est de l'autre côté de la ville (-Z).
 -- Entre deux mondes, le sol, les falaises, la route et le décor se mélangent sur une bande,
 -- comme entre deux biomes de Minecraft (voir « Transitions entre les mondes »).
@@ -837,6 +837,11 @@ end
 -- Réserve la place de toutes les pièces qui touchent le sol sous `root` (monuments...).
 local function reserveParts(world: GameData.WorldInfo, root: Instance, padding: number)
 	for _, descendant in root:GetDescendants() do
+		-- Monument où l'on entre : la place devant sa porte reste libre.
+		local front = descendant:GetAttribute("Devant")
+		if typeof(front) == "Vector3" then
+			WorldSystem.reserve(world, front, 11)
+		end
 		if descendant:IsA("BasePart") then
 			local cf, half = descendant.CFrame, descendant.Size / 2
 			local rx, ry, rz = cf.XVector, cf.YVector, cf.ZVector
@@ -1199,11 +1204,14 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 	local color = BORDER_COLORS[world.id] or Color3.fromRGB(150, 150, 160)
 	local topColor = BORDER_TOPS[world.id] or Color3.fromRGB(110, 200, 80)
 	local neighbors = GameData.getNeighbors(world)
-	-- Grande dalle sous tout le monde et ses falaises : plus aucun trou sur les côtés.
+	-- Grande dalle sous tout le monde et ses falaises : plus aucun trou sur les côtés. Elle
+	-- déborde chez le voisin : un monde sur deux la pose 0,05 plus bas, sinon les deux dalles
+	-- sont à la même hauteur et clignotent.
+	local sunk = if (table.find(GameData.Worlds, world) or 0) % 2 == 0 then 0.05 else 0
 	local underground = part({
 		Name = "SousSol",
-		Size = Vector3.new(world.halfWidth * 2 + 140, 4, world.half * 2 + 140),
-		Position = world.origin + Vector3.new(0, -GROUND_THICKNESS - 1.5, 0),
+		Size = Vector3.new(world.halfWidth * 2 + 140 - sunk * 4, 4, world.half * 2 + 140),
+		Position = world.origin + Vector3.new(0, -GROUND_THICKNESS - 1.5 - sunk, 0),
 		Color = color,
 		Material = CLIFF_MATERIALS[world.id] or M.Rock,
 	}, parent)
@@ -1217,12 +1225,13 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 		end
 		return 0
 	end
-	-- Voisin plus large de ce côté (la ville, pour le monde 1) : les falaises et les murs des
-	-- côtés ne débordent pas chez lui (ils seraient au milieu de la ville).
-	local function widerOn(direction: Vector3): boolean
+	-- Voisin aussi large ou plus large de ce côté : les falaises et les murs des côtés
+	-- s'arrêtent à la frontière, les siens prennent la suite. (Contrôle du 21/12 : avant, les
+	-- falaises des deux mondes étaient en double sur 60 studs, l'une dans l'autre.)
+	local function continuesOn(direction: Vector3): boolean
 		for _, neighbor in neighbors do
 			if neighbor.direction == direction then
-				return neighbor.world.halfWidth > world.halfWidth
+				return neighbor.world.halfWidth >= world.halfWidth
 			end
 		end
 		return false
@@ -1274,16 +1283,20 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 		local face = CFrame.lookAt(base + inward * (width / 2), base + inward * (width / 2 + 1))
 		local folder = Instance.new("Model")
 		folder.Name = "DetailsFalaise"
-		for _ = 1, 5 do
+		-- `out` = de combien le bloc dépasse de la falaise. Chaque bloc a le sien : quand deux
+		-- blocs se croisent, l'un passe devant l'autre au lieu de clignoter. L'arrière reste
+		-- enfoncé de 0,1 dans la falaise.
+		for i = 1, 5 do
 			local size = random:NextNumber(3, 6)
+			local out = 0.11 + i * 0.04
 			local patch = block(
 				face
 					* CFrame.new(
 						random:NextNumber(-0.4, 0.4) * width,
 						random:NextNumber(-0.45, 0.35) * height + height / 2,
-						-0.12
+						(0.1 - out) / 2
 					),
-				Vector3.new(size, size, 0.3),
+				Vector3.new(size, size, out + 0.1),
 				if random:NextNumber() < 0.6
 					then darker(look.rock, 0.18)
 					else lighter(look.rock, 0.12),
@@ -1293,16 +1306,17 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			patch.CastShadow = false
 			styled(patch, look.rockMaterial)
 		end
-		for _ = 1, 3 do
+		for i = 1, 3 do
 			local drip = random:NextNumber(2, 5)
+			local out = 0.31 + i * 0.05
 			local piece = block(
 				face
 					* CFrame.new(
 						random:NextNumber(-0.42, 0.42) * width,
 						height - drip / 2 + 0.2,
-						-0.2
+						(0.1 - out) / 2
 					),
-				Vector3.new(random:NextNumber(2.5, 5), drip, 0.5),
+				Vector3.new(random:NextNumber(2.5, 5), drip, out + 0.1),
 				vary(look.top, 0.04),
 				folder,
 				false
@@ -1359,23 +1373,29 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 			local from, to = -reach - step, reach + step
 			local wallFrom, wallTo = -reach - 50, reach + 50
 			if not frontBack then
-				if widerOn(-Vector3.zAxis) then
+				if continuesOn(-Vector3.zAxis) then
 					from, wallFrom = -reach, -reach
 				end
-				if widerOn(Vector3.zAxis) then
+				if continuesOn(Vector3.zAxis) then
 					to, wallTo = reach, reach
 				end
 			end
-			-- Falaises (sauf devant le passage vers le monde voisin).
+			-- Falaises (sauf devant le passage vers le monde voisin). Une étroite, une large, et
+			-- jamais deux hauteurs égales à la suite : les faces de deux falaises voisines ne
+			-- tombent jamais au même endroit (sinon elles clignotent). Un monde sur deux commence
+			-- par une large, pour la même raison à la frontière.
+			local wide = sunk > 0
+			local lastHeight = 0
 			for along = from, to, step do
-				local width = random:NextNumber(36, 48)
+				local width = if wide then random:NextNumber(43, 48) else random:NextNumber(36, 41)
+				local height = random:NextNumber(30, 80)
+				if math.abs(height - lastHeight) < 1 then
+					height = lastHeight + 1
+				end
+				wide = not wide
+				lastHeight = height
 				if math.abs(along) - width / 2 >= gap - 4 or gap == 0 then
-					cliff(
-						world.origin + direction * edge + side * along,
-						width,
-						random:NextNumber(30, 80),
-						-direction
-					)
+					cliff(world.origin + direction * edge + side * along, width, height, -direction)
 				end
 			end
 			-- Murs invisibles pour ne pas sortir.
@@ -1435,9 +1455,12 @@ end
 -- remplacée par les morceaux qui restent autour du trou.
 local function cutHole(tiles: { BasePart }, center: Vector3, half: number): { BasePart }
 	local kept: { BasePart } = {}
-	local hx0, hx1 = center.X - half, center.X + half
-	local hz0, hz1 = center.Z - half, center.Z + half
 	for _, tile in tiles do
+		-- Le trou du sous-sol est un peu plus grand que celui du sol : leurs parois ne sont
+		-- pas au même endroit (elles clignotaient autour des étangs).
+		local grow = if tile.Name == "SousSol" then 0.1 else 0
+		local hx0, hx1 = center.X - half - grow, center.X + half + grow
+		local hz0, hz1 = center.Z - half - grow, center.Z + half + grow
 		local p, size = tile.Position, tile.Size
 		local x0, x1 = p.X - size.X / 2, p.X + size.X / 2
 		local z0, z1 = p.Z - size.Z / 2, p.Z + size.Z / 2
@@ -1947,12 +1970,12 @@ local function pathSegment(
 	local h, sat, v = color:ToHSV()
 	-- Chaque morceau est un poil plus haut que le précédent : là où deux morceaux se
 	-- croisent, l'un passe au-dessus au lieu de clignoter (bords en dents de scie).
-	pathLayer = (pathLayer + 1) % 8
-	local lift = pathLayer * 0.012
+	pathLayer = (pathLayer + 1) % 6
+	local lift = pathLayer * 0.02
 	-- Bordure plus foncée, puis le dallage clair par-dessus.
 	part({
 		Name = "BordChemin",
-		Size = Vector3.new(width + 3, 0.3, length + 3),
+		Size = Vector3.new(width + 3 + pathLayer * 0.05, 0.3, length + 3),
 		CFrame = CFrame.lookAt(
 			mid + Vector3.new(0, 0.1 + lift, 0),
 			b + Vector3.new(0, 0.1 + lift, 0)

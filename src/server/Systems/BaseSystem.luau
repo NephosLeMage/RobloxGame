@@ -1,16 +1,15 @@
 --!strict
--- Les bases des joueurs. Chaque joueur reçoit une base en arrivant (8 places autour du centre).
+-- Les bases des joueurs. Chaque joueur reçoit une base en arrivant (10 places autour du centre).
 -- Sur la base, l'établi sert à craquer le code des coffres :
 --   1. le joueur arrive avec un coffre sur la tête et appuie sur E -> le craquage commence ;
 --   2. il attend (le temps dépend du coffre et de l'amélioration "Fast Cracking") ;
---   3. il appuie sur E pour récupérer : beaucoup de pièces OU un pet rare.
+--   3. il appuie sur E pour récupérer : des pièces, et parfois un pet et une décoration.
 -- Le craquage continue même si le joueur se déconnecte (c'est sauvegardé).
 --
--- Toutes les bases sont au milieu, dans la Ville des bases. Les autres joueurs peuvent VOLER
--- le coffre posé sur ton établi (touche E maintenue) et l'emporter dans leur base.
--- Rattrape le voleur (touche-le) pour reprendre ton coffre ! Le coffre légendaire acheté
--- en Robux ne peut pas être volé.
+-- Toutes les bases sont au milieu, dans la ville. C'est une zone sûre : depuis le 16/12, un
+-- coffre posé sur un établi ne peut plus être volé.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -36,6 +35,7 @@ local CasinoTower = require(Modules:WaitForChild("CasinoTower"))
 local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
 local BASE_RADIUS = 165 -- distance des bases au centre
 local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
+local MAX_BENCHES = 8 -- avec ceux du jardin (amélioration Bigger Base)
 local BASE_SIZE = 40
 
 -- Places des décorations dans le jardin du casino (repère de la base : -Z = vers la ville).
@@ -67,7 +67,6 @@ type Bench = {
 	bar: Frame, -- barre de progression du craquage
 	display: Model?, -- coffre posé sur l'établi
 	displayedChest: string?,
-	inside: boolean, -- dans la maison (protégé par le verrou)
 }
 
 type Base = {
@@ -147,7 +146,7 @@ local function makeBillboard(
 end
 
 -- Fabrique un établi (avec ses invites et son minuteur) à l'endroit donné.
-local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent: Instance): Bench
+local function buildBench(slot: string, cframe: CFrame, parent: Instance): Bench
 	local bench = part({
 		Name = "Etabli",
 		Material = Enum.Material.WoodPlanks,
@@ -175,6 +174,7 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = bench
+	CollectionService:AddTag(prompt, "BenchPrompt") -- lu par BaseMarkerController
 
 	-- Gros minuteur au-dessus du coffre, toujours visible (même à travers la porte).
 	local billboard = Instance.new("BillboardGui")
@@ -220,7 +220,6 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 		bar = bar,
 		display = nil,
 		displayedChest = nil,
-		inside = inside,
 	}
 end
 
@@ -354,8 +353,8 @@ local function buildBase(index: number, folder: Folder): Base
 	)
 	wallPart(
 		"CadrePorte",
-		Vector3.new(doorHalf * 2 + 1, 1, 1.6),
-		CFrame.new(0, 9.5, houseFront),
+		Vector3.new(doorHalf * 2 + 1.1, 1, 1.7),
+		CFrame.new(0, 9.45, houseFront),
 		trim
 	)
 	-- Toit plat de casino, et grand fronton devant (là où sont le nom et l'enseigne).
@@ -371,7 +370,7 @@ local function buildBase(index: number, folder: Folder): Base
 		model
 	wallPart(
 		"Pignon",
-		Vector3.new(houseHalfWidth * 2 + 2.4, roofRise, 1.2),
+		Vector3.new(houseHalfWidth * 2 + 2.5, roofRise, 1.2),
 		CFrame.new(0, 1 + wallHeight + roofRise / 2, houseFront),
 		wallColor
 	)
@@ -385,15 +384,15 @@ local function buildBase(index: number, folder: Folder): Base
 	for _, side in { -1, 1 } do
 		wallPart(
 			"Corniche",
-			Vector3.new(1, 1, depth + 2.4),
+			Vector3.new(1, 1, depth + 2.5),
 			CFrame.new(side * (houseHalfWidth + 1.2), 1 + wallHeight + 1.6, midZ),
 			gold
 		)
 	end
 	wallPart(
 		"Corniche",
-		Vector3.new(houseHalfWidth * 2 + 3.4, 1, 1),
-		CFrame.new(0, 1 + wallHeight + 1.6, houseBack + 1.2),
+		Vector3.new(houseHalfWidth * 2 + 3.5, 1, 1),
+		CFrame.new(0, 1 + wallHeight + 1.63, houseBack + 1.2),
 		gold
 	)
 	-- Colonnes dorées de chaque côté de la porte.
@@ -786,18 +785,18 @@ local function buildBase(index: number, folder: Folder): Base
 	-- Bande néon à la couleur de la base en haut des murs (côtés et fond).
 	for _, side in { -1, 1 } do
 		deco("BandeNeon", {
-			Size = Vector3.new(0.3, 0.5, depth),
+			Size = Vector3.new(0.3, 0.5, depth + 0.1),
 			Color = accent,
 			Material = Enum.Material.Neon,
 			CanCollide = false,
-		}, CFrame.new(side * (houseHalfWidth + 0.75), wallHeight - 0.4, midZ))
+		}, CFrame.new(side * (houseHalfWidth + 0.8), wallHeight - 0.4, midZ))
 	end
 	deco("BandeNeon", {
-		Size = Vector3.new(houseHalfWidth * 2, 0.5, 0.3),
+		Size = Vector3.new(houseHalfWidth * 2 + 0.1, 0.5, 0.3),
 		Color = accent,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
-	}, CFrame.new(0, wallHeight - 0.4, houseBack + 0.75))
+	}, CFrame.new(0, wallHeight - 0.4, houseBack + 0.8))
 
 	-- Jardin devant la maison : petite clôture blanche sur les côtés et des fleurs.
 	for _, side in { -1, 1 } do
@@ -832,7 +831,7 @@ local function buildBase(index: number, folder: Folder): Base
 	for slot, offset in { { -6.5, 6.5 }, { 6.5, 6.5 }, { -6.5, 14.5 }, { 6.5, 14.5 } } do
 		table.insert(
 			benches,
-			buildBench(tostring(slot), center * CFrame.new(offset[1], 2.4, offset[2]), true, model)
+			buildBench(tostring(slot), center * CFrame.new(offset[1], 2.4, offset[2]), model)
 		)
 	end
 
@@ -983,11 +982,42 @@ local function setDisplay(base: Base, bench: Bench, chestId: string?, size: numb
 	end
 end
 
--- Nombre d'établis utilisables : 1 + amélioration "Workbench" + 2 par agrandissement.
-local function benchCount(data: Types.PlayerData): number
-	return 1
-		+ DataSystem.getUpgradeLevel(data, "benches")
-		+ 2 * DataSystem.getUpgradeLevel(data, "expand")
+-- Vrai si cet établi est débloqué. Places 1 à 4 : dans la maison (1 au début + 1 par niveau
+-- de "Workbench"). Places 5 à 8 : dans le jardin (2 par niveau de "Bigger Base").
+-- Les deux améliorations sont indépendantes : on peut acheter le jardin sans la maison.
+local function isSlotOpen(data: Types.PlayerData, slot: number): boolean
+	if slot <= HOUSE_BENCHES then
+		return slot <= 1 + DataSystem.getUpgradeLevel(data, "benches")
+	end
+	return slot - HOUSE_BENCHES <= 2 * DataSystem.getUpgradeLevel(data, "expand")
+end
+
+-- Premier établi débloqué et libre (son numéro en texte), ou nil.
+local function findFreeSlot(data: Types.PlayerData): string?
+	for index = 1, MAX_BENCHES do
+		local slot = tostring(index)
+		if isSlotOpen(data, index) and not data.benches[slot] then
+			return slot
+		end
+	end
+	return nil
+end
+
+-- Un coffre posé sur un établi encore fermé (ancien bug : le coffre Légendaire acheté allait
+-- parfois sur un établi pas débloqué) est déplacé sur un établi libre.
+local function rescueChests(data: Types.PlayerData)
+	for index = 1, MAX_BENCHES do
+		local slot = tostring(index)
+		local cracking = data.benches[slot]
+		if cracking and not isSlotOpen(data, index) then
+			local free = findFreeSlot(data)
+			if not free then
+				return
+			end
+			data.benches[free] = cracking
+			data.benches[slot] = nil
+		end
+	end
 end
 
 local onPromptTriggered: (base: Base, bench: Bench, player: Player) -> ()
@@ -1068,7 +1098,7 @@ local function buildExtension(base: Base, level: number)
 				* CFrame.new(side * spot[1], 2.4, spot[2])
 				* CFrame.Angles(0, math.rad(90), 0)
 			local slot = tostring(HOUSE_BENCHES + (k - 1) * 2 + (if side < 0 then 1 else 2))
-			local bench = buildBench(slot, cframe, false, model)
+			local bench = buildBench(slot, cframe, model)
 			for _, x in { -4.5, 4.5 } do
 				for _, z in { -3, 3 } do
 					part({
@@ -1181,7 +1211,7 @@ local function buildChessDeco(base: Base, deco: Model)
 					part({
 						Name = "Damier",
 						Size = Vector3.new(2, 2, 0.2),
-						CFrame = center * CFrame.new(side * (8.5 + col * 2), 13 + row * 2, -1.7),
+						CFrame = center * CFrame.new(side * (8.5 + col * 2), 13.05 + row * 2, -1.7),
 						Color = CHESS_BLACK,
 						CanCollide = false,
 					}).Parent =
@@ -1352,7 +1382,7 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 			add({
 				Name = "Lisere",
 				Size = Vector3.new(0.3, 0.4, 20.4),
-				CFrame = center * CFrame.new(side * 15.75, y, 9),
+				CFrame = center * CFrame.new(side * 15.8, y, 9),
 				Color = magenta,
 				Material = Enum.Material.Neon,
 			})
@@ -1360,7 +1390,7 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 		add({
 			Name = "Lisere",
 			Size = Vector3.new(30.4, 0.4, 0.3),
-			CFrame = center * CFrame.new(0, y, 19.75),
+			CFrame = center * CFrame.new(0, y, 19.8),
 			Color = magenta,
 			Material = Enum.Material.Neon,
 		})
@@ -1370,14 +1400,14 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 		add({
 			Name = "Lisere",
 			Size = Vector3.new(8.6, 0.4, 0.3),
-			CFrame = center * CFrame.new(side * 10.8, 1.55, -1.75),
+			CFrame = center * CFrame.new(side * 10.8, 1.55, -1.8),
 			Color = Color3.fromRGB(255, 40, 60),
 			Material = Enum.Material.Neon,
 		})
 		add({
 			Name = "Lisere",
 			Size = Vector3.new(8.6, 0.4, 0.3),
-			CFrame = center * CFrame.new(side * 10.8, 11.6, -1.75),
+			CFrame = center * CFrame.new(side * 10.8, 11.6, -1.8),
 			Color = magenta,
 			Material = Enum.Material.Neon,
 		})
@@ -1470,7 +1500,7 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 	add({
 		Name = "Langue",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.14, 5, 5),
+		Size = Vector3.new(0.1, 5, 5), -- un peu plus fin que le tapis (pas de clignotement)
 		CFrame = center * CFrame.new(0, 1.13, -8) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = tongue,
 	})
@@ -1494,7 +1524,7 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 		for _, y in { -3.6, 3.6 } do
 			add({
 				Name = "PorteOr",
-				Size = Vector3.new(0.7, 0.4, 4.8),
+				Size = Vector3.new(0.7, 0.4, 4.76),
 				CFrame = leaf * CFrame.new(0, y, 0),
 				Color = gold,
 				Material = Enum.Material.Foil,
@@ -1502,8 +1532,8 @@ local function buildDevilJackpotDeco(base: Base, deco: Model)
 		end
 		add({
 			Name = "PorteOr",
-			Size = Vector3.new(0.7, 7.8, 0.4),
-			CFrame = leaf * CFrame.new(0, 0, -2.2),
+			Size = Vector3.new(0.74, 7.88, 0.4),
+			CFrame = leaf * CFrame.new(0, 0, -2.24),
 			Color = gold,
 			Material = Enum.Material.Foil,
 		})
@@ -1903,28 +1933,30 @@ local function refreshBase(base: Base)
 	applySkin(base, data.houseSkin)
 	updateDecos(base, data)
 	updateTower(base, DataSystem.getUpgradeLevel(data, "casino"), data.houseSkin)
-	local count = benchCount(data)
-	local houseOpen = 1 + DataSystem.getUpgradeLevel(data, "benches")
+	rescueChests(data)
 
-	-- Un coffre légendaire acheté attend : il se pose tout seul sur un établi libre.
-	if data.pendingChests > 0 then
-		for i = 1, count do
-			local slot = tostring(i)
-			if not data.benches[slot] then
-				data.pendingChests -= 1
-				data.benches[slot] = {
-					chest = "legendaire",
-					finishAt = os.time() + crackTimeFor(owner, data, "legendaire"),
-				}
-				DataSystem.replicate(owner)
-				break
-			end
+	-- Des coffres légendaires achetés attendent : ils se posent tout seuls sur les établis
+	-- libres.
+	local delivered = false
+	while data.pendingChests > 0 do
+		local slot = findFreeSlot(data)
+		if not slot then
+			break
 		end
+		data.pendingChests -= 1
+		data.benches[slot] = {
+			chest = "legendaire",
+			finishAt = os.time() + crackTimeFor(owner, data, "legendaire"),
+		}
+		delivered = true
+	end
+	if delivered then
+		DataSystem.replicate(owner)
 	end
 
 	for index, bench in base.benches do
 		local barBack = bench.bar.Parent :: Frame
-		local usable = if bench.inside then index <= houseOpen else index <= count
+		local usable = isSlotOpen(data, index)
 		bench.prompt.Enabled = usable
 		bench.prompt:SetAttribute("Active", usable)
 		if not usable then
@@ -2009,10 +2041,15 @@ local function giveReward(
 	end
 	local luck = DataSystem.getLuckMultiplier(data)
 	local chance = GameData.getPetChance(chestId, best, luck)
-	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then
+	if random:NextNumber() < chance then
 		local petId = GameData.roll(GameData.getChestDrops(chestId, best), random)
 		if DataSystem.addPet(player, data, petId) then
 			reward.pet = petId
+		else
+			Remotes.Notify:FireClient(
+				player,
+				`You found a {GameData.Pets[petId].name}, but your pet inventory is full! Sell or fuse pets.`
+			)
 		end
 	end
 	local decoId = chest.deco
@@ -2073,29 +2110,6 @@ function onPromptTriggered(base: Base, bench: Bench, player: Player)
 	refreshBase(base)
 end
 
--- Remet un coffre volé sur un établi libre de son propriétaire.
-local function returnToBase(owner: Player, chestId: string, size: number?): boolean
-	local base = BaseSystem.getBase(owner)
-	local data = DataSystem.get(owner)
-	if not base or not data then
-		return false
-	end
-	for i = 1, benchCount(data) do
-		local slot = tostring(i)
-		if not data.benches[slot] then
-			data.benches[slot] = {
-				chest = chestId,
-				finishAt = os.time() + crackTimeFor(owner, data, chestId),
-				size = size,
-			}
-			refreshBase(base)
-			Remotes.Notify:FireClient(owner, "Your stolen chest is back on a workbench!")
-			return true
-		end
-	end
-	return false
-end
-
 local function assignBase(player: Player)
 	if BaseSystem.getBase(player) then
 		return
@@ -2145,7 +2159,8 @@ function BaseSystem.start()
 		table.insert(bases, base)
 	end
 	folder.Parent = Workspace
-	ChestSystem.returnToBase = returnToBase
+	-- Modèles copiés par la fenêtre « My Base » (images 3D des décos).
+	DecoModels.previews().Parent = ReplicatedStorage
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(releaseBase)

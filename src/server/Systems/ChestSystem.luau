@@ -2,8 +2,8 @@
 -- Les coffres dans le monde : ils apparaissent dans les zones, le joueur les ramasse
 -- (touche E), les porte au-dessus de sa tête, et les ramène à sa base (voir BaseSystem).
 -- S'il meurt en route, le coffre est perdu (un autre réapparaît ailleurs).
--- On peut aussi voler le coffre posé sur l'établi d'un autre joueur (voir BaseSystem) :
--- si le propriétaire rattrape le voleur (il le touche), il récupère son coffre.
+-- Un coffre porté peut être perdu : ennemi du monde (EnemySystem) ou coups d'un autre joueur
+-- (CombatSystem). Un coffre posé sur un établi ne risque rien.
 -- En portant un coffre, on marche un peu moins vite (sauf avec le pass "Porteur VIP").
 
 local CollectionService = game:GetService("CollectionService")
@@ -24,13 +24,12 @@ local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
 local RESPAWN_DELAY = 8 -- secondes avant qu'un nouveau coffre réapparaisse
 local PICKUP_RANGE = 15 -- distance max (vérifiée par le serveur)
-local CATCH_RANGE = 7 -- distance pour rattraper un voleur
 local CARRY_MAX_SIZE = 5.5 -- taille max (en studs) d'un coffre porté : un énorme coffre cacherait la vue
 local CHEST_BASE_SIZE = 4.4 -- plus grande dimension (en studs) d'un coffre de rareté x1
 
 local ChestSystem = {}
 
-type Carried = { chest: string, model: Model, stolenFrom: Player?, size: number? }
+type Carried = { chest: string, model: Model, size: number? }
 
 local random = Random.new()
 local carrying: { [Player]: Carried } = {}
@@ -108,7 +107,7 @@ SHAPES.prairie = function(k: Kit, c: Color3)
 	end
 	for _, y in { -0.6, 0.4 } do
 		k.add(
-			{ Size = Vector3.new(4.02, 0.12, 3.02), Color = c:Lerp(DARK, 0.35) },
+			{ Size = Vector3.new(4.08, 0.12, 3.06), Color = c:Lerp(DARK, 0.35) },
 			CFrame.new(0, y, 0)
 		)
 	end
@@ -128,8 +127,8 @@ SHAPES.foret = function(k: Kit, _c: Color3)
 	local bark = rgb(115, 78, 45)
 	k.body({ Shape = CYLINDER, Size = Vector3.new(2.8, 3.6, 3.6), Color = bark }, VERTICAL)
 	k.cyl(0.3, 3.4, rgb(225, 185, 125), Vector3.new(0, 1.4, 0)).Name = "Couvercle"
-	k.cyl(0.32, 2.3, rgb(195, 150, 95), Vector3.new(0, 1.4, 0))
-	k.cyl(0.34, 1.1, rgb(225, 185, 125), Vector3.new(0, 1.4, 0))
+	k.cyl(0.38, 2.3, rgb(195, 150, 95), Vector3.new(0, 1.4, 0))
+	k.cyl(0.46, 1.1, rgb(225, 185, 125), Vector3.new(0, 1.4, 0))
 	for i = 0, 7 do
 		local a = (i + 0.5) / 8 * math.pi * 2
 		k.add(
@@ -1239,7 +1238,7 @@ local function makePickup(
 		end
 		taken = true
 		model:Destroy()
-		ChestSystem.giveCarried(player, chestId, nil, size)
+		ChestSystem.giveCarried(player, chestId, size)
 		onTaken()
 	end)
 
@@ -1394,7 +1393,6 @@ function ChestSystem.spawnMythic(k: number?): GameData.WorldInfo?
 	beam.Parent = model
 	local billboard = model:FindFirstChildWhichIsA("BillboardGui", true)
 	if billboard then
-		billboard.MaxDistance = 600
 		billboard.AlwaysOnTop = true
 		billboard.MaxDistance = 400 -- le coffre Mythique se voit de loin
 		local text = billboard:FindFirstChildOfClass("TextLabel")
@@ -1441,18 +1439,11 @@ local function clearCarried(player: Player)
 	end
 	player:SetAttribute("Carrying", nil)
 	player:SetAttribute("CarrySpeed", nil)
-	player:SetAttribute("CarrySize", nil)
 	DataSystem.applyWalkSpeed(player)
 end
 
--- Place un coffre au-dessus de la tête du joueur.
--- stolenFrom : le joueur à qui il a été volé (il peut le reprendre en touchant le voleur).
-function ChestSystem.giveCarried(
-	player: Player,
-	chestId: string,
-	stolenFrom: Player?,
-	size: number?
-)
+-- Place un coffre au-dessus de la tête du joueur (size = GameData.ChestSizes).
+function ChestSystem.giveCarried(player: Player, chestId: string, size: number?)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not character or not root then
@@ -1479,7 +1470,7 @@ function ChestSystem.giveCarried(
 		end
 	end
 	model.Parent = character
-	carrying[player] = { chest = chestId, model = model, stolenFrom = stolenFrom, size = size }
+	carrying[player] = { chest = chestId, model = model, size = size }
 	-- Poids : ralenti selon le monde du coffre et sa taille (sauf pass Porteur VIP).
 	local data = DataSystem.get(player)
 	local strength = if data then DataSystem.getUpgradeLevel(data, "strength") else 0
@@ -1487,7 +1478,7 @@ function ChestSystem.giveCarried(
 	player:SetAttribute("CarrySpeed", factor)
 	player:SetAttribute("Carrying", GameData.chestDisplayName(chestId, size))
 	DataSystem.applyWalkSpeed(player)
-	if not stolenFrom and factor < 0.7 and not PassSystem.owns(player, "carrier") then
+	if factor < 0.7 and not PassSystem.owns(player, "carrier") then
 		Remotes.Notify:FireClient(
 			player,
 			"This chest is heavy! Strong Arms upgrades help you run faster."
@@ -1495,47 +1486,8 @@ function ChestSystem.giveCarried(
 	end
 	Remotes.Notify:FireClient(
 		player,
-		if stolenFrom
-			then "Chest stolen! Run to your base before you get caught!"
-			else "Chest picked up! Bring it back to your base to crack its code."
+		"Chest picked up! Bring it back to your base to crack its code."
 	)
-end
-
--- Appelé par BaseSystem : remet un coffre volé sur l'établi de son propriétaire.
--- Renvoie false si ce n'est pas possible (l'établi est occupé).
-ChestSystem.returnToBase = nil :: ((owner: Player, chestId: string, size: number?) -> boolean)?
-
--- Le propriétaire rattrape le voleur : il reprend son coffre.
-local function checkThieves()
-	for thief, carried in carrying do
-		local owner = carried.stolenFrom
-		if owner then
-			local thiefRoot = thief.Character
-				and thief.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local ownerCharacter = owner.Character
-			local ownerRoot = ownerCharacter
-				and ownerCharacter:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if
-				thiefRoot
-				and ownerRoot
-				and (thiefRoot.Position - ownerRoot.Position).Magnitude < CATCH_RANGE
-				and not carrying[owner]
-			then
-				local chestId, size = ChestSystem.takeCarried(thief)
-				if chestId then
-					ChestSystem.giveCarried(owner, chestId, nil, size)
-					Remotes.Notify:FireClient(
-						thief,
-						`{owner.DisplayName} caught you and took their chest back!`
-					)
-					Remotes.Notify:FireClient(
-						owner,
-						"You got your chest back! Put it on your workbench."
-					)
-				end
-			end
-		end
-	end
 end
 
 -- Renvoie le coffre porté (et l'enlève de la tête du joueur), ou nil.
@@ -1549,21 +1501,21 @@ function ChestSystem.takeCarried(player: Player): (string?, number?)
 	return carried.chest, carried.size
 end
 
--- Le coffre porté, sans l'enlever : (id, taille, volé ?), ou nil.
-function ChestSystem.getCarried(player: Player): (string?, number?, boolean)
+-- Le coffre porté, sans l'enlever : (id, taille), ou nil.
+function ChestSystem.getCarried(player: Player): (string?, number?)
 	local carried = carrying[player]
 	if not carried then
-		return nil, nil, false
+		return nil, nil
 	end
-	return carried.chest, carried.size, carried.stolenFrom ~= nil
+	return carried.chest, carried.size
 end
 
 function ChestSystem.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
 
--- Le joueur lâche son coffre (frappé 3 fois en PvP). Un coffre volé retourne chez son
--- propriétaire ; sinon il tombe par terre et n'importe qui peut le ramasser (30 s).
+-- Le joueur lâche son coffre (frappé 3 fois en PvP) : il tombe par terre et n'importe qui
+-- peut le ramasser (30 s).
 function ChestSystem.dropCarried(player: Player)
 	local carried = carrying[player]
 	local character = player.Character
@@ -1572,12 +1524,6 @@ function ChestSystem.dropCarried(player: Player)
 		return
 	end
 	clearCarried(player)
-	local owner = carried.stolenFrom
-	local giveBack = ChestSystem.returnToBase
-	if owner and owner.Parent and giveBack and giveBack(owner, carried.chest, carried.size) then
-		Remotes.Notify:FireClient(player, "You dropped the chest! It went back to its owner.")
-		return
-	end
 	Remotes.Notify:FireClient(player, "You dropped your chest! Grab it again quick!")
 	local behind = root.Position + root.CFrame.LookVector * -4
 	local params = RaycastParams.new()
@@ -1595,44 +1541,40 @@ function ChestSystem.dropCarried(player: Player)
 	end)
 end
 
--- Le coffre porté est pris par l'ennemi du joueur (EnemySystem, 20/12). Il disparaît ; un
--- coffre volé retourne chez son propriétaire. Renvoie true si un coffre a été pris.
+-- Le coffre porté est pris par l'ennemi du joueur (EnemySystem, 20/12) : il disparaît.
+-- Renvoie true si un coffre a été pris.
 function ChestSystem.loseCarried(player: Player): boolean
-	local carried = carrying[player]
-	if not carried then
+	if not carrying[player] then
 		return false
 	end
 	clearCarried(player)
-	local owner = carried.stolenFrom
-	local giveBack = ChestSystem.returnToBase
-	if owner and owner.Parent and giveBack then
-		giveBack(owner, carried.chest, carried.size)
-	end
 	return true
+end
+
+-- Un personnage qui meurt perd le coffre qu'il portait.
+local function watchCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		humanoid.Died:Connect(function()
+			if carrying[player] then
+				clearCarried(player)
+				Remotes.Notify:FireClient(player, "Oh no, you lost your chest!")
+			end
+		end)
+	end
 end
 
 local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function(character)
-		local humanoid = character:WaitForChild("Humanoid", 10)
-		if humanoid and humanoid:IsA("Humanoid") then
-			humanoid.Died:Connect(function()
-				local carried = carrying[player]
-				if carried then
-					clearCarried(player)
-					Remotes.Notify:FireClient(player, "Oh no, you lost your chest!")
-					-- Un coffre volé retourne chez son propriétaire.
-					local owner = carried.stolenFrom
-					local giveBack = ChestSystem.returnToBase
-					if owner and owner.Parent and giveBack then
-						giveBack(owner, carried.chest, carried.size)
-					end
-				end
-			end)
-		end
+		watchCharacter(player, character)
 	end)
 	player.CharacterRemoving:Connect(function()
 		clearCarried(player)
 	end)
+	-- Le personnage est parfois déjà là quand le serveur démarre.
+	if player.Character then
+		task.spawn(watchCharacter, player, player.Character)
+	end
 end
 
 function ChestSystem.start()
@@ -1652,23 +1594,8 @@ function ChestSystem.start()
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		local carried = carrying[player]
-		clearCarried(player)
-		-- Le voleur part du jeu : le coffre retourne chez son propriétaire.
-		local owner = carried and carried.stolenFrom
-		local giveBack = ChestSystem.returnToBase
-		if carried and owner and owner.Parent and giveBack then
-			giveBack(owner, carried.chest, carried.size)
-		end
-	end)
+	Players.PlayerRemoving:Connect(clearCarried)
 
-	task.spawn(function()
-		while true do
-			task.wait(0.2)
-			checkThieves()
-		end
-	end)
 	task.spawn(mythicLoop)
 end
 

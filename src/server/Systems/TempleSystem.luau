@@ -88,8 +88,9 @@ local function build(): BasePart
 	end
 	local floorY = 0.4
 
-	-- Enseigne sur le devant du couloir d'entrée.
-	local sign = block(0, 11.5, -41.95, Vector3.new(13.6, 2.2, 0.3), BLACK)
+	-- Enseigne sur le devant du couloir d'entrée, posée juste au-dessus de la poutre dorée de la
+	-- porte (elle finit à 12,1 et cachait le bas des lettres, vu le 21/12).
+	local sign = block(0, 12.15, -41.95, Vector3.new(13.6, 2.2, 0.3), BLACK)
 	Build.label(sign, "MIDAS TEMPLE", { Enum.NormalId.Front }, GOLD, rgb(60, 30, 0))
 
 	-- La porte : un voile doré au fond du couloir. Le client la rend traversable quand le
@@ -225,13 +226,9 @@ function TempleSystem.sacrificeChest(player: Player)
 		Remotes.Notify:FireClient(player, "The Midas Temple is already open for you. Go inside!")
 		return
 	end
-	local chestId, _, stolen = ChestSystem.getCarried(player)
+	local chestId = ChestSystem.getCarried(player)
 	if not chestId then
 		Remotes.Notify:FireClient(player, "Carry a Galaxy chest here to open the temple!")
-		return
-	end
-	if stolen then
-		Remotes.Notify:FireClient(player, "You can't sacrifice a stolen chest!")
 		return
 	end
 	if not GameData.isTempleChest(chestId) then
@@ -272,7 +269,12 @@ local function onRitual(player: Player, uids: any)
 	local chosen: { any } = {}
 	local seen: { [number]: boolean } = {}
 	for key, uid in uids do
-		if typeof(key) ~= "number" or typeof(uid) ~= "number" or seen[uid] then
+		if
+			typeof(key) ~= "number"
+			or typeof(uid) ~= "number"
+			or uid ~= uid -- NaN
+			or seen[uid]
+		then
 			return
 		end
 		seen[uid] = true

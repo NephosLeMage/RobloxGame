@@ -2,11 +2,8 @@
 -- Animation d'éclosion des œufs : l'œuf apparaît au milieu de l'écran, tremble de plus en plus,
 -- flash blanc, puis le pet apparaît en tournant avec son nom et sa rareté.
 -- Avec le pass Triple Hatch, 3 œufs s'ouvrent côte à côte.
--- Gère aussi le bouton "Auto Hatch" (pass Auto Hatch).
 
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -18,7 +15,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local EggLooks = require(Shared:WaitForChild("EggLooks"))
 
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
-local UIController = require(script.Parent:WaitForChild("UIController"))
+local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local player = Players.LocalPlayer
 local DARK = Color3.fromRGB(35, 25, 45)
@@ -218,15 +215,8 @@ local function play(reward: Types.Reward)
 		return
 	end
 	playing = true
-	-- Le bandeau du tutoriel se mélangeait au nom du pet : caché pendant l'éclosion.
-	local hud = player:FindFirstChildOfClass("PlayerGui")
-	local tutorialFrame = hud
-		and hud:FindFirstChild("JeuUI")
-		and (hud :: any).JeuUI:FindFirstChild("Tutoriel")
-	local tutorialWasVisible = tutorialFrame ~= nil and (tutorialFrame :: GuiObject).Visible
-	if tutorialFrame and tutorialFrame:IsA("GuiObject") then
-		tutorialFrame.Visible = false
-	end
+	-- Le bas du HUD se mélangeait au nom du pet : caché pendant l'éclosion.
+	HudController.setHatching(true)
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.47)
@@ -264,94 +254,10 @@ local function play(reward: Types.Reward)
 	end)
 	-- 2,6 s : on a le temps de voir son pet (avant, à peine 1 s).
 	task.delay(2.6, function()
-		if tutorialFrame and tutorialFrame:IsA("GuiObject") and tutorialWasVisible then
-			tutorialFrame.Visible = true
-		end
+		HudController.setHatching(false)
 		frame:Destroy()
 		shade:Destroy()
 		playing = false
-	end)
-end
-
--- Bouton "Auto Hatch" : visible avec le pass, après avoir utilisé un œuf.
-local function setupAutoButton()
-	local lastEgg: string? = nil
-	local buttonGui = Instance.new("TextButton")
-	buttonGui.Name = "AutoHatch"
-	-- En bas au centre, au-dessus de la barre d'objets (à droite, il cachait « Passes »).
-	buttonGui.AnchorPoint = Vector2.new(0.5, 1)
-	buttonGui.Position = UDim2.new(0.5, 0, 1, -100)
-	buttonGui.Size = UDim2.fromOffset(170, 40)
-	if UserInputService.TouchEnabled then
-		-- Sur téléphone, les boutons des œufs prennent le milieu : Auto Hatch va à droite,
-		-- à côté de la colonne des boutons (test du 15/12).
-		buttonGui.AnchorPoint = Vector2.new(1, 0.5)
-		buttonGui.Position = UDim2.new(1, -100, 0.74, 0)
-		buttonGui.Size = UDim2.fromOffset(150, 36)
-	end
-	buttonGui.Font = Enum.Font.FredokaOne
-	buttonGui.TextScaled = true
-	buttonGui.TextColor3 = Color3.new(1, 1, 1)
-	buttonGui.Visible = false
-	buttonGui.Parent = screen
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = buttonGui
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = DARK
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = buttonGui
-
-	-- Le bouton OFF ne s'affiche que près d'un œuf (test du 20/12 : il restait partout, même
-	-- en ville). Allumé (ON), il reste visible pour pouvoir l'éteindre.
-	local nearEggs: { [ProximityPrompt]: boolean } = {}
-	local function refresh()
-		local on = player:GetAttribute("AutoHatch") ~= nil
-		local nearEgg = next(nearEggs) ~= nil
-		-- Caché quand une fenêtre est ouverte (test du 15/12 : il cachait des boutons).
-		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true
-			and ((lastEgg ~= nil and nearEgg) or on)
-			and not UIController.isPanelOpen()
-		buttonGui.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
-		buttonGui.BackgroundColor3 = if on
-			then Color3.fromRGB(60, 190, 90)
-			else Color3.fromRGB(120, 120, 140)
-	end
-	buttonGui.Activated:Connect(function()
-		if player:GetAttribute("AutoHatch") ~= nil then
-			Remotes.SetAutoHatch:FireServer(nil)
-		elseif lastEgg then
-			Remotes.SetAutoHatch:FireServer(lastEgg)
-		end
-	end)
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		if typeof(prompt:GetAttribute("EggId")) == "string" then
-			nearEggs[prompt] = true
-			refresh()
-		end
-	end)
-	ProximityPromptService.PromptHidden:Connect(function(prompt)
-		if nearEggs[prompt] then
-			nearEggs[prompt] = nil
-			refresh()
-		end
-	end)
-	ProximityPromptService.PromptTriggered:Connect(function(prompt)
-		local eggId = prompt:GetAttribute("EggId")
-		if typeof(eggId) == "string" then
-			lastEgg = eggId
-			refresh()
-		end
-	end)
-	player:GetAttributeChangedSignal("AutoHatch"):Connect(refresh)
-	player:GetAttributeChangedSignal("Pass_autoHatch"):Connect(refresh)
-	refresh()
-	task.spawn(function()
-		while true do
-			task.wait(0.2)
-			refresh()
-		end
 	end)
 end
 
@@ -367,7 +273,6 @@ function HatchController.start()
 			play(reward)
 		end
 	end)
-	setupAutoButton()
 end
 
 return HatchController

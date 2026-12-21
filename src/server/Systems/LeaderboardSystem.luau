@@ -437,7 +437,7 @@ local function onPassPurchased(player: Player, key: string)
 	end
 	local price = pass.price
 	local ok, info = pcall(function()
-		return MarketplaceService:GetProductInfo(pass.id, Enum.InfoType.GamePass)
+		return MarketplaceService:GetProductInfoAsync(pass.id, Enum.InfoType.GamePass)
 	end)
 	if ok and typeof(info) == "table" and typeof(info.PriceInRobux) == "number" then
 		price = info.PriceInRobux

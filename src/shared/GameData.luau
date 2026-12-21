@@ -89,7 +89,7 @@ export type WorldInfo = {
 	origin: Vector3, -- centre du monde
 	half: number, -- le monde va de -half à +half autour du centre, le long de la route (Z)
 	-- Demi-largeur (X, de chaque côté de la route). Demande de Nephos du 20/12 : « les mondes
-	-- doivent être moins larges ». Les mondes de la route font 250 de large et 350 de long.
+	-- doivent être moins larges ». Les mondes de la route font 250 de large et 300 de long.
 	halfWidth: number,
 	unlockPrice: number, -- pièces pour ouvrir la barrière (0 = ouverte d'office)
 	vip: boolean, -- true = réservé au Game Pass VIP
@@ -108,8 +108,9 @@ export type UpgradeInfo = {
 
 local GameData = {}
 
--- Pièces au tout premier lancement (de quoi ouvrir un premier œuf).
-GameData.STARTING_COINS = 100
+-- Pièces au tout premier lancement : exactement le prix du premier œuf (eggPrice(1)), parce que
+-- le premier objectif est de l'ouvrir. (C'était resté à 100 quand l'œuf est passé à 150.)
+GameData.STARTING_COINS = 150
 -- Nombre de pets équipés au départ (l'amélioration "Pet Slot" en ajoute).
 GameData.BASE_EQUIPPED = 3
 -- Taille maximum de l'inventaire de pets.
