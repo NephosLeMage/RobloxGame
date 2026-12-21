@@ -22,10 +22,14 @@ local PassSystem = require(Systems:WaitForChild("PassSystem"))
 local RewardSystem = require(Systems:WaitForChild("RewardSystem"))
 
 local COOLDOWN = 0.4
+-- Poser puis enlever la même déco en boucle ne doit pas donner d'XP sans fin : une déco
+-- posée ne compte qu'une fois toutes les 20 s.
+local XP_COOLDOWN: { [string]: number } = { deco = 20 }
 
 local LevelSystem = {}
 
 local lastClaim: { [Player]: number } = {}
+local lastXp: { [Player]: { [string]: number } } = {}
 
 -- Montre le niveau dans le classement Roblox (Tab) et au-dessus de la tête (attribut).
 function LevelSystem.showLevel(player: Player, data: Types.PlayerData)
@@ -111,13 +115,25 @@ end
 function LevelSystem.start()
 	QuestEvents.connect(function(player, kind, amount)
 		local per = Levels.XP[kind]
-		if per then
-			LevelSystem.addXp(player, per * amount)
+		if not per then
+			return
 		end
+		local cooldown = XP_COOLDOWN[kind]
+		if cooldown then
+			local now = os.clock()
+			local times = lastXp[player] or {}
+			lastXp[player] = times
+			if times[kind] and now - times[kind] < cooldown then
+				return
+			end
+			times[kind] = now
+		end
+		LevelSystem.addXp(player, per * amount)
 	end)
 	Remotes.ClaimPassTier.OnServerEvent:Connect(onClaimTier)
 	Players.PlayerRemoving:Connect(function(player)
 		lastClaim[player] = nil
+		lastXp[player] = nil
 	end)
 end
 

@@ -225,13 +225,9 @@ function TempleSystem.sacrificeChest(player: Player)
 		Remotes.Notify:FireClient(player, "The Midas Temple is already open for you. Go inside!")
 		return
 	end
-	local chestId, _, stolen = ChestSystem.getCarried(player)
+	local chestId = ChestSystem.getCarried(player)
 	if not chestId then
 		Remotes.Notify:FireClient(player, "Carry a Galaxy chest here to open the temple!")
-		return
-	end
-	if stolen then
-		Remotes.Notify:FireClient(player, "You can't sacrifice a stolen chest!")
 		return
 	end
 	if not GameData.isTempleChest(chestId) then
@@ -272,7 +268,12 @@ local function onRitual(player: Player, uids: any)
 	local chosen: { any } = {}
 	local seen: { [number]: boolean } = {}
 	for key, uid in uids do
-		if typeof(key) ~= "number" or typeof(uid) ~= "number" or seen[uid] then
+		if
+			typeof(key) ~= "number"
+			or typeof(uid) ~= "number"
+			or uid ~= uid -- NaN
+			or seen[uid]
+		then
 			return
 		end
 		seen[uid] = true

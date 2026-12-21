@@ -4,10 +4,16 @@
 -- puis appellent DataSystem.replicate(player) pour mettre à jour l'écran du joueur.
 --
 -- Sauvegarde : au départ du joueur, toutes les 60 secondes, et à la fermeture du serveur.
+--
+-- Une sauvegarde n'est ouverte que par UN serveur à la fois (champ « session »). Quand on
+-- change de serveur très vite, le nouveau attend que l'ancien ait fini d'écrire : sinon il
+-- chargerait une vieille version et la dernière minute de jeu serait perdue.
+--
 -- Dans Studio, il faut activer "Enable Studio Access to API Services" (Game Settings > Security),
 -- sinon le jeu marche quand même mais rien n'est sauvegardé.
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -35,11 +41,24 @@ local DATA_VERSION = 1
 local AUTOSAVE_INTERVAL = 60
 -- Dans Studio on n'insiste pas (sinon on attend 15 s si l'accès API est coupé).
 local MAX_ATTEMPTS = if RunService:IsStudio() then 1 else 4
+-- Une session sans nouvelles depuis ce temps est oubliée (serveur planté).
+local SESSION_TIMEOUT = 90
+-- Sauvegarde encore ouverte ailleurs : 6 essais, un toutes les 3 s, puis on la prend.
+local SESSION_ATTEMPTS = 6
+local SESSION_WAIT = 3
+-- Pets gardés au chargement : plus que MAX_INVENTORY, car un pet acheté en Robux est toujours
+-- livré, même quand l'inventaire est plein.
+local MAX_SAVED_PETS = GameData.MAX_INVENTORY + 200
 
 local DataSystem = {}
 
+-- Une ouverture de la sauvegarde. closed = la dernière écriture (départ du joueur) est partie :
+-- plus aucune autre ne doit passer après elle.
+type Session = { id: string, closed: boolean }
+
 local profiles: { [Player]: PlayerData } = {}
-local canSave: { [Player]: boolean } = {}
+local sessions: { [Player]: Session } = {} -- absent = on ne sauvegarde pas ce joueur
+local stateQueued: { [Player]: boolean } = {} -- mise à jour de l'écran déjà prévue
 local loadedCallbacks: { (Player, PlayerData) -> () } = {}
 local store: DataStore? = nil
 
@@ -129,7 +148,7 @@ local function sanitize(raw: any): PlayerData
 				and typeof(entry.id) == "string"
 				and GameData.Pets[entry.id] ~= nil
 				and isValidNumber(entry.uid)
-				and #data.pets < GameData.MAX_INVENTORY
+				and #data.pets < MAX_SAVED_PETS
 			then
 				local equipped = entry.equipped == true and equippedCount < maxEquipped
 				if equipped then
@@ -396,18 +415,82 @@ local function withRetries(label: string, fn: () -> any): (boolean, any)
 	return false, nil
 end
 
-local function save(player: Player): boolean
+-- La session d'un autre serveur notée dans une sauvegarde, ou nil si c'est la nôtre (ou si
+-- la sauvegarde date d'avant les sessions).
+local function otherSession(raw: any, session: Session): any
+	local noted = typeof(raw) == "table" and raw.session
+	return if typeof(noted) == "table" and noted.id ~= session.id then noted else nil
+end
+
+-- Vrai si un autre serveur utilise cette sauvegarde en ce moment (time = 0 : il l'a rendue).
+local function isBusy(raw: any, session: Session): boolean
+	local other = otherSession(raw, session)
+	return other ~= nil and isValidNumber(other.time) and os.time() - other.time < SESSION_TIMEOUT
+end
+
+-- Lit la sauvegarde et note que c'est nous qui l'avons ouverte.
+local function load(dataStore: DataStore, player: Player, session: Session): (boolean, any)
+	for attempt = 1, SESSION_ATTEMPTS do
+		local raw: any = nil
+		local busy = false
+		local ok = withRetries(`chargement de {player.Name}`, function()
+			return dataStore:UpdateAsync(key(player), function(old: any): any
+				raw = old
+				busy = attempt < SESSION_ATTEMPTS and isBusy(old, session)
+				if busy then
+					return nil -- nil = ne rien écrire
+				end
+				local new = if typeof(old) == "table" then table.clone(old) else {}
+				new.session = { id = session.id, time = os.time() }
+				return new
+			end)
+		end)
+		if not ok then
+			return false, nil
+		end
+		if not busy then
+			return true, raw
+		end
+		task.wait(SESSION_WAIT)
+		if player.Parent ~= Players then
+			return false, nil
+		end
+	end
+	return false, nil
+end
+
+-- Écrit la sauvegarde. closing = le joueur part : on la rend aux autres serveurs.
+local function save(player: Player, closing: boolean?): boolean
 	local data = profiles[player]
-	if not data or not canSave[player] or not store then
+	local session = sessions[player]
+	if not data or not session or not store then
 		return false
 	end
 	local dataStore = store :: DataStore
 	data.lastOnline = os.time()
-	return withRetries(`sauvegarde de {player.Name}`, function()
-		return dataStore:UpdateAsync(key(player), function()
-			return data
+	if closing then
+		session.closed = true
+	end
+	local written = false
+	local taken = false
+	local ok = withRetries(`sauvegarde de {player.Name}`, function()
+		return dataStore:UpdateAsync(key(player), function(old: any): any
+			taken = otherSession(old, session) ~= nil
+			written = not taken and (closing == true or not session.closed)
+			if not written then
+				return nil
+			end
+			local new: any = table.clone(data)
+			new.session = { id = session.id, time = if closing then 0 else os.time() }
+			return new
 		end)
 	end)
+	if ok and taken and not closing then
+		-- Un autre serveur a pris la sauvegarde (le joueur y est déjà) : on n'écrase rien.
+		sessions[player] = nil
+		player:Kick("Your save is open in another server. Please rejoin!")
+	end
+	return ok and written
 end
 
 local function createLeaderstats(player: Player)
@@ -423,37 +506,39 @@ end
 
 local function onPlayerAdded(player: Player)
 	local data: PlayerData
+	local session: Session? = { id = HttpService:GenerateGUID(false), closed = false }
 	local ok, raw = false, nil
-	if store then
-		local dataStore = store :: DataStore
-		ok, raw = withRetries(`chargement de {player.Name}`, function()
-			return dataStore:GetAsync(key(player))
-		end)
+	if store and session then
+		ok, raw = load(store :: DataStore, player, session)
 	end
 
 	if ok then
 		data = sanitize(raw)
-		canSave[player] = true
+	elseif player.Parent ~= Players then
+		return -- parti pendant le chargement
 	elseif RunService:IsStudio() then
 		warn(
 			"[DataSystem] Pas de sauvegarde dans Studio. Active 'Enable Studio Access to API Services' "
 				.. "dans Game Settings > Security pour tester la sauvegarde."
 		)
 		data = defaultData()
-		canSave[player] = false
+		session = nil
 	else
 		-- En vrai jeu : on préfère expulser plutôt que d'écraser la vraie sauvegarde par du vide.
 		player:Kick("Could not load your save. Please try again in a moment!")
 		return
 	end
 
+	profiles[player] = data
+	sessions[player] = session
 	if player.Parent ~= Players then
-		-- Le joueur est parti pendant le chargement.
-		canSave[player] = nil
+		-- Le joueur est parti pendant le chargement : on rend tout de suite la sauvegarde.
+		save(player, true)
+		profiles[player] = nil
+		sessions[player] = nil
 		return
 	end
 
-	profiles[player] = data
 	createLeaderstats(player)
 	DataSystem.replicate(player)
 	for _, callback in loadedCallbacks do
@@ -462,9 +547,10 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
-	save(player)
+	save(player, true)
 	profiles[player] = nil
-	canSave[player] = nil
+	sessions[player] = nil
+	stateQueued[player] = nil
 end
 
 -- Données d'un joueur, ou nil si elles ne sont pas encore chargées.
@@ -700,28 +786,12 @@ function DataSystem.replicateCoins(player: Player)
 	end
 end
 
--- Met à jour tout l'affichage du joueur : pièces, revenu et inventaire.
-function DataSystem.replicate(player: Player)
+local function sendState(player: Player)
+	stateQueued[player] = nil
 	local data = profiles[player]
 	if not data then
 		return
 	end
-	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
-	player:SetAttribute("Luck", DataSystem.getLuckMultiplier(data))
-	player:SetAttribute("BoostUntil", data.boostUntil)
-	-- Meilleur monde ouvert : le client s'en sert pour les œufs qui suivent la progression
-	-- (œufs Robux de la ville, œuf du Jardin VIP).
-	player:SetAttribute("BestWorld", DataSystem.getBestWorld(data))
-	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
-	local equippedIds = {}
-	for _, owned in data.pets do
-		if owned.equipped then
-			-- "id:niveau" pour les pets fusionnés (le client les dessine avec la couleur du niveau).
-			table.insert(equippedIds, if owned.tier then `{owned.id}:{owned.tier}` else owned.id)
-		end
-	end
-	player:SetAttribute("EquippedPets", table.concat(equippedIds, ","))
-	DataSystem.replicateCoins(player)
 	local state: Types.ClientState = {
 		pets = data.pets,
 		upgrades = data.upgrades,
@@ -753,6 +823,36 @@ function DataSystem.replicate(player: Player)
 		templeOpen = data.templeOpen,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
+end
+
+-- Met à jour tout l'affichage du joueur : pièces, revenu et inventaire. Une seule action
+-- (ouvrir un œuf...) l'appelle 2 ou 3 fois (système, quêtes, niveaux) : l'état complet ne
+-- part qu'une fois, à la fin.
+function DataSystem.replicate(player: Player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	player:SetAttribute("Income", DataSystem.getEffectiveIncome(player, data))
+	player:SetAttribute("Luck", DataSystem.getLuckMultiplier(data))
+	player:SetAttribute("BoostUntil", data.boostUntil)
+	-- Meilleur monde ouvert : le client s'en sert pour les œufs qui suivent la progression
+	-- (œufs Robux de la ville, œuf du Jardin VIP).
+	player:SetAttribute("BestWorld", DataSystem.getBestWorld(data))
+	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
+	local equippedIds = {}
+	for _, owned in data.pets do
+		if owned.equipped then
+			-- "id:niveau" pour les pets fusionnés (le client les dessine avec la couleur du niveau).
+			table.insert(equippedIds, if owned.tier then `{owned.id}:{owned.tier}` else owned.id)
+		end
+	end
+	player:SetAttribute("EquippedPets", table.concat(equippedIds, ","))
+	DataSystem.replicateCoins(player)
+	if not stateQueued[player] then
+		stateQueued[player] = true
+		task.defer(sendState, player)
+	end
 end
 
 function DataSystem.init()
@@ -792,7 +892,7 @@ function DataSystem.start()
 		while true do
 			task.wait(AUTOSAVE_INTERVAL)
 			for player in profiles do
-				task.spawn(save, player)
+				task.spawn(save, player, false)
 			end
 		end
 	end)
@@ -803,7 +903,7 @@ function DataSystem.start()
 		for player in profiles do
 			pending += 1
 			task.spawn(function()
-				save(player)
+				save(player, true)
 				pending -= 1
 			end)
 		end

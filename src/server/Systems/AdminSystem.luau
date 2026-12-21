@@ -304,8 +304,8 @@ local function runCommand(player: Player, message: string)
 	if not table.find(COMMANDS, command) then
 		return
 	end
+	-- Rien pour les autres joueurs : ils ne doivent pas savoir que ces commandes existent.
 	if not AdminSystem.isAdmin(player) then
-		Remotes.Notify:FireClient(player, "Admins only!")
 		return
 	end
 
@@ -329,8 +329,15 @@ local function runCommand(player: Player, message: string)
 		return
 	end
 
+	local targetName = if command == "tp" then words[3] else words[2]
+	local targets = findTargets(player, targetName)
+	if #targets == 0 then
+		Remotes.Notify:FireClient(player, `Player "{targetName}" not found`)
+		return
+	end
+
 	if command == "temple" then
-		for _, target in findTargets(player, words[2]) do
+		for _, target in targets do
 			TempleSystem.open(target)
 			Remotes.Notify:FireClient(player, `Midas Temple opened for {target.DisplayName}.`)
 		end
@@ -348,7 +355,7 @@ local function runCommand(player: Player, message: string)
 				size = index
 			end
 		end
-		for _, target in findTargets(player, words[2]) do
+		for _, target in targets do
 			if target:GetAttribute("IsAdmin") ~= true then
 				Remotes.Notify:FireClient(
 					player,
@@ -360,7 +367,7 @@ local function runCommand(player: Player, message: string)
 					`{target.DisplayName} is already carrying a chest.`
 				)
 			else
-				ChestSystem.giveCarried(target, "blunder", nil, size)
+				ChestSystem.giveCarried(target, "blunder", size)
 				Remotes.Notify:FireClient(
 					target,
 					"Blunder Chest (??) received! Put it on a workbench in your base."
@@ -377,7 +384,7 @@ local function runCommand(player: Player, message: string)
 			Remotes.Notify:FireClient(player, "Usage: !level me 30")
 			return
 		end
-		for _, target in findTargets(player, words[2]) do
+		for _, target in targets do
 			local data = DataSystem.get(target)
 			if data then
 				data.level = math.clamp(math.floor(level), 1, 500)
@@ -410,7 +417,7 @@ local function runCommand(player: Player, message: string)
 			)
 			return
 		end
-		for _, target in findTargets(player, words[3]) do
+		for _, target in targets do
 			local data = DataSystem.get(target)
 			if world.vip then
 				givePass(target, "vipWorld")
@@ -437,12 +444,6 @@ local function runCommand(player: Player, message: string)
 			end
 		end
 		print(`[AdminSystem] {player.Name} : {message}`)
-		return
-	end
-
-	local targets = findTargets(player, words[2])
-	if #targets == 0 then
-		Remotes.Notify:FireClient(player, `Player "{words[2]}" not found`)
 		return
 	end
 

@@ -222,21 +222,26 @@ end
 -- Pendant l'absence, chaque coffre posé a continué de rapporter des pièces : son revenu de
 -- base jusqu'à la fin du craquage, puis 2 fois plus une fois craqué, pendant offlineHours()
 -- au plus.
-local function giveOfflineEarnings(player: Player, data: Types.PlayerData)
-	if data.lastOnline <= 0 then
+-- since et now : départ de la dernière partie et arrivée dans celle-ci.
+local function giveOfflineEarnings(
+	player: Player,
+	data: Types.PlayerData,
+	since: number,
+	now: number
+)
+	if since <= 0 then
 		return
 	end
-	local now = os.time()
 	local hours = offlineHours(player)
-	local limit = math.min(now, data.lastOnline + hours * 3600)
+	local limit = math.min(now, since + hours * 3600)
 	local best = DataSystem.getBestWorld(data)
 	local earned = 0
 	for _, cracking in data.benches do
-		local seconds = math.min(cracking.finishAt, limit) - data.lastOnline
+		local seconds = math.min(cracking.finishAt, limit) - since
 		if seconds > 0 then
 			earned += GameData.getCrackingIncome(cracking.chest, best, cracking.size) * seconds
 		end
-		local crackedSeconds = limit - math.max(cracking.finishAt, data.lastOnline)
+		local crackedSeconds = limit - math.max(cracking.finishAt, since)
 		if crackedSeconds > 0 then
 			earned += GameData.getCrackedIncome(cracking.chest, best, cracking.size) * crackedSeconds
 		end
@@ -272,26 +277,30 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local purchaseId = tostring(receipt.PurchaseId)
-	if table.find(data.receipts, purchaseId) then
+	-- Déjà donné, mais la sauvegarde avait échoué : on ne donne rien de plus, on resauvegarde.
+	if not table.find(data.receipts, purchaseId) then
+		grantProduct(player, data, product)
+		-- Robux vraiment dépensés (classement des donateurs). Les achats de test de Studio ne
+		-- comptent pas.
+		if
+			not RunService:IsStudio()
+			and receipt.CurrencyType == Enum.CurrencyType.Robux
+			and typeof(receipt.CurrencySpent) == "number"
+		then
+			data.robuxSpent += math.max(0, receipt.CurrencySpent)
+		end
+		table.insert(data.receipts, purchaseId)
+		while #data.receipts > MAX_RECEIPTS do
+			table.remove(data.receipts, 1)
+		end
+		DataSystem.replicate(player)
+	end
+	-- On dit « livré » à Roblox seulement si l'achat est bien sauvegardé. Sinon Roblox
+	-- redemandera plus tard, et le joueur ne perd pas ce qu'il a payé.
+	if DataSystem.saveNow(player) or RunService:IsStudio() then
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
-	grantProduct(player, data, product)
-	-- Robux vraiment dépensés (classement des donateurs). Les achats de test de Studio ne
-	-- comptent pas.
-	if
-		not RunService:IsStudio()
-		and receipt.CurrencyType == Enum.CurrencyType.Robux
-		and typeof(receipt.CurrencySpent) == "number"
-	then
-		data.robuxSpent += math.max(0, receipt.CurrencySpent)
-	end
-	table.insert(data.receipts, purchaseId)
-	while #data.receipts > MAX_RECEIPTS do
-		table.remove(data.receipts, 1)
-	end
-	DataSystem.replicate(player)
-	DataSystem.saveNow(player)
-	return Enum.ProductPurchaseDecision.PurchaseGranted
+	return Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
 -- Propose un Game Pass (boutique, raccourcis du HUD, plaques de la ville).
@@ -374,6 +383,9 @@ local function checkPolicy(player: Player)
 	if RunService:IsStudio() and not ok then
 		isRestricted = false
 	end
+	if not player.Parent then
+		return -- parti pendant la vérification
+	end
 	restricted[player] = isRestricted
 	player:SetAttribute("RandomItemsRestricted", isRestricted)
 end
@@ -389,8 +401,13 @@ function ShopSystem.start()
 
 	-- À l'arrivée : starter pack et gains hors ligne (une fois les pass vérifiés).
 	DataSystem.onLoaded(function(player, data)
+		-- Notés avant d'attendre : une sauvegarde automatique remplace lastOnline.
+		local since, now = data.lastOnline, os.time()
 		PassSystem.waitReady(player)
-		giveOfflineEarnings(player, data)
+		if DataSystem.get(player) ~= data then
+			return -- parti pendant l'attente
+		end
+		giveOfflineEarnings(player, data, since, now)
 		claimStarter(player)
 		DataSystem.replicate(player)
 		DataSystem.applyWalkSpeed(player)

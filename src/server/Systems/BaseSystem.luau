@@ -1,15 +1,13 @@
 --!strict
--- Les bases des joueurs. Chaque joueur reçoit une base en arrivant (8 places autour du centre).
+-- Les bases des joueurs. Chaque joueur reçoit une base en arrivant (10 places autour du centre).
 -- Sur la base, l'établi sert à craquer le code des coffres :
 --   1. le joueur arrive avec un coffre sur la tête et appuie sur E -> le craquage commence ;
 --   2. il attend (le temps dépend du coffre et de l'amélioration "Fast Cracking") ;
---   3. il appuie sur E pour récupérer : beaucoup de pièces OU un pet rare.
+--   3. il appuie sur E pour récupérer : des pièces, et parfois un pet et une décoration.
 -- Le craquage continue même si le joueur se déconnecte (c'est sauvegardé).
 --
--- Toutes les bases sont au milieu, dans la Ville des bases. Les autres joueurs peuvent VOLER
--- le coffre posé sur ton établi (touche E maintenue) et l'emporter dans leur base.
--- Rattrape le voleur (touche-le) pour reprendre ton coffre ! Le coffre légendaire acheté
--- en Robux ne peut pas être volé.
+-- Toutes les bases sont au milieu, dans la ville. C'est une zone sûre : depuis le 16/12, un
+-- coffre posé sur un établi ne peut plus être volé.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +34,7 @@ local CasinoTower = require(Modules:WaitForChild("CasinoTower"))
 local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
 local BASE_RADIUS = 165 -- distance des bases au centre
 local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
+local MAX_BENCHES = 8 -- avec ceux du jardin (amélioration Bigger Base)
 local BASE_SIZE = 40
 
 -- Places des décorations dans le jardin du casino (repère de la base : -Z = vers la ville).
@@ -67,7 +66,6 @@ type Bench = {
 	bar: Frame, -- barre de progression du craquage
 	display: Model?, -- coffre posé sur l'établi
 	displayedChest: string?,
-	inside: boolean, -- dans la maison (protégé par le verrou)
 }
 
 type Base = {
@@ -147,7 +145,7 @@ local function makeBillboard(
 end
 
 -- Fabrique un établi (avec ses invites et son minuteur) à l'endroit donné.
-local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent: Instance): Bench
+local function buildBench(slot: string, cframe: CFrame, parent: Instance): Bench
 	local bench = part({
 		Name = "Etabli",
 		Material = Enum.Material.WoodPlanks,
@@ -220,7 +218,6 @@ local function buildBench(slot: string, cframe: CFrame, inside: boolean, parent:
 		bar = bar,
 		display = nil,
 		displayedChest = nil,
-		inside = inside,
 	}
 end
 
@@ -832,7 +829,7 @@ local function buildBase(index: number, folder: Folder): Base
 	for slot, offset in { { -6.5, 6.5 }, { 6.5, 6.5 }, { -6.5, 14.5 }, { 6.5, 14.5 } } do
 		table.insert(
 			benches,
-			buildBench(tostring(slot), center * CFrame.new(offset[1], 2.4, offset[2]), true, model)
+			buildBench(tostring(slot), center * CFrame.new(offset[1], 2.4, offset[2]), model)
 		)
 	end
 
@@ -983,11 +980,42 @@ local function setDisplay(base: Base, bench: Bench, chestId: string?, size: numb
 	end
 end
 
--- Nombre d'établis utilisables : 1 + amélioration "Workbench" + 2 par agrandissement.
-local function benchCount(data: Types.PlayerData): number
-	return 1
-		+ DataSystem.getUpgradeLevel(data, "benches")
-		+ 2 * DataSystem.getUpgradeLevel(data, "expand")
+-- Vrai si cet établi est débloqué. Places 1 à 4 : dans la maison (1 au début + 1 par niveau
+-- de "Workbench"). Places 5 à 8 : dans le jardin (2 par niveau de "Bigger Base").
+-- Les deux améliorations sont indépendantes : on peut acheter le jardin sans la maison.
+local function isSlotOpen(data: Types.PlayerData, slot: number): boolean
+	if slot <= HOUSE_BENCHES then
+		return slot <= 1 + DataSystem.getUpgradeLevel(data, "benches")
+	end
+	return slot - HOUSE_BENCHES <= 2 * DataSystem.getUpgradeLevel(data, "expand")
+end
+
+-- Premier établi débloqué et libre (son numéro en texte), ou nil.
+local function findFreeSlot(data: Types.PlayerData): string?
+	for index = 1, MAX_BENCHES do
+		local slot = tostring(index)
+		if isSlotOpen(data, index) and not data.benches[slot] then
+			return slot
+		end
+	end
+	return nil
+end
+
+-- Un coffre posé sur un établi encore fermé (ancien bug : le coffre Légendaire acheté allait
+-- parfois sur un établi pas débloqué) est déplacé sur un établi libre.
+local function rescueChests(data: Types.PlayerData)
+	for index = 1, MAX_BENCHES do
+		local slot = tostring(index)
+		local cracking = data.benches[slot]
+		if cracking and not isSlotOpen(data, index) then
+			local free = findFreeSlot(data)
+			if not free then
+				return
+			end
+			data.benches[free] = cracking
+			data.benches[slot] = nil
+		end
+	end
 end
 
 local onPromptTriggered: (base: Base, bench: Bench, player: Player) -> ()
@@ -1068,7 +1096,7 @@ local function buildExtension(base: Base, level: number)
 				* CFrame.new(side * spot[1], 2.4, spot[2])
 				* CFrame.Angles(0, math.rad(90), 0)
 			local slot = tostring(HOUSE_BENCHES + (k - 1) * 2 + (if side < 0 then 1 else 2))
-			local bench = buildBench(slot, cframe, false, model)
+			local bench = buildBench(slot, cframe, model)
 			for _, x in { -4.5, 4.5 } do
 				for _, z in { -3, 3 } do
 					part({
@@ -1903,28 +1931,30 @@ local function refreshBase(base: Base)
 	applySkin(base, data.houseSkin)
 	updateDecos(base, data)
 	updateTower(base, DataSystem.getUpgradeLevel(data, "casino"), data.houseSkin)
-	local count = benchCount(data)
-	local houseOpen = 1 + DataSystem.getUpgradeLevel(data, "benches")
+	rescueChests(data)
 
-	-- Un coffre légendaire acheté attend : il se pose tout seul sur un établi libre.
-	if data.pendingChests > 0 then
-		for i = 1, count do
-			local slot = tostring(i)
-			if not data.benches[slot] then
-				data.pendingChests -= 1
-				data.benches[slot] = {
-					chest = "legendaire",
-					finishAt = os.time() + crackTimeFor(owner, data, "legendaire"),
-				}
-				DataSystem.replicate(owner)
-				break
-			end
+	-- Des coffres légendaires achetés attendent : ils se posent tout seuls sur les établis
+	-- libres.
+	local delivered = false
+	while data.pendingChests > 0 do
+		local slot = findFreeSlot(data)
+		if not slot then
+			break
 		end
+		data.pendingChests -= 1
+		data.benches[slot] = {
+			chest = "legendaire",
+			finishAt = os.time() + crackTimeFor(owner, data, "legendaire"),
+		}
+		delivered = true
+	end
+	if delivered then
+		DataSystem.replicate(owner)
 	end
 
 	for index, bench in base.benches do
 		local barBack = bench.bar.Parent :: Frame
-		local usable = if bench.inside then index <= houseOpen else index <= count
+		local usable = isSlotOpen(data, index)
 		bench.prompt.Enabled = usable
 		bench.prompt:SetAttribute("Active", usable)
 		if not usable then
@@ -2009,10 +2039,15 @@ local function giveReward(
 	end
 	local luck = DataSystem.getLuckMultiplier(data)
 	local chance = GameData.getPetChance(chestId, best, luck)
-	if random:NextNumber() < chance and #data.pets < GameData.MAX_INVENTORY then
+	if random:NextNumber() < chance then
 		local petId = GameData.roll(GameData.getChestDrops(chestId, best), random)
 		if DataSystem.addPet(player, data, petId) then
 			reward.pet = petId
+		else
+			Remotes.Notify:FireClient(
+				player,
+				`You found a {GameData.Pets[petId].name}, but your pet inventory is full! Sell or fuse pets.`
+			)
 		end
 	end
 	local decoId = chest.deco
@@ -2073,29 +2108,6 @@ function onPromptTriggered(base: Base, bench: Bench, player: Player)
 	refreshBase(base)
 end
 
--- Remet un coffre volé sur un établi libre de son propriétaire.
-local function returnToBase(owner: Player, chestId: string, size: number?): boolean
-	local base = BaseSystem.getBase(owner)
-	local data = DataSystem.get(owner)
-	if not base or not data then
-		return false
-	end
-	for i = 1, benchCount(data) do
-		local slot = tostring(i)
-		if not data.benches[slot] then
-			data.benches[slot] = {
-				chest = chestId,
-				finishAt = os.time() + crackTimeFor(owner, data, chestId),
-				size = size,
-			}
-			refreshBase(base)
-			Remotes.Notify:FireClient(owner, "Your stolen chest is back on a workbench!")
-			return true
-		end
-	end
-	return false
-end
-
 local function assignBase(player: Player)
 	if BaseSystem.getBase(player) then
 		return
@@ -2145,7 +2157,6 @@ function BaseSystem.start()
 		table.insert(bases, base)
 	end
 	folder.Parent = Workspace
-	ChestSystem.returnToBase = returnToBase
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(releaseBase)

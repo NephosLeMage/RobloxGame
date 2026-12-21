@@ -52,6 +52,7 @@ local function apply(player: Player)
 	bottom.Parent = root
 	local effect = Instance.new("Trail")
 	effect.Name = "Trainee"
+	effect:SetAttribute("TrailId", trail.id)
 	effect.Attachment0 = top
 	effect.Attachment1 = bottom
 	effect.Color = Trails.colorSequence(trail)
@@ -149,8 +150,8 @@ function TrailSystem.start()
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local current = root and root:FindFirstChild("Trainee")
-			local wanted = if data then data.trail else ""
-			if wanted ~= "" and not current then
+			local shown = if current then current:GetAttribute("TrailId") else nil
+			if data and data.trail ~= "" and data.trail ~= shown then
 				apply(player)
 			end
 		end)
