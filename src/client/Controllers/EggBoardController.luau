@@ -86,7 +86,9 @@ local function addPetIcon(label: TextLabel, petId: string)
 	viewport.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	viewport.Size = UDim2.fromScale(1.5, 1.5)
 	viewport.AnchorPoint = Vector2.new(0, 0.5)
-	viewport.Position = UDim2.fromScale(0, 0.5)
+	-- Le UIPadding du texte pousse aussi l'icône : on la ramène au bord gauche du texte
+	-- (-0,19 / 0,81 de la zone sans marge). Avant, elle cachait le début du nom (21/12).
+	viewport.Position = UDim2.fromScale(-0.19 / 0.81, 0.5)
 	local model = (cached :: Model):Clone()
 	model.Parent = viewport
 	local box, size = model:GetBoundingBox()
@@ -101,7 +103,7 @@ local function addPetIcon(label: TextLabel, petId: string)
 	viewport.CurrentCamera = camera
 	-- Le texte se pousse à droite pour laisser la place au pet.
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0.17, 0)
+	padding.PaddingLeft = UDim.new(0.19, 0)
 	padding.Parent = label
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	viewport.Parent = label

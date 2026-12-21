@@ -1404,7 +1404,7 @@ local function renderShop()
 		-- Ruban « SAVE » qui penche.
 		local ribbon = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -40, 0, 6),
+			Position = UDim2.new(1, -66, 0, 8), -- plus à gauche : il était coupé (21/12)
 			Size = UDim2.fromOffset(92, 26),
 			Rotation = 8,
 			BackgroundColor3 = Color3.fromRGB(255, 60, 80),
@@ -1483,6 +1483,19 @@ local function renderShop()
 			description ..= ` ({state.pendingChests} waiting)`
 		end
 		local card = shopRow(list, nextOrder(), product.icon, "", product.name, description)
+		-- Œufs Robux : carte plus haute, les chances étaient illisibles (contrôle du 21/12).
+		if product.randomItem then
+			card.Size = UDim2.new(1, -8, 0, 120)
+			for _, child in card:GetChildren() do
+				if child:IsA("TextLabel") and child.Text == description then
+					child.Size = UDim2.new(0.68, -70, 0.6, 0)
+					child.Position = UDim2.new(0, 74, 0.36, 0)
+					child.TextYAlignment = Enum.TextYAlignment.Top
+				elseif child:IsA("TextLabel") and child.Text == product.name then
+					child.Size = UDim2.new(0.6, -70, 0.28, 0)
+				end
+			end
+		end
 		-- Œufs Robux : le plus rare de leurs Dominus en 3D à la place de l'icône (21/12).
 		local showcase = if product.key == "eggBig"
 			then "dominusrobux"
@@ -4266,7 +4279,7 @@ local function build()
 
 	local shopPanel = makePanel("shop", "Shop")
 	label({
-		Text = "Robux purchases. Everything can be earned for free: these just save time.",
+		Text = "Robux purchases: packs, passes, Dominus eggs and more!",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),

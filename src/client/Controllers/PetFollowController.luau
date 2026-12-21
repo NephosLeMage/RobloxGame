@@ -672,19 +672,25 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 			smoke.Transparency = NumberSequence.new(0.3, 1)
 			smoke.Parent = hood
 			if special then
+				-- Deux anneaux de petits cubes lumineux qui tournent (un disque plein coupait
+				-- le visage, contrôle du 21/12).
 				for k = 1, 2 do
-					add(
-						{
-							Shape = Enum.PartType.Cylinder,
-							Size = Vector3.new(0.06, s * (1.6 + k * 0.3), s * (1.6 + k * 0.3)),
-							Color = glow,
-							Material = Enum.Material.Neon,
-							Transparency = 0.35,
-						},
-						CFrame.Angles(0, 0, math.rad(90))
-							* CFrame.Angles(math.rad(k * 35 - 50), 0, 0)
-					)
-					parts[#parts].orbit = if k == 1 then 1.2 else -1.6
+					local radius = s * (0.95 + k * 0.2)
+					local tilt = CFrame.Angles(math.rad(k * 30 - 45), 0, 0)
+					for i = 0, 9 do
+						local a = i / 10 * math.pi * 2
+						add(
+							{
+								Size = Vector3.one * s * 0.1,
+								Color = glow,
+								Material = Enum.Material.Neon,
+							},
+							tilt
+								* CFrame.new(math.cos(a) * radius, 0, math.sin(a) * radius)
+								* CFrame.Angles(math.rad(45), 0, math.rad(45))
+						)
+						parts[#parts].orbit = if k == 1 then 1.2 else -1.6
+					end
 				end
 				local light = Instance.new("PointLight")
 				light.Color = glow
@@ -1960,7 +1966,9 @@ local function addTag(visual: PetVisual, petId: string, tier: number?, own: bool
 	gui.Name = "EtiquettePet"
 	local k = if own then 0.85 else 1.1 -- noms un peu plus grands (contrôle du 20/12)
 	gui.Size = UDim2.fromScale(4.2 * k, (if tierInfo then 1.5 else 1.05) * k) -- en studs
-	gui.StudsOffset = Vector3.new(0, s * 0.75 + (if tierInfo then 1 else 0.75), 0)
+	-- Les Dominus ont des pointes : étiquette plus haute (contrôle du 21/12).
+	local extra = if info.style == "dominus" then s * 0.6 else 0
+	gui.StudsOffset = Vector3.new(0, s * 0.75 + extra + (if tierInfo then 1 else 0.75), 0)
 	gui.MaxDistance = if own then 25 else 35
 	gui.LightInfluence = 0
 	gui.Parent = visual.root

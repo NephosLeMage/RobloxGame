@@ -1683,7 +1683,8 @@ local function trailStand(position: Vector3, lookAt: Vector3, parent: Instance)
 	ribbons.PrimaryPart = first
 	ribbons.Parent = m
 	Build.spin(ribbons, 0.8)
-	panelPad(facing * CFrame.new(0, 0.2, -6), rgb(170, 90, 255), "Trail Shop", "trails", "Open", m)
+	-- Au-dessus du sol de la place (à 0,83) : à 0,2, le rond était caché dessous (21/12).
+	panelPad(facing * CFrame.new(0, 0.95, -6), rgb(170, 90, 255), "Trail Shop", "trails", "Open", m)
 end
 
 local function city(origin: Vector3, folder: Instance)

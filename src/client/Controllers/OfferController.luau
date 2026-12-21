@@ -156,6 +156,13 @@ local function propose(kind: string, key: string, reason: string)
 	if kind == "pass" and owns(key) then
 		return
 	end
+	-- Produit pas encore créé sur le Creator Dashboard (ID 0) : on ne le propose pas.
+	if kind == "product" then
+		local product = Monetization.getProduct(key)
+		if not product or product.id == 0 then
+			return
+		end
+	end
 	if shownKeys[key] then
 		return
 	end
