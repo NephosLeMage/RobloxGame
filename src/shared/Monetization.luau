@@ -234,7 +234,7 @@ Monetization.Products = table.freeze({
 	-- le bouton affiche « Coming soon! ».
 	{
 		key = "trailRainbow",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 49 Robux)
+		id = 3749380586,
 		name = "Rainbow trail",
 		description = "A rainbow trail behind you (forever)",
 		price = 49,
@@ -243,7 +243,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "trailFlame",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 99 Robux)
+		id = 3749380704,
 		name = "Blazing Flame trail",
 		description = "A glowing fire trail behind you (forever)",
 		price = 99,
@@ -252,7 +252,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "trailGalaxy",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 149 Robux)
+		id = 3749380808,
 		name = "Galaxy Dust trail",
 		description = "A sparkly purple space trail (forever)",
 		price = 149,
@@ -261,7 +261,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "trailNeon",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 199 Robux)
+		id = 3749380911,
 		name = "Neon Pulse trail",
 		description = "A bright neon cyan and pink trail (forever)",
 		price = 199,
@@ -270,7 +270,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "trailCandy",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 249 Robux)
+		id = 3749381043,
 		name = "Candy Swirl trail",
 		description = "A pink and white candy trail (forever)",
 		price = 249,
@@ -283,7 +283,7 @@ Monetization.Products = table.freeze({
 	-- choses d'un coup, moins cher qu'à l'unité. Contenu : Monetization.Packs plus bas.
 	{
 		key = "packAdventurer",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 149 Robux)
+		id = 3749379927,
 		name = "Adventurer Pack",
 		description = "1h of chest income + 1 Legendary Chest + Boost x2 (30 min)",
 		price = 149,
@@ -292,7 +292,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "packTreasure",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 399 Robux)
+		id = 3749380095,
 		name = "Treasure Pack",
 		description = "4h of chest income + 3 Legendary Chests + Boost x2 (1h)",
 		price = 399,
@@ -301,7 +301,7 @@ Monetization.Products = table.freeze({
 	},
 	{
 		key = "packMega",
-		id = 0, -- à créer sur le Creator Dashboard (Developer Product, 999 Robux)
+		id = 3749380438,
 		name = "Mega Pack",
 		description = "12h of chest income + 6 Legendary Chests + Boost x2 (3h) + Rainbow trail",
 		price = 999,
