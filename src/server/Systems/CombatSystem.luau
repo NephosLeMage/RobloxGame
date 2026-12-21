@@ -37,6 +37,7 @@ local function makeHammer(): Tool
 	tool.ToolTip = "Click to bonk! 3 bonks = they drop their chest. Bonk your enemy to stun it"
 	tool.CanBeDropped = false
 	tool:SetAttribute("Icon", "hammer") -- icône dans la barre d'objets (Icons.luau)
+	tool:SetAttribute("ShortName", "Hammer") -- nom dans sa case
 	tool.Grip = CFrame.new(0, -1, 0)
 
 	local handle = Instance.new("Part")

@@ -1,9 +1,7 @@
 --!strict
--- Toute l'interface du joueur, construite par le code (aucune image) :
---   - en haut : pièces, revenu par seconde, zone actuelle, coffre porté
---   - à gauche : boutons Pets / Améliorations qui ouvrent des fenêtres
---   - au centre : animation de récompense quand un coffre est ouvert
---   - en bas : petits messages du serveur
+-- Les fenêtres du jeu (Pets, Shop, Quests, More...), construites par le code, et les gains
+-- affichés au milieu de l'écran. Ce qui reste toujours à l'écran (pièces, boutons, barres)
+-- est dans HudController, qui lit l'état et ouvre les fenêtres avec les fonctions de la fin.
 -- Le client n'a aucun pouvoir : il demande au serveur, qui vérifie et répond.
 
 local Players = game:GetService("Players")
@@ -27,14 +25,15 @@ local Rewards = require(Shared:WaitForChild("Rewards"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Animations = require(Shared:WaitForChild("Animations"))
 local Quests = require(Shared:WaitForChild("Quests"))
-local Levels = require(Shared:WaitForChild("Levels"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
 local PetIndex = require(Shared:WaitForChild("PetIndex"))
-local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
 local Titles = require(Shared:WaitForChild("Titles"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
+local Modules = script.Parent.Parent:WaitForChild("Modules")
+local HudKit = require(Modules:WaitForChild("HudKit"))
+local Toast = require(Modules:WaitForChild("Toast"))
 
 local player = Players.LocalPlayer
 
@@ -50,6 +49,7 @@ local GREY = Color3.fromRGB(150, 150, 175)
 local GOLD = Color3.fromRGB(255, 215, 60)
 local BANNER = Color3.fromRGB(255, 165, 50) -- bandeau de titre
 local FONT = Enum.Font.FredokaOne
+local PANEL_TOP = 132 -- haut des fenêtres sur PC, sous la barre des mondes du HUD
 
 local state: Types.ClientState = {
 	pets = {},
@@ -87,12 +87,10 @@ local panels: { [string]: Frame } = {}
 local panelLists: { [string]: ScrollingFrame } = {}
 local currentPanel: string? = nil
 local petsHeader: TextLabel
-local toastLabel: TextLabel
-local toastToken = 0
 -- Boutons d'achat affichés, pour les recolorer quand l'argent change.
 local priceButtons: { { button: TextButton, price: number } } = {}
--- Colonne de droite (roue, admin, raccourcis des Game Pass) : redessinée quand ça change.
-local refreshSideBar: () -> () = function() end
+-- Appelés quand le serveur envoie un nouvel état (HudController).
+local stateChanged: { () -> () } = {}
 
 -- Roue Robux (Lucky Wheel) : petite scène 3D dans la fenêtre, et ce qui change à l'écran.
 local WHEEL_PIXELS = 250 -- taille de la roue à l'écran
@@ -295,35 +293,6 @@ end
 -- Messages et récompenses
 ------------------------------------------------------------------------
 
-local function showToast(message: string)
-	toastToken += 1
-	local token = toastToken
-	toastLabel.Text = message
-	toastLabel.Visible = true
-	toastLabel.TextTransparency = 0
-	toastLabel.BackgroundTransparency = 0
-	local stroke = toastLabel:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke.Transparency = 0
-	end
-	bounce(toastLabel)
-	task.delay(3, function()
-		if token ~= toastToken then
-			return
-		end
-		local info = TweenInfo.new(0.4)
-		TweenService:Create(toastLabel, info, { TextTransparency = 1, BackgroundTransparency = 1 })
-			:Play()
-		if stroke then
-			TweenService:Create(stroke, info, { Transparency = 1 }):Play()
-		end
-		task.wait(0.45)
-		if token == toastToken then
-			toastLabel.Visible = false
-		end
-	end)
-end
-
 local showPopup: (source: string, title: string, detail: string, color: Color3) -> ()
 
 local function showReward(reward: Types.Reward)
@@ -371,7 +340,7 @@ local function showReward(reward: Types.Reward)
 	showPopup(source, title, detail, color)
 	if reward.deco then
 		task.delay(1.5, function()
-			showToast("New decoration! Open My Base to place it.")
+			Toast.show("New decoration! Open My Base to place it.")
 		end)
 	end
 end
@@ -1001,6 +970,7 @@ end
 
 -- Définies plus bas (la boutique a des boutons qui ouvrent la roue et les dons).
 local renderWheel: () -> ()
+local renderMore: () -> ()
 local openWheel: () -> ()
 local openDonate: () -> ()
 
@@ -1337,7 +1307,7 @@ local function renderCasino()
 				if canPlace then
 					Remotes.DecoAction:FireServer("place", decoId)
 				elseif available > 0 then
-					showToast("No free spot! Remove a decoration or upgrade your base.")
+					Toast.show("No free spot! Remove a decoration or upgrade your base.")
 				end
 			end)
 		end
@@ -2577,6 +2547,64 @@ local function renderTitles()
 	end
 end
 
+-- Fenêtre « More » : les menus qu'on ouvre moins souvent, pour garder un HUD léger.
+local MORE: { { panel: string, icon: string, text: string } } = {
+	{ panel = "wheel", icon = "wheel", text = "Spin" },
+	{ panel = "skins", icon = "gem", text = "Skins" },
+	{ panel = "trails", icon = "speed", text = "Trails" },
+	{ panel = "titles", icon = "crown", text = "Titles" },
+	{ panel = "codes", icon = "codes", text = "Codes" },
+	{ panel = "settings", icon = "gear", text = "Settings" },
+	{ panel = "admin", icon = "admin", text = "Admin" }, -- admins seulement
+}
+local openPanel: (name: string?) -> ()
+
+function renderMore()
+	local list = panelLists.more
+	clearList(list)
+	local size, gap = 100, 14
+	local shown = 0
+	local grid = create("Frame", {
+		BackgroundTransparency = 1,
+		Parent = list,
+	}, {
+		create("UIGridLayout", {
+			CellSize = UDim2.fromOffset(size, size),
+			CellPadding = UDim2.fromOffset(gap, gap),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		create("UIPadding", { PaddingTop = UDim.new(0, 8) }),
+	})
+	for order, entry in MORE do
+		local allowed = true
+		if entry.panel == "admin" then
+			allowed = player:GetAttribute("IsAdmin") == true
+		elseif entry.panel == "wheel" then
+			allowed = wheelAllowed()
+		end
+		if allowed then
+			shown += 1
+			local tile = HudKit.tile({
+				icon = entry.icon,
+				text = entry.text,
+				color = if entry.panel == "admin" then RED else HudKit.Color.purple,
+				size = size,
+				order = order,
+				parent = grid,
+				onClick = function()
+					openPanel(entry.panel)
+				end,
+			})
+			if entry.panel == "wheel" then
+				tile.setBadge(state.spins)
+			end
+		end
+	end
+	local rows = math.ceil(shown / 3)
+	grid.Size = UDim2.new(1, -8, 0, rows * size + (rows - 1) * gap + 16)
+end
+
 local function renderCurrent()
 	if currentPanel == "pets" then
 		renderPets()
@@ -2616,13 +2644,15 @@ local function renderCurrent()
 		renderIndex()
 	elseif currentPanel == "titles" then
 		renderTitles()
+	elseif currentPanel == "more" then
+		renderMore()
 	end
 end
 
 -- Appelés quand une fenêtre s'ouvre ou se ferme (nil = plus de fenêtre).
 local panelChanged: { (string?) -> () } = {}
 
-local function openPanel(name: string?)
+function openPanel(name: string?)
 	if currentPanel == name then
 		name = nil -- recliquer sur le bouton referme la fenêtre
 	end
@@ -2650,16 +2680,12 @@ end
 local function makePanel(name: string, title: string): Frame
 	local panel = create("Frame", {
 		Name = name,
-		-- Le haut du panneau reste sous la fenêtre du chat (en haut à gauche),
-		-- et le bas au-dessus de la barre de la route.
-		-- Sur téléphone le chat est replié : on peut monter le panneau.
 		AnchorPoint = Vector2.new(0.5, 0),
 		-- Test sur téléphone du 15/12 : la roue était coupée. Sur téléphone, les fenêtres
 		-- prennent presque toute la hauteur.
-		-- Test PC du 15/12 au soir : la liste de l'Index ne montrait que 180 px. Sur PC, la
-		-- fenêtre commence sous la barre de Boost et descend presque en bas (la barre
-		-- d'objets est cachée quand une fenêtre est ouverte).
-		Position = UDim2.new(0.5, 0, 0, if UserInputService.TouchEnabled then 70 else 164),
+		-- Sur PC, la fenêtre commence sous la barre des mondes et descend presque en bas (le
+		-- bas du HUD est caché quand une fenêtre est ouverte).
+		Position = UDim2.new(0.5, 0, 0, PANEL_TOP),
 		Size = UDim2.new(0.55, 0, 1, if UserInputService.TouchEnabled then -140 else -185),
 		BackgroundColor3 = PANEL,
 		Visible = false,
@@ -2917,12 +2943,8 @@ local function buildWheelPanel()
 	local panel = makePanel("wheel", "Lucky Wheel")
 	panelHint(panel, "Spin for rare rewards! Every reward and its odds are below.")
 	-- Test Studio du 15/12 : sur un écran de 1350 x 662, la roue était coupée et SPIN! caché.
-	-- La fenêtre de la roue monte plus haut que les autres, et les boutons sont à côté de la
-	-- roue (plus en dessous) : tout tient sans faire défiler, même sur téléphone.
-	if not UserInputService.TouchEnabled then
-		panel.Position = UDim2.new(0.5, 0, 0, 200)
-		panel.Size = UDim2.new(0.55, 0, 1, -300)
-	end
+	-- Les boutons sont donc à côté de la roue (plus en dessous) : tout tient sans faire défiler,
+	-- même sur téléphone.
 	local list = panelLists.wheel
 	wheelLockedLabel = label({
 		Text = "The Lucky Wheel is not available in your country.",
@@ -3018,7 +3040,7 @@ local function buildWheelPanel()
 			return
 		end
 		if state.spins <= 0 then
-			showToast("No spins left: get more with the buttons below!")
+			Toast.show("No spins left: get more with the buttons below!")
 			return
 		end
 		wheelBusy = true
@@ -3399,408 +3421,24 @@ local function build()
 	screen = create("ScreenGui", {
 		Name = "JeuUI",
 		ResetOnSpawn = false,
+		DisplayOrder = 5, -- les fenêtres passent devant le HUD
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 
-	-- Tout le HUD est dessiné pour un écran de 1280 x 720 ; on le réduit sur les petits
-	-- écrans (téléphones) pour que rien ne se chevauche.
-	local uiScale = create("UIScale", { Parent = screen })
-	local function updateScale()
-		local camera = Workspace.CurrentCamera
-		if camera then
-			local size = camera.ViewportSize
-			-- Sur écran tactile, on garde des boutons assez gros pour le doigt.
-			local floor = if UserInputService.TouchEnabled then 0.62 else 0.5
-			uiScale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), floor, 1)
-		end
-	end
-	updateScale()
+	-- Les fenêtres sont dessinées pour un écran de 1280 x 720, et réduites sur les petits
+	-- écrans (mêmes règles que le HUD).
+	local uiScale = create("UIScale", { Scale = HudKit.scaleFor(), Parent = screen })
 	local camera = Workspace.CurrentCamera
 	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
-	end
-
-	-- Pastille (fond coloré arrondi, contour sombre) pour les infos du HUD.
-	local function pill(props: { [string]: any }, color: Color3): TextLabel
-		local l = label(props)
-		l.BackgroundTransparency = 0
-		l.BackgroundColor3 = color
-		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = l })
-		create("UIPadding", {
-			PaddingLeft = UDim.new(0, 14),
-			PaddingRight = UDim.new(0, 14),
-			PaddingTop = UDim.new(0, 3),
-			PaddingBottom = UDim.new(0, 3),
-			Parent = l,
-		})
-		-- Contour de la pastille (le texte a déjà le sien).
-		-- (le cadre compense le UIPadding pour couvrir toute la pastille)
-		local holder = create("Frame", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(-14, -3),
-			Size = UDim2.new(1, 28, 1, 6),
-			Parent = l,
-		}, {
-			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			create(
-				"UIStroke",
-				{ Color = DARK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
-			),
-		})
-		holder.ZIndex = 0
-		return l
-	end
-
-	-- Barre de stat façon "simulateur" : grosse barre arrondie avec un motif de pois,
-	-- un gros badge rond qui dépasse à gauche et un nombre bien épais.
-	local function statBar(
-		emoji: string,
-		iconName: string,
-		barColor: Color3,
-		badgeColor: Color3,
-		position: UDim2,
-		parent: Instance
-	): TextLabel
-		local holder = create("Frame", {
-			Position = position,
-			Size = UDim2.fromOffset(270, 64),
-			BackgroundTransparency = 1,
-			Parent = parent,
-		})
-		local bar = create("Frame", {
-			Position = UDim2.fromOffset(30, 10),
-			Size = UDim2.new(1, -30, 0, 44),
-			BackgroundColor3 = barColor,
-			Parent = holder,
-		}, {
-			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			create("UIStroke", { Color = DARK, Thickness = 3 }),
-			create("UIGradient", {
-				Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 210)),
-				Rotation = 90,
-			}),
-		})
-		-- Motif de pois clairs dans la barre.
-		for i = 0, 7 do
-			create("Frame", {
-				Size = UDim2.fromOffset(9, 9),
-				Position = UDim2.new(0, 70 + i * 22, 0, if i % 2 == 0 then 8 else 25),
-				BackgroundColor3 = Color3.new(1, 1, 1),
-				BackgroundTransparency = 0.75,
-				Parent = bar,
-			}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-		end
-		local value = label({
-			Text = "0",
-			Position = UDim2.fromOffset(42, 4),
-			Size = UDim2.new(1, -52, 1, -8),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = bar,
-		})
-		local stroke = value:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Thickness = 3
-		end
-		-- Badge rond qui dépasse.
-		local badge = create("Frame", {
-			Size = UDim2.fromOffset(64, 64),
-			BackgroundColor3 = badgeColor,
-			ZIndex = 2,
-			Parent = holder,
-		}, {
-			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			create("UIStroke", { Color = DARK, Thickness = 3 }),
-			create("UIGradient", {
-				Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(210, 190, 160)),
-				Rotation = 90,
-			}),
-		})
-		icon(iconName, emoji, {
-			Size = UDim2.new(1, -14, 1, -14),
-			Position = UDim2.fromOffset(7, 7),
-			ZIndex = 3,
-			Parent = badge,
-		})
-		return value
-	end
-
-	-- Colonne de gauche, collée en bas de l'écran (le chat Roblox occupe le haut à gauche).
-	local leftColumn = create("Frame", {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 12, 1, -20),
-		Size = UDim2.fromOffset(320, 372),
-		BackgroundTransparency = 1,
-		Parent = screen,
-	})
-
-	-- Boutons du menu, façon « Free Main HUD Kit » (liste de Nephos du 15/12) : deux rangées
-	-- de gros boutons carrés, avec leur nom en dessous et une pastille rouge quand quelque
-	-- chose attend le joueur (cadeau prêt, tours de roue).
-	-- Sur PC, 3 colonnes de boutons (capture annotée de Nephos du 15/12 : les boutons de
-	-- droite « au-dessus »). Sur téléphone, 2 rangées et le bouton « More ».
-	local menuWide = UserInputService.TouchEnabled
-	local menu = create("Frame", {
-		Position = if menuWide then UDim2.fromOffset(4, 0) else UDim2.fromOffset(4, -176),
-		Size = if menuWide then UDim2.fromOffset(312, 172) else UDim2.fromOffset(200, 348),
-		BackgroundTransparency = 1,
-		Parent = leftColumn,
-	}, {
-		create("UIGridLayout", {
-			CellSize = UDim2.fromOffset(57, 84),
-			CellPadding = if menuWide then UDim2.fromOffset(6, 4) else UDim2.fromOffset(12, 4),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			-- Les rangées partent du bas : la 1re rangée est juste au-dessus des pièces.
-			StartCorner = Enum.StartCorner.BottomLeft,
-		}),
-	})
-	-- Test sur téléphone du 15/12 : les 10 boutons prenaient un quart de l'écran. Sur
-	-- téléphone, seuls les 4 principaux restent, les autres sont derrière « More ».
-	local compact = UserInputService.TouchEnabled
-	local SECONDARY = {
-		index = true,
-		titles = true,
-		skins = true,
-		wheel = true,
-		daily = true,
-		codes = true,
-		gifts = true,
-		settings = true,
-	}
-	local menuExpanded = false
-	local menuCells: { [string]: Frame } = {}
-	local menuBadges: { [string]: TextLabel } = {}
-	for order, entry in
-		{
-			{
-				name = "pets",
-				iconName = "pets",
-				emoji = "",
-				text = "Pets",
-				color = Color3.fromRGB(255, 150, 200),
-			},
-			{
-				name = "upgrades",
-				iconName = "upgrades",
-				emoji = "",
-				text = "Upgrades",
-				color = Color3.fromRGB(255, 200, 90),
-			},
-			{
-				name = "shop",
-				iconName = "shop",
-				emoji = "",
-				text = "Shop",
-				color = Color3.fromRGB(120, 220, 140),
-			},
-			{
-				name = "casino",
-				iconName = "base",
-				emoji = "",
-				text = "Base",
-				color = Color3.fromRGB(255, 120, 120),
-			},
-			{
-				name = "index",
-				iconName = "star",
-				emoji = "",
-				text = "Index",
-				color = Color3.fromRGB(255, 215, 80),
-			},
-			{
-				name = "titles",
-				iconName = "crown",
-				emoji = "",
-				text = "Titles",
-				color = Color3.fromRGB(255, 140, 90),
-			},
-			{
-				name = "skins",
-				iconName = "gem",
-				emoji = "",
-				text = "Skins",
-				color = Color3.fromRGB(170, 130, 255),
-			},
-			{
-				name = "wheel",
-				iconName = "wheel",
-				emoji = "",
-				text = "Spin",
-				color = Color3.fromRGB(255, 120, 200),
-			},
-			{
-				name = "daily",
-				iconName = "calendar",
-				emoji = "",
-				text = "Daily",
-				color = Color3.fromRGB(90, 190, 255),
-			},
-			{
-				name = "codes",
-				iconName = "codes",
-				emoji = "",
-				text = "Codes",
-				color = Color3.fromRGB(80, 210, 200),
-			},
-			{
-				name = "gifts",
-				iconName = "gift",
-				emoji = "",
-				text = "Rewards",
-				color = Color3.fromRGB(255, 170, 70),
-			},
-			{
-				name = "settings",
-				iconName = "gear",
-				emoji = "",
-				text = "Settings",
-				color = Color3.fromRGB(160, 170, 190),
-			},
-		}
-	do
-		local cell = create("Frame", {
-			BackgroundTransparency = 1,
-			LayoutOrder = order,
-			Parent = menu,
-		})
-		local b = button({
-			Text = "",
-			BackgroundColor3 = entry.color,
-			Size = UDim2.fromOffset(57, 57),
-			Parent = cell,
-		})
-		-- Reflet clair en haut du bouton (style du kit).
-		create("Frame", {
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.7,
-			Size = UDim2.new(1, -10, 0.32, 0),
-			Position = UDim2.fromOffset(5, 3),
-			Parent = b,
-		}, { corner(8) })
-		local picture = icon(entry.iconName, entry.emoji, {
-			Size = UDim2.fromOffset(42, 42),
-			Position = UDim2.new(0.5, -21, 0.5, -21),
-			Parent = b,
-		})
-		-- Nom à peine plus large que le bouton, même taille de texte pour tous (capture du
-		-- 15/12 : « Upgrades » plus petit, « Rewards » et « Settings » qui se touchaient).
-		local name = label({
-			Text = entry.text,
-			Size = UDim2.new(1, 4, 0, 20),
-			Position = UDim2.new(0, -2, 0, 59),
-			Parent = cell,
-		})
-		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
-		local badge = label({
-			Text = "!",
-			BackgroundTransparency = 0,
-			BackgroundColor3 = RED,
-			Size = UDim2.fromOffset(24, 24),
-			Position = UDim2.fromOffset(40, -6),
-			ZIndex = 5,
-			Visible = false,
-			Parent = cell,
-		})
-		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
-		-- L'icône penche un peu quand la souris passe dessus.
-		b.MouseEnter:Connect(function()
-			TweenService:Create(picture, TweenInfo.new(0.15), { Rotation = -10 }):Play()
-		end)
-		b.MouseLeave:Connect(function()
-			TweenService:Create(picture, TweenInfo.new(0.15), { Rotation = 0 }):Play()
-		end)
-		b.Activated:Connect(function()
-			openPanel(entry.name)
-		end)
-		menuCells[entry.name] = cell
-		menuBadges[entry.name] = badge
-		if compact and SECONDARY[entry.name] then
-			cell.LayoutOrder = order + 10
-		end
-	end
-	local spinsBadge = menuBadges.wheel
-
-	-- Bouton « More » (téléphone seulement) : montre ou cache les boutons secondaires.
-	local moreBadge: TextLabel? = nil
-	local function applyMenu()
-		-- Téléphone : « More » ouvert = 7 colonnes au lieu de 3, sur 2 rangées, pour que les
-		-- boutons en plus ne descendent pas sur le joystick.
-		if compact then
-			menu.Size = if menuExpanded
-				then UDim2.fromOffset(460, 260)
-				else UDim2.fromOffset(200, 260)
-		end
-		for name, cell in menuCells do
-			local shown = not compact or not SECONDARY[name] or menuExpanded
-			if name == "wheel" then
-				shown = shown and wheelAllowed()
-			end
-			cell.Visible = shown
-		end
-	end
-	if compact then
-		local cell = create("Frame", { BackgroundTransparency = 1, LayoutOrder = 5, Parent = menu })
-		local b = button({
-			Text = "",
-			BackgroundColor3 = Color3.fromRGB(120, 130, 160),
-			Size = UDim2.fromOffset(57, 57),
-			Parent = cell,
-		})
-		local sign = icon("more", "", {
-			Size = UDim2.fromOffset(42, 42),
-			Position = UDim2.new(0.5, -21, 0.5, -21),
-			Parent = b,
-		})
-		label({
-			Text = "More",
-			Size = UDim2.new(1, 4, 0, 20),
-			Position = UDim2.new(0, -2, 0, 59),
-			Parent = cell,
-		})
-		local badge = label({
-			Text = "!",
-			BackgroundTransparency = 0,
-			BackgroundColor3 = RED,
-			Size = UDim2.fromOffset(24, 24),
-			Position = UDim2.fromOffset(40, -6),
-			ZIndex = 5,
-			Visible = false,
-			Parent = cell,
-		})
-		create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
-		moreBadge = badge
-		b.Activated:Connect(function()
-			menuExpanded = not menuExpanded
-			sign.Rotation = if menuExpanded then 90 else 0
-			applyMenu()
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			uiScale.Scale = HudKit.scaleFor()
 		end)
 	end
-	applyMenu()
 
-	-- Pastilles « ! » du Daily et des Rewards, et comptes à rebours des fenêtres ouvertes.
+	-- Comptes à rebours des fenêtres ouvertes (Daily, Rewards).
 	task.spawn(function()
 		while true do
-			if synced then
-				local dailyReady = dailyStatus()
-				menuBadges.daily.Visible = dailyReady
-				local gifts = readyGifts()
-				menuBadges.gifts.Visible = gifts > 0
-				menuBadges.gifts.Text = tostring(gifts)
-				local indexCount = indexReady()
-				menuBadges.index.Visible = indexCount > 0
-				menuBadges.index.Text = tostring(indexCount)
-				-- Sur téléphone, « More » montre une pastille si un bouton caché en a une.
-				local more = moreBadge
-				if more then
-					more.Visible = not menuExpanded
-						and (
-							dailyReady
-							or gifts > 0
-							or indexCount > 0
-							or (state.spins > 0 and wheelAllowed())
-						)
-				end
-			end
 			refreshTimers()
 			task.wait(1)
 		end
@@ -3808,457 +3446,6 @@ local function build()
 	player:GetAttributeChangedSignal("GiftsClaimed"):Connect(function()
 		if currentPanel == "gifts" then
 			refreshTimers()
-		end
-	end)
-
-	-- Pièces et revenu à gauche, sous les boutons.
-	local coinsLabel = statBar(
-		"",
-		"coins",
-		Color3.fromRGB(60, 150, 245),
-		GOLD,
-		UDim2.fromOffset(0, 180),
-		leftColumn
-	)
-	local incomeLabel = statBar(
-		"",
-		"income",
-		Color3.fromRGB(70, 200, 110),
-		Color3.fromRGB(255, 255, 255),
-		UDim2.fromOffset(0, 248),
-		leftColumn
-	)
-
-	-- Lucky Hour (16/12) : compte à rebours, à la place du nom de la zone (la barre des
-	-- mondes en haut le montre déjà). Doré pendant l'événement.
-	local zoneLabel = pill({
-		Text = "",
-		Position = UDim2.fromOffset(8, 324),
-		Size = UDim2.fromOffset(166, 30),
-		Parent = leftColumn,
-	}, Color3.fromRGB(120, 100, 200))
-	-- Chance totale des pets équipés (meilleurs loots dans les coffres).
-	local luckLabel = pill({
-		Text = "Luck x1",
-		Position = UDim2.fromOffset(218, 324),
-		Size = UDim2.fromOffset(100, 30),
-		Parent = leftColumn,
-	}, Color3.fromRGB(60, 170, 90))
-	-- Trèfle devant le texte (test du 15/12 : « x1.2 » tout seul n'était pas clair).
-	-- Trèfle à gauche de la pastille, en dehors (dedans, il cachait le « L » de « Luck »).
-	local luckClover = icon("luck", "", {
-		Position = UDim2.fromOffset(184, 325),
-		Size = UDim2.fromOffset(28, 28),
-		ZIndex = 3,
-		Parent = leftColumn,
-	})
-	-- Téléphone (capture de Nephos du 15/12 : « le menu est horrible sur tel ») : tout en haut
-	-- à gauche, loin du joystick. Pièces et revenu en haut, la chance dessous, puis les
-	-- boutons du menu sur 3 colonnes. La zone est cachée (la barre des mondes la montre déjà).
-	if UserInputService.TouchEnabled then
-		leftColumn.AnchorPoint = Vector2.new(0, 0)
-		leftColumn.Position = UDim2.fromOffset(8, 4)
-		-- Le cadre de chaque barre est l'enfant direct de la colonne.
-		local function holderOf(item: Instance): GuiObject?
-			local current: Instance? = item
-			while current and current.Parent ~= leftColumn do
-				current = current.Parent
-			end
-			return if current and current:IsA("GuiObject") then current else nil
-		end
-		local coinsHolder = holderOf(coinsLabel)
-		local incomeHolder = holderOf(incomeLabel)
-		if coinsHolder then
-			coinsHolder.Position = UDim2.fromOffset(0, 0)
-		end
-		if incomeHolder then
-			incomeHolder.Position = UDim2.fromOffset(0, 66)
-		end
-		zoneLabel.Position = UDim2.fromOffset(154, 134)
-		zoneLabel.Size = UDim2.fromOffset(150, 30)
-		luckClover.Position = UDim2.fromOffset(10, 135)
-		luckLabel.Position = UDim2.fromOffset(46, 134)
-		menu.Position = UDim2.fromOffset(4, 176)
-		menu.Size = UDim2.fromOffset(200, 260)
-		local grid = menu:FindFirstChildOfClass("UIGridLayout")
-		if grid then
-			grid.StartCorner = Enum.StartCorner.TopLeft
-			grid.CellPadding = UDim2.fromOffset(8, 4)
-		end
-		-- Près d'un œuf, le menu se cache : il couvrait le début du premier bouton Hatch.
-		local nearEggs: { [ProximityPrompt]: boolean } = {}
-		ProximityPromptService.PromptShown:Connect(function(prompt)
-			if prompt:GetAttribute("EggId") ~= nil then
-				nearEggs[prompt] = true
-				menu.Visible = false
-			end
-		end)
-		ProximityPromptService.PromptHidden:Connect(function(prompt)
-			nearEggs[prompt] = nil
-			menu.Visible = next(nearEggs) == nil
-		end)
-	end
-
-	-- Boost x2 en cours et coffre porté, en haut au centre, sous la barre de la route et la
-	-- barre de niveau (demande de Nephos du 15/12 : « ces 2 barres en haut »).
-	local boostLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 98),
-		Size = UDim2.fromOffset(200, 32),
-		Visible = false,
-		Parent = screen,
-	}, Color3.fromRGB(255, 150, 40))
-	local carryLabel = pill({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 138),
-		Size = UDim2.fromOffset(380, 36),
-		Visible = false,
-		Parent = screen,
-	}, Color3.fromRGB(190, 120, 60))
-	if UserInputService.TouchEnabled then
-		-- Sur téléphone, à droite (au milieu, il cachait le bouton « More »).
-		carryLabel.AnchorPoint = Vector2.new(1, 0)
-		carryLabel.Position = UDim2.new(1, -100, 0, 98)
-		carryLabel.Size = UDim2.fromOffset(300, 36)
-	end
-
-	-- Barre de niveau, en haut sous la barre de la route (demande de Nephos du 15/12 :
-	-- « un système de level up »). Le badge montre le niveau, la barre l'XP.
-	local levelBar = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 14, 0, 62),
-		Size = UDim2.fromOffset(280, 24),
-		BackgroundColor3 = Color3.fromRGB(60, 40, 110),
-		Parent = screen,
-	}, {
-		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		create("UIStroke", { Color = DARK, Thickness = 3 }),
-	})
-	local levelFill = create("Frame", {
-		BackgroundColor3 = Color3.fromRGB(120, 230, 255),
-		Size = UDim2.fromScale(0, 1),
-		Parent = levelBar,
-	}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-	local levelText = label({
-		Text = "0/0 XP",
-		Size = UDim2.new(1, -40, 1, -4),
-		Position = UDim2.fromOffset(34, 2),
-		ZIndex = 3,
-		Parent = levelBar,
-	})
-	local levelBadge = label({
-		Text = "1",
-		BackgroundTransparency = 0,
-		BackgroundColor3 = Color3.fromRGB(170, 120, 255),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(40, 40),
-		ZIndex = 4,
-		Parent = levelBar,
-	})
-	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = levelBadge })
-	create("UIStroke", {
-		Color = DARK,
-		Thickness = 3,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Parent = levelBadge,
-	})
-	local function refreshLevel()
-		levelBadge.Text = tostring(state.level)
-		if state.level >= Levels.MAX_LEVEL then
-			levelFill.Size = UDim2.fromScale(1, 1)
-			levelText.Text = "MAX LEVEL"
-			return
-		end
-		local need = Levels.xpToNext(state.level)
-		TweenService:Create(levelFill, TweenInfo.new(0.3), {
-			Size = UDim2.fromScale(math.clamp(state.xp / need, 0.04, 1), 1),
-		}):Play()
-		levelText.Text = `Level {state.level}  {Format.number(state.xp)}/{Format.number(need)} XP`
-	end
-	refreshLevel()
-	Remotes.StateUpdated.OnClientEvent:Connect(function()
-		task.defer(refreshLevel)
-	end)
-	-- Grand « LEVEL UP! » au milieu de l'écran.
-	Remotes.LevelUp.OnClientEvent:Connect(function(level: number)
-		local popup = label({
-			-- Juste sous la barre de niveau (au milieu, il cachait les récompenses).
-			Text = `LEVEL UP! Level {level}`,
-			TextColor3 = GOLD,
-			-- Par-dessus la barre de niveau (en dessous, il cachait le Boost).
-			BackgroundTransparency = 0,
-			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 14, 0, 58),
-			Size = UDim2.fromOffset(300, 32),
-			ZIndex = 20,
-			Parent = screen,
-		})
-		local scale = create("UIScale", { Scale = 0.3, Parent = popup })
-		TweenService:Create(
-			scale,
-			TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Scale = 1 }
-		):Play()
-		bounce(levelBadge)
-		task.delay(2, function()
-			TweenService
-				:Create(
-					popup,
-					TweenInfo.new(0.4),
-					{ TextTransparency = 1, BackgroundTransparency = 1 }
-				)
-				:Play()
-			task.wait(0.45)
-			popup:Destroy()
-		end)
-	end)
-
-	-- Barre de progression de la route (en haut) : un rond par monde, et un repère qui avance
-	-- avec le joueur (distance depuis la ville en mètres).
-	local routeLength = GameData.WORLD_SIZE * GameData.WORLD_COUNT
-	local function meters(n: number): string
-		if n >= 1000 then
-			return string.format("%.1fkm", math.floor(n / 100) / 10)
-		end
-		return `{math.floor(n)}m`
-	end
-	-- En haut au centre (demande de Nephos du 15/12).
-	local progress = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(600, 22),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		Parent = screen,
-	}, {
-		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		create("UIStroke", { Color = DARK, Thickness = 3 }),
-		create("UIGradient", {
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 210, 90)),
-				ColorSequenceKeypoint.new(0.45, Color3.fromRGB(250, 225, 60)),
-				ColorSequenceKeypoint.new(0.75, Color3.fromRGB(255, 150, 50)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 70, 70)),
-			}),
-		}),
-	})
-	-- Sur téléphone, le HUD est grossi : on raccourcit la barre pour qu'elle ne touche pas
-	-- les pièces (en haut à gauche sur téléphone) ni les boutons de droite.
-	local function fitRoadBar()
-		if not UserInputService.TouchEnabled then
-			return
-		end
-		-- Taille réelle du HUD (sans les encoches des téléphones), pas celle de la caméra.
-		local canvasWidth = screen.AbsoluteSize.X / uiScale.Scale
-		progress.Size = UDim2.fromOffset(math.clamp(canvasWidth - 700, 220, 600), 22)
-	end
-	fitRoadBar()
-	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitRoadBar)
-	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoadBar)
-	local bubbles: { { frame: Frame, text: TextLabel, lock: GuiObject, world: GameData.WorldInfo } } =
-		{}
-	for _, world in GameData.Worlds do
-		if world.index > 0 then
-			local fraction = (world.index - 0.5) / GameData.WORLD_COUNT
-			local bubble = create("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(fraction, 0, 0.5, 0),
-				Size = UDim2.fromOffset(26, 26),
-				BackgroundColor3 = world.portalColor,
-				ZIndex = 2,
-				Parent = progress,
-			}, {
-				create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-				create("UIStroke", { Color = DARK, Thickness = 2.5 }),
-			})
-			local text = label({
-				Text = tostring(world.index),
-				Size = UDim2.fromScale(1, 1),
-				ZIndex = 3,
-				Parent = bubble,
-			})
-			-- Prochain monde : un cadenas (image du pack) au lieu d'un « ? » écrit (19/12).
-			local lock = icon("lock", "", {
-				Size = UDim2.fromScale(0.8, 0.8),
-				Position = UDim2.fromScale(0.1, 0.1),
-				ZIndex = 3,
-				Visible = false,
-				Parent = bubble,
-			})
-			if world.index % 4 == 1 or world.index == GameData.WORLD_COUNT then
-				-- Le repère et les distances comptent depuis le début du monde 1 (bord de la ville).
-				local startDistance = GameData.WORLD_SIZE * (world.index - 1)
-				label({
-					Text = meters(startDistance),
-					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new((world.index - 1) / GameData.WORLD_COUNT, 0, 1, 6),
-					Size = UDim2.fromOffset(60, 16),
-					Parent = progress,
-				})
-			end
-			table.insert(bubbles, { frame = bubble, text = text, lock = lock, world = world })
-		end
-	end
-	-- Repère du joueur : un rond blanc qui avance sur la barre (plus de flèche « ▼ »
-	-- au-dessus : la barre est tout en haut), et la distance à gauche de la barre.
-	local marker = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		-- Fin et SOUS les ronds des mondes (test du 19/12 : il cachait le « 1 »).
-		Size = UDim2.fromOffset(8, 34),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = 1,
-		Parent = progress,
-	}, {
-		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		create("UIStroke", { Color = DARK, Thickness = 3 }),
-	})
-	local distanceLabel = label({
-		Text = "0m",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(0, -16, 0.5, 0),
-		Size = UDim2.fromOffset(64, 22),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = progress,
-	})
-	-- HUD plus propre (16/12) : les mondes ouverts ont leur numéro, le prochain un « ? », et
-	-- les autres ne sont que des petits points (avant : 20 ronds « ? » en ligne).
-	local function refreshBubbles()
-		local nextShown = false
-		for _, entry in bubbles do
-			local world = entry.world
-			local open = world.unlockPrice <= 0 or state.worlds[world.id] == true
-			local isNext = not open and not nextShown
-			if isNext then
-				nextShown = true
-			end
-			local big = open or isNext
-			entry.frame.Size = if big then UDim2.fromOffset(26, 26) else UDim2.fromOffset(10, 10)
-			entry.text.Text = if open then tostring(world.index) else ""
-			entry.lock.Visible = isNext
-			entry.frame.BackgroundColor3 = if open
-				then world.portalColor
-				elseif isNext then Color3.fromRGB(90, 90, 120)
-				else Color3.fromRGB(120, 120, 150)
-		end
-	end
-	refreshBubbles()
-	Remotes.StateUpdated.OnClientEvent:Connect(function()
-		task.defer(refreshBubbles)
-	end)
-	task.spawn(function()
-		while true do
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				local distance = math.clamp(root.Position.Z - GameData.CITY_HALF, 0, routeLength)
-				marker.Position = UDim2.new(distance / routeLength, 0, 0.5, 0)
-				distanceLabel.Text = meters(distance)
-			end
-			task.wait(0.2)
-		end
-	end)
-
-	-- Bannière de tutoriel (étapes) en bas de l'écran. Elle est dans un cadre qu'on cache sur
-	-- téléphone quand les boutons d'un œuf sont affichés (test du 15/12 : elle cachait le
-	-- bouton du tout premier œuf).
-	local tutorialHolder = create("Frame", {
-		Name = "Tutoriel", -- caché pendant l'éclosion (HatchController)
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Parent = screen,
-	})
-	if UserInputService.TouchEnabled then
-		local shownEggPrompts: { [ProximityPrompt]: boolean } = {}
-		ProximityPromptService.PromptShown:Connect(function(prompt)
-			if prompt:GetAttribute("EggId") ~= nil then
-				shownEggPrompts[prompt] = true
-				tutorialHolder.Visible = false
-			end
-		end)
-		ProximityPromptService.PromptHidden:Connect(function(prompt)
-			shownEggPrompts[prompt] = nil
-			tutorialHolder.Visible = next(shownEggPrompts) == nil
-		end)
-	end
-	local tutorial = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -174),
-		Size = UDim2.fromOffset(560, 84),
-		BackgroundColor3 = Color3.fromRGB(255, 150, 200),
-		Visible = false,
-		Parent = tutorialHolder,
-	}, {
-		create("UICorner", { CornerRadius = UDim.new(0, 16) }),
-		create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4 }),
-	})
-	-- Sur téléphone, la colonne de gauche est plus large (HUD grossi) : la bannière se met
-	-- à droite, contre la colonne des boutons, pour ne pas cacher les pièces.
-	if UserInputService.TouchEnabled then
-		tutorial.AnchorPoint = Vector2.new(1, 1)
-		tutorial.Position = UDim2.new(1, -100, 1, -174)
-		tutorial.Size = UDim2.fromOffset(450, 84)
-	end
-	local tutorialIconName = "egg"
-	local tutorialIcon = icon("egg", "", {
-		Position = UDim2.fromOffset(12, 12),
-		Size = UDim2.fromOffset(60, 60),
-		Parent = tutorial,
-	})
-	local tutorialStep = label({
-		Text = "STEP 1/4",
-		TextColor3 = Color3.fromRGB(255, 230, 80),
-		Position = UDim2.fromOffset(84, 8),
-		Size = UDim2.fromOffset(200, 24),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = tutorial,
-	})
-	local tutorialText = label({
-		Text = "",
-		Position = UDim2.fromOffset(84, 32),
-		Size = UDim2.new(1, -96, 0, 42),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = tutorial,
-	})
-	local chestOpened = false
-	local hadChest = false
-	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
-		if reward.chest then
-			chestOpened = true
-		end
-	end)
-	task.spawn(function()
-		while true do
-			local carrying = player:GetAttribute("Carrying") ~= nil
-			if carrying then
-				hadChest = true
-			end
-			local unlockedAny = next(state.worlds) ~= nil
-			local done = chestOpened or unlockedAny or #state.pets >= 4
-			local step, text, emoji
-			if #state.pets == 0 then
-				step, text, emoji = 1, "Hatch an egg at the start of the Meadow!", "egg"
-			elseif carrying then
-				step, text, emoji = 3, "Bring the chest back to your base!", "base"
-			elseif hadChest then
-				step, text, emoji = 4, "Put it on your workbench and crack its code!", "unlock"
-			else
-				step, text, emoji = 2, "Follow the road and grab a chest!", "chest"
-			end
-			tutorial.Visible = not done
-			tutorialStep.Text = `STEP {step}/4`
-			tutorialText.Text = text
-			if tutorialIconName ~= emoji then
-				tutorialIconName = emoji
-				tutorialIcon:Destroy()
-				tutorialIcon = icon(emoji, "", {
-					Position = UDim2.fromOffset(12, 12),
-					Size = UDim2.fromOffset(60, 60),
-					Parent = tutorial,
-				})
-			end
-			task.wait(0.5)
 		end
 	end)
 
@@ -4339,6 +3526,10 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = skinsPanel,
 	})
+	makePanel("more", "More")
+	-- Pas de phrase sous le titre : les boutons commencent plus haut.
+	panelLists.more.Position = UDim2.fromOffset(12, 40)
+	panelLists.more.Size = UDim2.new(1, -24, 1, -52)
 	buildWheelPanel()
 	buildDonatePanel()
 	buildAdminPanel()
@@ -4351,14 +3542,24 @@ local function build()
 		local scale = math.max(uiScale.Scale, 0.01)
 		local canvas = screen.AbsoluteSize / scale
 		local touch = UserInputService.TouchEnabled
-		local width = canvas.X * (if touch then 0.62 else 0.55)
-		local height = canvas.Y - (if touch then 120 else 185)
+		-- Entre les deux blocs du HUD (240 de large, plus les marges), sans jamais les toucher.
+		local width = math.min(canvas.X * (if touch then 0.62 else 0.55), canvas.X - 540)
+		local height = canvas.Y - (if touch then 56 else PANEL_TOP + 20)
 		-- Fenêtres avec peu de contenu : moins hautes (contrôle du 20/12, Codes presque vide).
-		local compact: { [string]: number } = { codes = 300, daily = 420 }
+		local compact: { [string]: number } = {
+			codes = 300,
+			daily = 420,
+			more = if player:GetAttribute("IsAdmin") == true then 412 else 298, -- 3 ou 2 rangées
+		}
+		local narrow: { [string]: number } = { more = 400 }
 		for name, panel in panels do
-			panel.Size = UDim2.fromOffset(width, math.min(height, compact[name] or height))
+			panel.Size = UDim2.fromOffset(
+				math.min(width, narrow[name] or width),
+				math.min(height, compact[name] or height)
+			)
 			if touch then
-				panel.Position = UDim2.new(0.5, 0, 0, 56)
+				-- Le haut du HUD est caché quand une fenêtre est ouverte.
+				panel.Position = UDim2.new(0.5, 0, 0, 36)
 			end
 		end
 	end
@@ -4366,374 +3567,28 @@ local function build()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitPanels)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanels)
 
-	-- Colonne de droite : roue Robux, admin, et raccourcis des Game Pass qu'on n'a pas encore
-	-- (liste de Nephos du 15/12 : « Game pass sur le HUD »).
-	local rightColumn = create("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		-- Sur téléphone, un peu plus haut : la pub de pass touchait le bouton de saut.
-		Position = UDim2.new(1, -10, if UserInputService.TouchEnabled then 0.36 else 0.48, 0),
-		Size = UDim2.fromOffset(84, 460),
-		BackgroundTransparency = 1,
-		Parent = screen,
-	}, {
-		create("UIListLayout", {
-			Padding = UDim.new(0, 4),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		}),
-	})
-	-- Sur téléphone, la colonne de droite passait sous la fenêtre ouverte et sur le bouton
-	-- de saut : on la cache tant qu'une fenêtre est ouverte (contrôle du 20/12).
-	if UserInputService.TouchEnabled then
-		table.insert(panelChanged, function(name: string?)
-			rightColumn.Visible = name == nil
-		end)
-	end
-	local function sideButton(
-		order: number,
-		iconName: string,
-		emoji: string,
-		text: string,
-		color: Color3
-	): (Frame, TextButton)
-		local cell = create("Frame", {
-			Size = UDim2.fromOffset(84, 74),
-			BackgroundTransparency = 1,
-			LayoutOrder = order,
-			Parent = rightColumn,
-		})
-		local b = button({
-			Text = "",
-			BackgroundColor3 = color,
-			Size = UDim2.fromOffset(54, 54),
-			Position = UDim2.new(0.5, -27, 0, 0),
-			Parent = cell,
-		})
-		-- Même style que les boutons du menu de gauche : reflet clair en haut.
-		create("Frame", {
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.7,
-			Size = UDim2.new(1, -10, 0.32, 0),
-			Position = UDim2.fromOffset(5, 3),
-			Parent = b,
-		}, { corner(8) })
-		icon(iconName, emoji, {
-			Size = UDim2.fromOffset(40, 40),
-			Position = UDim2.new(0.5, -20, 0.5, -20),
-			Parent = b,
-		})
-		local name = label({
-			Text = text,
-			Size = UDim2.new(1, 0, 0, 18),
-			Position = UDim2.new(0, 0, 1, -18),
-			Parent = cell,
-		})
-		create("UITextSizeConstraint", { MaxTextSize = 14, Parent = name })
-		return cell, b
-	end
-	-- (La roue est maintenant dans le menu de gauche, comme dans le kit.)
-	-- Quêtes en haut de la colonne de droite (visible aussi sur téléphone).
-	local questCell, questButton =
-		sideButton(1, "quests", "", "Quests", Color3.fromRGB(120, 200, 255))
-	questButton.Activated:Connect(function()
-		openPanel("quests")
-	end)
-	local questBadge = label({
-		Text = "!",
-		BackgroundTransparency = 0,
-		BackgroundColor3 = RED,
-		Size = UDim2.fromOffset(24, 24),
-		Position = UDim2.new(0.5, 14, 0, -6),
-		ZIndex = 5,
-		Visible = false,
-		Parent = questCell,
-	})
-	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = questBadge })
-	Remotes.StateUpdated.OnClientEvent:Connect(function()
-		task.defer(function()
-			local ready = questsReady()
-			questBadge.Visible = ready > 0
-			questBadge.Text = tostring(ready)
-		end)
-	end)
-	-- Battle pass, sous les quêtes (demande de Nephos du 15/12).
-	local passCell, passButton = sideButton(2, "trophy", "", "Pass", Color3.fromRGB(170, 120, 255))
-	passButton.Activated:Connect(function()
-		openPanel("battlepass")
-	end)
-	local passBadge = label({
-		Text = "!",
-		BackgroundTransparency = 0,
-		BackgroundColor3 = RED,
-		Size = UDim2.fromOffset(24, 24),
-		Position = UDim2.new(0.5, 14, 0, -6),
-		ZIndex = 5,
-		Visible = false,
-		Parent = passCell,
-	})
-	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = passBadge })
-	local function refreshPassBadge()
-		local ready = passReady()
-		passBadge.Visible = ready > 0
-		passBadge.Text = tostring(ready)
-	end
-	Remotes.StateUpdated.OnClientEvent:Connect(function()
-		task.defer(refreshPassBadge)
-	end)
-	player:GetAttributeChangedSignal(`Pass_{BattlePass.PASS_KEY}`):Connect(function()
-		refreshPassBadge()
-		if currentPanel == "battlepass" then
-			renderBattlePass()
-		end
-	end)
-	local adminCell, adminButton = sideButton(3, "admin", "", "Admin", Color3.fromRGB(240, 80, 80))
-	adminButton.Activated:Connect(function()
-		openPanel("admin")
-	end)
-	-- Ticket (20/12) : la couronne servait déjà au bouton Titles.
-	local moreCell, moreButton =
-		sideButton(50, "ticket", "", "Passes", Color3.fromRGB(255, 200, 60))
-	moreButton.Activated:Connect(function()
-		openPanel("shop")
-	end)
-	-- Pub de Game Pass (demande de Nephos du 15/12 : « des pubs de pass sur le HUD ») : une
-	-- carte dorée dans la colonne de droite, qui montre tour à tour les pass que le joueur
-	-- n'a pas encore (toutes les 6 s), avec son prix. Un clic ouvre l'achat Roblox.
-	-- Elle remplace les anciens raccourcis (2 boutons verts) : moins de boutons, plus propre.
-	local PASS_ADS = {
-		"coins2x",
-		"vipWorld",
-		"autoHatch",
-		"superOffline",
-		"tenHatch",
-		"tripleHatch",
-		"fastCrack",
-		"slots",
-		"carrier",
-		"offline",
-		"starter",
-	}
-	-- Le haut de la case est vide (12 px) : l'étiquette « PASS » ne cache plus le nom du
-	-- bouton au-dessus (test PC du 15/12 au soir).
-	local adCell = create("Frame", {
-		Size = UDim2.fromOffset(84, 124),
-		BackgroundTransparency = 1,
-		LayoutOrder = 10,
-		Parent = rightColumn,
-	})
-	local adCard = create("TextButton", {
-		Text = "",
-		AutoButtonColor = true,
-		BackgroundColor3 = Color3.fromRGB(255, 200, 60),
-		Size = UDim2.new(1, 0, 1, -12),
-		Position = UDim2.fromOffset(0, 12),
-		Parent = adCell,
-	}, {
-		corner(14),
-		create("UIStroke", {
-			Color = DARK,
-			Thickness = 3,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}),
-		create("UIGradient", {
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 170, 60)),
-			Rotation = 90,
-		}),
-	})
-	local adTag = label({
-		Text = "PASS",
-		BackgroundTransparency = 0,
-		BackgroundColor3 = RED,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(50, 18),
-		Position = UDim2.new(0.5, 0, 0, 12),
-		ZIndex = 5,
-		Parent = adCell,
-	})
-	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = adTag })
-	create("UITextSizeConstraint", { MaxTextSize = 13, Parent = adTag })
-	local adIconHolder = create("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(44, 44),
-		Position = UDim2.new(0.5, -22, 0, 12),
-		Parent = adCard,
-	})
-	local adName = label({
-		Text = "",
-		TextWrapped = true,
-		Size = UDim2.new(1, -6, 0, 28),
-		Position = UDim2.new(0, 3, 0, 56),
-		Parent = adCard,
-	})
-	create("UITextSizeConstraint", { MaxTextSize = 13, Parent = adName })
-	local adPrice = label({
-		Text = "",
-		BackgroundTransparency = 0,
-		BackgroundColor3 = Color3.fromRGB(40, 170, 80),
-		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.new(1, -12, 0, 20),
-		Position = UDim2.new(0.5, 0, 1, -5),
-		Parent = adCard,
-	})
-	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = adPrice })
-	create("UITextSizeConstraint", { MaxTextSize = 14, Parent = adPrice })
-	local adScale = create("UIScale", { Parent = adCell })
-	local adKey: string? = nil
-	local adStep = 0
-	-- Montre le pass suivant que le joueur n'a pas (ou cache la carte s'il les a tous).
-	local function showNextAd(animate: boolean)
-		local missing: { string } = {}
-		for _, key in PASS_ADS do
-			local pass = Monetization.getPass(key)
-			if pass and player:GetAttribute(`Pass_{key}`) ~= true then
-				table.insert(missing, key)
-			end
-		end
-		adCell.Visible = #missing > 0
-		if #missing == 0 then
-			adKey = nil
-			return
-		end
-		adStep = adStep % #missing + 1
-		local key = missing[adStep]
-		local pass = Monetization.getPass(key)
-		if not pass then
-			return
-		end
-		adKey = key
-		for _, child in adIconHolder:GetChildren() do
-			child:Destroy()
-		end
-		if pass.pet and GameData.Pets[pass.pet] then
-			petPreview(pass.pet, nil, {
-				Size = UDim2.fromScale(1.2, 1.2),
-				Position = UDim2.fromScale(-0.1, -0.1),
-				Parent = adIconHolder,
-			})
-		else
-			icon(pass.icon, "", { Size = UDim2.fromScale(1, 1), Parent = adIconHolder })
-		end
-		adName.Text = pass.name
-		adPrice.Text = `R$ {pass.price}`
-		if animate then
-			adScale.Scale = 0.8
-			TweenService:Create(
-				adScale,
-				TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{ Scale = 1 }
-			):Play()
-		end
-	end
-	adCard.Activated:Connect(function()
-		if adKey then
-			Remotes.RequestPurchase:FireServer("pass", adKey)
-		end
-	end)
-	task.spawn(function()
-		while true do
-			task.wait(6)
-			showNextAd(true)
-		end
-	end)
-	refreshSideBar = function()
-		applyMenu()
-		spinsBadge.Visible = state.spins > 0
-		spinsBadge.Text = tostring(math.min(state.spins, 99))
-		adminCell.Visible = player:GetAttribute("IsAdmin") == true
-		-- Pass acheté : la pub passe tout de suite au suivant.
-		if adKey == nil or player:GetAttribute(`Pass_{adKey}`) == true then
-			adStep = math.max(0, adStep - 1)
-			showNextAd(false)
-		end
-		-- Sur téléphone, pas de bouton « Passes » (test du 15/12 au soir : avec la pub de pass,
-		-- il descendait sous le bouton de saut). La carte de pub et le Shop font la même chose.
-		moreCell.Visible = not UserInputService.TouchEnabled
-	end
-	refreshSideBar()
 	player.AttributeChanged:Connect(function(name)
 		if
 			string.sub(name, 1, 5) == "Pass_"
 			or name == "IsAdmin"
 			or name == "RandomItemsRestricted"
 		then
-			refreshSideBar()
+			fitPanels() -- la fenêtre « More » a une rangée de plus pour les admins
 			if currentPanel == "wheel" then
 				renderWheel()
+			elseif currentPanel == "more" then
+				renderMore()
+			elseif currentPanel == "battlepass" then
+				renderBattlePass()
 			end
 		end
 	end)
 
-	-- Petits messages, en bas au centre au-dessus du tutoriel (le chat occupe le haut à gauche).
-	-- Text vide et caché au départ : sinon le contour du texte par défaut (« Label ») restait
-	-- visible au milieu de l'écran (capture de Nephos du 15/12).
-	toastLabel = label({
-		Text = "",
-		Visible = false,
-		AnchorPoint = Vector2.new(0.5, 1),
-		-- Au-dessus de la bannière du tutoriel (test PC du 15/12 au soir : le message
-		-- « You need level 7... » cachait le texte de l'étape 2/4).
-		Position = UDim2.new(0.5, 0, 1, -272),
-		Size = UDim2.fromOffset(520, 40),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 1,
-		TextTransparency = 1,
-		Parent = screen,
-	})
-	toastLabel.BackgroundColor3 = Color3.fromRGB(70, 60, 120)
-	if UserInputService.TouchEnabled then
-		-- Comme le tutoriel : à droite, pour ne pas cacher les pièces sur téléphone.
-		-- En haut à droite : en bas, il cachait les boutons des œufs.
-		toastLabel.AnchorPoint = Vector2.new(1, 0)
-		toastLabel.Position = UDim2.new(1, -100, 0, 150)
-		toastLabel.Size = UDim2.fromOffset(440, 40)
-	end
-	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = toastLabel })
-	create("UIPadding", {
-		PaddingLeft = UDim.new(0, 16),
-		PaddingRight = UDim.new(0, 16),
-		PaddingTop = UDim.new(0, 4),
-		PaddingBottom = UDim.new(0, 4),
-		Parent = toastLabel,
-	})
-
-	-- Mises à jour automatiques.
-	local function updateCoins()
-		coinsLabel.Text = Format.number(coins())
-		-- Les boutons d'achat changent de couleur selon l'argent.
+	-- Les boutons d'achat changent de couleur selon l'argent.
+	player:GetAttributeChangedSignal("Coins"):Connect(function()
 		local current = coins()
 		for _, entry in priceButtons do
 			entry.button.BackgroundColor3 = if current >= entry.price then GREEN else GREY
-		end
-	end
-	local function updateIncome()
-		local income = player:GetAttribute("Income")
-		incomeLabel.Text = `+{Format.number(if typeof(income) == "number" then income else 0)} / s`
-	end
-	local function updateLuck()
-		local luck = player:GetAttribute("Luck")
-		local value = if typeof(luck) == "number" then luck else 1
-		luckLabel.Text = `Luck x{Format.multiplier(value)}`
-	end
-	local function updateCarry()
-		local carried = player:GetAttribute("Carrying")
-		carryLabel.Visible = carried ~= nil
-		if typeof(carried) == "string" then
-			carryLabel.Text = `{carried}: bring it back to your base!`
-		end
-	end
-	-- Le boost x2 : compte à rebours.
-	task.spawn(function()
-		while true do
-			local untilTime = player:GetAttribute("BoostUntil")
-			local remaining = if typeof(untilTime) == "number" then untilTime - os.time() else 0
-			boostLabel.Visible = remaining > 0
-			if remaining > 0 then
-				boostLabel.Text =
-					string.format("Boost x2: %d:%02d", remaining // 60, remaining % 60)
-			end
-			task.wait(1)
 		end
 	end)
 	-- La boutique se met à jour quand un pass est acheté.
@@ -4749,57 +3604,6 @@ local function build()
 			renderTrails()
 		elseif (currentPanel == "index" or currentPanel == "titles") and name == "IsAdmin" then
 			renderCurrent()
-		end
-	end)
-
-	player:GetAttributeChangedSignal("Coins"):Connect(updateCoins)
-	player:GetAttributeChangedSignal("Income"):Connect(updateIncome)
-	player:GetAttributeChangedSignal("Luck"):Connect(updateLuck)
-	updateLuck()
-	player:GetAttributeChangedSignal("Carrying"):Connect(updateCarry)
-	updateCoins()
-	updateIncome()
-	updateCarry()
-
-	-- Événements (19/12) : « Coin Rush 12:34 » avant le prochain, « COINS x2 4:12 » pendant
-	-- (aux couleurs de l'événement).
-	local normalColor = zoneLabel.BackgroundColor3
-	task.spawn(function()
-		while true do
-			local left = LuckyHour.secondsLeft()
-			local clock = string.format("%d:%02d", left // 60, left % 60)
-			local event = LuckyHour.current()
-			if event then
-				zoneLabel.Text = `{string.upper(event.effect)}  {clock}`
-				zoneLabel.BackgroundColor3 = event.color
-			else
-				zoneLabel.Text = `{LuckyHour.nextEvent().name}  {clock}`
-				zoneLabel.BackgroundColor3 = normalColor
-			end
-			zoneLabel.Visible = true
-			task.wait(1)
-		end
-	end)
-
-	-- Ville = zone sûre (16/12) : un petit message quand on entre dans la ville ou qu'on en sort.
-	task.spawn(function()
-		local wasTown: boolean? = nil
-		while true do
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local world = root and GameData.getZoneAt(root.Position)
-			if world then
-				local town = world.index == 0
-				if wasTown ~= nil and town ~= wasTown then
-					showToast(
-						if town
-							then "Safe zone: no bonking in town."
-							else "PvP zone: players can bonk you and make you drop your chest!"
-					)
-				end
-				wasTown = town
-			end
-			task.wait(0.5)
 		end
 	end)
 end
@@ -4843,11 +3647,43 @@ function UIController.isPanelOpen(): boolean
 	return currentPanel ~= nil
 end
 
--- Pour les autres contrôleurs (ex. la case « Pets » de la barre d'objets).
-function UIController.openPanel(name: string)
-	if currentPanel ~= name then
-		openPanel(name)
+-- Boutons du HUD : ouvre la fenêtre, ou la referme si elle est déjà ouverte.
+function UIController.togglePanel(name: string)
+	openPanel(name)
+end
+
+-- Appelle `callback` quand une fenêtre s'ouvre ou se ferme (nil = plus de fenêtre).
+function UIController.onPanelChanged(callback: (string?) -> ())
+	table.insert(panelChanged, callback)
+end
+
+-- Appelle `callback` à chaque nouvel état envoyé par le serveur (pets, mondes, niveau...).
+function UIController.onStateChanged(callback: () -> ())
+	table.insert(stateChanged, callback)
+end
+
+function UIController.getState(): Types.ClientState
+	return state
+end
+
+-- Le premier état du serveur est-il arrivé ?
+function UIController.isSynced(): boolean
+	return synced
+end
+
+-- Ce qui attend le joueur derrière chaque bouton (pastilles rouges du HUD).
+function UIController.getReady(): { [string]: number }
+	if not synced then
+		return { daily = 0, gifts = 0, index = 0, quests = 0, battlepass = 0, spins = 0 }
 	end
+	return {
+		daily = if dailyStatus() then 1 else 0,
+		gifts = readyGifts(),
+		index = indexReady(),
+		quests = questsReady(),
+		battlepass = passReady(),
+		spins = if wheelAllowed() then state.spins else 0,
+	}
 end
 
 function UIController.init()
@@ -4858,14 +3694,16 @@ function UIController.init()
 		synced = true
 		renderCurrent()
 		refreshGates()
-		refreshSideBar()
+		for _, callback in stateChanged do
+			callback()
+		end
 		if gainedSpins and screen then
 			openWheel()
 		end
 	end)
 	Remotes.Notify.OnClientEvent:Connect(function(message: string)
-		if toastLabel and typeof(message) == "string" then
-			showToast(message)
+		if typeof(message) == "string" then
+			Toast.show(message)
 		end
 	end)
 	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)

@@ -1,0 +1,295 @@
+--!strict
+-- La « boîte à briques » du HUD (refait de zéro le 21/12, demande de Nephos : « qu'il soit
+-- clean »). Tout ce qui reste affiché à l'écran est fait avec ces quelques briques : mêmes
+-- couleurs, mêmes arrondis, mêmes tailles, mêmes espaces. Pour changer le style du HUD entier,
+-- c'est ici.
+--
+--   - tile : bouton carré avec son icône, son nom DEDANS et sa pastille rouge ;
+--   - card : fond sombre arrondi, pour les infos (pièces, objectif, monde...) ;
+--   - text / icon : texte avec contour, image du pack.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
+
+local HudKit = {}
+
+-- Deux couleurs de boutons, une couleur d'accent, un fond sombre. C'est tout.
+HudKit.Color = table.freeze({
+	ink = Color3.fromRGB(45, 30, 70), -- contours
+	card = Color3.fromRGB(38, 28, 62), -- fond des infos
+	blue = Color3.fromRGB(74, 144, 240), -- boutons des menus (comme les fenêtres)
+	purple = Color3.fromRGB(146, 104, 240), -- boutons des récompenses
+	gold = Color3.fromRGB(255, 184, 46), -- accent : boutique, offre, objectif
+	green = Color3.fromRGB(126, 236, 128), -- argent gagné
+	red = Color3.fromRGB(255, 78, 88), -- pastilles
+	soft = Color3.fromRGB(206, 198, 232), -- texte secondaire
+	white = Color3.new(1, 1, 1),
+})
+HudKit.FONT = Enum.Font.FredokaOne
+
+-- La grille : tout s'aligne dessus.
+HudKit.TILE = 72 -- côté d'un bouton
+HudKit.GAP = 12 -- espace entre deux éléments
+HudKit.MARGIN = 16 -- espace avec le bord de l'écran
+
+-- Téléphone ou tablette (mêmes règles que les fenêtres).
+HudKit.touch = UserInputService.TouchEnabled
+
+-- Largeur de n boutons côte à côte.
+function HudKit.span(count: number): number
+	return count * HudKit.TILE + (count - 1) * HudKit.GAP
+end
+
+function HudKit.create(className: string, props: { [string]: any }, children: { Instance }?): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		if key ~= "Parent" then
+			(instance :: any)[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = instance
+	end
+	if props.Parent then
+		instance.Parent = props.Parent
+	end
+	return instance
+end
+local create = HudKit.create
+
+function HudKit.corner(radius: number): UICorner
+	return create("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+function HudKit.border(thickness: number?, color: Color3?): UIStroke
+	return create("UIStroke", {
+		Name = "Contour",
+		Color = color or HudKit.Color.ink,
+		-- Un peu plus fin sur téléphone, où tout est plus petit.
+		Thickness = (thickness or 3) * (if HudKit.touch then 0.75 else 1),
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+-- Texte blanc à contour sombre. Max = taille de texte à ne pas dépasser.
+function HudKit.text(props: { [string]: any }): TextLabel
+	local base: { [string]: any } = {
+		BackgroundTransparency = 1,
+		TextColor3 = HudKit.Color.white,
+		Font = HudKit.FONT,
+		TextScaled = true,
+	}
+	local max = 20
+	for key, value in props do
+		if key == "Max" then
+			max = value
+		else
+			base[key] = value
+		end
+	end
+	return create("TextLabel", base, {
+		create("UIStroke", {
+			Color = HudKit.Color.ink,
+			Thickness = if HudKit.touch then 1.5 else 2,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+		}),
+		create("UITextSizeConstraint", { MaxTextSize = max }),
+	})
+end
+
+-- Image du pack (shared/Icons). Sans image, rien ne s'affiche (jamais d'emoji).
+function HudKit.icon(name: string, props: { [string]: any }): ImageLabel
+	local base: { [string]: any } = {
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = HudKit.imageOf(name),
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	return create("ImageLabel", base)
+end
+
+function HudKit.imageOf(name: string): string
+	local id = Icons[name]
+	return if id and id ~= 0 then `rbxassetid://{id}` else ""
+end
+
+-- Fond sombre arrondi, un peu transparent, sans gros contour.
+function HudKit.card(props: { [string]: any }, radius: number?): Frame
+	local base: { [string]: any } = {
+		BackgroundColor3 = HudKit.Color.card,
+		BackgroundTransparency = 0.18,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	return create("Frame", base, { HudKit.corner(radius or 18) })
+end
+
+-- Le « pop » quand on appuie ou quand quelque chose de nouveau apparaît.
+function HudKit.pop(target: GuiObject, from: number?)
+	local scale = target:FindFirstChildOfClass("UIScale") or create("UIScale", { Parent = target })
+	scale.Scale = from or 0.88
+	TweenService:Create(
+		scale,
+		TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	):Play()
+end
+
+-- Fait réagir un bouton : il grossit un peu sous la souris et rebondit au clic.
+-- (Le bouton doit être centré dans sa case : AnchorPoint 0.5, sinon il grossit de travers.)
+function HudKit.react(target: GuiButton)
+	local function hover(size: number)
+		local scale = target:FindFirstChildOfClass("UIScale")
+			or create("UIScale", { Parent = target })
+		TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { Scale = size })
+			:Play()
+	end
+	target.MouseEnter:Connect(function()
+		hover(1.06)
+	end)
+	target.MouseLeave:Connect(function()
+		hover(1)
+	end)
+	target.Activated:Connect(function()
+		HudKit.pop(target)
+	end)
+end
+
+-- Bouton carré du HUD.
+export type Tile = {
+	cell: Frame, -- la case (à placer dans une grille ou une liste)
+	button: TextButton,
+	setBadge: (count: number, text: string?) -> (), -- 0 = pas de pastille
+}
+
+function HudKit.tile(
+	info: {
+		icon: string?, -- nom dans shared/Icons
+		image: string?, -- ou une image directe
+		text: string,
+		color: Color3?,
+		size: number?,
+		order: number?,
+		parent: Instance,
+		onClick: (() -> ())?,
+	}
+): Tile
+	local size = info.size or HudKit.TILE
+	local cell = create("Frame", {
+		Name = info.text,
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		LayoutOrder = info.order or 0,
+		Parent = info.parent,
+	})
+	local button = create("TextButton", {
+		Text = "",
+		AutoButtonColor = true,
+		BackgroundColor3 = info.color or HudKit.Color.blue,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		Parent = cell,
+	}, {
+		HudKit.corner(math.floor(size * 0.24)),
+		HudKit.border(),
+		create("UIGradient", {
+			Color = ColorSequence.new(HudKit.Color.white, Color3.fromRGB(208, 204, 226)),
+			Rotation = 90,
+		}),
+	})
+	create("ImageLabel", {
+		Name = "Icone",
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = info.image or HudKit.imageOf(info.icon or ""),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.09),
+		Size = UDim2.fromScale(0.58, 0.58),
+		Parent = button,
+	})
+	HudKit.text({
+		Name = "Nom",
+		Text = info.text,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.96),
+		Size = UDim2.fromScale(0.92, 0.27),
+		Max = math.floor(size * 0.215),
+		ZIndex = 2,
+		Parent = button,
+	})
+	local badge = HudKit.text({
+		Name = "Pastille",
+		Text = "",
+		Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = HudKit.Color.red,
+		Max = 16,
+		ZIndex = 5,
+		Parent = cell,
+	})
+	create("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
+	HudKit.border(2.5).Parent = badge
+	HudKit.react(button)
+	if info.onClick then
+		button.Activated:Connect(info.onClick)
+	end
+	return {
+		cell = cell,
+		button = button,
+		setBadge = function(count: number, text: string?)
+			local shown = count > 0
+			if shown and not badge.Visible then
+				HudKit.pop(badge, 0.3)
+			end
+			badge.Visible = shown
+			badge.Text = text or (if count > 99 then "99" else tostring(count))
+		end,
+	}
+end
+
+-- Écran du HUD, dessiné pour 1280 x 720 : réduit sur les petits écrans (jamais trop petit
+-- pour le doigt sur téléphone) et un peu agrandi sur les grands (`max`).
+function HudKit.screen(name: string, order: number, max: number?): (ScreenGui, UIScale)
+	local screen = create("ScreenGui", {
+		Name = name,
+		ResetOnSpawn = false,
+		DisplayOrder = order,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
+	local scale = create("UIScale", { Parent = screen })
+	local function update()
+		scale.Scale = HudKit.scaleFor(max)
+	end
+	update()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
+	end
+	return screen, scale
+end
+
+function HudKit.scaleFor(max: number?): number
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return 1
+	end
+	local size = camera.ViewportSize
+	return math.clamp(
+		math.min(size.X / 1280, size.Y / 720),
+		if HudKit.touch then 0.62 else 0.5,
+		max or 1
+	)
+end
+
+return HudKit

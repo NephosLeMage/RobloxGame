@@ -136,8 +136,11 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
 | `server/Modules/WorldProps` | Décors en blocs des mondes (sapins, champignons, bonbons, lave), eau plate, porte des mondes |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
-| `client/Controllers/UIController` | Toute l'interface |
-| `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9, case Pets) |
+| `client/Controllers/HudController` | Le HUD : tout ce qui reste affiché (pièces, boutons, barre des mondes, objectif, niveau) |
+| `client/Controllers/UIController` | Les fenêtres (Pets, Shop, Quests, More...) et les gains au milieu de l'écran |
+| `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9) |
+| `client/Modules/HudKit` | Le style du HUD : couleurs, tailles, boutons. C'est ici qu'on change son apparence |
+| `client/Modules/Toast` | Les petits messages (« You need 5K more coins ») |
 | `client/Controllers/AnimationController` | L'animation de course « Best Run » |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
@@ -249,7 +252,7 @@ gratuitement.
   panneau des donateurs ouvre la fenêtre des dons. Dans Studio, les achats de test ne comptent pas.
 - **Allée des Game Pass** : sous l'arche « GAME PASSES », sur la route du Jardin VIP, une plaque par
   pass. Marcher dessus propose le pass. Les pass qu'on a déjà affichent « OWNED ».
-- **HUD** : à droite de l'écran, les 3 meilleurs pass qu'on n'a pas encore, avec leur prix.
+- **HUD** : une carte dorée montre à tour de rôle les pass qu'on n'a pas encore, avec leur prix.
 
 ### Les décorations et le Casino Upgrade
 
@@ -263,11 +266,22 @@ gratuitement.
   de déco** en plus par niveau (4 au départ, 10 au maximum).
 - Les chiffres sont dans `GameData.luau` (`DECO_THEMES`, `getDecoChance`, `getDecoSpots`).
 
-### Le HUD : Daily, Codes, Rewards, Settings
+### Le HUD
 
-Le menu en bas à gauche a 10 boutons (inspiré du kit gratuit « Free Main HUD Kit », refait en code) :
-Pets, Upgrades, Shop, Casino, Skins, Spin, **Daily**, **Codes**, **Rewards**, **Settings**. Une pastille
-rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
+Refait de zéro le 21/12, avec une seule règle : tout est aligné sur la même grille, avec les mêmes boutons
+et peu de couleurs.
+
+- **Bloc de gauche** : les pièces, le revenu et la chance, puis 6 boutons : Shop, Pets, Upgrades, Base,
+  Index et **More**. « More » ouvre les menus moins utilisés : Spin, Skins, Trails, Titles, Codes, Settings
+  (et Admin, visible seulement par les admins).
+- **Bloc de droite** : ce qui se réclame (Quests, Pass, Daily, Rewards) et l'offre du moment.
+- **En haut** : la barre des mondes (une case par monde), le prochain monde et son prix, l'événement et
+  le Boost.
+- **En bas** : l'objectif du moment, le niveau et la barre d'objets.
+
+Sur PC, les deux blocs sont en bas de l'écran. Sur téléphone, ils sont en haut, loin du joystick et du bouton
+de saut. Une pastille rouge montre combien de choses attendent le joueur. Pour changer une couleur ou une
+taille partout d'un coup : `src/client/Modules/HudKit.luau`.
 
 - **Daily** : un cadeau par jour, 7 jours de suite (jour 7 : un tour de roue). Si on rate un jour, on
   recommence au jour 1. Les cadeaux sont dans `src/shared/Rewards.luau`.
@@ -275,8 +289,7 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 - **Codes** : la liste est dans `src/server/Modules/Codes.luau` (une ligne par code, en MAJUSCULES).
   Codes de départ : `RELEASE`, `CASINO`, `LUCKY`, `JOURFERIE`. Chaque joueur peut utiliser un code une fois.
 - **Settings** : pets des autres joueurs, météo, annonces du serveur, animation Best Run.
-- **Barre d'objets** (en bas au centre, idée du kit « Full Custom Inventory ») : le marteau (touche 1)
-  et une case Pets.
+- **Barre d'objets** (en bas au centre) : le marteau (touche 1).
 - **Animation de course Best Run** : il faut mettre son numéro dans `src/shared/Animations.luau`. Roblox
   ne joue que les animations du propriétaire du jeu : il faut donc la publier avec le groupe (les étapes
   sont écrites en haut du fichier). Tant que le numéro vaut 0, l'animation normale reste.

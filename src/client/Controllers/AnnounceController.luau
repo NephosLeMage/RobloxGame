@@ -13,9 +13,9 @@ local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local AnnounceController = {}
 
 local SHOW_TIME = 5 -- secondes à l'écran
--- Hauteur de la bannière : sous la barre des mondes, la barre de niveau et le Boost
--- (test du 15/12 : en haut, elle cachait la barre des mondes). Le HUD est plus petit sur tel.
-local SHOW_Y = if UserInputService.TouchEnabled then 88 else 180
+-- Hauteur de la bannière : sous la barre des mondes et les petits messages du HUD (Toast).
+-- Le HUD est plus petit sur téléphone.
+local SHOW_Y = if UserInputService.TouchEnabled then 94 else 152
 
 local banner: TextLabel
 local queue: { { text: string, color: Color3 } } = {}
@@ -35,10 +35,10 @@ local function build()
 	banner.Position = UDim2.new(0.5, 0, 0, -80)
 	-- Plus étroite (test du 15/12 : elle touchait les boutons sur les côtés).
 	banner.Size = if UserInputService.TouchEnabled
-		then UDim2.new(0.45, 0, 0, 40)
-		else UDim2.new(0.45, 0, 0, 54)
-	banner.BackgroundColor3 = Color3.fromRGB(40, 25, 60)
-	banner.BackgroundTransparency = 0.1
+		then UDim2.new(0.45, 0, 0, 36)
+		else UDim2.new(0.4, 0, 0, 46)
+	banner.BackgroundColor3 = Color3.fromRGB(38, 28, 62) -- comme les cartes du HUD
+	banner.BackgroundTransparency = 0.08
 	banner.Font = Enum.Font.FredokaOne
 	banner.TextScaled = true
 	banner.TextColor3 = Color3.new(1, 1, 1)
@@ -49,11 +49,11 @@ local function build()
 	corner.Parent = banner
 	local stroke = Instance.new("UIStroke")
 	stroke.Name = "Contour"
-	stroke.Thickness = 4
+	stroke.Thickness = 3
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = banner
 	local textStroke = Instance.new("UIStroke")
-	textStroke.Thickness = 2.5
+	textStroke.Thickness = 2
 	textStroke.Color = Color3.fromRGB(30, 20, 40)
 	textStroke.Parent = banner
 	local padding = Instance.new("UIPadding")
