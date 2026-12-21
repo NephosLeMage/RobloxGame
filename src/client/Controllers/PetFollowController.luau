@@ -32,7 +32,7 @@ local visuals: { [Player]: { PetVisual } } = {}
 local folder: Folder
 
 -- Taille de la tête selon la rareté.
-local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7 }
+local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7, 2.6 } -- 7 = Dominus (œufs Robux)
 local DARK = Color3.fromRGB(35, 25, 45)
 local WHITE = Color3.new(1, 1, 1)
 
@@ -287,6 +287,7 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		or style == "mask"
 		or style == "ghost"
 		or style == "levy"
+		or style == "dominus"
 	local look = PET_LOOKS[petId]
 	local hasLook = function(name: string): boolean
 		return look ~= nil and table.find(look, name) ~= nil
@@ -577,6 +578,120 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 				b.Material = Enum.Material.Glass
 			end
 			ball(s * 0.18, glow, CFrame.new(0, s * 0.7, 0), true)
+		elseif kind == "dominus" then
+			-- Dominus (œufs Robux, 21/12) : capuche-casque sombre de la couleur du pet, visage
+			-- noir avec deux yeux lumineux, trois pointes sur le dessus et deux ailerons.
+			-- Dessiné à notre façon avec des Parts.
+			local color = info.color
+			local dark = color:Lerp(DARK, 0.55)
+			local glow = color:Lerp(WHITE, 0.45)
+			local special = petId == "dominusdore" or petId == "dominusrobux"
+			-- Capuche : un peu plus grande que la tête, ouverte devant.
+			local hood = add({
+				Size = Vector3.new(s * 1.12, s * 1.1, s * 0.9),
+				Color = color,
+				Reflectance = if special then 0.35 else 0.15,
+			}, CFrame.new(0, s * 0.04, s * 0.1))
+			if special then
+				hood.Material = Enum.Material.Metal
+			end
+			-- Visage noir dans la capuche.
+			add(
+				{ Size = Vector3.new(s * 0.82, s * 0.78, 0.1), Color = Color3.fromRGB(15, 10, 20) },
+				CFrame.new(0, -s * 0.02, front - 0.04)
+			)
+			-- Bord de la capuche (plus foncé) autour du visage.
+			add(
+				{ Size = Vector3.new(s * 1.12, s * 0.14, s * 0.12), Color = dark },
+				CFrame.new(0, s * 0.45, front - 0.02)
+			)
+			for _, side in { -1, 1 } do
+				add(
+					{ Size = Vector3.new(s * 0.14, s * 0.92, s * 0.12), Color = dark },
+					CFrame.new(side * s * 0.49, -s * 0.02, front - 0.02)
+				)
+				-- Yeux lumineux en fente.
+				add(
+					{
+						Size = Vector3.new(s * 0.22, s * 0.09, 0.06),
+						Color = glow,
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(side * s * 0.17, s * 0.06, front - 0.1)
+						* CFrame.Angles(0, 0, math.rad(side * -12))
+				)
+				-- Ailerons sur les côtés.
+				add(
+					{
+						Size = Vector3.new(s * 0.1, s * 0.6, s * 0.5),
+						Color = dark,
+					},
+					CFrame.new(side * s * 0.62, s * 0.3, s * 0.15)
+						* CFrame.Angles(0, 0, math.rad(side * -25))
+				)
+				add(
+					{
+						Size = Vector3.new(s * 0.05, s * 0.4, s * 0.06),
+						Color = glow,
+						Material = Enum.Material.Neon,
+					},
+					CFrame.new(side * s * 0.67, s * 0.36, -s * 0.05)
+						* CFrame.Angles(0, 0, math.rad(side * -25))
+				)
+			end
+			-- Trois pointes sur le dessus (celle du milieu plus haute), bout lumineux.
+			for i = -1, 1 do
+				local h = if i == 0 then 0.55 else 0.38
+				add(
+					{ Size = Vector3.new(s * 0.16, s * h, s * 0.16), Color = dark },
+					CFrame.new(i * s * 0.3, s * (0.55 + h / 2), s * 0.1)
+						* CFrame.Angles(0, 0, math.rad(i * -15))
+				)
+				ball(s * 0.14, glow, CFrame.new(i * s * 0.36, s * (0.58 + h), s * 0.1), true)
+			end
+			-- Gemme au front.
+			add({
+				Size = Vector3.one * s * 0.16,
+				Color = glow,
+				Material = Enum.Material.Neon,
+			}, CFrame.new(0, s * 0.33, front - 0.08) * CFrame.Angles(0, 0, math.rad(45)))
+			-- Aura : tous les Dominus fument un peu ; les deux plus rares ont une aura de
+			-- flammes et des anneaux qui tournent.
+			local smoke = Instance.new("ParticleEmitter")
+			smoke.Color = ColorSequence.new(glow, color)
+			smoke.LightEmission = 0.6
+			smoke.Rate = if special then 18 else 8
+			smoke.Lifetime = NumberRange.new(0.8, 1.4)
+			smoke.Speed = NumberRange.new(0.5, 1.2)
+			smoke.SpreadAngle = Vector2.new(25, 25)
+			smoke.EmissionDirection = Enum.NormalId.Top
+			smoke.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, s * 0.25),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			smoke.Transparency = NumberSequence.new(0.3, 1)
+			smoke.Parent = hood
+			if special then
+				for k = 1, 2 do
+					add(
+						{
+							Shape = Enum.PartType.Cylinder,
+							Size = Vector3.new(0.06, s * (1.6 + k * 0.3), s * (1.6 + k * 0.3)),
+							Color = glow,
+							Material = Enum.Material.Neon,
+							Transparency = 0.35,
+						},
+						CFrame.Angles(0, 0, math.rad(90))
+							* CFrame.Angles(math.rad(k * 35 - 50), 0, 0)
+					)
+					parts[#parts].orbit = if k == 1 then 1.2 else -1.6
+				end
+				local light = Instance.new("PointLight")
+				light.Color = glow
+				light.Range = 9
+				light.Brightness = 1.2
+				light.Parent = hood
+			end
 		elseif kind == "mask" then
 			-- Masque de démon (feu, glace ou néant selon la couleur) : cornes, yeux et crocs.
 			local element = info.color
@@ -1730,6 +1845,71 @@ local function makePet(petId: string, outline: boolean, tier: number?): PetVisua
 		end
 	end
 
+	-- Plus d'effets plus le pet est rare (demande de Nephos du 21/12).
+	-- Légendaire et mieux : une traînée de la couleur de la rareté quand il bouge.
+	-- Secret et mieux : un anneau lumineux qui tourne sous ses pieds.
+	-- Celestial et Dominus : des éclats qui montent autour de lui.
+	if order >= 4 then
+		local rarityColor = GameData.Rarities[info.rarity].color
+		local top = Instance.new("Attachment")
+		top.Position = Vector3.new(0, s * 0.3, s * 0.3)
+		top.Parent = head
+		local bottom = Instance.new("Attachment")
+		bottom.Position = Vector3.new(0, -s * 0.3, s * 0.3)
+		bottom.Parent = head
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = top
+		trail.Attachment1 = bottom
+		trail.Color = ColorSequence.new(rarityColor:Lerp(WHITE, 0.4), rarityColor)
+		trail.Transparency = NumberSequence.new(0.3, 1)
+		trail.LightEmission = 0.7
+		trail.Lifetime = if order >= 6 then 0.6 else 0.35
+		trail.MinLength = 0.05
+		trail.FaceCamera = true
+		trail.Parent = head
+	end
+	if order >= 5 then
+		local rarityColor = GameData.Rarities[info.rarity].color
+		add({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.05, s * 1.6, s * 1.6),
+			Color = rarityColor,
+			Material = Enum.Material.Neon,
+			Transparency = 0.55,
+		}, CFrame.new(0, -s * 0.95, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		for i = 0, 3 do
+			local angle = i * math.pi / 2
+			add(
+				{
+					Size = Vector3.new(s * 0.12, s * 0.12, s * 0.12),
+					Color = rarityColor:Lerp(WHITE, 0.4),
+					Material = Enum.Material.Neon,
+				},
+				CFrame.new(math.cos(angle) * s * 0.8, -s * 0.9, math.sin(angle) * s * 0.8)
+					* CFrame.Angles(math.rad(45), 0, math.rad(45))
+			)
+			parts[#parts].orbit = -1
+		end
+	end
+	if order >= 6 then
+		local rarityColor = GameData.Rarities[info.rarity].color
+		local rise = Instance.new("ParticleEmitter")
+		rise.Color = ColorSequence.new(WHITE, rarityColor)
+		rise.LightEmission = 1
+		rise.Rate = if order >= 7 then 10 else 6
+		rise.Lifetime = NumberRange.new(1, 1.6)
+		rise.Speed = NumberRange.new(1.5, 2.5)
+		rise.EmissionDirection = Enum.NormalId.Top
+		rise.SpreadAngle = Vector2.new(15, 15)
+		rise.Shape = Enum.ParticleEmitterShape.Cylinder
+		rise.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		rise.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		rise.Parent = head
+	end
+
 	-- Contour noir cartoon pour ses propres pets (les "Highlight" sont limités en nombre).
 	if outline then
 		local highlight = Instance.new("Highlight")
@@ -1800,10 +1980,16 @@ local function addTag(visual: PetVisual, petId: string, tier: number?, own: bool
 		label.LayoutOrder = order
 		label.Parent = gui
 	end
-	if tierInfo then
+	if tierInfo and info.rarity == info.name then
+		-- « Levy / Levy » : la rareté redisait le nom (capture du 21/12).
+		line(tierInfo.name, tierInfo.color, 0.4, 1)
+		line(info.name, GameData.Rarities[info.rarity].color, 0.5, 2)
+	elseif tierInfo then
 		line(tierInfo.name, tierInfo.color, 0.3, 1)
 		line(info.name, WHITE, 0.38, 2)
 		line(info.rarity, GameData.Rarities[info.rarity].color, 0.3, 3)
+	elseif info.rarity == info.name then
+		line(info.name, GameData.Rarities[info.rarity].color, 0.7, 2)
 	else
 		line(info.name, WHITE, 0.55, 2)
 		line(info.rarity, GameData.Rarities[info.rarity].color, 0.43, 3)
@@ -1821,14 +2007,21 @@ local function rebuildPets(player: Player)
 		return
 	end
 	local list = {}
-	for _, entry in string.split(value, ",") do
+	local entries = string.split(value, ",")
+	-- Beaucoup de pets (capture de Nephos du 21/12, 20 pets) : les étiquettes se couvraient.
+	-- Au-delà de 8, seuls les 8 premiers gardent leur étiquette.
+	local tagged = 0
+	for _, entry in entries do
 		-- "id" ou "id:niveau" (pets fusionnés : Golden, Shiny, God-like, Best Friend).
 		local pieces = string.split(entry, ":")
 		local petId = pieces[1]
 		local tier = tonumber(pieces[2])
 		if GameData.Pets[petId] then
 			local visual = makePet(petId, player == Players.LocalPlayer, tier)
-			addTag(visual, petId, tier, player == Players.LocalPlayer)
+			if tagged < 8 then
+				tagged += 1
+				addTag(visual, petId, tier, player == Players.LocalPlayer)
+			end
 			table.insert(list, visual)
 		end
 	end

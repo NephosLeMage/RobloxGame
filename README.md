@@ -349,6 +349,30 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 | `trailNeon` | Neon Pulse trail | 199 R$ |
 | `trailCandy` | Candy Swirl trail | 249 R$ |
 
+### Ce qui a été ajouté le 21/12
+
+- **Pets Dominus** dans les œufs Robux, les plus forts du jeu (plus forts que les Celestial).
+  Small Robux Egg : Stone, Frost, Emerald, Shadow et **Golden Dominus** (2 %). Big Robux Egg :
+  Crimson, Crystal, Void, Rainbow et **Robux Dominus** (2 %, le meilleur pet du jeu). Le Big
+  Robux Egg brille et son panneau dit « THE BEST PETS IN THE GAME! ». Réglages :
+  `GameData.DOMINUS`.
+- **Effets selon la rareté** : traînée derrière les pets Légendaires et mieux, anneau qui
+  tourne sous les Secrets et mieux, éclats qui montent autour des Celestial et Dominus.
+- **Packs** dans le Shop (grandes cartes « SAVE x% ») et le Shop plus beau. Les packs sont
+  aussi proposés en popup après 8, 20 et 45 minutes de jeu.
+- **Boutique des traînées** près du point d'apparition (stand violet « TRAILS »).
+- Corrections : plaques de pass qui faisaient une tache blanche, étiquettes « Levy / Levy »,
+  plus que 8 étiquettes de pets à la fois, coffre Blunder invisible pour les non-admins.
+
+**Packs à créer sur le Creator Dashboard** (Developer Products), puis mettre l'ID dans
+`src/shared/Monetization.luau` :
+
+| Clé | Nom | Prix |
+| --- | --- | --- |
+| `packAdventurer` | Adventurer Pack | 149 R$ |
+| `packTreasure` | Treasure Pack | 399 R$ |
+| `packMega` | Mega Pack | 999 R$ |
+
 ### Les quêtes
 
 Bouton **Quests** à droite de l'écran : 3 quêtes à la fois (faire éclore des œufs, ouvrir des

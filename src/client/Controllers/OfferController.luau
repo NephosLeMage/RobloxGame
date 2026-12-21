@@ -36,7 +36,7 @@ local FONT = Enum.Font.FredokaOne
 local DARK = Color3.fromRGB(45, 30, 70)
 local GREEN = Color3.fromRGB(90, 210, 90)
 local GREY = Color3.fromRGB(150, 150, 175)
-local GAP = 4 * 60 -- secondes minimum entre deux offres
+local GAP = 3 * 60 -- secondes minimum entre deux offres (21/12 : « plus de pop up »)
 local COINS_GAP = 10 * 60 -- entre deux offres de pièces
 local FIRST_DELAY = 2 * 60 -- aucune offre pendant les 2 premières minutes
 
@@ -339,6 +339,17 @@ function OfferController.start()
 		propose("pass", "starter", "Special offer for new players!")
 	end)
 
+	-- Packs (21/12) : le petit après 8 minutes, le moyen après 20 minutes de jeu.
+	task.delay(8 * 60, function()
+		propose("product", "packAdventurer", "Thanks for playing! Our best deal:")
+	end)
+	task.delay(20 * 60, function()
+		propose("product", "packTreasure", "You're on fire! Get way more for less:")
+	end)
+	task.delay(45 * 60, function()
+		propose("product", "packMega", "The biggest deal in the game:")
+	end)
+
 	-- Œufs, coffres.
 	local hatched = 0
 	local chests = 0
@@ -351,6 +362,10 @@ function OfferController.start()
 			end
 			if hatched >= 40 then
 				propose("pass", "autoHatch", "Tired of clicking?")
+			end
+			-- Œuf Robux (achat au hasard) : seulement là où c'est permis.
+			if hatched >= 25 and player:GetAttribute("RandomItemsRestricted") == false then
+				propose("product", "eggBig", "Want the best pets in the game? Dominus pets!")
 			end
 		elseif reward.chest then
 			chests += 1

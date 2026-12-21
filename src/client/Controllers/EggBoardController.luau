@@ -184,8 +184,9 @@ local function draw(board: BillboardGui)
 		table.insert(lines, { text = "Not available in your country", color = SOFT, height = 22 })
 	else
 		table.insert(lines, {
-			text = if isRobux
-				then `Pets of the {best.name}`
+			text = if egg.id == "robuxBig"
+				then "THE BEST PETS IN THE GAME!"
+				elseif isRobux then "Only Dominus pets! Stronger than Celestials"
 				else `Your best egg ({best.name}), more rares + VIP pets`,
 			color = SOFT,
 			height = 20,

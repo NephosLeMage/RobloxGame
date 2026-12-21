@@ -927,7 +927,15 @@ local function shopRow(
 		BackgroundColor3 = CARD,
 		LayoutOrder = order,
 		Parent = list,
-	}, { corner(10) })
+	}, {
+		corner(10),
+		-- Boutique plus belle (21/12) : bord sombre et léger dégradé, comme les fenêtres.
+		create("UIStroke", { Color = Color3.fromRGB(40, 70, 140), Thickness = 2 }),
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 215, 235)),
+			Rotation = 90,
+		}),
+	})
 	icon(iconName, emoji, {
 		Name = "Icone",
 		Size = UDim2.fromOffset(54, 54),
@@ -1005,83 +1013,21 @@ local function wheelOddsText(): string
 	return table.concat(parts, "  ")
 end
 
--- Chances affichées pour les œufs Robux (calculées comme sur le serveur).
+-- Chances affichées pour les œufs Robux (pets Dominus, les mêmes que sur le serveur).
 local function robuxEggOdds(key: string): string
-	local vip = player:GetAttribute("Pass_vipWorld") == true
-	local bestEgg = GameData.getBestEgg(function(world)
-		if world.vip then
-			return vip
-		end
-		return world.unlockPrice <= 0 or state.worlds[world.id] == true
-	end)
-	local drops =
-		GameData.getBoostedDrops(bestEgg.drops, if key == "eggBig" then "big" else "small")
+	local egg = GameData.getEgg(if key == "eggBig" then "robuxBig" else "robuxSmall")
+	if not egg then
+		return ""
+	end
 	local parts = {}
-	for _, odd in GameData.getOdds(drops) do
+	for _, odd in GameData.getOdds(egg.drops) do
 		table.insert(parts, `{GameData.Pets[odd.pet].name} {Format.odds(odd.percent)}`)
 	end
-	return `{bestEgg.name} : ` .. table.concat(parts, ", ")
+	return table.concat(parts, ", ")
 end
 
--- Fenêtre des skins de casino (bouton "Skins"). Les admins ont tous les skins gratuitement.
-local function renderSkins()
-	local list = panelLists.skins
-	if not list then
-		return
-	end
-	clearList(list)
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-	local isAdmin = player:GetAttribute("IsAdmin") == true
-	for _, skin in GameData.HouseSkins do
-		if skin.adminOnly and not isAdmin then
-			continue -- skin admin : invisible pour les autres joueurs
-		end
-		local owned = isAdmin or table.find(state.skins, skin.id) ~= nil
-		local wearing = state.houseSkin == skin.id
-		local product = skin.product and Monetization.getProduct(skin.product)
-		local priceText = if skin.adminOnly
-			then "Admin"
-			elseif product then `R$ {product.price}`
-			elseif skin.price > 0 then `{Format.number(skin.price)}`
-			else "Free"
-		local card = shopRow(
-			list,
-			nextOrder(),
-			"base",
-			"",
-			skin.name,
-			if skin.adminOnly
-				then "Admin-only base skin"
-				elseif product then "Robux skin for your base"
-				else "Coin skin for your base"
-		)
-		local buy = button({
-			Text = if wearing then "Wearing" elseif owned then "Wear" else priceText,
-			BackgroundColor3 = if wearing
-				then GREY
-				elseif owned then Color3.fromRGB(70, 150, 255)
-				else Color3.fromRGB(40, 180, 90),
-			Size = UDim2.new(0.26, 0, 0.56, 0),
-			Position = UDim2.new(0.72, 0, 0.22, 0),
-			Parent = card,
-		})
-		buy.Activated:Connect(function()
-			if wearing then
-				return
-			elseif owned then
-				Remotes.SkinAction:FireServer("equip", skin.id)
-			elseif product then
-				Remotes.RequestPurchase:FireServer("product", product.key)
-			else
-				Remotes.SkinAction:FireServer("buy", skin.id)
-			end
-		end)
-	end
-
+-- Lignes des traînées (fenêtre Skins & Trails, et boutique des traînées de la ville).
+local function renderTrailRows(list: ScrollingFrame, nextOrder: () -> number, isAdmin: boolean)
 	-- Traînées cosmétiques (demande du 20/12) : la moitié en pièces, la moitié en Robux, et
 	-- le damier des admins. Un dégradé de ses couleurs sert d'aperçu.
 	sectionTitle(list, nextOrder(), "Trails")
@@ -1145,6 +1091,83 @@ local function renderSkins()
 			end
 		end)
 	end
+end
+
+-- Boutique des traînées (stand près du spawn, demande du 21/12).
+local function renderTrails()
+	local list = panelLists.trails
+	if not list then
+		return
+	end
+	clearList(list)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	renderTrailRows(list, nextOrder, player:GetAttribute("IsAdmin") == true)
+end
+
+-- Fenêtre des skins de casino (bouton "Skins"). Les admins ont tous les skins gratuitement.
+local function renderSkins()
+	local list = panelLists.skins
+	if not list then
+		return
+	end
+	clearList(list)
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	local isAdmin = player:GetAttribute("IsAdmin") == true
+	for _, skin in GameData.HouseSkins do
+		if skin.adminOnly and not isAdmin then
+			continue -- skin admin : invisible pour les autres joueurs
+		end
+		local owned = isAdmin or table.find(state.skins, skin.id) ~= nil
+		local wearing = state.houseSkin == skin.id
+		local product = skin.product and Monetization.getProduct(skin.product)
+		local priceText = if skin.adminOnly
+			then "Admin"
+			elseif product then `R$ {product.price}`
+			elseif skin.price > 0 then `{Format.number(skin.price)}`
+			else "Free"
+		local card = shopRow(
+			list,
+			nextOrder(),
+			"base",
+			"",
+			skin.name,
+			if skin.adminOnly
+				then "Admin-only base skin"
+				elseif product then "Robux skin for your base"
+				else "Coin skin for your base"
+		)
+		local buy = button({
+			Text = if wearing then "Wearing" elseif owned then "Wear" else priceText,
+			BackgroundColor3 = if wearing
+				then GREY
+				elseif owned then Color3.fromRGB(70, 150, 255)
+				else Color3.fromRGB(40, 180, 90),
+			Size = UDim2.new(0.26, 0, 0.56, 0),
+			Position = UDim2.new(0.72, 0, 0.22, 0),
+			Parent = card,
+		})
+		buy.Activated:Connect(function()
+			if wearing then
+				return
+			elseif owned then
+				Remotes.SkinAction:FireServer("equip", skin.id)
+			elseif product then
+				Remotes.RequestPurchase:FireServer("product", product.key)
+			else
+				Remotes.SkinAction:FireServer("buy", skin.id)
+			end
+		end)
+	end
+
+	renderTrailRows(list, nextOrder, isAdmin)
 end
 
 -- Colore le nom d'une ligne de shopRow (couleur de la rareté).
@@ -1331,6 +1354,88 @@ local function renderShop()
 		return order
 	end
 
+	-- Packs (21/12) : grandes cartes colorées avec « SAVE x% » en haut à droite.
+	sectionTitle(list, nextOrder(), "Packs (best value!)")
+	local PACK_COLORS: { [string]: { Color3 } } = {
+		packAdventurer = { Color3.fromRGB(80, 200, 120), Color3.fromRGB(30, 140, 90) },
+		packTreasure = { Color3.fromRGB(255, 190, 60), Color3.fromRGB(230, 120, 30) },
+		packMega = { Color3.fromRGB(200, 110, 255), Color3.fromRGB(110, 50, 220) },
+	}
+	for _, product in Monetization.Products do
+		local pack = Monetization.Packs[product.key]
+		if not pack then
+			continue
+		end
+		local colors = PACK_COLORS[product.key] or { CARD, PANEL }
+		local card = create("Frame", {
+			Size = UDim2.new(1, -8, 0, 104),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		}, {
+			corner(14),
+			create("UIStroke", { Color = DARK, Thickness = 3 }),
+			create("UIGradient", {
+				Color = ColorSequence.new(colors[1], colors[2]),
+				Rotation = 20,
+			}),
+		})
+		icon(product.icon, "", {
+			Size = UDim2.fromOffset(64, 64),
+			Position = UDim2.new(0, 12, 0.5, -32),
+			Parent = card,
+		})
+		label({
+			Text = product.name,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0.62, -84, 0, 30),
+			Position = UDim2.new(0, 86, 0, 8),
+			Parent = card,
+		})
+		label({
+			Text = product.description,
+			TextColor3 = Color3.fromRGB(255, 250, 235),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Size = UDim2.new(0.66, -84, 0, 56),
+			Position = UDim2.new(0, 86, 0, 40),
+			Parent = card,
+		})
+		-- Ruban « SAVE » qui penche.
+		local ribbon = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -40, 0, 6),
+			Size = UDim2.fromOffset(92, 26),
+			Rotation = 8,
+			BackgroundColor3 = Color3.fromRGB(255, 60, 80),
+			ZIndex = 4,
+			Parent = card,
+		}, { corner(8), create("UIStroke", { Color = DARK, Thickness = 2 }) })
+		label({
+			Text = `SAVE {pack.save}%`,
+			Size = UDim2.fromScale(0.9, 0.8),
+			Position = UDim2.fromScale(0.05, 0.1),
+			ZIndex = 5,
+			Parent = ribbon,
+		})
+		local pulse = create("UIScale", { Parent = ribbon })
+		TweenService:Create(
+			pulse,
+			TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Scale = 1.1 }
+		):Play()
+		local buy = button({
+			Text = `R$ {product.price}`,
+			BackgroundColor3 = Color3.fromRGB(40, 180, 90),
+			Size = UDim2.new(0.26, 0, 0, 44),
+			Position = UDim2.new(0.72, 0, 1, -54),
+			Parent = card,
+		})
+		buy.Activated:Connect(function()
+			Remotes.RequestPurchase:FireServer("product", product.key)
+		end)
+	end
+
 	sectionTitle(list, nextOrder(), "Game Pass (forever)")
 	for _, pass in Monetization.GamePasses do
 		local card = shopRow(list, nextOrder(), pass.icon, "", pass.name, pass.description)
@@ -1378,6 +1483,23 @@ local function renderShop()
 			description ..= ` ({state.pendingChests} waiting)`
 		end
 		local card = shopRow(list, nextOrder(), product.icon, "", product.name, description)
+		-- Œufs Robux : le plus rare de leurs Dominus en 3D à la place de l'icône (21/12).
+		local showcase = if product.key == "eggBig"
+			then "dominusrobux"
+			elseif product.key == "eggSmall" then "dominusdore"
+			else nil
+		if showcase then
+			local iconFrame = card:FindFirstChild("Icone")
+			if iconFrame and iconFrame:IsA("GuiObject") then
+				iconFrame.Visible = false
+			end
+			petPreview(showcase, nil, {
+				Size = UDim2.fromOffset(64, 64),
+				Position = UDim2.new(0, 5, 0.5, -32),
+				ZIndex = 3,
+				Parent = card,
+			})
+		end
 		local buy = button({
 			Text = `R$ {product.price}`,
 			BackgroundColor3 = Color3.fromRGB(40, 180, 90),
@@ -2448,6 +2570,8 @@ local function renderCurrent()
 		renderShop()
 	elseif currentPanel == "skins" then
 		renderSkins()
+	elseif currentPanel == "trails" then
+		renderTrails()
 	elseif currentPanel == "casino" then
 		renderCasino()
 	elseif currentPanel == "fuse" then
@@ -4186,6 +4310,9 @@ local function build()
 	local casinoPanel = makePanel("casino", "My Base")
 	panelHint(casinoPanel, "Place decorations at your base: each one gives more coins!")
 
+	local trailsPanel = makePanel("trails", "Trail Shop")
+	panelHint(trailsPanel, "A trail follows you everywhere. Half for coins, half for Robux!")
+
 	local skinsPanel = makePanel("skins", "Skins & Trails")
 	label({
 		Text = "Change the look of your base. Admins get every skin for free.",
@@ -4601,6 +4728,8 @@ local function build()
 			renderShop()
 		elseif currentPanel == "skins" and name == "IsAdmin" then
 			renderSkins()
+		elseif currentPanel == "trails" and name == "IsAdmin" then
+			renderTrails()
 		elseif (currentPanel == "index" or currentPanel == "titles") and name == "IsAdmin" then
 			renderCurrent()
 		end

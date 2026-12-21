@@ -6,6 +6,7 @@
 -- si le propriétaire rattrape le voleur (il le touche), il récupère son coffre.
 -- En portant un coffre, on marche un peu moins vite (sauf avec le pass "Porteur VIP").
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -1083,6 +1084,11 @@ function ChestSystem.buildChestModel(chestId: string, maxSize: number?, sizeScal
 	}
 	local shape = SHAPES[chestId] or (info.shape and SHAPES[info.shape]) or SHAPES.prairie
 	shape(kit, info.color)
+	-- Coffre Blunder : invisible pour ceux qui ne sont pas admins (demande du 21/12 : « rien
+	-- des items admin », AdminController).
+	if info.adminOnly then
+		CollectionService:AddTag(model, "AdminOnly")
+	end
 	local primary = body
 		or newChestPart(
 			{ Name = "Corps", Size = Vector3.one, Transparency = 1 },

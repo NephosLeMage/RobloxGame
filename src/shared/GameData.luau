@@ -133,6 +133,8 @@ GameData.Rarities = table.freeze({
 	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
 	-- Les meilleurs pets du jeu (16/12) : seulement dans les coffres Mythiques.
 	["Celestial"] = { order = 6, color = rgb(70, 215, 255) },
+	-- Pets des œufs Robux (21/12) : les plus forts du jeu, tous des Dominus.
+	["Dominus"] = { order = 7, color = rgb(255, 70, 70) },
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
@@ -712,7 +714,139 @@ for _, celestial in CELESTIALS do
 	pets[celestial.id] = info
 end
 GameData.CELESTIALS = CELESTIALS
+
+-- Pets Dominus des œufs Robux (demande de Nephos du 21/12) : les pets les plus forts du jeu.
+-- Small Robux Egg : 5 Dominus, le plus rare est le Golden Dominus. Big Robux Egg : 5 Dominus
+-- plus forts, le plus rare est le Robux Dominus (le meilleur pet du jeu). Pour comparer : le
+-- meilleur Celestial (monde 20) donne 539 de luck.
+-- weight = chance dans son œuf (sur 100) ; parts = valeur de revente en pets Communs du monde 20.
+export type DominusInfo = {
+	id: string,
+	name: string,
+	color: Color3,
+	luck: number,
+	parts: number,
+	weight: number,
+	egg: string,
+}
+local DOMINUS: { DominusInfo } = {
+	-- Small Robux Egg
+	{
+		id = "dominuspierre",
+		name = "Stone Dominus",
+		color = rgb(130, 130, 140),
+		luck = 220,
+		parts = 60,
+		weight = 45,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusgivre",
+		name = "Frost Dominus",
+		color = rgb(140, 210, 255),
+		luck = 280,
+		parts = 80,
+		weight = 30,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusemeraude",
+		name = "Emerald Dominus",
+		color = rgb(40, 200, 110),
+		luck = 350,
+		parts = 100,
+		weight = 15,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusombre",
+		name = "Shadow Dominus",
+		color = rgb(70, 50, 100),
+		luck = 430,
+		parts = 130,
+		weight = 8,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusdore",
+		name = "Golden Dominus",
+		color = rgb(255, 200, 40),
+		luck = 600,
+		parts = 250,
+		weight = 2,
+		egg = "robuxSmall",
+	},
+	-- Big Robux Egg
+	{
+		id = "dominuscramoisi",
+		name = "Crimson Dominus",
+		color = rgb(200, 30, 50),
+		luck = 650,
+		parts = 150,
+		weight = 45,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominuscristal",
+		name = "Crystal Dominus",
+		color = rgb(170, 240, 255),
+		luck = 780,
+		parts = 200,
+		weight = 30,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominusvide",
+		name = "Void Dominus",
+		color = rgb(110, 40, 200),
+		luck = 920,
+		parts = 260,
+		weight = 15,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominusarcenciel",
+		name = "Rainbow Dominus",
+		color = rgb(255, 120, 200),
+		luck = 1100,
+		parts = 340,
+		weight = 8,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominusrobux",
+		name = "Robux Dominus",
+		color = rgb(40, 210, 90),
+		luck = 1500,
+		parts = 600,
+		weight = 2,
+		egg = "robuxBig",
+	},
+}
+for _, dominus in DOMINUS do
+	local info = pet(
+		dominus.name,
+		"Dominus",
+		dominus.luck,
+		nice(commonValue(20) * dominus.parts),
+		dominus.color,
+		"dominus"
+	)
+	info.exclusive = true
+	pets[dominus.id] = info
+end
+GameData.DOMINUS = DOMINUS
 GameData.Pets = table.freeze(pets)
+
+local function dominusDrops(eggId: string): { Drop }
+	local drops: { Drop } = {}
+	for _, dominus in DOMINUS do
+		if dominus.egg == eggId then
+			table.insert(drops, { pet = dominus.id, weight = dominus.weight })
+		end
+	end
+	return drops
+end
 
 ------------------------------------------------------------------------
 -- Œufs (un par monde, posé à l'entrée du monde)
@@ -773,8 +907,8 @@ table.insert(eggs, {
 GameData.Eggs = table.freeze(eggs)
 
 -- Les œufs Robux, posés en vrai dans la ville (demande de Nephos du 19/12). On les paie en
--- Robux (Developer Products eggSmall et eggBig) : ils donnent un pet du meilleur œuf du
--- joueur, sans les Communs (Small) ou seulement Épique et mieux (Big).
+-- Robux (Developer Products eggSmall et eggBig). Depuis le 21/12 (demande de Nephos), ils
+-- ne donnent que des pets Dominus, les plus forts du jeu (voir DOMINUS plus haut).
 GameData.ShopEggs = table.freeze({
 	{
 		id = "robuxSmall",
@@ -782,8 +916,8 @@ GameData.ShopEggs = table.freeze({
 		world = "ville",
 		price = 0,
 		color = rgb(90, 200, 255),
-		drops = {},
-		dynamic = "small",
+		drops = dominusDrops("robuxSmall"),
+		dynamic = "robux",
 		product = "eggSmall",
 	},
 	{
@@ -792,8 +926,8 @@ GameData.ShopEggs = table.freeze({
 		world = "ville",
 		price = 0,
 		color = rgb(255, 190, 40),
-		drops = {},
-		dynamic = "big",
+		drops = dominusDrops("robuxBig"),
+		dynamic = "robux",
 		product = "eggBig",
 	},
 } :: { EggInfo })
@@ -824,7 +958,7 @@ end
 -- Prix et pets d'un œuf pour un joueur dont le meilleur monde ouvert est bestWorld.
 -- Les œufs normaux ne changent pas ; les œufs « dynamic » suivent la progression.
 function GameData.resolveEgg(egg: EggInfo, bestWorld: number): (number, { Drop })
-	if not egg.dynamic then
+	if not egg.dynamic or egg.dynamic == "robux" then
 		return egg.price, egg.drops
 	end
 	local best = GameData.getWorldEgg(bestWorld)

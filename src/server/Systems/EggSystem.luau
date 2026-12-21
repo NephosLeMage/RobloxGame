@@ -403,6 +403,28 @@ local function buildRobuxEggs(parent: Instance)
 		model.Name = egg.name
 		local cframe = facing * CFrame.new(if index == 1 then -6.5 else 6.5, 0, 0)
 		local pedestal, shell, b = buildEggVisual(egg, cframe, model)
+		-- Le Big Robux Egg montre qu'il donne les meilleurs pets du jeu (21/12) : lumière,
+		-- pluie d'étincelles dorées et rayons qui montent.
+		if egg.id == "robuxBig" then
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 210, 90)
+			light.Range = 16
+			light.Brightness = 2
+			light.Parent = shell
+			Build.particles(shell, Color3.fromRGB(255, 230, 120), { Rate = 25 })
+			local beams = Instance.new("ParticleEmitter")
+			beams.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			beams.Color =
+				ColorSequence.new(Color3.fromRGB(255, 240, 160), Color3.fromRGB(255, 120, 60))
+			beams.LightEmission = 1
+			beams.Rate = 6
+			beams.Lifetime = NumberRange.new(1.5, 2.5)
+			beams.Speed = NumberRange.new(4, 7)
+			beams.EmissionDirection = Enum.NormalId.Top
+			beams.SpreadAngle = Vector2.new(20, 20)
+			beams.Size = NumberSequence.new(1.2, 0)
+			beams.Parent = pedestal
+		end
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "AcheterOeuf"
 		prompt.ActionText = if product then `Buy (R$ {product.price})` else "Buy"

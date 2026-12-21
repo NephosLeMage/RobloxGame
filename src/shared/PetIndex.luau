@@ -22,6 +22,17 @@ PetIndex.BONUS = table.freeze({
 	angelo = true,
 	astralis = true,
 	agneauhalo = true,
+	-- Pets Dominus des œufs Robux (21/12)
+	dominuspierre = true,
+	dominusgivre = true,
+	dominusemeraude = true,
+	dominusombre = true,
+	dominusdore = true,
+	dominuscramoisi = true,
+	dominuscristal = true,
+	dominusvide = true,
+	dominusarcenciel = true,
+	dominusrobux = true,
 } :: { [string]: boolean })
 
 -- Parties de l'Index, dans l'ordre. Le pet troll (rareté « Levy ») va avec les Secrets.

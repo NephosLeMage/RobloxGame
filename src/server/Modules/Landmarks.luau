@@ -818,6 +818,7 @@ local HINTS: { [string]: string } = {
 	upgrades = "Run faster, crack faster!",
 	pets = "Equip and sell your pets!",
 	fuse = "Fuse 10 pets into a better one!",
+	trails = "Cool trails behind you!",
 }
 
 -- Réglages facultatifs du rond lumineux :
@@ -1614,6 +1615,77 @@ local function blackHole(position: Vector3, parent: Instance)
 	Build.particles(core, rgb(200, 140, 255), { Rate = 8, Speed = NumberRange.new(4, 8) })
 end
 
+-- Boutique des traînées (demande de Nephos du 21/12 : « un shop de trail au spawn ») : un
+-- petit stand à auvent rayé près du point d'apparition, avec trois rubans de couleur qui
+-- tournent au-dessus. Le rond devant ouvre la fenêtre « Trail Shop ».
+local function trailStand(position: Vector3, lookAt: Vector3, parent: Instance)
+	local m = model("BoutiqueTrainees", parent)
+	local facing = CFrame.lookAt(position, Vector3.new(lookAt.X, position.Y, lookAt.Z))
+	local wood = rgb(150, 95, 60)
+	-- Comptoir.
+	Build.gloss(
+		part({
+			Size = Vector3.new(12, 3.4, 3),
+			CFrame = facing * CFrame.new(0, 1.7, 0),
+			Color = rgb(255, 245, 230),
+		}, m),
+		0.1
+	)
+	part({
+		Size = Vector3.new(12.6, 0.5, 3.6),
+		CFrame = facing * CFrame.new(0, 3.65, 0),
+		Color = wood,
+	}, m)
+	-- Poteaux et auvent rayé (violet et blanc).
+	for _, x in { -5.8, 5.8 } do
+		part({
+			Size = Vector3.new(0.6, 8, 0.6),
+			CFrame = facing * CFrame.new(x, 4, 1.2),
+			Color = wood,
+		}, m)
+	end
+	for i = 0, 5 do
+		part({
+			Size = Vector3.new(2.2, 0.4, 5),
+			CFrame = facing
+				* CFrame.new(-5.5 + i * 2.2, 8.2, -0.3)
+				* CFrame.Angles(math.rad(-12), 0, 0),
+			Color = if i % 2 == 0 then rgb(170, 90, 255) else rgb(255, 255, 255),
+		}, m)
+	end
+	-- Enseigne « TRAILS ».
+	local sign = part({
+		Size = Vector3.new(8, 1.8, 0.4),
+		CFrame = facing * CFrame.new(0, 9.8, 1.2),
+		Color = rgb(60, 40, 110),
+	}, m)
+	Build.label(sign, "TRAILS", { Enum.NormalId.Front, Enum.NormalId.Back }, rgb(255, 230, 120))
+	-- Trois rubans de couleur qui tournent au-dessus (comme des traînées).
+	local ribbons = Instance.new("Model")
+	ribbons.Name = "Rubans"
+	local colors = { rgb(255, 80, 120), rgb(80, 220, 255), rgb(255, 220, 60) }
+	local first: BasePart? = nil
+	for k, color in colors do
+		for i = 0, 7 do
+			local a = i / 8 * math.pi * 2 + k * 0.8
+			local piece = part({
+				Size = Vector3.new(0.5, 0.5, 1.6),
+				CFrame = CFrame.new(position + Vector3.new(0, 11 + k * 0.9, 0))
+					* CFrame.Angles(0, a, 0)
+					* CFrame.new(2.2 + k * 0.4, math.sin(a * 2) * 0.4, 0),
+				Color = color,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			}, ribbons)
+			first = first or piece
+		end
+	end
+	ribbons.PrimaryPart = first
+	ribbons.Parent = m
+	Build.spin(ribbons, 0.8)
+	panelPad(facing * CFrame.new(0, 0.2, -6), rgb(170, 90, 255), "Trail Shop", "trails", "Open", m)
+end
+
 local function city(origin: Vector3, folder: Instance)
 	for i = 0, 3 do
 		local angle = math.rad(45 + 90 * i)
@@ -1659,6 +1731,8 @@ local function city(origin: Vector3, folder: Instance)
 	-- Machine de fusion, sur le même cercle que les boutiques (place libre entre SHOP et la
 	-- route du VIP). Le serveur vérifie qu'on est près d'elle pour fusionner (PetSystem).
 	fusionMachine(origin + GameData.FUSION_MACHINE, origin, folder)
+	-- Boutique des traînées, près du point d'apparition (côté opposé à la fontaine).
+	trailStand(origin + Vector3.new(-32, 0, -28), origin, folder)
 	-- Jouets géants autour de la ville, derrière les bases.
 	giantDie(origin + Vector3.new(221, 0, 195), 26, rgb(255, 255, 255), rgb(40, 40, 50), folder)
 	giantDie(origin + Vector3.new(-228, 0, 214), 22, rgb(240, 60, 70), rgb(255, 255, 255), folder)
