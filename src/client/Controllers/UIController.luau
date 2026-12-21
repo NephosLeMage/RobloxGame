@@ -213,7 +213,9 @@ local function clearList(list: ScrollingFrame)
 end
 
 -- Met un modèle dans une image 3D et place la caméra pour qu'il la remplisse.
-local function film(viewport: ViewportFrame, model: Model)
+-- whole = true : la caméra se met juste assez loin pour que rien ne dépasse, même un modèle
+-- très haut (décorations). Les pets sont filmés d'un peu plus près.
+local function film(viewport: ViewportFrame, model: Model, whole: boolean?)
 	model.Parent = viewport
 	local box, size = model:GetBoundingBox()
 	local radius = math.max(size.Magnitude / 2, 0.5)
@@ -223,6 +225,25 @@ local function film(viewport: ViewportFrame, model: Model)
 	-- Caméra plus proche (test du 20/12 : pets trop petits dans les cartes).
 	local eye = box.Position + Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1)
 	camera.CFrame = CFrame.lookAt(eye, box.Position)
+	if whole then
+		-- Chaque coin de la boîte du modèle doit rester dans le champ (avec 4 % de marge).
+		local view = camera.CFrame
+		local reach = math.tan(math.rad(camera.FieldOfView / 2)) * 0.96
+		local distance = 0
+		for _, x in { -0.5, 0.5 } do
+			for _, y in { -0.5, 0.5 } do
+				for _, z in { -0.5, 0.5 } do
+					local side = box:VectorToWorldSpace(size * Vector3.new(x, y, z))
+					local offset = math.max(
+						math.abs(side:Dot(view.RightVector)),
+						math.abs(side:Dot(view.UpVector))
+					)
+					distance = math.max(distance, offset / reach - side:Dot(view.LookVector))
+				end
+			end
+		end
+		camera.CFrame = CFrame.lookAt(box.Position - view.LookVector * distance, box.Position)
+	end
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 end
@@ -906,7 +927,8 @@ local function decoTile(
 				Position = UDim2.fromScale(-0.125, -0.125),
 				Parent = tile.picture,
 			}),
-			model:Clone()
+			model:Clone(),
+			true
 		)
 		return tile
 	end
