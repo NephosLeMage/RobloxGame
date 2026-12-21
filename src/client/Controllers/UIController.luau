@@ -1516,8 +1516,9 @@ local function renderShop()
 		local buy = button({
 			Text = `R$ {product.price}`,
 			BackgroundColor3 = Color3.fromRGB(40, 180, 90),
-			Size = UDim2.new(0.26, 0, 0.56, 0),
-			Position = UDim2.new(0.72, 0, 0.22, 0),
+			-- Même taille que les autres boutons, même sur les cartes plus hautes.
+			Size = UDim2.new(0.26, 0, 0, 42),
+			Position = UDim2.new(0.72, 0, 0.5, -21),
 			Parent = card,
 		})
 		buy.Activated:Connect(function()
