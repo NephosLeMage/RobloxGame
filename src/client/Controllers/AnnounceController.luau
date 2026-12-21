@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
+local UIController = require(script.Parent:WaitForChild("UIController"))
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
 local Toast = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Toast"))
 
@@ -17,10 +18,14 @@ local SHOW_TIME = 5 -- secondes à l'écran
 -- Hauteur de la bannière : sous la barre des mondes et les petits messages du HUD (Toast).
 -- Même échelle que le HUD (HudKit.screen) : ils ne se touchent sur aucun écran.
 local SHOW_Y = 174
+-- Fenêtre ouverte sur PC : juste au-dessus d'elle, pour ne pas cacher son titre.
+local WINDOW_Y = 72
 
 local banner: TextLabel
 local queue: { { text: string, color: Color3 } } = {}
 local showing = false
+local onScreen = false -- la bannière est descendue (elle n'est pas en train de partir)
+local windowOpen = false
 
 local function build()
 	local screen = HudKit.screen("Annonces", 20, 1.2)
@@ -59,27 +64,33 @@ local function build()
 	padding.Parent = banner
 end
 
+-- Descend la bannière à sa place, ou la déplace quand une fenêtre s'ouvre ou se ferme. Sur
+-- téléphone, une fenêtre prend toute la hauteur : la bannière se cache.
+local function place(info: TweenInfo)
+	banner.Visible = not (HudKit.touch and windowOpen)
+	TweenService:Create(banner, info, {
+		Position = UDim2.new(0.5, 0, 0, if windowOpen then WINDOW_Y else SHOW_Y),
+	}):Play()
+end
+
 local function showNext()
 	if showing or #queue == 0 then
 		return
 	end
 	showing = true
-	-- Téléphone : pas la place pour une offre et une annonce, elle attend que l'offre se ferme.
-	while HudKit.touch and Toast.isOfferOpen() do
+	-- Téléphone : pas la place pour une annonce avec une offre ou une fenêtre, elle attend.
+	while HudKit.touch and (windowOpen or Toast.isOfferOpen()) do
 		task.wait(1)
 	end
 	local item = table.remove(queue, 1) :: { text: string, color: Color3 }
 	banner.Text = item.text
 	local stroke = banner:FindFirstChild("Contour") :: UIStroke
 	stroke.Color = item.color
-	banner.Visible = true
 	banner.Position = UDim2.new(0.5, 0, 0, -80)
-	TweenService:Create(
-		banner,
-		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Position = UDim2.new(0.5, 0, 0, SHOW_Y) }
-	):Play()
+	onScreen = true
+	place(TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
 	task.delay(SHOW_TIME, function()
+		onScreen = false
 		local out = TweenService:Create(
 			banner,
 			TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
@@ -95,6 +106,12 @@ end
 
 function AnnounceController.start()
 	build()
+	UIController.onPanelChanged(function(name: string?)
+		windowOpen = name ~= nil
+		if onScreen then
+			place(TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+		end
+	end)
 	Remotes.Announce.OnClientEvent:Connect(function(text: any, color: any)
 		if typeof(text) ~= "string" then
 			return

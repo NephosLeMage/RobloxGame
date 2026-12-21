@@ -179,6 +179,8 @@ local function build()
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		DisplayOrder = 18, -- sous les annonces (20)
+		-- Chaque élément passe devant son parent (sinon le fond cache le titre et l'image).
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Enabled = false,
 		Parent = player:WaitForChild("PlayerGui"),
 	})

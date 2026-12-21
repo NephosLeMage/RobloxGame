@@ -2159,6 +2159,8 @@ function BaseSystem.start()
 		table.insert(bases, base)
 	end
 	folder.Parent = Workspace
+	-- Modèles copiés par la fenêtre « My Base » (images 3D des décos).
+	DecoModels.previews().Parent = ReplicatedStorage
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(releaseBase)

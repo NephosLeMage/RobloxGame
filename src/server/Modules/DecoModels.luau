@@ -9,6 +9,8 @@
 -- Les blocs qui se touchent n'ont jamais deux faces au même endroit qui regardent du même
 -- côté (sinon les textures « clignotent ») : les tailles sont décalées de quelques centièmes.
 
+local CollectionService = game:GetService("CollectionService")
+
 local Build = require(script.Parent:WaitForChild("Build"))
 
 local DecoModels = {}
@@ -999,6 +1001,27 @@ function DecoModels.build(
 	local height = builder(ctx)
 	model.Parent = parent
 	return model, height
+end
+
+-- Un exemplaire de chaque déco, pour les images 3D de la fenêtre « My Base ». Sans lumière, ni
+-- feu, ni particule, ni animation : ils ne servent qu'à être copiés dans les cartes.
+function DecoModels.previews(): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = "DecoPreviews"
+	for decoId in builders do
+		local model = DecoModels.build(decoId, CFrame.identity, folder, 1)
+		if model then
+			for _, item in model:GetDescendants() do
+				if item:IsA("Light") or item:IsA("ParticleEmitter") or item:IsA("Fire") then
+					item:Destroy()
+				else
+					CollectionService:RemoveTag(item, "Spin")
+					CollectionService:RemoveTag(item, "Float")
+				end
+			end
+		end
+	end
+	return folder
 end
 
 -- Vrai si la déco a un modèle (toutes les décos de GameData doivent en avoir un).

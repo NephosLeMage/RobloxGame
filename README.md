@@ -136,7 +136,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/TextureSystem` | Met les textures du « Stud pack » partout (réglages dans `shared/TexturePack`) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
 | `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
-| `server/Modules/DecoModels` | Les 22 décorations en blocs (sapin, caisses, cactus, planète...) |
+| `server/Modules/DecoModels` | Les 22 décorations en blocs (sapin, caisses, cactus, planète...), aussi copiées dans la fenêtre Base |
 | `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
 | `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
 | `server/Modules/WorldProps` | Décors en blocs des mondes (sapins, champignons, bonbons, lave), eau plate, porte des mondes |
@@ -303,8 +303,9 @@ Refaites le 21/12. Toutes les fenêtres ont le même style, écrit à un seul en
   couleur : pour la changer, c'est le tableau `MenuKit.Accents`.
 - Les objets sont des **cartes** (pets, skins, traînées, cadeaux, pass...) et les listes sont des
   **lignes** (améliorations, quêtes, réglages).
-- Vert = prendre ou acheter, bleu = porter, rouge = vendre ou enlever, violet gris = pas possible
-  pour l'instant. Un bord doré = quelque chose à prendre.
+- Vert = prendre ou acheter, bleu = porter, turquoise = déjà porté ou déjà à toi, rouge = vendre ou
+  enlever, violet gris = pas possible pour l'instant. Un bord doré = quelque chose à prendre.
+- Les pets et les décorations sont montrés en 3D (les vrais modèles du jeu, aucune image).
 - La boutique a des onglets (Packs, Passes, Items, Wheel, Donate) qui font défiler la liste.
 
 Ce qu'on trouve dans certaines fenêtres :

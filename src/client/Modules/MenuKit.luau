@@ -33,6 +33,7 @@ MenuKit.Color = table.freeze({
 	green = rgb(84, 212, 102), -- prendre, acheter, équiper
 	blue = rgb(74, 156, 255), -- mettre un objet déjà acheté
 	red = rgb(255, 88, 104), -- vendre, enlever, fermer
+	on = rgb(38, 166, 160), -- déjà porté, déjà à toi (ni à prendre, ni impossible)
 	gold = rgb(255, 196, 50), -- MAX, le meilleur choix
 	pink = rgb(255, 112, 186),
 	purple = rgb(158, 112, 250),
@@ -397,8 +398,14 @@ function MenuKit.grid(
 		Parent = list,
 	}, {
 		create("UIGridLayout", {
-			-- Un demi-pixel de moins : sinon la dernière carte peut passer à la ligne.
-			CellSize = UDim2.new(1 / columns, -gap * (columns - 1) / columns - 0.5, 0, height),
+			-- Arrondi vers le bas, et un pixel de moins : Roblox arrondit les largeurs, et sinon la
+			-- dernière carte passe à la ligne (test du 21/12 : Index sur grand téléphone et iPad).
+			CellSize = UDim2.new(
+				1 / columns,
+				-math.ceil(gap * (columns - 1) / columns) - 1,
+				0,
+				height
+			),
 			CellPadding = UDim2.fromOffset(gap, gap),
 			FillDirectionMaxCells = columns,
 			SortOrder = Enum.SortOrder.LayoutOrder,

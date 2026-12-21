@@ -121,6 +121,8 @@ local px = MenuKit.px
 
 -- Largeur utile d'une liste (calculée avec la taille des fenêtres, voir build).
 local listWidth = 660
+-- Grilles de la fenêtre Admin (construite une seule fois) : `width` = largeur minimum d'un bouton.
+local adminGrids: { { layout: UIGridLayout, width: number } } = {}
 
 -- Combien de cartes de cette largeur minimum tiennent côte à côte.
 local function columns(minimum: number, most: number?): number
@@ -210,6 +212,21 @@ local function clearList(list: ScrollingFrame)
 	end
 end
 
+-- Met un modèle dans une image 3D et place la caméra pour qu'il la remplisse.
+local function film(viewport: ViewportFrame, model: Model)
+	model.Parent = viewport
+	local box, size = model:GetBoundingBox()
+	local radius = math.max(size.Magnitude / 2, 0.5)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	-- Le modèle regarde vers -Z : la caméra est devant lui, un peu au-dessus.
+	-- Caméra plus proche (test du 20/12 : pets trop petits dans les cartes).
+	local eye = box.Position + Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1)
+	camera.CFrame = CFrame.lookAt(eye, box.Position)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+end
+
 -- Image 3D d'un pet (19/12 : les listes montraient un simple rond de couleur) : le vrai
 -- modèle du pet dans un ViewportFrame. Les modèles sont construits une fois puis copiés.
 -- known = false : silhouette noire (pets pas encore découverts dans l'Index).
@@ -240,18 +257,7 @@ local function petPreview(
 		previewTemplates[key] = cached
 	end
 	if cached then
-		local model = (cached :: Model):Clone()
-		model.Parent = viewport
-		local box, size = model:GetBoundingBox()
-		local radius = math.max(size.Magnitude / 2, 0.5)
-		local camera = Instance.new("Camera")
-		camera.FieldOfView = 30
-		-- Le pet regarde vers -Z : la caméra est devant lui, un peu au-dessus.
-		-- Caméra plus proche (test du 20/12 : pets trop petits dans les cartes).
-		local eye = box.Position + Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1)
-		camera.CFrame = CFrame.lookAt(eye, box.Position)
-		camera.Parent = viewport
-		viewport.CurrentCamera = camera
+		film(viewport, (cached :: Model):Clone())
 	end
 	if known == false then
 		viewport.ImageColor3 = Color3.new(0, 0, 0)
@@ -442,12 +448,13 @@ local function renderPets()
 	end
 	local picture = px(84)
 	local small = px(32) -- bouton Sell, sous Equip
+	local between = 14 -- entre les deux boutons (leurs contours prennent 6)
 	local grid = MenuKit.grid(
 		list,
 		1,
 		#sorted,
 		columns(TILE_WIDTH),
-		MenuKit.tileHeight(picture, 1) + small + 6
+		MenuKit.tileHeight(picture, 1) + small + between
 	)
 	for index, owned in sorted do
 		local pet = GameData.Pets[owned.id]
@@ -496,7 +503,7 @@ local function renderPets()
 		local equipButton = MenuKit.tileAction(tile.card, {
 			Text = if owned.equipped then "Unequip" else "Equip",
 			BackgroundColor3 = if owned.equipped then C.off else C.green,
-			Position = UDim2.new(0.5, 0, 1, -18 - small),
+			Position = UDim2.new(0.5, 0, 1, -12 - small - between),
 		})
 		equipButton.Activated:Connect(function()
 			Remotes.SetEquipped:FireServer(owned.uid, not owned.equipped)
@@ -885,6 +892,25 @@ local function decoTile(
 		picture = picture,
 		badge = badge,
 	})
+	-- La vraie déco en 3D (modèles préparés par le serveur, DecoModels.previews).
+	local previews = ReplicatedStorage:FindFirstChild("DecoPreviews")
+	local model = if previews then previews:FindFirstChild(deco.id) else nil
+	if model and model:IsA("Model") then
+		film(
+			create("ViewportFrame", {
+				BackgroundTransparency = 1,
+				Ambient = Color3.fromRGB(150, 150, 160),
+				LightColor = Color3.new(1, 1, 1),
+				LightDirection = Vector3.new(-0.4, -1, 0.6),
+				Size = UDim2.fromScale(1.25, 1.25),
+				Position = UDim2.fromScale(-0.125, -0.125),
+				Parent = tile.picture,
+			}),
+			model:Clone()
+		)
+		return tile
+	end
+	-- Pas encore arrivée sur ce joueur : un pinceau dans un rond de sa couleur.
 	local disc = create("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = if deco.adminOnly then Color3.fromRGB(30, 185, 170) else deco.color,
@@ -983,7 +1009,7 @@ end
 local function wearProps(wearing: boolean, owned: boolean, coinPrice: number?, text: string)
 	local props: { [string]: any }
 	if wearing then
-		props = { Text = "Wearing", BackgroundColor3 = C.off }
+		props = { Text = "Wearing", BackgroundColor3 = C.on }
 	elseif owned then
 		props = { Text = "Wear", BackgroundColor3 = C.blue }
 	elseif coinPrice and coinPrice > 0 then
@@ -1060,6 +1086,7 @@ local function trailGrid(list: ScrollingFrame, order: number, isAdmin: boolean)
 		)
 		if wearing then
 			props.Text = "Remove"
+			props.BackgroundColor3 = C.red
 		end
 		local buy = MenuKit.tileAction(tile.card, props)
 		if not owned and not product and trail.price > 0 then
@@ -1647,7 +1674,7 @@ local function renderShop()
 		end
 		local buy = MenuKit.tileAction(tile.card, {
 			Text = if owned then "Owned" else `R$ {pass.price}`,
-			BackgroundColor3 = if owned then C.off else C.green,
+			BackgroundColor3 = if owned then C.on else C.green,
 		})
 		buy.Activated:Connect(function()
 			if not owned then
@@ -2292,6 +2319,8 @@ local function renderQuests()
 		{ icon = "trophy", text = `Quests done: {state.questsDone}`, color = C.goldText },
 		{ icon = "upgrades", text = "Goals get bigger as you go!" },
 	})
+	-- Sur téléphone, un long titre passe sur deux lignes au lieu de rapetisser.
+	local nameHeight = if TOUCH then px(36) else MenuKit.NAME
 	for index, questState in state.quests do
 		local quest = Quests.get(questState.id)
 		if quest then
@@ -2303,13 +2332,16 @@ local function renderQuests()
 				note = `Reward: {rewardText}`,
 				icon = quest.icon,
 				color = A.quests.from,
-				height = 10 + MenuKit.NAME + MenuKit.NOTE + bar + 22,
+				height = 10 + nameHeight + MenuKit.NOTE + bar + 22,
 				glow = if done then C.gold else nil,
 			})
+			item.name.Size =
+				UDim2.new(item.name.Size.X.Scale, item.name.Size.X.Offset, 0, nameHeight)
 			local text = item.card:FindFirstChild("Texte")
 			if text and text:IsA("TextLabel") then
 				text.TextColor3 = C.goldText
 				text.Size = UDim2.new(text.Size.X.Scale, text.Size.X.Offset, 0, MenuKit.NOTE)
+				text.Position = UDim2.fromOffset(item.left, 10 + nameHeight + 2)
 			end
 			MenuKit.progress(
 				{
@@ -2404,7 +2436,7 @@ local function renderBattlePass()
 	)
 	local buy = MenuKit.action(head.card, {
 		Text = if premium then "Premium" elseif pass then `Premium R$ {pass.price}` else "Premium",
-		BackgroundColor3 = if premium then C.off else C.gold,
+		BackgroundColor3 = if premium then C.on else C.gold,
 		Size = UDim2.new(0.31, 0, 0, MenuKit.BUTTON + 6),
 	})
 	buy.Activated:Connect(function()
@@ -2611,7 +2643,9 @@ local function renderIndex()
 
 	-- Tous les pets, partie par partie.
 	local picture = px(64)
-	local height = picture + px(20) + 22
+	-- Deux lignes pour les longs noms (« Rainbow Dominus » était minuscule sur une seule).
+	local nameHeight = px(34)
+	local height = picture + nameHeight + 16
 	for rank, name in PetIndex.SECTIONS do
 		local ids = bySection[name]
 		if not ids then
@@ -2676,8 +2710,8 @@ local function renderIndex()
 			label({
 				Text = if has then pet.name else "???",
 				TextColor3 = if has then nil else C.soft,
-				Position = UDim2.new(0, 4, 1, -px(20) - 6),
-				Size = UDim2.new(1, -8, 0, px(20)),
+				Position = UDim2.new(0, 4, 1, -nameHeight - 5),
+				Size = UDim2.new(1, -8, 0, nameHeight),
 				Max = px(14),
 				ZIndex = 2,
 				Parent = cell,
@@ -2749,14 +2783,16 @@ local function renderTitles()
 		local canBuyPass = not owned and pass ~= nil
 		local action = MenuKit.action(card, {
 			Text = if worn
-				then "Worn"
+				then "Wearing"
 				elseif owned then "Wear"
 				elseif pass then "Get pass"
 				else "Locked",
-			-- « Worn » en bleu : on ne le confond plus avec « Locked » (contrôle du 20/12).
+			-- Mêmes couleurs que les skins et les traînées ; « Wearing » n'est pas gris, pour ne
+			-- pas le confondre avec « Locked » (contrôle du 20/12).
 			BackgroundColor3 = if worn
-				then C.blue
-				elseif owned or canBuyPass then C.green
+				then C.on
+				elseif owned then C.blue
+				elseif canBuyPass then C.green
 				else C.off,
 		})
 		action.Activated:Connect(function()
@@ -3337,12 +3373,22 @@ end
 
 local function buildDonatePanel()
 	makePanel("donate", "Donations")
-	panelHint("donate", "Support Steal a Chest and climb the Top Donators board!")
+	panelHint("donate", "Thank you! Join the Top Donators board.")
+end
+
+-- Les boutons d'une grille ont tous la même largeur et remplissent la ligne.
+local function fitAdminGrids()
+	for _, entry in adminGrids do
+		local gap = entry.layout.CellPadding.X.Offset
+		local count = math.max(1, math.floor((listWidth + gap) / (entry.width + gap)))
+		entry.layout.CellSize =
+			UDim2.new(1 / count, -math.ceil(gap * (count - 1) / count) - 1, 0, 44)
+	end
 end
 
 local function buildAdminPanel()
 	makePanel("admin", "Admin")
-	panelHint("admin", "Same as the ! chat commands. Player: me, all, or a name.")
+	panelHint("admin", "Same as the ! commands in the chat.")
 	local list = panelLists.admin
 	local order = 0
 	local function nextOrder(): number
@@ -3360,21 +3406,20 @@ local function buildAdminPanel()
 	local function title(text: string)
 		MenuKit.section(list, nextOrder(), text, A.admin.from)
 	end
+	-- Boutons d'au moins `cellWidth`, qui remplissent toute la ligne (fitAdminGrids).
 	local function grid(cellWidth: number): Frame
-		local frame = create("Frame", {
+		local layout = create("UIGridLayout", {
+			CellPadding = UDim2.fromOffset(8, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		})
+		table.insert(adminGrids, { layout = layout, width = cellWidth })
+		return create("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
 			Parent = list,
-		}, {
-			create("UIGridLayout", {
-				CellSize = UDim2.fromOffset(cellWidth, 44),
-				CellPadding = UDim2.fromOffset(8, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		})
-		return frame
+		}, { layout })
 	end
 	local function commandButton(
 		parent: Instance,
@@ -3605,7 +3650,7 @@ local function build()
 	makePanel("settings", "Settings")
 	panelHint("settings", "Turn effects on or off. Your choices are saved.")
 	makePanel("index", "Pet Index")
-	panelHint("index", "Every new pet gives +1% luck forever. Collect them all!")
+	panelHint("index", "Every new pet gives +1% luck forever!")
 	makePanel("titles", "Titles")
 	panelHint("titles", "Pick the title shown above your head.")
 	makePanel("casino", "My Base")
@@ -3634,8 +3679,8 @@ local function build()
 		-- Fenêtres avec peu de contenu : moins hautes (contrôle du 20/12, Codes presque vide).
 		local top = panelLists.more.Position.Y.Offset -- hauteur du bandeau
 		local compact: { [string]: number } = {
-			codes = top + (if touch then 236 else 194),
-			daily = top + (if touch then 520 else 410),
+			codes = top + (if touch then 240 else 206),
+			daily = top + (if touch then 520 else 430),
 			settings = top + #Settings.List * (MenuKit.ITEM + MenuKit.GAP) + 18,
 			quests = top + 420,
 			donate = top + (if touch then 380 else 340),
@@ -3656,6 +3701,7 @@ local function build()
 		-- Largeur des listes (sans les marges ni la barre de défilement), pour les grilles.
 		local before = listWidth
 		listWidth = math.clamp(width, 320, 720) - 38
+		fitAdminGrids()
 		if before ~= listWidth and currentPanel then
 			renderCurrent()
 		end
@@ -3789,7 +3835,11 @@ function UIController.init()
 		local gainedSpins = synced and newState.spins > state.spins
 		state = newState
 		synced = true
-		renderCurrent()
+		-- Codes et Admin ne montrent rien de l'état : on n'y touche pas, sinon la case où le
+		-- joueur écrit perdait le clavier à chaque message du serveur.
+		if currentPanel ~= "codes" and currentPanel ~= "admin" then
+			renderCurrent()
+		end
 		refreshGates()
 		for _, callback in stateChanged do
 			callback()
