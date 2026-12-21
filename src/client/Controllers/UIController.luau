@@ -1021,9 +1021,11 @@ local function robuxEggOdds(key: string): string
 	end
 	local parts = {}
 	for _, odd in GameData.getOdds(egg.drops) do
-		table.insert(parts, `{GameData.Pets[odd.pet].name} {Format.odds(odd.percent)}`)
+		-- « Stone 1/2 » : sans « Dominus » partout, la ligne restait lisible (21/12).
+		local short = string.gsub(GameData.Pets[odd.pet].name, " Dominus", "")
+		table.insert(parts, `{short} {Format.odds(odd.percent)}`)
 	end
-	return table.concat(parts, ", ")
+	return "Dominus: " .. table.concat(parts, ", ")
 end
 
 -- Lignes des traînées (fenêtre Skins & Trails, et boutique des traînées de la ville).
@@ -1206,7 +1208,7 @@ local function renderCasino()
 		local card = shopRow(
 			list,
 			nextOrder(),
-			"casino",
+			"base",
 			"",
 			`Base level {level}/{upgrade.maxLevel}`,
 			`{#placed}/{spots} decorations placed · +{bonus}% coins from chests`
@@ -1507,8 +1509,8 @@ local function renderShop()
 				iconFrame.Visible = false
 			end
 			petPreview(showcase, nil, {
-				Size = UDim2.fromOffset(64, 64),
-				Position = UDim2.new(0, 5, 0.5, -32),
+				Size = UDim2.fromOffset(78, 78),
+				Position = UDim2.new(0, 0, 0.5, -39),
 				ZIndex = 3,
 				Parent = card,
 			})
@@ -4329,7 +4331,7 @@ local function build()
 
 	local skinsPanel = makePanel("skins", "Skins & Trails")
 	label({
-		Text = "Change the look of your base. Admins get every skin for free.",
+		Text = "Change the look of your base and get a cool trail!",
 		TextColor3 = Color3.fromRGB(235, 245, 255),
 		Size = UDim2.new(1, -32, 0, 26),
 		Position = UDim2.new(0, 16, 0, 36),

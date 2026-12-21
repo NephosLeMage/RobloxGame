@@ -1659,7 +1659,7 @@ GameData.Upgrades = table.freeze({
 		-- Demande de Nephos du 15/12 : des niveaux beaucoup plus hauts et plus chers.
 		id = "crack",
 		name = "Fast Cracking",
-		description = "Chests crack faster (-10% for the first 5 levels, then -6%, then -3%)",
+		description = "Your chests crack faster",
 		maxLevel = 40,
 		basePrice = 1500,
 		priceGrowth = 3.2,

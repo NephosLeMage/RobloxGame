@@ -1567,6 +1567,11 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 		spawn.Material = Enum.Material.SmoothPlastic
 		spawn.TopSurface = Enum.SurfaceType.Smooth
 		spawn.Color = Color3.fromRGB(120, 200, 255)
+		-- Invisible (Nephos, 21/12 : « une plaque bleue près de la fontaine qui sert à rien ») :
+		-- on apparaît toujours ici, mais on ne voit plus la plaque.
+		spawn.Transparency = 1
+		spawn.CanCollide = false
+		spawn.CastShadow = false
 		spawn.Duration = 0 -- pas de bouclier
 		spawn.Parent = parent
 	end

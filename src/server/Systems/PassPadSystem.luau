@@ -20,8 +20,10 @@ local ShopSystem = require(script.Parent:WaitForChild("ShopSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local PAD_X = 16 -- distance des plaques au milieu de la route
-local FIRST_Z = -64 -- première rangée (juste après la place) ; 2 plaques par rangée
-local STEP_Z = 8.8 -- la dernière rangée s'arrête avant le chemin circulaire (rayon 120)
+-- Première rangée HORS de la dalle de la place : à -64, les deux premières plaques étaient
+-- à moitié enfoncées dans la dalle (sol à 0,83, Nephos 21/12). 2 plaques par rangée.
+local FIRST_Z = -71
+local STEP_Z = 7.4 -- la dernière rangée (-108) s'arrête avant le chemin circulaire (rayon 120)
 local PAD_SIZE = 6
 local CHECK_INTERVAL = 0.25
 
