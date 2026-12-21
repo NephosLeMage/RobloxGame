@@ -4164,6 +4164,7 @@ local function build()
 	-- téléphone quand les boutons d'un œuf sont affichés (test du 15/12 : elle cachait le
 	-- bouton du tout premier œuf).
 	local tutorialHolder = create("Frame", {
+		Name = "Tutoriel", -- caché pendant l'éclosion (HatchController)
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Parent = screen,

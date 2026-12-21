@@ -135,7 +135,7 @@ local function playOne(
 		halo.Size = UDim2.fromScale(0.62, 0.62)
 		halo.BackgroundColor3 = rarityColor
 		halo.BackgroundTransparency = 0.2
-		halo.ZIndex = 0
+		halo.ZIndex = 1 -- au-dessus du fond noir (ZIndex 0), sous le pet (2)
 		halo.Parent = cell
 		local haloSquare = Instance.new("UIAspectRatioConstraint")
 		haloSquare.AspectRatio = 1
@@ -172,7 +172,9 @@ local function playOne(
 			while model.Parent do
 				local t = os.clock() - spawnAt
 				local grow = math.min(1, t / 0.25)
-				model:PivotTo(CFrame.Angles(0, t * 1.2, 0))
+				-- Balancement de gauche à droite : on voit toujours son visage (avant, il
+				-- tournait et finissait de dos).
+				model:PivotTo(CFrame.Angles(0, math.sin(t * 2.4) * math.rad(25), 0))
 				model:ScaleTo(math.max(0.05, grow))
 				RunService.RenderStepped:Wait()
 			end
@@ -216,6 +218,15 @@ local function play(reward: Types.Reward)
 		return
 	end
 	playing = true
+	-- Le bandeau du tutoriel se mélangeait au nom du pet : caché pendant l'éclosion.
+	local hud = player:FindFirstChildOfClass("PlayerGui")
+	local tutorialFrame = hud
+		and hud:FindFirstChild("JeuUI")
+		and (hud :: any).JeuUI:FindFirstChild("Tutoriel")
+	local tutorialWasVisible = tutorialFrame ~= nil and (tutorialFrame :: GuiObject).Visible
+	if tutorialFrame and tutorialFrame:IsA("GuiObject") then
+		tutorialFrame.Visible = false
+	end
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.47)
@@ -253,6 +264,9 @@ local function play(reward: Types.Reward)
 	end)
 	-- 2,6 s : on a le temps de voir son pet (avant, à peine 1 s).
 	task.delay(2.6, function()
+		if tutorialFrame and tutorialFrame:IsA("GuiObject") and tutorialWasVisible then
+			tutorialFrame.Visible = true
+		end
 		frame:Destroy()
 		shade:Destroy()
 		playing = false

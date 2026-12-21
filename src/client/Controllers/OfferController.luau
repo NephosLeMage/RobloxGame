@@ -442,6 +442,10 @@ function OfferController.start()
 	task.spawn(function()
 		while true do
 			task.wait(1)
+			-- Une fenêtre s'ouvre par-dessus l'offre : on range l'offre (vu dans Studio le 21/12).
+			if current and UIController.isPanelOpen() then
+				hide()
+			end
 			if #queue > 0 and canShowNow() then
 				local offer = table.remove(queue, 1) :: Pending
 				if not (offer.kind == "pass" and owns(offer.key)) then
