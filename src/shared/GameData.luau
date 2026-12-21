@@ -51,6 +51,9 @@ export type ChestInfo = {
 	minLevel: number?,
 	world: number?, -- numéro du monde où il apparaît (coffres Mythiques)
 	shape: string?,
+	-- Coffre réservé aux admins (coffre Blunder, demande du 20/12) : seul un admin peut le
+	-- ramasser, le porter ou le poser sur un établi.
+	adminOnly: boolean?,
 }
 
 export type EggInfo = {
@@ -66,6 +69,7 @@ export type EggInfo = {
 	-- Jardin VIP, "small" / "big" = œufs Robux (product = clé dans Monetization).
 	dynamic: string?,
 	product: string?,
+	scale: number?, -- taille de l'œuf et de son socle (1 = normale ; gros œuf admin : 1,7)
 }
 
 export type ZoneInfo = {
@@ -83,7 +87,10 @@ export type WorldInfo = {
 	name: string,
 	index: number, -- 0 = ville des bases, 1 à 20 = mondes de la route, -1 = zone VIP
 	origin: Vector3, -- centre du monde
-	half: number, -- le monde va de -half à +half autour du centre
+	half: number, -- le monde va de -half à +half autour du centre, le long de la route (Z)
+	-- Demi-largeur (X, de chaque côté de la route). Demande de Nephos du 20/12 : « les mondes
+	-- doivent être moins larges ». Les mondes de la route font 250 de large et 350 de long.
+	halfWidth: number,
 	unlockPrice: number, -- pièces pour ouvrir la barrière (0 = ouverte d'office)
 	vip: boolean, -- true = réservé au Game Pass VIP
 	portalColor: Color3,
@@ -125,7 +132,9 @@ GameData.Rarities = table.freeze({
 	["Exclusive"] = { order = 4, color = rgb(40, 230, 190) }, -- seulement dans les coffres
 	["Secret"] = { order = 5, color = rgb(255, 60, 200) }, -- très très rare
 	-- Les meilleurs pets du jeu (16/12) : seulement dans les coffres Mythiques.
-	["Celestial"] = { order = 6, color = rgb(120, 240, 255) },
+	["Celestial"] = { order = 6, color = rgb(70, 215, 255) },
+	-- Pets des œufs Robux (21/12) : les plus forts du jeu, tous des Dominus.
+	["Dominus"] = { order = 7, color = rgb(255, 70, 70) },
 } :: { [string]: RarityInfo })
 
 ------------------------------------------------------------------------
@@ -466,7 +475,21 @@ local function nice(n: number): number
 end
 
 -- Les chiffres de chaque monde (k = numéro du monde, de 1 à 20).
-GameData.WORLD_SIZE = 350 -- chaque monde est un carré de 350 studs
+-- Longueur de chaque monde le long de la route (Z). Demande de Nephos du 20/12 au soir : « les
+-- mondes un peu plus courts sans enlever les gros bouts de décor » : 300 au lieu de 350, et
+-- les grands décors sont rapprochés du milieu d'autant (ROAD_Z_SCALE). Le Jardin VIP garde
+-- sa taille (VIP_HALF).
+GameData.WORLD_SIZE = 300
+GameData.ROAD_Z_SCALE = 300 / 350
+GameData.VIP_HALF = 175
+-- Largeur des mondes de la route (X) : 250 au lieu de 350 depuis le 20/12. Les monuments
+-- sont rapprochés de la route d'autant (ROAD_X_SCALE : x = 90 devient x = 67,5).
+GameData.WORLD_WIDTH = 250
+GameData.ROAD_X_SCALE = 0.75
+-- Pyramides (monuments) : celle du désert (monde 4, œufs des admins) et celle du Red Canyon
+-- (monde 5, la « pyramide mesa », Temple de Midas depuis le 20/12). Depuis le centre du monde.
+GameData.DESERT_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -40 * GameData.ROAD_Z_SCALE)
+GameData.CANYON_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -45 * GameData.ROAD_Z_SCALE)
 GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number
 	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
@@ -691,7 +714,139 @@ for _, celestial in CELESTIALS do
 	pets[celestial.id] = info
 end
 GameData.CELESTIALS = CELESTIALS
+
+-- Pets Dominus des œufs Robux (demande de Nephos du 21/12) : les pets les plus forts du jeu.
+-- Small Robux Egg : 5 Dominus, le plus rare est le Golden Dominus. Big Robux Egg : 5 Dominus
+-- plus forts, le plus rare est le Robux Dominus (le meilleur pet du jeu). Pour comparer : le
+-- meilleur Celestial (monde 20) donne 539 de luck.
+-- weight = chance dans son œuf (sur 100) ; parts = valeur de revente en pets Communs du monde 20.
+export type DominusInfo = {
+	id: string,
+	name: string,
+	color: Color3,
+	luck: number,
+	parts: number,
+	weight: number,
+	egg: string,
+}
+local DOMINUS: { DominusInfo } = {
+	-- Small Robux Egg
+	{
+		id = "dominuspierre",
+		name = "Stone Dominus",
+		color = rgb(130, 130, 140),
+		luck = 220,
+		parts = 60,
+		weight = 45,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusgivre",
+		name = "Frost Dominus",
+		color = rgb(140, 210, 255),
+		luck = 280,
+		parts = 80,
+		weight = 30,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusemeraude",
+		name = "Emerald Dominus",
+		color = rgb(40, 200, 110),
+		luck = 350,
+		parts = 100,
+		weight = 15,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusombre",
+		name = "Shadow Dominus",
+		color = rgb(70, 50, 100),
+		luck = 430,
+		parts = 130,
+		weight = 8,
+		egg = "robuxSmall",
+	},
+	{
+		id = "dominusdore",
+		name = "Golden Dominus",
+		color = rgb(255, 200, 40),
+		luck = 600,
+		parts = 250,
+		weight = 2,
+		egg = "robuxSmall",
+	},
+	-- Big Robux Egg
+	{
+		id = "dominuscramoisi",
+		name = "Crimson Dominus",
+		color = rgb(200, 30, 50),
+		luck = 650,
+		parts = 150,
+		weight = 45,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominuscristal",
+		name = "Crystal Dominus",
+		color = rgb(170, 240, 255),
+		luck = 780,
+		parts = 200,
+		weight = 30,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominusvide",
+		name = "Void Dominus",
+		color = rgb(110, 40, 200),
+		luck = 920,
+		parts = 260,
+		weight = 15,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominusarcenciel",
+		name = "Rainbow Dominus",
+		color = rgb(255, 120, 200),
+		luck = 1100,
+		parts = 340,
+		weight = 8,
+		egg = "robuxBig",
+	},
+	{
+		id = "dominusrobux",
+		name = "Robux Dominus",
+		color = rgb(40, 210, 90),
+		luck = 1500,
+		parts = 600,
+		weight = 2,
+		egg = "robuxBig",
+	},
+}
+for _, dominus in DOMINUS do
+	local info = pet(
+		dominus.name,
+		"Dominus",
+		dominus.luck,
+		nice(commonValue(20) * dominus.parts),
+		dominus.color,
+		"dominus"
+	)
+	info.exclusive = true
+	pets[dominus.id] = info
+end
+GameData.DOMINUS = DOMINUS
 GameData.Pets = table.freeze(pets)
+
+local function dominusDrops(eggId: string): { Drop }
+	local drops: { Drop } = {}
+	for _, dominus in DOMINUS do
+		if dominus.egg == eggId then
+			table.insert(drops, { pet = dominus.id, weight = dominus.weight })
+		end
+	end
+	return drops
+end
 
 ------------------------------------------------------------------------
 -- Œufs (un par monde, posé à l'entrée du monde)
@@ -733,21 +888,6 @@ for k, theme in THEMES do
 		drops = drops,
 	})
 end
--- Œuf secret dans la salle cachée de la pyramide du désert (monde 4).
-table.insert(eggs, {
-	id = "levy",
-	name = "Mystery Egg",
-	world = "desert",
-	price = 40,
-	color = rgb(170, 120, 80),
-	drops = { { pet = "levy", weight = 100 } },
-	position = Vector3.new(
-		-90,
-		1,
-		GameData.CITY_HALF + GameData.WORLD_SIZE / 2 + GameData.WORLD_SIZE * 3 - 40
-	),
-	hidden = true,
-})
 table.insert(eggs, {
 	id = "celeste",
 	name = "VIP Sky Egg",
@@ -767,8 +907,8 @@ table.insert(eggs, {
 GameData.Eggs = table.freeze(eggs)
 
 -- Les œufs Robux, posés en vrai dans la ville (demande de Nephos du 19/12). On les paie en
--- Robux (Developer Products eggSmall et eggBig) : ils donnent un pet du meilleur œuf du
--- joueur, sans les Communs (Small) ou seulement Épique et mieux (Big).
+-- Robux (Developer Products eggSmall et eggBig). Depuis le 21/12 (demande de Nephos), ils
+-- ne donnent que des pets Dominus, les plus forts du jeu (voir DOMINUS plus haut).
 GameData.ShopEggs = table.freeze({
 	{
 		id = "robuxSmall",
@@ -776,8 +916,8 @@ GameData.ShopEggs = table.freeze({
 		world = "ville",
 		price = 0,
 		color = rgb(90, 200, 255),
-		drops = {},
-		dynamic = "small",
+		drops = dominusDrops("robuxSmall"),
+		dynamic = "robux",
 		product = "eggSmall",
 	},
 	{
@@ -786,8 +926,8 @@ GameData.ShopEggs = table.freeze({
 		world = "ville",
 		price = 0,
 		color = rgb(255, 190, 40),
-		drops = {},
-		dynamic = "big",
+		drops = dominusDrops("robuxBig"),
+		dynamic = "robux",
 		product = "eggBig",
 	},
 } :: { EggInfo })
@@ -818,7 +958,7 @@ end
 -- Prix et pets d'un œuf pour un joueur dont le meilleur monde ouvert est bestWorld.
 -- Les œufs normaux ne changent pas ; les œufs « dynamic » suivent la progression.
 function GameData.resolveEgg(egg: EggInfo, bestWorld: number): (number, { Drop })
-	if not egg.dynamic then
+	if not egg.dynamic or egg.dynamic == "robux" then
 		return egg.price, egg.drops
 	end
 	local best = GameData.getWorldEgg(bestWorld)
@@ -1019,6 +1159,26 @@ local chests: { [string]: ChestInfo } = {
 		dynamic = 2,
 		scale = 2,
 	},
+	-- Coffre Blunder (demande de Nephos du 20/12 : « les admins peuvent se give des coffres
+	-- blunder (??) que seuls eux peuvent avoir ») : le « ?? » des échecs, l'erreur grave. Les
+	-- admins se le donnent avec la fenêtre Admin (!blunder). Il suit le meilleur monde de
+	-- l'admin (4 fois son coffre : revenu, chance de pet) et peut donner la déco Brilliant
+	-- Move. Les coffres Mythiques restent les meilleurs (voir plus bas).
+	blunder = {
+		id = "blunder",
+		name = "Blunder Chest",
+		color = rgb(230, 55, 50),
+		crackTime = 10 * 60,
+		income = 0, -- dynamique
+		bonusShare = 0.5,
+		petChance = 0, -- dynamique
+		drops = {}, -- les pets du coffre du meilleur monde de l'admin
+		dynamic = 4,
+		scale = 1.9,
+		deco = "coupe",
+		shape = "blunder",
+		adminOnly = true,
+	},
 }
 for k, theme in THEMES do
 	local exclusive = EXCLUSIVES[theme.id]
@@ -1045,9 +1205,13 @@ for k, theme in THEMES do
 end
 -- Coffres Mythiques (demande de Nephos du 15/12, 18 h 46) : un seul à la fois, sur un monde
 -- au hasard, d'autant plus rare qu'il y a de joueurs dans le serveur (voir ChestSystem). Il
--- faut un certain niveau pour le ramasser et le craquer. Il rapporte 5 fois un coffre de son
--- monde, et donne bien plus souvent un pet : l'exclusif du monde, son Légendaire ou son Secret.
+-- faut un certain niveau pour le ramasser et le craquer.
+-- 20/12 : « les coffres qui spawn random sont les coffres les meilleurs et rapportent plus
+-- que tout ». Il rapporte 25 fois le coffre de son monde, ou du meilleur monde de celui qui
+-- le pose s'il est plus loin (getChestIncome) : plus que n'importe quel coffre, même Huge,
+-- Robux, VIP ou Blunder. Gros bonus à l'ouverture, et presque toujours un pet.
 GameData.MYTHIC_PREFIX = "mythique_"
+GameData.MYTHIC_INCOME = 25
 for k, theme in THEMES do
 	local base = chests[theme.id]
 	local exclusive = EXCLUSIVES[theme.id]
@@ -1058,7 +1222,7 @@ for k, theme in THEMES do
 		{ pet = if exclusive then exclusive.id else theme.pets[2].id, weight = 48 },
 		{ pet = if legend then legend.id else theme.pets[3].id, weight = 34 },
 		{ pet = if secret then secret.id else theme.pets[3].id, weight = 14 },
-		{ pet = celestial.id, weight = 4 },
+		{ pet = celestial.id, weight = 10 },
 	}
 	local id = GameData.MYTHIC_PREFIX .. theme.id
 	chests[id] = {
@@ -1066,9 +1230,9 @@ for k, theme in THEMES do
 		name = "Mythic Chest",
 		color = rgb(150, 80, 255),
 		crackTime = base.crackTime,
-		income = base.income * 5,
-		bonusShare = 0.5,
-		petChance = math.min(0.8, base.petChance * 4),
+		income = base.income * GameData.MYTHIC_INCOME,
+		bonusShare = 1,
+		petChance = math.min(0.85, base.petChance * 6),
 		drops = drops,
 		scale = 2.2,
 		deco = base.deco,
@@ -1116,6 +1280,11 @@ function GameData.getChestIncome(chestId: string, bestWorld: number, size: numbe
 	local reward = GameData.getChestSize(size).reward
 	if chest.dynamic then
 		return chest.dynamic * GameData.getWorldChest(bestWorld).income * reward
+	end
+	-- Coffre Mythique : 25 fois le coffre de son monde, ou de celui du joueur s'il est plus loin.
+	if chest.minLevel and chest.world then
+		local k = math.max(chest.world, bestWorld)
+		return GameData.MYTHIC_INCOME * GameData.getWorldChest(k).income * reward
 	end
 	return chest.income * reward
 end
@@ -1216,7 +1385,8 @@ end
 -- coffres sont lourds »). Poids = monde du coffre x taille, moins 3 % par niveau de
 -- l'amélioration Strong Arms. Renvoie le facteur de vitesse (0.4 à 0.95).
 function GameData.getCarrySpeedFactor(chestId: string, size: number?, strengthLevel: number): number
-	local weight = (0.12 + 0.015 * GameData.getChestWorld(chestId))
+	-- (20/12 au soir : « plus t'avances, plus les coffres sont lourds » : 0,02 par monde.)
+	local weight = (0.12 + 0.02 * GameData.getChestWorld(chestId))
 		* GameData.getChestSize(size).weight
 		* (1 - 0.03 * math.min(strengthLevel, 25))
 	return math.clamp(1 - weight, 0.4, 0.95)
@@ -1278,6 +1448,7 @@ local worlds: { WorldInfo } = {
 		index = 0,
 		origin = Vector3.zero,
 		half = GameData.CITY_HALF,
+		halfWidth = GameData.CITY_HALF,
 		unlockPrice = 0,
 		vip = false,
 		portalColor = rgb(120, 200, 255),
@@ -1302,6 +1473,7 @@ for k, theme in THEMES do
 		index = k,
 		origin = Vector3.new(0, 0, GameData.CITY_HALF + half + GameData.WORLD_SIZE * (k - 1)),
 		half = half,
+		halfWidth = GameData.WORLD_WIDTH / 2,
 		unlockPrice = unlockPrice(k),
 		vip = false,
 		portalColor = theme.accent,
@@ -1312,7 +1484,7 @@ for k, theme in THEMES do
 				minDistance = 0,
 				maxDistance = half,
 				chest = theme.id,
-				chestCount = 16,
+				chestCount = 10, -- moins de coffres (demande du 20/12 au soir ; avant 16)
 				groundColor = theme.ground,
 			},
 		},
@@ -1322,8 +1494,10 @@ table.insert(worlds, {
 	id = "vip",
 	name = "VIP Sky Garden",
 	index = -1,
-	origin = Vector3.new(0, 0, -(GameData.CITY_HALF + half)),
-	half = half,
+	origin = Vector3.new(0, 0, -(GameData.CITY_HALF + GameData.VIP_HALF)),
+	half = GameData.VIP_HALF,
+	-- Le Jardin VIP garde sa taille (ses coffres gratuits et ses décors sont placés).
+	halfWidth = GameData.VIP_HALF,
 	unlockPrice = 0,
 	vip = true,
 	portalColor = rgb(255, 215, 70),
@@ -1332,9 +1506,9 @@ table.insert(worlds, {
 			id = "vip",
 			name = "VIP Sky Garden",
 			minDistance = 0,
-			maxDistance = half,
+			maxDistance = GameData.VIP_HALF,
 			chest = "celeste",
-			chestCount = 18,
+			chestCount = 12,
 			groundColor = rgb(238, 226, 190),
 		},
 	},
@@ -1356,14 +1530,26 @@ function GameData.distanceFromCenter(world: WorldInfo, position: Vector3): numbe
 	return math.max(math.abs(offset.X), math.abs(offset.Z))
 end
 
+-- Vrai si la position est dans ce monde (un rectangle : halfWidth en X, half en Z).
+function GameData.isInWorld(world: WorldInfo, position: Vector3): boolean
+	local offset = position - world.origin
+	return math.abs(offset.X) < world.halfWidth and math.abs(offset.Z) < world.half
+end
+
 -- Le monde et la zone où se trouve une position (ou nil).
 function GameData.getZoneAt(position: Vector3): (WorldInfo?, ZoneInfo?)
 	for _, world in GameData.Worlds do
-		if GameData.distanceFromCenter(world, position) < world.half then
+		if GameData.isInWorld(world, position) then
 			return world, world.zones[1]
 		end
 	end
 	return nil, nil
+end
+
+-- Le monde de la route numéro k (1 à 20), ou nil.
+function GameData.getRoadWorld(k: number): WorldInfo?
+	local world = GameData.Worlds[k + 1] -- Worlds[1] est la ville
+	return if world and world.index == k then world else nil
 end
 
 -- Le monde d'où l'on vient pour entrer dans ce monde (la ville pour le monde 1 et le VIP).
@@ -1473,7 +1659,7 @@ GameData.Upgrades = table.freeze({
 		-- Demande de Nephos du 15/12 : des niveaux beaucoup plus hauts et plus chers.
 		id = "crack",
 		name = "Fast Cracking",
-		description = "Chests crack faster (-10% for the first 5 levels, then -6%, then -3%)",
+		description = "Your chests crack faster",
 		maxLevel = 40,
 		basePrice = 1500,
 		priceGrowth = 3.2,
@@ -1755,20 +1941,25 @@ GameData.PetTiers = table.freeze({
 	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
 	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(125, 85, 235) },
 	-- Au-dessus de tout (demande de Nephos du 19/12) : ne se fusionne pas, on l'obtient au
-	-- Temple de Midas (monde 20) en sacrifiant des coffres Galaxy (voir TempleSystem).
+	-- Temple de Midas (pyramide du Red Canyon) en sacrifiant des pets Soulbound.
 	[6] = { name = "Midas Cursed", luck = 12, value = 5000000, color = rgb(255, 180, 30) },
 })
 GameData.MAX_TIER = 6 -- plus haut niveau qu'un pet peut avoir
 GameData.FUSE_MAX_TIER = 5 -- plus haut niveau qu'on obtient par fusion (Soulbound)
 GameData.MIDAS_TIER = 6
 
--- Temple de Midas : une pyramide dans le monde 20 (Galaxy), à gauche de la route. Un coffre
--- du monde 20 (normal ou Mythique) sacrifié devant l'entrée l'ouvre pour toujours. Dedans, on
--- sacrifie 1 à 20 pets Soulbound pour tenter d'avoir un pet Midas Cursed :
--- 1 pet = 1 chance sur 1000, 20 pets = 100 %.
-GameData.TEMPLE_WORLD = 20
+-- Temple de Midas. Depuis le 20/12 (demande de Nephos : « dans une pyramide qui existe déjà,
+-- pas une pyramide au monde 20, genre la pyramide mesa »), il est dans la pyramide du Red
+-- Canyon (monde 5, le désert rouge façon « mesa »), à gauche de la route. On l'ouvre toujours
+-- avec un coffre du monde 20 (normal ou Mythique), sacrifié devant l'entrée : on passe devant
+-- en rentrant du monde 20. Dedans, on sacrifie 1 à 20 pets Soulbound pour tenter d'avoir un
+-- pet Midas Cursed : 1 pet = 1 chance sur 1000, 20 pets = 100 %.
+GameData.TEMPLE_WORLD = 5 -- monde de la pyramide
+GameData.TEMPLE_KEY_WORLD = 20 -- monde des coffres qui ouvrent le temple
 GameData.TEMPLE_MAX_SACRIFICE = 20
-GameData.TEMPLE_OFFSET = Vector3.new(-100, 0, -30) -- depuis le centre du monde 20
+GameData.TEMPLE_OFFSET = GameData.CANYON_PYRAMID -- depuis le centre du monde 5
+-- L'autel des coffres, devant l'entrée de la pyramide (côté -Z), depuis son centre.
+GameData.TEMPLE_ALTAR = Vector3.new(0, 0, -52)
 
 -- Chance de réussir le rituel avec `count` pets sacrifiés : 1/1000 pour 1, 1/1 pour 20, et
 -- entre les deux, la chance est multipliée par le même nombre à chaque pet en plus (x1,44).
@@ -1804,7 +1995,7 @@ function GameData.getLuckMultiplier(totalLuck: number): number
 	return 1 + totalLuck / 100
 end
 
--- Centre du Temple de Midas (sol), dans le monde 20.
+-- Centre du Temple de Midas (sol) : le centre de la pyramide du Red Canyon.
 function GameData.getTemplePosition(): Vector3
 	for _, world in GameData.Worlds do
 		if world.index == GameData.TEMPLE_WORLD then
@@ -1816,8 +2007,74 @@ end
 
 -- Vrai pour un coffre qu'on peut sacrifier au temple : les coffres du monde 20.
 function GameData.isTempleChest(chestId: string): boolean
-	return chestId == GameData.getWorldChest(GameData.TEMPLE_WORLD).id
-		or chestId == GameData.getMythicChest(GameData.TEMPLE_WORLD).id
+	return chestId == GameData.getWorldChest(GameData.TEMPLE_KEY_WORLD).id
+		or chestId == GameData.getMythicChest(GameData.TEMPLE_KEY_WORLD).id
+end
+
+------------------------------------------------------------------------
+-- Ennemis (demande de Nephos du 20/12)
+------------------------------------------------------------------------
+-- Dans chaque monde de la route, chaque joueur qui porte un coffre a SON ennemi : il ne
+-- poursuit que lui. Il va avec le biome (abeille dans la prairie, momie dans le désert, golem
+-- de glace au glacier...). S'il attrape son joueur, il lui prend son coffre en un coup. Plus
+-- rapide et plus gros à chaque monde. Personne ne meurt. Voir EnemySystem.
+export type EnemyInfo = { name: string, kind: string, color: Color3, accent: Color3 }
+local function enemy(name: string, kind: string, color: Color3, accent: Color3): EnemyInfo
+	return { name = name, kind = kind, color = color, accent = accent }
+end
+GameData.Enemies = table.freeze({
+	prairie = enemy("Angry Bee", "bee", rgb(255, 205, 40), rgb(40, 35, 45)),
+	foret = enemy("Grumpy Stump", "stump", rgb(140, 95, 60), rgb(80, 170, 70)),
+	plage = enemy("Sand Shark", "shark", rgb(120, 140, 165), rgb(250, 250, 255)),
+	desert = enemy("Mummy", "mummy", rgb(235, 225, 195), rgb(120, 255, 200)),
+	canyon = enemy("Canyon Scorpion", "scorpion", rgb(190, 80, 45), rgb(255, 200, 60)),
+	neige = enemy("Evil Snowman", "snowman", rgb(245, 250, 255), rgb(255, 120, 40)),
+	glacier = enemy("Ice Golem", "golem", rgb(150, 215, 250), rgb(60, 140, 255)),
+	marais = enemy("Bog Blob", "blob", rgb(90, 150, 70), rgb(200, 255, 120)),
+	champignons = enemy("Toxic Shroom", "shroom", rgb(220, 50, 90), rgb(255, 245, 235)),
+	cristaux = enemy("Crystal Golem", "golem", rgb(160, 100, 235), rgb(220, 160, 255)),
+	bonbons = enemy("Gummy Brute", "blob", rgb(255, 80, 120), rgb(255, 230, 120)),
+	ruines = enemy("Stone Guardian", "golem", rgb(170, 165, 140), rgb(80, 230, 230)),
+	cendres = enemy("Ash Wraith", "ghost", rgb(70, 60, 65), rgb(255, 130, 40)),
+	volcan = enemy("Magma Slime", "blob", rgb(50, 35, 35), rgb(255, 110, 30)),
+	etoiles = enemy("Shadow Star", "star", rgb(60, 45, 120), rgb(255, 230, 90)),
+	jungle = enemy("Angry Tiki", "tiki", rgb(160, 105, 55), rgb(80, 200, 90)),
+	recif = enemy("Spiky Puffer", "puffer", rgb(255, 190, 70), rgb(255, 255, 255)),
+	arcenciel = enemy("Storm Cloud", "cloud", rgb(90, 85, 120), rgb(255, 240, 80)),
+	neon = enemy("Glitch Bot", "robot", rgb(60, 60, 80), rgb(0, 255, 220)),
+	galaxie = enemy("Void Eye", "eye", rgb(30, 15, 50), rgb(190, 90, 255)),
+} :: { [string]: EnemyInfo })
+
+-- Force de l'ennemi du monde k (1 à 20). Demande de Nephos du 20/12 au soir : « l'ennemi
+-- final doit être level 27 vitesse sur 30, tous les ennemis sont de plus en plus rapides et
+-- surtout il t'enlève le coffre en un coup ». Sa vitesse = celle d'un joueur avec Running
+-- Boots au niveau `level` (0 au monde 1, 27 au monde 20, sur 30 niveaux).
+export type EnemyStats = {
+	level: number, -- niveau de vitesse (comme l'amélioration Running Boots)
+	speed: number, -- vitesse de course
+	hits: number, -- coups pour prendre le coffre
+	scale: number, -- taille du modèle
+	reach: number, -- distance pour attraper son joueur
+}
+GameData.FINAL_ENEMY_LEVEL = 27
+function GameData.getEnemyStats(k: number): EnemyStats
+	local n = math.clamp(k, 1, GameData.WORLD_COUNT)
+	local level =
+		math.floor((n - 1) * GameData.FINAL_ENEMY_LEVEL / (GameData.WORLD_COUNT - 1) + 0.5)
+	-- « Rien d'impossible, mais bien dur » : l'ennemi court comme un joueur Running Boots
+	-- `level` qui porterait le coffre de ce monde avec Strong Arms au niveau prévu à ce
+	-- stade (0 au monde 1, 25 au monde 20). Un joueur plus amélioré le distance un peu ; un
+	-- joueur moins amélioré doit l'assommer au marteau ou garder son avance.
+	local strength = math.floor((n - 1) * 25 / (GameData.WORLD_COUNT - 1) + 0.5)
+	local chest = GameData.getWorldChest(n)
+	return {
+		level = level,
+		speed = GameData.getWalkSpeed(level)
+			* GameData.getCarrySpeedFactor(chest.id, GameData.NORMAL_SIZE, strength),
+		hits = 1,
+		scale = 1 + 0.035 * (n - 1),
+		reach = 4.5 + 0.05 * (n - 1),
+	}
 end
 
 return GameData

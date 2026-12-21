@@ -279,15 +279,22 @@ function WorldProps.studBush(position: Vector3, parent: Instance)
 end
 
 -- Rocher du pack : blocs gris « Universal ».
+-- Couleur du sol du monde en construction (posée par WorldSystem) : les rochers en prennent
+-- un peu (contrôle du 20/12 : des cubes bleu marine sur le sable et l'herbe).
+WorldProps.rockTint = nil :: Color3?
+
 function WorldProps.studRock(position: Vector3, parent: Instance)
 	local m = model("RocherBlocs", parent)
+	local tint = WorldProps.rockTint
+	local dark = if tint then rgb(105, 108, 122):Lerp(tint, 0.4) else rgb(105, 108, 122)
+	local light = if tint then rgb(123, 127, 143):Lerp(tint, 0.4) else rgb(123, 127, 143)
 	local size = random:NextNumber(3, 6)
 	stud(
 		m,
 		CFrame.new(position + Vector3.new(0, size / 2 - 0.4, 0))
 			* CFrame.Angles(0, math.rad(random:NextNumber(0, 90)), 0),
 		Vector3.new(size * 1.2, size, size),
-		rgb(105, 108, 122),
+		dark,
 		"Universal",
 		true
 	)
@@ -296,7 +303,7 @@ function WorldProps.studRock(position: Vector3, parent: Instance)
 		CFrame.new(position + Vector3.new(size * 0.5, size * 0.3, 0))
 			* CFrame.Angles(0, math.rad(random:NextNumber(0, 90)), 0),
 		Vector3.one * size * 0.55,
-		rgb(123, 127, 143),
+		light,
 		"Universal",
 		true
 	)
@@ -1063,11 +1070,7 @@ function WorldProps.worldsGate(cframe: CFrame, colors: { Color3 }, parent: Insta
 	end
 	ring:SetAttribute("SpinAxis", "Z") -- tourne dans son plan, face à la route
 	Build.spin(ring, 0.4)
-	-- Tapis rouge sur la route, à travers la porte.
-	box(m, cframe * CFrame.new(0, 0.3, 0), Vector3.new(14, 0.2, 30), rgb(200, 40, 60))
-	for _, x in { -7.2, 7.2 } do
-		box(m, cframe * CFrame.new(x, 0.32, 0), Vector3.new(0.5, 0.24, 30), trim)
-	end
+	-- (Plus de tapis rouge : il passait sous la route et dépassait de travers, Nephos 21/12.)
 	return m
 end
 

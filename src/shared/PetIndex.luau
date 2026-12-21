@@ -22,6 +22,17 @@ PetIndex.BONUS = table.freeze({
 	angelo = true,
 	astralis = true,
 	agneauhalo = true,
+	-- Pets Dominus des œufs Robux (21/12)
+	dominuspierre = true,
+	dominusgivre = true,
+	dominusemeraude = true,
+	dominusombre = true,
+	dominusdore = true,
+	dominuscramoisi = true,
+	dominuscristal = true,
+	dominusvide = true,
+	dominusarcenciel = true,
+	dominusrobux = true,
 } :: { [string]: boolean })
 
 -- Parties de l'Index, dans l'ordre. Le pet troll (rareté « Levy ») va avec les Secrets.
@@ -47,8 +58,9 @@ function PetIndex.sectionOf(petId: string): string
 	return rarity
 end
 
--- Pet réservé aux admins (le pet troll de l'œuf caché) : caché de l'Index des autres joueurs
--- et jamais demandé par un palier (demande de Nephos du 16/12).
+-- Pet réservé aux admins (le pet troll Levy, donné seulement par la fenêtre Admin) : jamais
+-- demandé par un palier. Depuis le 20/12 (demande de Nephos), il n'est plus du tout dans
+-- l'Index : on ne le trouve nulle part dans le jeu.
 function PetIndex.isAdminPet(petId: string): boolean
 	local pet = GameData.Pets[petId]
 	return pet ~= nil and pet.rarity == "Levy"
@@ -57,7 +69,9 @@ end
 -- Tous les pets, partie par partie, du plus faible au plus fort (= dans l'ordre de la route).
 local order: { string } = {}
 for petId in GameData.Pets do
-	table.insert(order, petId)
+	if not PetIndex.isAdminPet(petId) then
+		table.insert(order, petId)
+	end
 end
 local sectionRank: { [string]: number } = {}
 for rank, name in PetIndex.SECTIONS do

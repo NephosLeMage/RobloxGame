@@ -76,23 +76,35 @@ local function playOne(
 	petId: string
 )
 	-- Jusqu'à 3 œufs : une rangée. Au-delà (pass Ten Hatch) : une grille de 5 colonnes.
+	-- Refait le 21/12 (Nephos : « l'animation de l'œuf est buggée ») : chaque œuf a sa case,
+	-- calculée dans le cadre (avant, la case x1 faisait 540 x 864 px : œuf et nom coupés).
 	local columns = if total > 3 then 5 else total
 	local rows = math.ceil(total / columns)
 	local column = (index - 1) % columns + 1
 	local row = math.floor((index - 1) / columns) + 1
-	local size = if total > 3 then 0.13 elseif total > 1 then 0.32 else 0.6
+	local cell = Instance.new("Frame")
+	cell.AnchorPoint = Vector2.new(0.5, 0.5)
+	cell.Position = UDim2.fromScale((column - 0.5) / columns, (row - 0.5) / rows)
+	cell.Size = UDim2.fromScale(0.94 / columns, 0.96 / rows)
+	cell.BackgroundTransparency = 1
+	cell.Parent = parent
+
 	local viewport = Instance.new("ViewportFrame")
-	viewport.AnchorPoint = Vector2.new(0.5, 0.5)
-	viewport.Position =
-		UDim2.fromScale((column - 0.5) / columns, if rows == 1 then 0.45 else (row - 0.5) / rows)
-	viewport.Size = UDim2.fromScale(size, size * 1.6)
-	viewport.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	viewport.AnchorPoint = Vector2.new(0.5, 0)
+	viewport.Position = UDim2.fromScale(0.5, 0)
+	viewport.Size = UDim2.fromScale(1, 0.74)
 	viewport.BackgroundTransparency = 1
-	viewport.Ambient = Color3.fromRGB(200, 200, 200)
+	viewport.ZIndex = 2
+	-- Couleurs franches : avec une lumière ambiante à 200, les œufs paraissaient délavés.
+	viewport.Ambient = Color3.fromRGB(140, 140, 150)
 	viewport.LightColor = Color3.new(1, 1, 1)
-	viewport.Parent = parent
+	viewport.LightDirection = Vector3.new(-0.4, -1, 0.6)
+	viewport.Parent = cell
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.AspectRatio = 1
+	square.Parent = viewport
 	local camera = Instance.new("Camera")
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, -8), Vector3.zero)
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, -9), Vector3.zero)
 	camera.FieldOfView = 40
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
@@ -111,41 +123,92 @@ local function playOne(
 	egg:Destroy()
 
 	local pet = GameData.Pets[petId]
+	local rarityColor = GameData.Rarities[pet.rarity].color
+	local order = GameData.Rarities[pet.rarity].order
+	-- Halo de la couleur de la rareté derrière les pets rares (Épique et mieux), qui tourne.
+	if order >= 3 then
+		local halo = Instance.new("Frame")
+		halo.AnchorPoint = Vector2.new(0.5, 0.5)
+		-- Dans la case, DERRIÈRE le ViewportFrame (un enfant du ViewportFrame se dessine
+		-- par-dessus le pet).
+		halo.Position = UDim2.fromScale(0.5, 0.37)
+		halo.Size = UDim2.fromScale(0.62, 0.62)
+		halo.BackgroundColor3 = rarityColor
+		halo.BackgroundTransparency = 0.2
+		halo.ZIndex = 1 -- au-dessus du fond noir (ZIndex 0), sous le pet (2)
+		halo.Parent = cell
+		local haloSquare = Instance.new("UIAspectRatioConstraint")
+		haloSquare.AspectRatio = 1
+		haloSquare.DominantAxis = Enum.DominantAxis.Height
+		haloSquare.Parent = halo
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = halo
+		local gradient = Instance.new("UIGradient")
+		gradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.5, 0.9),
+			NumberSequenceKeypoint.new(1, 0.1),
+		})
+		gradient.Parent = halo
+		TweenService:Create(
+			halo,
+			TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1),
+			{ Rotation = 360 }
+		):Play()
+	end
 	local model = PetFollowController.buildPreview(petId)
 	if model then
+		model:PivotTo(CFrame.new())
+		-- Caméra cadrée sur la taille du pet (le Dominus, grand avec ses pointes, était coupé).
+		local box, size = model:GetBoundingBox()
+		local radius = math.max(size.Magnitude / 2, 0.5)
+		local distance = radius / math.tan(math.rad(camera.FieldOfView / 2)) * 1.05
+		local center = box.Position
+		camera.CFrame = CFrame.lookAt(center + Vector3.new(0, radius * 0.25, -distance), center)
 		model.Parent = viewport
 		local spawnAt = os.clock()
 		task.spawn(function()
 			while model.Parent do
 				local t = os.clock() - spawnAt
 				local grow = math.min(1, t / 0.25)
-				model:PivotTo(CFrame.new(0, 0.3, 0) * CFrame.Angles(0, t * 1.2, 0))
+				-- Balancement de gauche à droite : on voit toujours son visage (avant, il
+				-- tournait et finissait de dos).
+				model:PivotTo(CFrame.Angles(0, math.sin(t * 2.4) * math.rad(25), 0))
 				model:ScaleTo(math.max(0.05, grow))
 				RunService.RenderStepped:Wait()
 			end
 		end)
 	end
-	local rarityColor = GameData.Rarities[pet.rarity].color
 	local nameLabel = Instance.new("TextLabel")
 	nameLabel.AnchorPoint = Vector2.new(0.5, 0)
-	nameLabel.Position = UDim2.fromScale(0.5, 0.82)
-	nameLabel.Size = UDim2.fromScale(1.2, 0.14)
+	nameLabel.Position = UDim2.fromScale(0.5, 0.75)
+	nameLabel.Size = UDim2.fromScale(1, 0.13)
 	nameLabel.BackgroundTransparency = 1
 	nameLabel.Font = Enum.Font.FredokaOne
 	nameLabel.TextScaled = true
 	nameLabel.TextColor3 = Color3.new(1, 1, 1)
 	nameLabel.Text = pet.name
-	nameLabel.Parent = viewport
+	nameLabel.Parent = cell
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 3
 	stroke.Color = DARK
 	stroke.Parent = nameLabel
 	local rarityLabel = nameLabel:Clone()
-	rarityLabel.Position = UDim2.fromScale(0.5, 0.95)
-	rarityLabel.Size = UDim2.fromScale(1.2, 0.1)
+	rarityLabel.Position = UDim2.fromScale(0.5, 0.88)
+	rarityLabel.Size = UDim2.fromScale(1, 0.1)
 	rarityLabel.TextColor3 = rarityColor
 	rarityLabel.Text = `{pet.rarity}  ·  +{pet.luck}% luck`
-	rarityLabel.Parent = viewport
+	rarityLabel.Parent = cell
+	-- Le nom arrive en sautant.
+	local pop = Instance.new("UIScale")
+	pop.Scale = 0.3
+	pop.Parent = nameLabel
+	TweenService:Create(
+		pop,
+		TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	):Play()
 end
 
 local function play(reward: Types.Reward)
@@ -155,10 +218,19 @@ local function play(reward: Types.Reward)
 		return
 	end
 	playing = true
+	-- Le bandeau du tutoriel se mélangeait au nom du pet : caché pendant l'éclosion.
+	local hud = player:FindFirstChildOfClass("PlayerGui")
+	local tutorialFrame = hud
+		and hud:FindFirstChild("JeuUI")
+		and (hud :: any).JeuUI:FindFirstChild("Tutoriel")
+	local tutorialWasVisible = tutorialFrame ~= nil and (tutorialFrame :: GuiObject).Visible
+	if tutorialFrame and tutorialFrame:IsA("GuiObject") then
+		tutorialFrame.Visible = false
+	end
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.45)
-	frame.Size = UDim2.fromScale(0.8, 0.6)
+	frame.Position = UDim2.fromScale(0.5, 0.47)
+	frame.Size = UDim2.fromScale(0.8, 0.66)
 	frame.BackgroundTransparency = 1
 	frame.Parent = screen
 	local constraint = Instance.new("UISizeConstraint")
@@ -190,7 +262,11 @@ local function play(reward: Types.Reward)
 			flash:Destroy()
 		end)
 	end)
-	task.delay(1.9, function()
+	-- 2,6 s : on a le temps de voir son pet (avant, à peine 1 s).
+	task.delay(2.6, function()
+		if tutorialFrame and tutorialFrame:IsA("GuiObject") and tutorialWasVisible then
+			tutorialFrame.Visible = true
+		end
 		frame:Destroy()
 		shade:Destroy()
 		playing = false
@@ -227,11 +303,15 @@ local function setupAutoButton()
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = buttonGui
 
+	-- Le bouton OFF ne s'affiche que près d'un œuf (test du 20/12 : il restait partout, même
+	-- en ville). Allumé (ON), il reste visible pour pouvoir l'éteindre.
+	local nearEggs: { [ProximityPrompt]: boolean } = {}
 	local function refresh()
 		local on = player:GetAttribute("AutoHatch") ~= nil
+		local nearEgg = next(nearEggs) ~= nil
 		-- Caché quand une fenêtre est ouverte (test du 15/12 : il cachait des boutons).
 		buttonGui.Visible = player:GetAttribute("Pass_autoHatch") == true
-			and (lastEgg ~= nil or on)
+			and ((lastEgg ~= nil and nearEgg) or on)
 			and not UIController.isPanelOpen()
 		buttonGui.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
 		buttonGui.BackgroundColor3 = if on
@@ -243,6 +323,18 @@ local function setupAutoButton()
 			Remotes.SetAutoHatch:FireServer(nil)
 		elseif lastEgg then
 			Remotes.SetAutoHatch:FireServer(lastEgg)
+		end
+	end)
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if typeof(prompt:GetAttribute("EggId")) == "string" then
+			nearEggs[prompt] = true
+			refresh()
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		if nearEggs[prompt] then
+			nearEggs[prompt] = nil
+			refresh()
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)

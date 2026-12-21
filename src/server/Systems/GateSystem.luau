@@ -112,7 +112,7 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		return
 	end
 	local toPrevious = (previous.origin - world.origin).Unit
-	local width = math.min(world.half, previous.half) * 2
+	local width = math.min(world.halfWidth, previous.halfWidth) * 2
 	local center = world.origin + toPrevious * world.half
 	local base = CFrame.lookAt(center, center - toPrevious) -- regarde vers l'intérieur du monde
 	local color = world.portalColor
@@ -147,7 +147,8 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 	billboard.Name = "Panneau"
 	billboard.Size = UDim2.fromOffset(260, 80)
 	-- Au-dessus du panneau de l'arche (derrière lui, « Open » dépassait à moitié).
-	billboard.StudsOffset = Vector3.new(0, 19, 0)
+	-- (Contrôle du 20/12 : la boule d'un lampadaire cachait le « p » de « Open » : plus haut.)
+	billboard.StudsOffset = Vector3.new(0, 23, 0)
 	billboard.MaxDistance = 140
 	billboard.Adornee = wall
 	billboard.Parent = wall

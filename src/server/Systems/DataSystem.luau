@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
+local Trails = require(Shared:WaitForChild("Trails"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
@@ -64,6 +65,8 @@ local function defaultData(): PlayerData
 		grantedPasses = {},
 		skins = { "cottage" },
 		houseSkin = "cottage",
+		trails = {},
+		trail = "",
 		spins = 0,
 		robuxSpent = 0,
 		timePlayed = 0,
@@ -182,6 +185,20 @@ local function sanitize(raw: any): PlayerData
 	end
 	if typeof(raw.houseSkin) == "string" and table.find(data.skins, raw.houseSkin) then
 		data.houseSkin = raw.houseSkin
+	end
+	if typeof(raw.trails) == "table" then
+		for _, trailId in raw.trails do
+			if
+				typeof(trailId) == "string"
+				and Trails.get(trailId)
+				and not table.find(data.trails, trailId)
+			then
+				table.insert(data.trails, trailId)
+			end
+		end
+	end
+	if typeof(raw.trail) == "string" and table.find(data.trails, raw.trail) then
+		data.trail = raw.trail
 	end
 	if isValidNumber(raw.spins) then
 		data.spins = math.min(math.floor(raw.spins), 10000)
@@ -713,6 +730,8 @@ function DataSystem.replicate(player: Player)
 		pendingChests = data.pendingChests,
 		skins = data.skins,
 		houseSkin = data.houseSkin,
+		trails = data.trails,
+		trail = data.trail,
 		spins = data.spins,
 		robuxSpent = data.robuxSpent,
 		decos = data.decos,

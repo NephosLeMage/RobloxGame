@@ -17,6 +17,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local Format = require(Shared:WaitForChild("Format"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 
 local player = Players.LocalPlayer
 
@@ -26,6 +27,98 @@ local WHITE = Color3.new(1, 1, 1)
 local GOLD = Color3.fromRGB(255, 215, 70)
 local SOFT = Color3.fromRGB(200, 210, 235)
 local STUDS_PER_POINT = 0.04
+
+-- Roblox n'affiche pas un ViewportFrame dans un BillboardGui rangé dans le Workspace
+-- (test du 20/12 : les pets 3D des panneaux restaient invisibles). On range donc le panneau
+-- dans le PlayerGui de ce joueur, toujours accroché à l'œuf par Adornee.
+local mounted: { [BillboardGui]: boolean } = {}
+local function mount(board: BillboardGui)
+	if mounted[board] then
+		return
+	end
+	mounted[board] = true
+	local function place()
+		local playerGui = player:FindFirstChildOfClass("PlayerGui")
+		-- Sans son œuf (pas encore chargé), un panneau se dessine au point (0, 0, 0) : caché.
+		board.Enabled = board.Adornee ~= nil
+		if playerGui and board.Adornee and board.Parent ~= playerGui then
+			board.ResetOnSpawn = false
+			board.Parent = playerGui
+		end
+	end
+	board:GetPropertyChangedSignal("Adornee"):Connect(place)
+	-- L'œuf revient (streaming) et le serveur remet le panneau dans son modèle : on le
+	-- range de nouveau dans le PlayerGui.
+	board:GetPropertyChangedSignal("Parent"):Connect(function()
+		if board.Parent then
+			task.defer(place)
+		end
+	end)
+	place()
+end
+
+-- Le pet en 3D au début d'une ligne de chances (test du 20/12 : « les pets bien en icône » ;
+-- les panneaux des œufs n'avaient que du texte). Modèles construits une fois puis copiés.
+local templates: { [string]: Model | false } = {}
+local function addPetIcon(label: TextLabel, petId: string)
+	if label:FindFirstChild("IconePet") then
+		return
+	end
+	local cached = templates[petId]
+	if cached == nil then
+		local built = PetFollowController.buildPreview(petId)
+		cached = if built then built else false
+		templates[petId] = cached
+	end
+	if not cached then
+		return
+	end
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "IconePet"
+	-- Rond clair derrière le pet : les pets sombres se voyaient à peine (contrôle du 20/12).
+	viewport.BackgroundTransparency = 0.35
+	viewport.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = viewport
+	viewport.Ambient = Color3.fromRGB(150, 150, 160)
+	viewport.LightDirection = Vector3.new(-0.4, -1, 0.6)
+	viewport.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	viewport.Size = UDim2.fromScale(1.5, 1.5)
+	viewport.AnchorPoint = Vector2.new(0, 0.5)
+	-- Le UIPadding du texte pousse aussi l'icône : on la ramène au bord gauche du texte
+	-- (-0,19 / 0,81 de la zone sans marge). Avant, elle cachait le début du nom (21/12).
+	viewport.Position = UDim2.fromScale(-0.19 / 0.81, 0.5)
+	local model = (cached :: Model):Clone()
+	model.Parent = viewport
+	local box, size = model:GetBoundingBox()
+	local radius = math.max(size.Magnitude / 2, 0.5)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.CFrame = CFrame.lookAt(
+		box.Position + Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1),
+		box.Position
+	)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	-- Le texte se pousse à droite pour laisser la place au pet.
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.19, 0)
+	padding.Parent = label
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	viewport.Parent = label
+end
+
+local function watchPetLine(label: Instance)
+	local petId = label:GetAttribute("PetId")
+	if label:IsA("TextLabel") and typeof(petId) == "string" and GameData.Pets[petId] then
+		addPetIcon(label, petId)
+		local board = label:FindFirstAncestorWhichIsA("BillboardGui")
+		if board then
+			mount(board)
+		end
+	end
+end
 
 -- Clé de ce qui est affiché sur chaque panneau : on ne redessine que si elle change.
 local drawn: { [BillboardGui]: string } = {}
@@ -40,8 +133,8 @@ local function restricted(): boolean
 end
 
 -- Le modèle de l'œuf (celui qui contient le socle).
-local function standOf(board: Instance): Instance?
-	local current = board.Parent
+local function standOf(board: BillboardGui): Instance?
+	local current = board.Adornee or board.Parent
 	while current and current ~= workspace do
 		if current:FindFirstChild("Socle") then
 			return current
@@ -70,7 +163,7 @@ local function draw(board: BillboardGui)
 	local basePrice, drops = GameData.resolveEgg(egg, k)
 	local price = math.max(1, math.floor(basePrice * saleFactor))
 	local best = GameData.getWorldEgg(k)
-	local lines: { { text: string, color: Color3, height: number } } = {
+	local lines: { { text: string, color: Color3, height: number, pet: string? } } = {
 		{ text = egg.name, color = WHITE, height = 26 },
 	}
 	if isRobux then
@@ -93,8 +186,9 @@ local function draw(board: BillboardGui)
 		table.insert(lines, { text = "Not available in your country", color = SOFT, height = 22 })
 	else
 		table.insert(lines, {
-			text = if isRobux
-				then `Pets of the {best.name}`
+			text = if egg.id == "robuxBig"
+				then "THE BEST PETS IN THE GAME!"
+				elseif isRobux then "Only Dominus pets! Stronger than Celestials"
 				else `Your best egg ({best.name}), more rares + VIP pets`,
 			color = SOFT,
 			height = 20,
@@ -105,6 +199,7 @@ local function draw(board: BillboardGui)
 				text = `{info.name} : {Format.odds(odd.percent)}`,
 				color = GameData.Rarities[info.rarity].color,
 				height = 22,
+				pet = odd.pet,
 			})
 		end
 	end
@@ -152,6 +247,10 @@ local function draw(board: BillboardGui)
 		label.Text = line.text
 		label.LayoutOrder = index
 		label.Parent = frame
+		local petId = line.pet
+		if petId then
+			addPetIcon(label, petId)
+		end
 	end
 
 	-- Prix de l'œuf VIP sur le bouton (x1). Les boutons x3 et x10 gardent leur texte.
@@ -183,11 +282,23 @@ local function refreshAll()
 end
 
 function EggBoardController.start()
+	for _, board in CollectionService:GetTagged("DynamicEggBoard") do
+		if board:IsA("BillboardGui") then
+			mount(board)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("EggPetLine"):Connect(watchPetLine)
+	for _, label in CollectionService:GetTagged("EggPetLine") do
+		watchPetLine(label)
+	end
 	CollectionService:GetInstanceAddedSignal("DynamicEggBoard"):Connect(function(board)
 		if board:IsA("BillboardGui") then
 			drawn[board] = nil
 			-- L'attribut EggId peut arriver juste après le panneau.
-			task.defer(draw, board)
+			task.defer(function()
+				mount(board)
+				draw(board)
+			end)
 		end
 	end)
 	CollectionService:GetInstanceRemovedSignal("DynamicEggBoard"):Connect(function(board)

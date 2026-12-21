@@ -36,7 +36,7 @@ local FONT = Enum.Font.FredokaOne
 local DARK = Color3.fromRGB(45, 30, 70)
 local GREEN = Color3.fromRGB(90, 210, 90)
 local GREY = Color3.fromRGB(150, 150, 175)
-local GAP = 4 * 60 -- secondes minimum entre deux offres
+local GAP = 3 * 60 -- secondes minimum entre deux offres (21/12 : « plus de pop up »)
 local COINS_GAP = 10 * 60 -- entre deux offres de pièces
 local FIRST_DELAY = 2 * 60 -- aucune offre pendant les 2 premières minutes
 
@@ -155,6 +155,13 @@ end
 local function propose(kind: string, key: string, reason: string)
 	if kind == "pass" and owns(key) then
 		return
+	end
+	-- Produit pas encore créé sur le Creator Dashboard (ID 0) : on ne le propose pas.
+	if kind == "product" then
+		local product = Monetization.getProduct(key)
+		if not product or product.id == 0 then
+			return
+		end
 	end
 	if shownKeys[key] then
 		return
@@ -339,6 +346,17 @@ function OfferController.start()
 		propose("pass", "starter", "Special offer for new players!")
 	end)
 
+	-- Packs (21/12) : le petit après 8 minutes, le moyen après 20 minutes de jeu.
+	task.delay(8 * 60, function()
+		propose("product", "packAdventurer", "Thanks for playing! Our best deal:")
+	end)
+	task.delay(20 * 60, function()
+		propose("product", "packTreasure", "You're on fire! Get way more for less:")
+	end)
+	task.delay(45 * 60, function()
+		propose("product", "packMega", "The biggest deal in the game:")
+	end)
+
 	-- Œufs, coffres.
 	local hatched = 0
 	local chests = 0
@@ -351,6 +369,10 @@ function OfferController.start()
 			end
 			if hatched >= 40 then
 				propose("pass", "autoHatch", "Tired of clicking?")
+			end
+			-- Œuf Robux (achat au hasard) : seulement là où c'est permis.
+			if hatched >= 25 and player:GetAttribute("RandomItemsRestricted") == false then
+				propose("product", "eggBig", "Want the best pets in the game? Dominus pets!")
 			end
 		elseif reward.chest then
 			chests += 1
@@ -388,6 +410,12 @@ function OfferController.start()
 
 	-- Il manque des pièces (le serveur le dit).
 	Remotes.Offer.OnClientEvent:Connect(function(kind: any, amount: any)
+		-- L'ennemi vient de prendre le coffre (EnemySystem, 20/12) : VIP Carrier = plus aucun
+		-- ralentissement avec un coffre, le meilleur moyen de lui échapper.
+		if kind == "stolen" then
+			propose("pass", "carrier", "Your chest got stolen! Never slow down with a chest:")
+			return
+		end
 		if kind ~= "coins" or typeof(amount) ~= "number" or amount <= 0 then
 			return
 		end
@@ -414,6 +442,10 @@ function OfferController.start()
 	task.spawn(function()
 		while true do
 			task.wait(1)
+			-- Une fenêtre s'ouvre par-dessus l'offre : on range l'offre (vu dans Studio le 21/12).
+			if current and UIController.isPanelOpen() then
+				hide()
+			end
 			if #queue > 0 and canShowNow() then
 				local offer = table.remove(queue, 1) :: Pending
 				if not (offer.kind == "pass" and owns(offer.key)) then

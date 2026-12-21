@@ -6,6 +6,7 @@
 -- si le propriétaire rattrape le voleur (il le touche), il récupère son coffre.
 -- En portant un coffre, on marche un peu moins vite (sauf avec le pass "Porteur VIP").
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -903,6 +904,57 @@ SHAPES.mythique = function(k: Kit, c: Color3)
 	k.lock(Vector3.new(0, 0.9, -1.8), glow)
 end
 
+-- Coffre Blunder (réservé aux admins, demande du 20/12) : une boîte en damier noir et blanc,
+-- le rond rouge « ?? » des échecs (l'erreur grave) sur le devant, et un pion sur le couvercle.
+SHAPES.blunder = function(k: Kit, c: Color3)
+	local black = rgb(30, 28, 36)
+	local white = rgb(240, 236, 225)
+	k.body({ Size = Vector3.new(4, 2.4, 3), Color = black }, CFrame.new())
+	k.add({
+		Name = "Couvercle",
+		Size = Vector3.new(4.1, 0.9, 3.1),
+		Color = black,
+	}, CFrame.new(0, 1.65, 0))
+	-- Damier sur le couvercle (4 x 3 cases).
+	for ix = 0, 3 do
+		for iz = 0, 2 do
+			k.add({
+				Size = Vector3.new(0.98, 0.08, 0.98),
+				Color = if (ix + iz) % 2 == 0 then white else black,
+			}, CFrame.new(-1.5 + ix, 2.14, -1 + iz))
+		end
+	end
+	-- Bandes rouges sur les côtés.
+	for _, x in { -2.02, 2.02 } do
+		k.add({ Size = Vector3.new(0.08, 0.5, 3), Color = c }, CFrame.new(x, 0.6, 0))
+	end
+	-- Un pion blanc sur le couvercle.
+	k.cyl(0.3, 1.3, white, Vector3.new(0, 2.33, 0))
+	k.cyl(0.8, 0.6, white, Vector3.new(0, 2.85, 0))
+	k.ball(0.9, white, Vector3.new(0, 3.45, 0))
+	-- Rond rouge « ?? » sur le devant (fait en pièces, aucune image).
+	k.add(
+		{ Shape = CYLINDER, Size = Vector3.new(0.12, 1.9, 1.9), Color = c },
+		CFrame.new(0, -0.1, -1.56) * FACING
+	)
+	local function questionMark(x: number)
+		local function bar(px: number, py: number, sx: number, sy: number)
+			k.add(
+				{ Size = Vector3.new(sx, sy, 0.08), Color = WHITE, Material = NEON },
+				CFrame.new(x + px, -0.1 + py, -1.64)
+			)
+		end
+		bar(0, 0.5, 0.42, 0.12) -- haut
+		bar(-0.17, 0.42, 0.1, 0.14) -- crochet à gauche
+		bar(0.17, 0.33, 0.12, 0.32) -- côté droit
+		bar(0.05, 0.16, 0.3, 0.12) -- milieu
+		bar(0, 0, 0.12, 0.22) -- tige
+		bar(0, -0.33, 0.14, 0.14) -- point
+	end
+	questionMark(-0.33)
+	questionMark(0.33)
+end
+
 -- Crée une pièce du coffre (jamais solide : on ne se cogne pas aux coffres).
 local function newChestPart(props: { [string]: any }, cframe: CFrame, parent: Instance): BasePart
 	local p = Instance.new("Part")
@@ -1032,6 +1084,11 @@ function ChestSystem.buildChestModel(chestId: string, maxSize: number?, sizeScal
 	}
 	local shape = SHAPES[chestId] or (info.shape and SHAPES[info.shape]) or SHAPES.prairie
 	shape(kit, info.color)
+	-- Coffre Blunder : invisible pour ceux qui ne sont pas admins (demande du 21/12 : « rien
+	-- des items admin », AdminController).
+	if info.adminOnly then
+		CollectionService:AddTag(model, "AdminOnly")
+	end
 	local primary = body
 		or newChestPart(
 			{ Name = "Corps", Size = Vector3.one, Transparency = 1 },
@@ -1131,7 +1188,8 @@ local function makePickup(
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(160, 36)
 	billboard.StudsOffset = Vector3.new(0, topOffset(model) + 1.5, 0)
-	billboard.MaxDistance = 120
+	-- 60 studs (contrôle du 20/12 : de loin, les noms s'empilaient en un pâté illisible).
+	billboard.MaxDistance = 60
 	billboard.Parent = body
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -1168,6 +1226,12 @@ local function makePickup(
 			return
 		end
 		if (root.Position - body.Position).Magnitude > PICKUP_RANGE or not canTake(player) then
+			return
+		end
+		-- Coffre Blunder : seuls les admins peuvent l'avoir (même tombé par terre).
+		local info = GameData.Chests[chestId]
+		if info and info.adminOnly and player:GetAttribute("IsAdmin") ~= true then
+			Remotes.Notify:FireClient(player, "Only admins can take this chest!")
 			return
 		end
 		if not ChestSystem.levelOk(player, chestId, true) then
@@ -1332,15 +1396,16 @@ function ChestSystem.spawnMythic(k: number?): GameData.WorldInfo?
 	if billboard then
 		billboard.MaxDistance = 600
 		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 400 -- le coffre Mythique se voit de loin
 		local text = billboard:FindFirstChildOfClass("TextLabel")
 		if text then
-			text.Text = `Mythic Chest (level {chest.minLevel}+)`
+			text.Text = `Mythic Chest x{GameData.MYTHIC_INCOME} (level {chest.minLevel}+)`
 			text.TextColor3 = Color3.fromRGB(220, 190, 255)
 		end
 	end
 	mythicModel = model
 	Remotes.Announce:FireAllClients(
-		`A MYTHIC CHEST appeared in World {index} ({world.name})! Level {chest.minLevel}+ to crack it.`,
+		`A MYTHIC CHEST appeared in World {index} ({world.name})! The best chest: x{GameData.MYTHIC_INCOME} coins. Level {chest.minLevel}+ to crack it.`,
 		chest.color
 	)
 	task.delay(MYTHIC_LIFETIME, function()
@@ -1528,6 +1593,22 @@ function ChestSystem.dropCarried(player: Player)
 			pickup:Destroy()
 		end
 	end)
+end
+
+-- Le coffre porté est pris par l'ennemi du joueur (EnemySystem, 20/12). Il disparaît ; un
+-- coffre volé retourne chez son propriétaire. Renvoie true si un coffre a été pris.
+function ChestSystem.loseCarried(player: Player): boolean
+	local carried = carrying[player]
+	if not carried then
+		return false
+	end
+	clearCarried(player)
+	local owner = carried.stolenFrom
+	local giveBack = ChestSystem.returnToBase
+	if owner and owner.Parent and giveBack then
+		giveBack(owner, carried.chest, carried.size)
+	end
+	return true
 end
 
 local function onPlayerAdded(player: Player)

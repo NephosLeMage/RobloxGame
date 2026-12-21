@@ -20,8 +20,10 @@ local ShopSystem = require(script.Parent:WaitForChild("ShopSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 
 local PAD_X = 16 -- distance des plaques au milieu de la route
-local FIRST_Z = -64 -- première rangée (juste après la place) ; 2 plaques par rangée
-local STEP_Z = 8.8 -- la dernière rangée s'arrête avant le chemin circulaire (rayon 120)
+-- Première rangée HORS de la dalle de la place : à -64, les deux premières plaques étaient
+-- à moitié enfoncées dans la dalle (sol à 0,83, Nephos 21/12). 2 plaques par rangée.
+local FIRST_Z = -71
+local STEP_Z = 7.4 -- la dernière rangée (-108) s'arrête avant le chemin circulaire (rayon 120)
 local PAD_SIZE = 6
 local CHECK_INTERVAL = 0.25
 
@@ -95,9 +97,13 @@ local function buildPad(pass: Monetization.PassInfo, center: Vector3, parent: In
 		end
 		return p
 	end
-	disc(0.15, 0.3, PAD_SIZE + 0.9, color:Lerp(white, 0.4), true) -- anneau lumineux
-	local base = disc(0.3, 0.6, PAD_SIZE, color, false)
-	disc(0.45, 0.6, PAD_SIZE - 1.8, color:Lerp(white, 0.55), true) -- gros bouton au milieu
+	-- Capture de Nephos du 21/12 : le bouton en néon presque blanc faisait une grosse tache
+	-- blanche (bloom). Le néon garde la couleur du pass, et le bouton du milieu n'est plus
+	-- en néon : seulement un fin cercle lumineux autour.
+	disc(0.15, 0.3, PAD_SIZE + 0.9, color, true) -- anneau lumineux
+	local base = disc(0.3, 0.6, PAD_SIZE, color:Lerp(DARK, 0.25), false)
+	disc(0.4, 0.62, PAD_SIZE - 1.4, color, true) -- fin cercle lumineux
+	disc(0.45, 0.62, PAD_SIZE - 2, color:Lerp(white, 0.15), false) -- gros bouton au milieu
 	Build.particles(base, color:Lerp(white, 0.5), {
 		Rate = 5,
 		EmissionDirection = Enum.NormalId.Right,

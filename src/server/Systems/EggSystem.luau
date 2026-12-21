@@ -142,17 +142,19 @@ local function buildEggVisual(
 	cframe: CFrame,
 	model: Model
 ): (Part, BasePart, number)
+	-- Taille de l'œuf (champ scale de GameData, 1 par défaut).
+	local s = egg.scale or 1
 	local pedestal = part({
 		Name = "Socle",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(2, 9, 9),
+		Size = Vector3.new(2, 9 * s, 9 * s),
 		CFrame = cframe * CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(255, 255, 255),
 	}, model)
 	part({
 		Name = "Anneau",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.6, 9.6, 9.6),
+		Size = Vector3.new(0.6, 9.6 * s, 9.6 * s),
 		CFrame = cframe * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = egg.color,
 		Material = Enum.Material.Neon,
@@ -163,8 +165,8 @@ local function buildEggVisual(
 	local eggVisual = Instance.new("Model")
 	eggVisual.Name = "OeufVisuel"
 	eggVisual.Parent = model
-	local center = cframe * CFrame.new(0, 5.6, 0)
-	local a, b = 2.6, 3.4 -- demi-largeur et demi-hauteur de l'œuf
+	local center = cframe * CFrame.new(0, 2 + 3.6 * s, 0)
+	local a, b = 2.6 * s, 3.4 * s -- demi-largeur et demi-hauteur de l'œuf
 	local shell = Build.gloss(
 		Build.oval(center.Position, Vector3.new(a * 2, b * 2, a * 2), egg.color, eggVisual),
 		0.18
@@ -174,8 +176,8 @@ local function buildEggVisual(
 	EggLooks.decorate(egg.id, egg.color, center, a, b, eggVisual)
 	-- Reflet blanc en haut à gauche (donne l'effet "brillant" cartoon).
 	local shine = Build.oval(
-		(center * CFrame.new(-1.2, 1.6, -1.6)).Position,
-		Vector3.new(0.7, 1.3, 0.4),
+		(center * CFrame.new(-1.2 * s, 1.6 * s, -1.6 * s)).Position,
+		Vector3.new(0.7, 1.3, 0.4) * s,
 		Color3.new(1, 1, 1),
 		eggVisual
 	)
@@ -221,12 +223,18 @@ local function dynamicBoard(egg: GameData.EggInfo, shell: BasePart, eggHalfHeigh
 	billboard.MaxDistance = 70
 	billboard:SetAttribute("EggId", egg.id)
 	billboard:SetAttribute("EggHalfHeight", eggHalfHeight)
-	billboard.Parent = shell
+	-- Accroché à l'œuf par Adornee, mais rangé HORS du modèle de l'œuf : l'œuf flotte et
+	-- tourne avec PivotTo, qui déplaçait aussi les pets en 3D du panneau (test du 20/12).
+	billboard.Adornee = shell
+	billboard.Parent = (shell.Parent :: Instance).Parent
 	CollectionService:AddTag(billboard, "DynamicEggBoard")
 end
 
 local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instance)
 	local model = Instance.new("Model")
+	-- L'œuf et son panneau arrivent ensemble chez le joueur (StreamingEnabled) : sinon le
+	-- panneau, sans son œuf, se dessinait au point (0, 0, 0), sur la fontaine de la ville.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Name = egg.name
 	-- L'œuf caché (admins seulement) est invisible chez les autres joueurs (AdminController).
 	if egg.hidden then
@@ -309,7 +317,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	billboard.Size = UDim2.fromScale(8, panelHeight)
 	billboard.StudsOffset = Vector3.new(0, b + 1.4 + panelHeight / 2, 0)
 	billboard.MaxDistance = 70
-	billboard.Parent = shell
+	billboard.Adornee = shell -- hors du modèle de l'œuf (voir dynamicBoard)
+	billboard.Parent = model
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundColor3 = Color3.fromRGB(40, 42, 60)
@@ -322,8 +331,13 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = frame
 
-	local function line(text: string, color: Color3, height: number)
+	local function line(text: string, color: Color3, height: number, petId: string?)
 		local label = Instance.new("TextLabel")
+		-- Ligne d'un pet : le client y ajoute le pet en 3D (EggBoardController, 20/12).
+		if petId then
+			label:SetAttribute("PetId", petId)
+			CollectionService:AddTag(label, "EggPetLine")
+		end
 		-- Hauteur en part du panneau (le panneau a une taille en studs).
 		label.Size = UDim2.new(0.95, 0, height / (60 + 24 * #egg.drops), 0)
 		label.BackgroundTransparency = 1
@@ -338,7 +352,12 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
 		-- Chance en « 1 sur n » (demande de Nephos du 15/12).
-		line(`{info.name} : {Format.odds(odd.percent)}`, GameData.Rarities[info.rarity].color, 22)
+		line(
+			`{info.name} : {Format.odds(odd.percent)}`,
+			GameData.Rarities[info.rarity].color,
+			22,
+			odd.pet
+		)
 	end
 
 	model.PrimaryPart = pedestal
@@ -378,9 +397,34 @@ local function buildRobuxEggs(parent: Instance)
 	for index, egg in GameData.ShopEggs do
 		local product = egg.product and Monetization.getProduct(egg.product)
 		local model = Instance.new("Model")
+		-- L'œuf et son panneau arrivent ensemble chez le joueur (StreamingEnabled) : sinon le
+		-- panneau, sans son œuf, se dessinait au point (0, 0, 0), sur la fontaine de la ville.
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		model.Name = egg.name
 		local cframe = facing * CFrame.new(if index == 1 then -6.5 else 6.5, 0, 0)
 		local pedestal, shell, b = buildEggVisual(egg, cframe, model)
+		-- Le Big Robux Egg montre qu'il donne les meilleurs pets du jeu (21/12) : lumière,
+		-- pluie d'étincelles dorées et rayons qui montent.
+		if egg.id == "robuxBig" then
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 210, 90)
+			light.Range = 16
+			light.Brightness = 2
+			light.Parent = shell
+			Build.particles(shell, Color3.fromRGB(255, 230, 120), { Rate = 25 })
+			local beams = Instance.new("ParticleEmitter")
+			beams.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			beams.Color =
+				ColorSequence.new(Color3.fromRGB(255, 240, 160), Color3.fromRGB(255, 120, 60))
+			beams.LightEmission = 1
+			beams.Rate = 6
+			beams.Lifetime = NumberRange.new(1.5, 2.5)
+			beams.Speed = NumberRange.new(4, 7)
+			beams.EmissionDirection = Enum.NormalId.Top
+			beams.SpreadAngle = Vector2.new(20, 20)
+			beams.Size = NumberSequence.new(1.2, 0)
+			beams.Parent = pedestal
+		end
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "AcheterOeuf"
 		prompt.ActionText = if product then `Buy (R$ {product.price})` else "Buy"

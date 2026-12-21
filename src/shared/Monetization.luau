@@ -14,6 +14,7 @@ export type PassInfo = {
 	description: string,
 	price: number, -- prix conseillé (le vrai prix se règle sur le Creator Dashboard)
 	icon: string, -- nom de l'icône (voir Icons.luau)
+	pet: string?, -- pet donné par le pass : montré en 3D à la place de l'icône
 }
 
 export type ProductInfo = {
@@ -42,6 +43,7 @@ Monetization.GamePasses = table.freeze({
 		description = "The exclusive pet Starry, 5,000 coins and a 30 min x2 boost",
 		price = 299,
 		icon = "gift",
+		pet = "etoilou",
 	},
 	{
 		key = "coins2x",
@@ -141,7 +143,7 @@ Monetization.Products = table.freeze({
 		key = "eggSmall",
 		id = 3745601437,
 		name = "Small Robux Egg",
-		description = "A Rare or better pet from your best egg",
+		description = "A Dominus pet! Rarest: Golden Dominus",
 		price = 119,
 		icon = "egg",
 		randomItem = true,
@@ -150,7 +152,7 @@ Monetization.Products = table.freeze({
 		key = "eggBig",
 		id = 3745601636,
 		name = "Big Robux Egg",
-		description = "An Epic or Legendary pet from your best egg",
+		description = "The best pets in the game! Rarest: Robux Dominus",
 		price = 359,
 		icon = "egg",
 		randomItem = true,
@@ -228,8 +230,84 @@ Monetization.Products = table.freeze({
 		randomItem = false,
 		oldIds = { 3746004122 }, -- ancien article « Inferno Casino skin », plus en vente
 	},
+	-- Traînées cosmétiques en Robux (20/12, voir shared/Trails.luau). Tant que l'ID vaut 0,
+	-- le bouton affiche « Coming soon! ».
+	{
+		key = "trailRainbow",
+		id = 3749380586,
+		name = "Rainbow trail",
+		description = "A rainbow trail behind you (forever)",
+		price = 49,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailFlame",
+		id = 3749380704,
+		name = "Blazing Flame trail",
+		description = "A glowing fire trail behind you (forever)",
+		price = 99,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailGalaxy",
+		id = 3749380808,
+		name = "Galaxy Dust trail",
+		description = "A sparkly purple space trail (forever)",
+		price = 149,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailNeon",
+		id = 3749380911,
+		name = "Neon Pulse trail",
+		description = "A bright neon cyan and pink trail (forever)",
+		price = 199,
+		icon = "star",
+		randomItem = false,
+	},
+	{
+		key = "trailCandy",
+		id = 3749381043,
+		name = "Candy Swirl trail",
+		description = "A pink and white candy trail (forever)",
+		price = 249,
+		icon = "star",
+		randomItem = false,
+	},
 	-- Roue Robux (prix choisis par Nephos le 15/12). Objet au hasard : chances affichées,
 	-- cachée dans les pays qui l'interdisent.
+	-- Packs (demande de Nephos du 21/12 : « des packs avec des avantages ») : plusieurs
+	-- choses d'un coup, moins cher qu'à l'unité. Contenu : Monetization.Packs plus bas.
+	{
+		key = "packAdventurer",
+		id = 3749379927,
+		name = "Adventurer Pack",
+		description = "1h of chest income + 1 Legendary Chest + Boost x2 (30 min)",
+		price = 149,
+		icon = "gift",
+		randomItem = false,
+	},
+	{
+		key = "packTreasure",
+		id = 3749380095,
+		name = "Treasure Pack",
+		description = "4h of chest income + 3 Legendary Chests + Boost x2 (1h)",
+		price = 399,
+		icon = "chest",
+		randomItem = false,
+	},
+	{
+		key = "packMega",
+		id = 3749380438,
+		name = "Mega Pack",
+		description = "12h of chest income + 6 Legendary Chests + Boost x2 (3h) + Rainbow trail",
+		price = 999,
+		icon = "crown",
+		randomItem = false,
+	},
 	{
 		key = "spin1",
 		id = 3746176137,
@@ -296,10 +374,10 @@ Monetization.Products = table.freeze({
 	},
 } :: { ProductInfo })
 
--- Quelle famille d'article : "skin", "spin", "donate" ou "" (affichés dans des parties
+-- Quelle famille d'article : "skin", "spin", "donate", "trail" ou "" (affichés dans des parties
 -- différentes de la boutique).
 function Monetization.kindOf(key: string): string
-	for _, prefix in { "skin", "spin", "donate" } do
+	for _, prefix in { "skin", "spin", "donate", "trail", "pack" } do
 		if string.sub(key, 1, #prefix) == prefix then
 			return prefix
 		end
@@ -339,6 +417,29 @@ end
 
 -- Montants des paquets de pièces : ils grandissent avec le revenu du joueur (ses coffres qui
 -- craquent, ou au moins un coffre de son meilleur monde).
+-- Contenu des packs : heures de revenu des coffres, coffres Légendaires, boosts x2 de
+-- 30 min, traînée offerte. save = économie affichée (« SAVE 70% »).
+export type PackInfo = {
+	hours: number,
+	minimum: number,
+	chests: number,
+	boosts: number,
+	trail: string?,
+	save: number,
+}
+Monetization.Packs = table.freeze({
+	packAdventurer = { hours = 1, minimum = 50000, chests = 1, boosts = 1, save = 70 },
+	packTreasure = { hours = 4, minimum = 300000, chests = 3, boosts = 2, save = 75 },
+	packMega = {
+		hours = 12,
+		minimum = 1000000,
+		chests = 6,
+		boosts = 6,
+		trail = "rainbow",
+		save = 80,
+	},
+} :: { [string]: PackInfo })
+
 function Monetization.getCoinPackAmount(key: string, incomePerSecond: number): number
 	if key == "coinsSmall" then
 		return math.floor(math.max(5000, incomePerSecond * 15 * 60))

@@ -47,7 +47,7 @@ Quests.List = table.freeze({
 		kind = "fuse",
 		goal = 1,
 		text = "Fuse pets {goal} times at the Fusion Machine",
-		icon = "upgradeGold",
+		icon = "star", -- l'icône upgradeGold ne se chargeait pas (21/12)
 		reward = { kind = "boost", amount = 15 },
 	},
 	{
@@ -78,7 +78,7 @@ Quests.List = table.freeze({
 		id = "deco",
 		kind = "deco",
 		goal = 1,
-		text = "Place {goal} decorations at your base",
+		text = "Place decorations at your base ({goal})",
 		icon = "deco",
 		reward = { kind = "deco", amount = 1 },
 	},
@@ -121,7 +121,15 @@ function Quests.goalFor(quest: QuestInfo, completed: number): number
 end
 
 function Quests.describe(quest: QuestInfo, goal: number): string
-	return (string.gsub(quest.text, "{goal}", tostring(goal)))
+	local text = (string.gsub(quest.text, "{goal}", tostring(goal)))
+	-- Singulier pour 1 (« 1 times » vu dans Studio le 21/12).
+	if goal == 1 then
+		text = string.gsub(text, "1 times", "once")
+		for _, word in { "eggs", "chests", "upgrades", "pets", "minutes" } do
+			text = string.gsub(text, `1 {word}`, "1 " .. string.sub(word, 1, -2))
+		end
+	end
+	return text
 end
 
 return table.freeze(Quests)

@@ -125,7 +125,8 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
 | `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
 | `server/Systems/RewardSystem` | Cadeau quotidien (Daily), cadeaux de temps de jeu (Rewards), codes et réglages |
-| `server/Systems/TempleSystem` | Temple de Midas (pyramide du monde 20) : autel des coffres, porte, sacrifice de pets Soulbound |
+| `server/Systems/TempleSystem` | Temple de Midas (dans la pyramide du Red Canyon, monde 5) : autel des coffres, porte, sacrifice de pets Soulbound |
+| `server/Systems/EnemySystem` | L'ennemi de chaque joueur dans les mondes : il le poursuit et lui fait tomber son coffre (dessins dans `server/Modules/EnemyModels`) |
 | `server/Systems/FreeChestSystem` | Coffres gratuits toutes les 12 h (Group Chest, VIP Chest) et bonus de pièces du Jardin VIP |
 | `server/Systems/QuestSystem` | Les quêtes (3 à la fois, une nouvelle après chaque récompense) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
@@ -282,8 +283,8 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
 
 ### Ce qui a été ajouté le 19/12
 
-- **Temple de Midas** (monde 20, à gauche de la route) : une pyramide noire et or. On porte
-  un coffre Galaxy (normal ou Mythique) jusqu'à l'autel devant l'entrée et on le sacrifie
+- **Temple de Midas** (depuis le 20/12 : dans la pyramide du Red Canyon, monde 5). On porte
+  un coffre Galaxy du monde 20 (normal ou Mythique) jusqu'à l'autel devant l'entrée et on le sacrifie
   (touche E maintenue) : ça ouvre la pyramide pour toujours. Dedans : un pet Midas Cursed
   exposé, et l'autel du rituel. On choisit 1 à 20 pets Soulbound à sacrifier : 1 = 1 chance
   sur 1000, 20 = 100 % (x1,44 à chaque pet en plus). Réussi : le meilleur des pets choisis
@@ -306,6 +307,71 @@ rouge montre ce qui attend le joueur (cadeau prêt, tours de roue).
   Egg Sale (œufs -30 %) à la demie. Réglages dans `src/shared/LuckyHour.luau`.
 - **Rewards** jusqu'à 4 h de jeu (coffres Légendaires à 2 h et 4 h). **Daily** : +25 % de pièces
   par semaine de série, jusqu'à x2.
+
+### Ce qui a été ajouté le 20/12
+
+- **Mondes plus petits** : 250 studs de large et 300 de long (avant 350 x 350). Les grands
+  décors (pyramides, temples...) sont gardés et rapprochés. Moins de coffres : 10 par monde
+  (avant 16), 12 au Jardin VIP.
+- **Transitions entre les mondes**, comme les biomes de Minecraft : la frontière ondule, le sol
+  se mélange en petits blocs (couleurs et matières des deux mondes), les falaises, le chemin et
+  les décors de chaque monde débordent un peu chez le voisin, et le ciel change peu à peu.
+- **Ennemis** : quand tu portes un coffre dans un monde, TON ennemi arrive (abeille dans la
+  prairie, momie dans le désert, golem de glace, œil du vide au monde 20...). Seul toi le vois.
+  S'il t'attrape, il te prend le coffre en un coup. Plus rapide à chaque monde : au monde 20,
+  il court comme un joueur avec Running Boots niveau 27 (sur 30). Un coup de marteau l'assomme
+  3 s. Sans coffre, il disparaît. Réglages : `GameData.Enemies` et `GameData.getEnemyStats`.
+- **Coffres Mythiques** (ceux qui apparaissent au hasard) : les meilleurs coffres du jeu. Revenu
+  x25, plus de pièces à l'ouverture et 6 fois plus de chances d'avoir un pet.
+- **Blunder Chest « ?? »** (la gaffe aux échecs) : un coffre rouge à damier, seulement pour les
+  admins (`!blunder me`, ou « Blunder chest ?? » dans la fenêtre Admin). Personne d'autre ne peut
+  le ramasser.
+- **Retirés** : l'œuf Mystery (Levy) et le pet Levy dans l'Index. Le pet Levy se donne encore
+  avec la fenêtre Admin.
+- **Ennemi du monde du coffre** : un seul ennemi à la fois, celui du monde d'où vient ton
+  coffre. Il te poursuit loin (sur toute la route, même dans les mondes d'avant). Les coffres
+  sont plus lourds plus on avance (`GameData` : poids 0,12 + 0,02 x monde). Vitesse de
+  l'ennemi : 14 au monde 1, 40 au monde 10, 58 au monde 20 : dur mais faisable en courant
+  droit et avec un coup de marteau. Un contour sombre le rend visible sur tous les sols.
+- **Boutique de traînées** (fenêtre « Skins & Trails ») : 5 traînées en pièces, 5 en Robux,
+  et « Checkmate » (damier) pour les admins. Liste : `src/shared/Trails.luau`.
+- **Pour vendre plus** : quand ton coffre est volé, la pub du pass Carrier s'affiche ; le
+  Starter Pack montre le pet Starry en 3D.
+
+**À créer sur le Creator Dashboard** (Developer Products), puis mettre l'ID dans
+`src/shared/Monetization.luau` (sinon le bouton affiche « Coming soon ») :
+
+| Clé | Nom | Prix |
+| --- | --- | --- |
+| `trailRainbow` | Rainbow trail | 49 R$ |
+| `trailFlame` | Blazing Flame trail | 99 R$ |
+| `trailGalaxy` | Galaxy Dust trail | 149 R$ |
+| `trailNeon` | Neon Pulse trail | 199 R$ |
+| `trailCandy` | Candy Swirl trail | 249 R$ |
+
+### Ce qui a été ajouté le 21/12
+
+- **Pets Dominus** dans les œufs Robux, les plus forts du jeu (plus forts que les Celestial).
+  Small Robux Egg : Stone, Frost, Emerald, Shadow et **Golden Dominus** (2 %). Big Robux Egg :
+  Crimson, Crystal, Void, Rainbow et **Robux Dominus** (2 %, le meilleur pet du jeu). Le Big
+  Robux Egg brille et son panneau dit « THE BEST PETS IN THE GAME! ». Réglages :
+  `GameData.DOMINUS`.
+- **Effets selon la rareté** : traînée derrière les pets Légendaires et mieux, anneau qui
+  tourne sous les Secrets et mieux, éclats qui montent autour des Celestial et Dominus.
+- **Packs** dans le Shop (grandes cartes « SAVE x% ») et le Shop plus beau. Les packs sont
+  aussi proposés en popup après 8, 20 et 45 minutes de jeu.
+- **Boutique des traînées** près du point d'apparition (stand violet « TRAILS »).
+- Corrections : plaques de pass qui faisaient une tache blanche, étiquettes « Levy / Levy »,
+  plus que 8 étiquettes de pets à la fois, coffre Blunder invisible pour les non-admins.
+
+**Packs à créer sur le Creator Dashboard** (Developer Products), puis mettre l'ID dans
+`src/shared/Monetization.luau` :
+
+| Clé | Nom | Prix |
+| --- | --- | --- |
+| `packAdventurer` | Adventurer Pack | 149 R$ |
+| `packTreasure` | Treasure Pack | 399 R$ |
+| `packMega` | Mega Pack | 999 R$ |
 
 ### Les quêtes
 
@@ -331,6 +397,7 @@ visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseu
 | `!passes` | | Liste des noms de pass |
 | `!skins <joueur>` | `!skins me` | Donne tous les skins de casino Robux |
 | `!tp <monde> [joueur]` | `!tp 5`, `!tp town`, `!tp vip` | Téléporte (et débloque le monde) |
+| `!blunder <joueur> [taille]` | `!blunder me huge` | Donne un Blunder Chest (admins seulement) |
 
 ### Les icônes de l'interface
 

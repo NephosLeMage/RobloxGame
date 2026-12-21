@@ -18,13 +18,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Trails = require(Shared:WaitForChild("Trails"))
 local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
-local GateSystem = require(Systems:WaitForChild("GateSystem"))
 
 local BOOST_DURATION = 30 * 60
 -- Revenu hors ligne (les coffres continuent de craquer) : 6 h au plus, 24 h avec le pass
@@ -72,11 +72,11 @@ end
 local addBoost = ShopSystem.addBoost
 
 -- Un pet tiré dans le meilleur œuf ouvert, avec les chances d'un œuf Robux.
-function ShopSystem.rollRobuxEggPet(player: Player, size: string): string
-	local bestEgg = GameData.getBestEgg(function(world)
-		return GateSystem.canEnter(player, world)
-	end)
-	return GameData.roll(GameData.getBoostedDrops(bestEgg.drops, size), random)
+function ShopSystem.rollRobuxEggPet(_player: Player, size: string): string
+	-- Pets Dominus de l'œuf (21/12) : les mêmes pour tout le monde.
+	local egg = GameData.getEgg(if size == "big" then "robuxBig" else "robuxSmall")
+	assert(egg, "œuf Robux introuvable")
+	return GameData.roll(egg.drops, random)
 end
 
 -- L'œuf Robux posé dans la ville qui correspond à un produit (pour l'animation d'éclosion).
@@ -146,6 +146,38 @@ local function grantProduct(
 	elseif key == "boost" then
 		addBoost(data)
 		Remotes.Notify:FireClient(player, "Boost x2 active for 30 minutes")
+	elseif Monetization.Packs[key] then
+		-- Pack (21/12) : pièces, coffres Légendaires, boosts et parfois une traînée.
+		local pack = Monetization.Packs[key]
+		local reference = ShopSystem.coinReference(player, data)
+		local amount = math.floor(math.max(pack.minimum, reference * pack.hours * 3600))
+		data.coins += amount
+		data.totalEarned += amount
+		data.pendingChests += pack.chests
+		for _ = 1, pack.boosts do
+			addBoost(data)
+		end
+		local packTrail = pack.trail and Trails.get(pack.trail)
+		if packTrail and not table.find(data.trails, packTrail.id) then
+			table.insert(data.trails, packTrail.id)
+			data.trail = packTrail.id
+			player:SetAttribute("Trail", packTrail.id)
+		end
+		local reward: Types.Reward = { coins = amount, source = product.name }
+		Remotes.RewardGiven:FireClient(player, reward)
+		Remotes.Notify:FireClient(
+			player,
+			`{product.name}: {pack.chests} Legendary Chest{if pack.chests > 1 then "s" else ""} on your workbench and Boost x2!`
+		)
+	elseif Trails.byProduct(key) then
+		-- Traînée achetée en Robux : gardée pour toujours et mise tout de suite.
+		local trail = Trails.byProduct(key) :: Trails.TrailInfo
+		if not table.find(data.trails, trail.id) then
+			table.insert(data.trails, trail.id)
+		end
+		data.trail = trail.id
+		player:SetAttribute("Trail", trail.id)
+		Remotes.Notify:FireClient(player, `New trail: {trail.name}!`)
 	else
 		-- Skin de maison acheté en Robux : gardé pour toujours et mis tout de suite.
 		for _, skin in GameData.HouseSkins do
@@ -285,6 +317,12 @@ function ShopSystem.requestProduct(player: Player, key: string)
 	local product = Monetization.getProduct(key)
 	local data = DataSystem.get(player)
 	if not product or not data then
+		return
+	end
+	-- Traînée déjà achetée : on ne la fait pas payer une 2e fois.
+	local trail = Trails.byProduct(product.key)
+	if trail and table.find(data.trails, trail.id) then
+		Remotes.Notify:FireClient(player, "You already own this trail!")
 		return
 	end
 	-- Skin de maison déjà acheté : on ne le fait pas payer une 2e fois.

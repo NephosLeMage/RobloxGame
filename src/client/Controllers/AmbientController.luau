@@ -3,6 +3,7 @@
 --   - anime les décors étiquetés "Spin" (tourne) et "Float" (flotte) : ailes de moulin,
 --     montgolfières, œufs, îles volantes...
 --   - météo selon la zone : neige, braises, spores, paillettes dorées
+--   - ciel de chaque monde, mélangé près des frontières entre deux mondes (20/12)
 --   - explosion de confettis quand on gagne quelque chose (AmbientController.burst)
 
 local CollectionService = game:GetService("CollectionService")
@@ -10,7 +11,6 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
@@ -263,40 +263,114 @@ local SKIES: { [string]: SkyStyle } = {
 }
 
 local skyObject: Sky? = nil
-local currentSky = ""
-local SKY_TWEEN = TweenInfo.new(2.5, Enum.EasingStyle.Sine)
 
-local function updateSky(worldId: string)
-	local style = SKIES[worldId] or DAY
-	local key = if SKIES[worldId] then worldId else "ville"
-	if key == currentSky then
-		return
+-- Le ciel affiché change en douceur vers le ciel du monde où l'on est. Depuis le 20/12
+-- (« une transition entre les mondes, comme les biomes Minecraft ») : près de la frontière
+-- entre deux mondes de la route, le ciel est un mélange des deux (moitié-moitié sur la
+-- frontière), et il change peu à peu en marchant.
+local SKY_BLEND = 60 -- studs de chaque côté de la frontière
+local SKY_SPEED = 2 -- vitesse du changement (plus grand = plus rapide)
+
+type SkyState = {
+	clock: number,
+	air: Color3,
+	density: number,
+	tint: Color3,
+	stars: number,
+	night: number, -- 0 = jour, 1 = nuit (plus d'exposition, lumière ambiante plus claire)
+}
+
+local function stateOf(style: SkyStyle): SkyState
+	return {
+		clock = style.clock,
+		air = style.air,
+		density = style.density,
+		tint = style.tint,
+		stars = style.stars,
+		night = if style.clock >= 18.5 or style.clock <= 5 then 1 else 0,
+	}
+end
+
+-- Écart d'heure le plus court (de 22 h à 1 h : +3 h, pas -21 h).
+local function clockGap(from: number, to: number): number
+	return (to - from + 12) % 24 - 12
+end
+
+local function mix(a: SkyState, b: SkyState, t: number): SkyState
+	return {
+		clock = (a.clock + clockGap(a.clock, b.clock) * t) % 24,
+		air = a.air:Lerp(b.air, t),
+		density = a.density + (b.density - a.density) * t,
+		tint = a.tint:Lerp(b.tint, t),
+		stars = a.stars + (b.stars - a.stars) * t,
+		night = a.night + (b.night - a.night) * t,
+	}
+end
+
+local function colorGap(a: Color3, b: Color3): number
+	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B)
+end
+
+local function close(a: SkyState, b: SkyState): boolean
+	return math.abs(clockGap(a.clock, b.clock)) < 0.01
+		and math.abs(a.density - b.density) < 0.001
+		and math.abs(a.night - b.night) < 0.005
+		and math.abs(a.stars - b.stars) < 5
+		and colorGap(a.air, b.air) < 0.005
+		and colorGap(a.tint, b.tint) < 0.005
+end
+
+local neighborCache: { [string]: { GameData.Neighbor } } = {}
+
+-- Le ciel voulu à cette position du monde `world`.
+local function skyTarget(world: GameData.WorldInfo, position: Vector3): SkyState
+	local here = stateOf(SKIES[world.id] or DAY)
+	if world.index < 1 or world.vip then
+		return here
 	end
-	currentSky = key
-	-- La nuit tombe en douceur (on passe par l'heure la plus courte).
-	TweenService:Create(Lighting, SKY_TWEEN, { ClockTime = style.clock }):Play()
+	local neighbors = neighborCache[world.id]
+	if not neighbors then
+		neighbors = GameData.getNeighbors(world)
+		neighborCache[world.id] = neighbors
+	end
+	for _, neighbor in neighbors do
+		local other = neighbor.world
+		local direction = neighbor.direction.Z
+		if other.index >= 1 and not other.vip and direction ~= 0 then
+			-- Distance jusqu'à la frontière avec ce voisin (dans le monde : positive).
+			local inside = (world.origin.Z + direction * world.half - position.Z) * direction
+			if inside < SKY_BLEND then
+				local share = 0.5 * (1 - math.max(inside, 0) / SKY_BLEND)
+				return mix(here, stateOf(SKIES[other.id] or DAY), share)
+			end
+		end
+	end
+	return here
+end
+
+local targetSky: SkyState = stateOf(DAY)
+local shownSky: SkyState? = nil
+local skySettled = false
+
+local function applySky(state: SkyState)
+	Lighting.ClockTime = state.clock
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmosphere then
-		TweenService:Create(atmosphere, SKY_TWEEN, {
-			Color = style.air,
-			Decay = style.air:Lerp(Color3.new(0, 0, 0), 0.2),
-			Density = style.density,
-		}):Play()
+		atmosphere.Color = state.air
+		atmosphere.Decay = state.air:Lerp(Color3.new(0, 0, 0), 0.2)
+		atmosphere.Density = state.density
 	end
 	local correction = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	if correction then
-		TweenService:Create(correction, SKY_TWEEN, { TintColor = style.tint }):Play()
+		correction.TintColor = state.tint
 	end
 	-- Mondes de nuit ou de soir (test du 16/12 : Black Hole et Star Kingdom presque noirs
 	-- depuis la lumière plus douce) : plus d'exposition et une lumière ambiante plus claire.
-	local night = style.clock >= 18.5 or style.clock <= 5
-	TweenService:Create(Lighting, SKY_TWEEN, {
-		ExposureCompensation = if night then 0.35 else -0.45,
-		OutdoorAmbient = if night
-			then Color3.fromRGB(155, 150, 190)
-			else Color3.fromRGB(100, 100, 110),
-		Ambient = if night then Color3.fromRGB(120, 115, 150) else Color3.fromRGB(88, 88, 95),
-	}):Play()
+	local night = state.night
+	Lighting.ExposureCompensation = -0.45 + 0.8 * night
+	Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 110)
+		:Lerp(Color3.fromRGB(155, 150, 190), night)
+	Lighting.Ambient = Color3.fromRGB(88, 88, 95):Lerp(Color3.fromRGB(120, 115, 150), night)
 	if not skyObject then
 		local created = Instance.new("Sky")
 		created.Name = "CielDuMonde"
@@ -306,8 +380,36 @@ local function updateSky(worldId: string)
 		skyObject = created
 	end
 	if skyObject then
-		skyObject.StarCount = style.stars
+		skyObject.StarCount = math.floor(state.stars + 0.5)
 	end
+end
+
+local function setSkyTarget(state: SkyState)
+	if not close(state, targetSky) then
+		targetSky = state
+		skySettled = false
+	end
+end
+
+-- Chaque image : le ciel affiché se rapproche du ciel voulu.
+local function stepSky(dt: number)
+	if skySettled then
+		return
+	end
+	local current = shownSky
+	if not current then
+		shownSky = targetSky
+		applySky(targetSky)
+		skySettled = true
+		return
+	end
+	local nextSky = mix(current, targetSky, 1 - math.exp(-dt * SKY_SPEED))
+	if close(nextSky, targetSky) then
+		nextSky = targetSky
+		skySettled = true
+	end
+	shownSky = nextSky
+	applySky(nextSky)
 end
 
 local function setupWeather()
@@ -337,7 +439,7 @@ local function updateWeather()
 	end
 	local world, zone = GameData.getZoneAt(camera.CFrame.Position)
 	if world then
-		updateSky(world.id)
+		setSkyTarget(skyTarget(world, camera.CFrame.Position))
 	end
 	local key = if zone and WEATHER[zone.id] then zone.id else ""
 	-- Réglage « Weather effects » coupé : pas de météo.
@@ -435,6 +537,7 @@ function AmbientController.start()
 	watchTag("Float")
 	setupWeather()
 	RunService.RenderStepped:Connect(animate)
+	RunService.RenderStepped:Connect(stepSky)
 	while true do
 		updateWeather()
 		task.wait(0.1)
