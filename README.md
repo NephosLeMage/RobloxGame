@@ -295,8 +295,10 @@ Sur PC, les deux blocs sont en bas de l'écran. Sur téléphone, ils sont en hau
 de saut. Une pastille rouge montre combien de choses attendent le joueur. Pour changer une couleur ou une
 taille partout d'un coup : `src/client/Modules/HudKit.luau`.
 
-### Les fenêtres (21/12)
-Toutes les fenêtres ont le même style, écrit à un seul endroit : `src/client/Modules/MenuKit.luau`.
+### Les fenêtres
+
+Refaites le 21/12. Toutes les fenêtres ont le même style, écrit à un seul endroit : `src/client/Modules/MenuKit.luau`.
+
 - Un fond violet calme, un bandeau de couleur avec la grosse icône du menu. Chaque menu a sa
   couleur : pour la changer, c'est le tableau `MenuKit.Accents`.
 - Les objets sont des **cartes** (pets, skins, traînées, cadeaux, pass...) et les listes sont des
@@ -304,6 +306,8 @@ Toutes les fenêtres ont le même style, écrit à un seul endroit : `src/client
 - Vert = prendre ou acheter, bleu = porter, rouge = vendre ou enlever, violet gris = pas possible
   pour l'instant. Un bord doré = quelque chose à prendre.
 - La boutique a des onglets (Packs, Passes, Items, Wheel, Donate) qui font défiler la liste.
+
+Ce qu'on trouve dans certaines fenêtres :
 
 - **Daily** : un cadeau par jour, 7 jours de suite (jour 7 : un tour de roue). Si on rate un jour, on
   recommence au jour 1. Les cadeaux sont dans `src/shared/Rewards.luau`.
