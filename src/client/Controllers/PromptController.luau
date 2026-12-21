@@ -100,7 +100,7 @@ local function makeButton(prompt: ProximityPrompt, index: number, parent: Instan
 		badgeStroke.Parent = badge
 	end
 
-	-- Barre qui se remplit pour les boutons à maintenir (voler un coffre...).
+	-- Barre qui se remplit pour les boutons à maintenir (ouvrir un coffre...).
 	local fill = Instance.new("Frame")
 	fill.BackgroundColor3 = Color3.new(1, 1, 1)
 	fill.BackgroundTransparency = 0.55

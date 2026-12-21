@@ -1,10 +1,10 @@
 --!strict
 -- Construit tous les mondes au démarrage du serveur, uniquement avec des Parts
--- (aucune image, aucun modèle importé). Style cartoon : couleurs vives, formes rondes,
--- matériau lisse (SmoothPlastic).
+-- (aucun modèle importé). Style cartoon : couleurs vives, blocs avec les textures du « Stud
+-- pack » (shared/TexturePack).
 --
 -- La Ville des bases est au centre. Une longue route part vers +Z et traverse les 20 mondes,
--- chacun 250 studs de large et 350 de long (voir GameData.Worlds). Les barrières entre les
+-- chacun 250 studs de large et 300 de long (voir GameData.Worlds). Les barrières entre les
 -- mondes sont construites par GateSystem. La zone VIP est de l'autre côté de la ville (-Z).
 -- Entre deux mondes, le sol, les falaises, la route et le décor se mélangent sur une bande,
 -- comme entre deux biomes de Minecraft (voir « Transitions entre les mondes »).
