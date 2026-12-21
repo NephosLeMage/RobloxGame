@@ -683,7 +683,8 @@ local function renderFuse()
 	label({
 		Text = "After Soulbound: Midas Cursed, at the Red Canyon pyramid!",
 		TextColor3 = GameData.PetTiers[GameData.MIDAS_TIER].color,
-		Size = UDim2.new(1, -8, 0, 24),
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, if TOUCH then 52 else 24),
 		LayoutOrder = 100000,
 		Parent = list,
 	})
@@ -727,8 +728,8 @@ local function renderTemple()
 			TextColor3 = Color3.fromRGB(235, 245, 255),
 			TextWrapped = true,
 			TextScaled = false,
-			TextSize = 18,
-			Size = UDim2.new(1, -8, 0, 50),
+			TextSize = if TOUCH then 24 else 18,
+			Size = UDim2.new(1, -8, 0, if TOUCH then 80 else 50),
 			LayoutOrder = 1,
 			Parent = list,
 		})

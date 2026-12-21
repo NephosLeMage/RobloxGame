@@ -88,8 +88,9 @@ local function build(): BasePart
 	end
 	local floorY = 0.4
 
-	-- Enseigne sur le devant du couloir d'entrée.
-	local sign = block(0, 11.5, -41.95, Vector3.new(13.6, 2.2, 0.3), BLACK)
+	-- Enseigne sur le devant du couloir d'entrée, posée juste au-dessus de la poutre dorée de la
+	-- porte (elle finit à 12,1 et cachait le bas des lettres, vu le 21/12).
+	local sign = block(0, 12.15, -41.95, Vector3.new(13.6, 2.2, 0.3), BLACK)
 	Build.label(sign, "MIDAS TEMPLE", { Enum.NormalId.Front }, GOLD, rgb(60, 30, 0))
 
 	-- La porte : un voile doré au fond du couloir. Le client la rend traversable quand le
