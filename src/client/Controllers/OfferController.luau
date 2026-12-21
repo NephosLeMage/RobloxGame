@@ -26,22 +26,18 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
 local GameData = require(Shared:WaitForChild("GameData"))
-local Icons = require(Shared:WaitForChild("Icons"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
+local MenuKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("MenuKit"))
 local Toast = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Toast"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local player = Players.LocalPlayer
 
-local FONT = Enum.Font.FredokaOne
-local DARK = Color3.fromRGB(45, 30, 70)
-local GREEN = Color3.fromRGB(90, 210, 90)
-local GREY = Color3.fromRGB(150, 150, 175)
 local GAP = 3 * 60 -- secondes minimum entre deux offres (21/12 : « plus de pop up »)
 local COINS_GAP = 10 * 60 -- entre deux offres de pièces
 local FIRST_DELAY = 2 * 60 -- aucune offre pendant les 2 premières minutes
@@ -58,7 +54,7 @@ type Pending = {
 local screen: ScreenGui
 local card: Frame
 local cardScale: UIScale
-local iconHolder: Frame
+local picture: ImageLabel
 local titleLabel: TextLabel
 local reasonLabel: TextLabel
 local descriptionLabel: TextLabel
@@ -71,41 +67,7 @@ local lastCoins = -math.huge
 local lastHatch = -math.huge
 local joinedAt = os.clock()
 
-local function create(className: string, props: { [string]: any }, children: { Instance }?): any
-	local object = Instance.new(className)
-	for key, value in props do
-		if key ~= "Parent" then
-			(object :: any)[key] = value
-		end
-	end
-	for _, child in children or {} do
-		child.Parent = object
-	end
-	if props.Parent then
-		object.Parent = props.Parent
-	end
-	return object
-end
-
-local function corner(radius: number): UICorner
-	return create("UICorner", { CornerRadius = UDim.new(0, radius) })
-end
-
-local function text(props: { [string]: any }): TextLabel
-	local base: { [string]: any } = {
-		BackgroundTransparency = 1,
-		Font = FONT,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextScaled = true,
-	}
-	for key, value in props do
-		base[key] = value
-	end
-	local label = create("TextLabel", base, {
-		create("UIStroke", { Color = DARK, Thickness = 2 }),
-	})
-	return label
-end
+local create = HudKit.create
 
 local function owns(key: string): boolean
 	return player:GetAttribute(`Pass_{key}`) == true
@@ -133,7 +95,7 @@ local function restPosition(): UDim2
 	local half = card.Size.Y.Offset / 2 * cardScale.Scale
 	local inset = GuiService:GetGuiInset().Y
 	local lowest = height - half - 12
-	local wanted = inset + 226 * HudKit.scaleFor(1.2) + 8 + 24 * cardScale.Scale + half
+	local wanted = inset + 226 * HudKit.scaleFor(1.2) + 12 + half
 	return UDim2.new(0.5, 0, 0, math.min(math.max(height / 2, wanted), lowest))
 end
 
@@ -163,19 +125,7 @@ local function show(offer: Pending)
 	else
 		shownKeys[offer.key] = true
 	end
-	for _, child in iconHolder:GetChildren() do
-		child:Destroy()
-	end
-	local id = Icons[info.icon]
-	if id and id ~= 0 then
-		create("ImageLabel", {
-			Image = `rbxassetid://{id}`,
-			BackgroundTransparency = 1,
-			ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.fromScale(1, 1),
-			Parent = iconHolder,
-		})
-	end
+	picture.Image = HudKit.imageOf(info.icon)
 	titleLabel.Text = info.name
 	reasonLabel.Text = offer.reason
 	descriptionLabel.Text = info.description
@@ -232,20 +182,16 @@ local function build()
 		Enabled = false,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
+	-- Même style que les fenêtres (MenuKit), aux couleurs de la boutique.
+	local style = MenuKit.Accents.shop
 	card = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 1.6, 0),
-		Size = UDim2.fromOffset(440, 270),
-		BackgroundColor3 = Color3.fromRGB(80, 150, 240),
+		Size = UDim2.fromOffset(460, 270),
+		BackgroundTransparency = 1,
 		Parent = screen,
-	}, {
-		corner(20),
-		create("UIStroke", { Color = DARK, Thickness = 4 }),
-		create("UIGradient", {
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 215, 235)),
-			Rotation = 90,
-		}),
 	})
+	MenuKit.surface(card, 26, style.to)
 	-- Sur petit écran, la carte rapetisse.
 	cardScale = create("UIScale", { Parent = card })
 	local function fit()
@@ -267,97 +213,79 @@ local function build()
 
 	-- Bandeau en haut avec la raison de l'offre.
 	local banner = create("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 0),
-		Size = UDim2.new(0.8, 0, 0, 44),
-		BackgroundColor3 = Color3.fromRGB(255, 165, 50),
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.new(1, -24, 0, 48),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		ZIndex = 3,
 		Parent = card,
-	}, { corner(14), create("UIStroke", { Color = DARK, Thickness = 4 }) })
-	reasonLabel = text({
-		Size = UDim2.new(1, -20, 1, -10),
-		Position = UDim2.fromOffset(10, 5),
-		Parent = banner,
+	}, {
+		HudKit.corner(17),
+		HudKit.border(3),
+		create("UIGradient", {
+			Color = ColorSequence.new(style.from, style.to),
+			Rotation = 12,
+		}),
 	})
-	iconHolder = create("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(96, 96),
-		Position = UDim2.fromOffset(24, 46),
-		Parent = card,
-	})
-	-- Petits éclats qui tournent derrière l'icône (attire l'œil).
-	local shine = create("Frame", {
+	reasonLabel = MenuKit.label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1.3, 1.3),
-		BackgroundColor3 = Color3.fromRGB(255, 230, 120),
-		BackgroundTransparency = 0.5,
-		ZIndex = 0,
-		Parent = iconHolder,
-	}, { corner(18) })
-	shine.Name = "Eclat"
-	TweenService
-		:Create(shine, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), {
-			Rotation = 360,
-		})
-		:Play()
-	titleLabel = text({
+		Size = UDim2.new(1, -24, 0, 32),
+		Max = 25,
+		Parent = banner,
+	})
+	local slot = MenuKit.slot({
+		Position = UDim2.fromOffset(18, 76),
+		Size = UDim2.fromOffset(104, 104),
+		ZIndex = 3,
+		Parent = card,
+	}, style.from)
+	picture = MenuKit.icon("", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.8, 0.8),
+		Parent = slot,
+	})
+	-- L'icône bat doucement (attire l'œil).
+	TweenService:Create(
+		create("UIScale", { Parent = picture }),
+		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Scale = 1.12 }
+	):Play()
+	titleLabel = MenuKit.label({
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -150, 0, 36),
-		Position = UDim2.fromOffset(136, 46),
+		Position = UDim2.fromOffset(138, 74),
+		Size = UDim2.new(1, -156, 0, 34),
+		Max = 30,
+		ZIndex = 3,
 		Parent = card,
 	})
-	descriptionLabel = text({
+	descriptionLabel = MenuKit.note({
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		TextWrapped = true,
-		Size = UDim2.new(1, -150, 0, 92),
-		Position = UDim2.fromOffset(136, 86),
+		Position = UDim2.fromOffset(138, 111),
+		Size = UDim2.new(1, -156, 0, 70),
+		Max = 20,
+		ZIndex = 3,
 		Parent = card,
 	})
-	create("UITextSizeConstraint", { MaxTextSize = 20, Parent = descriptionLabel })
-	buyButton = create("TextButton", {
+	buyButton = MenuKit.button({
 		Text = "",
-		Font = FONT,
-		TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundColor3 = GREEN,
-		Size = UDim2.fromOffset(200, 56),
-		Position = UDim2.new(0, 24, 1, -76),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 18, 1, -18),
+		Size = UDim2.new(0.56, -24, 0, 56),
+		Max = 28,
+		ZIndex = 3,
 		Parent = card,
-	}, {
-		corner(14),
-		create("UIStroke", {
-			Color = DARK,
-			Thickness = 3,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}),
-		create("UIPadding", {
-			PaddingTop = UDim.new(0, 8),
-			PaddingBottom = UDim.new(0, 8),
-		}),
 	})
-	local later = create("TextButton", {
+	local later = MenuKit.button({
 		Text = "No thanks",
-		Font = FONT,
-		TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundColor3 = GREY,
-		Size = UDim2.fromOffset(170, 56),
-		Position = UDim2.new(1, -194, 1, -76),
+		BackgroundColor3 = MenuKit.Color.off,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -18, 1, -18),
+		Size = UDim2.new(0.44, -24, 0, 56),
+		Max = 22,
+		ZIndex = 3,
 		Parent = card,
-	}, {
-		corner(14),
-		create("UIStroke", {
-			Color = DARK,
-			Thickness = 3,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}),
-		create("UIPadding", {
-			PaddingTop = UDim.new(0, 10),
-			PaddingBottom = UDim.new(0, 10),
-			PaddingLeft = UDim.new(0, 14),
-			PaddingRight = UDim.new(0, 14),
-		}),
 	})
 	buyButton.Activated:Connect(function()
 		local offer = current
@@ -366,7 +294,9 @@ local function build()
 		end
 		hide()
 	end)
-	later.Activated:Connect(hide)
+	later.Activated:Connect(function()
+		hide()
+	end)
 end
 
 -- Le plus petit paquet de pièces qui couvre ce qui manque (nil si aucun ne suffit : on ne

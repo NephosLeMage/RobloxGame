@@ -145,6 +145,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `client/Controllers/UIController` | Les fenêtres (Pets, Shop, Quests, More...) et les gains au milieu de l'écran |
 | `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9) |
 | `client/Modules/HudKit` | Le style du HUD : couleurs, tailles, boutons. C'est ici qu'on change son apparence |
+| `client/Modules/MenuKit` | Le style des fenêtres (Shop, Pets, Quests...) : cadre, cartes, boutons, une couleur par menu |
 | `client/Modules/Toast` | Les petits messages (« You need 5K more coins ») |
 | `client/Controllers/AnimationController` | L'animation de course « Best Run » |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
@@ -293,6 +294,16 @@ et peu de couleurs.
 Sur PC, les deux blocs sont en bas de l'écran. Sur téléphone, ils sont en haut, loin du joystick et du bouton
 de saut. Une pastille rouge montre combien de choses attendent le joueur. Pour changer une couleur ou une
 taille partout d'un coup : `src/client/Modules/HudKit.luau`.
+
+### Les fenêtres (21/12)
+Toutes les fenêtres ont le même style, écrit à un seul endroit : `src/client/Modules/MenuKit.luau`.
+- Un fond violet calme, un bandeau de couleur avec la grosse icône du menu. Chaque menu a sa
+  couleur : pour la changer, c'est le tableau `MenuKit.Accents`.
+- Les objets sont des **cartes** (pets, skins, traînées, cadeaux, pass...) et les listes sont des
+  **lignes** (améliorations, quêtes, réglages).
+- Vert = prendre ou acheter, bleu = porter, rouge = vendre ou enlever, violet gris = pas possible
+  pour l'instant. Un bord doré = quelque chose à prendre.
+- La boutique a des onglets (Packs, Passes, Items, Wheel, Donate) qui font défiler la liste.
 
 - **Daily** : un cadeau par jour, 7 jours de suite (jour 7 : un tour de roue). Si on rate un jour, on
   recommence au jour 1. Les cadeaux sont dans `src/shared/Rewards.luau`.

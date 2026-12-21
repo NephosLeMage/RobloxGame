@@ -93,20 +93,28 @@ end
 -- tailles en pixels (test dans Studio du 21/12 : textes trop petits dans de gros boutons).
 -- (Pas de table à clés faibles : Luau y oublie les objets Roblox au bout de quelques minutes,
 -- et les textes ne changeaient plus de taille. On retire chaque texte quand il est détruit.)
-local textLimits: { [UITextSizeConstraint]: number } = {}
+local textLimits: { [UITextSizeConstraint]: { max: number, smallest: number } } = {}
 
 local function limitText(limit: UITextSizeConstraint)
-	limit.MaxTextSize = math.floor(textLimits[limit] * math.max(1, HudKit.scaleFor(1.2)) + 0.5)
+	local info = textLimits[limit]
+	local scale = math.max(info.smallest, HudKit.scaleFor(1.2))
+	limit.MaxTextSize = math.max(1, math.floor(info.max * scale + 0.5))
 end
 
-local function limitFor(max: number): UITextSizeConstraint
+local function limitFor(max: number, smallest: number?): UITextSizeConstraint
 	local limit = create("UITextSizeConstraint", {})
-	textLimits[limit] = max
+	textLimits[limit] = { max = max, smallest = smallest or 1 }
 	limit.Destroying:Connect(function()
 		textLimits[limit] = nil
 	end)
 	limitText(limit)
 	return limit
+end
+
+-- Pour les fenêtres (MenuKit) : la limite rapetisse aussi sur les petits écrans, et les
+-- textes gardent entre eux les mêmes proportions que sur PC.
+function HudKit.limit(max: number): UITextSizeConstraint
+	return limitFor(max, 0)
 end
 
 -- Texte blanc à contour sombre. Max = taille de texte à ne pas dépasser.
