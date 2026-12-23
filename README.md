@@ -138,11 +138,16 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `shared/Sculpt` | Les pièces pour dessiner tout le jeu sauf les pets : boules, cristaux, étoiles, flammes, yeux, rayures... |
 | `server/Modules/Landmarks` | Où sont posés les monuments des mondes et les bâtiments de la ville |
 | `server/Modules/Monuments` | Le dessin des monuments : moulin, pyramide, château de glace, volcan, maison en bonbons, arc-en-ciel... |
+| `server/Modules/Cliffs` | Les falaises du bord des mondes, une forme par monde (gâteau, immeubles, orgues de basalte...) |
+| `server/Modules/Roads`, `server/Modules/Lamps` | La route et les lampadaires, un dessin par monde |
+| `server/Modules/ArchModels`, `server/Modules/GateModels` | L'arche d'entrée de chaque monde, et le cadenas endormi des mondes fermés |
+| `server/Modules/GroundDetails` | Les petits objets posés au sol (coquillages, feuilles, traces dans la neige...) |
 | `server/Modules/Nature` | Le dessin des arbres, rochers, fleurs, cristaux, nuages et autres petits décors des mondes |
 | `server/Modules/TownModels` | Le dessin de la ville : fontaine, place, boutiques, machine de fusion, stand TRAILS, porte des mondes |
 | `server/Modules/ChestModels` | Le dessin de chaque coffre |
 | `server/Modules/BaseModels` | Le dessin des bases : casino, jardin, établis, kiosques, socles, décor des skins Levy et Devil Jackpot |
 | `server/Modules/DecoModels` | Les 22 décorations en blocs (sapin, caisses, cactus, planète...), aussi copiées dans la fenêtre Base |
+| `server/Modules/ToolModels` | Le marteau du joueur |
 | `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
 | `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
@@ -152,6 +157,9 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `client/Modules/HudKit` | Le style du HUD : couleurs, tailles, boutons. C'est ici qu'on change son apparence |
 | `client/Modules/MenuKit` | Le style des fenêtres (Shop, Pets, Quests...) : cadre, cartes, boutons, une couleur par menu |
 | `client/Modules/Toast` | Les petits messages (« You need 5K more coins ») |
+| `client/Modules/SkinPreview` | La base en petit et en 3D dans la fenêtre Skins |
+| `client/Controllers/HatchController` | L'animation d'un œuf qui s'ouvre : fissures, coquille, rayons, nom et rareté |
+| `client/Controllers/EggBoardController` | Le panneau des chances, qui se place à côté de l'œuf quand on s'en approche |
 | `client/Controllers/AnimationController` | L'animation de course « Best Run » |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
@@ -445,6 +453,17 @@ Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization
   Roblox n'envoie au joueur que ce qui est près de lui (StreamingEnabled).
 - Les skins de base repeignent les pièces selon leur nom (`Mur`, `Toit`, `Coin`...). La liste est en
   haut de `server/Modules/BaseModels`.
+
+### Le HUD vérifié et la fin du nouveau style (23/12)
+
+- **HUD** : près d'un œuf, le panneau des chances se met à côté de l'œuf et le haut de l'écran se cache. Pendant
+  l'ouverture d'un œuf, il ne reste que l'animation (et le bouton Auto Hatch). La barre des mondes est dans une
+  carte sombre, lisible sur tous les fonds. Sur téléphone, les boutons sont plus grands.
+- **Mondes** : falaises, route, lampadaires, petits objets au sol, collines et arche sont différents dans chaque
+  monde. Pour changer un monde, chercher son nom interne (`prairie`, `foret`, `plage`...) dans le fichier voulu.
+- **Mondes fermés** : un cadenas endormi est accroché sous l'arche. Il disparaît quand on ouvre le monde.
+- **Fluidité** : le sol d'un monde est une seule grande dalle avec le motif posé dessus (4 fois moins de pièces),
+  et seuls les gros objets font une ombre (`place` dans `shared/Sculpt`).
 
 ### Les quêtes
 
