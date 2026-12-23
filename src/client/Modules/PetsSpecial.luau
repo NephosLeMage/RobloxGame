@@ -313,7 +313,7 @@ function Pets.dragonjackpot(k: Kit, c: Color3)
 		k:group(at(i * 0.19, -0.76, -0.385, 6), function()
 			k:box(WHITE, 0.16, 0.25, 0.04, at(0, 0, 0))
 			k:box(RED, 0.1, 0.035, 0.04, at(0, 0.07, -0.015))
-			k:box(RED, 0.035, 0.17, 0.035, at(0.014, -0.012, -0.015, 0, 0, -22))
+			k:box(RED, 0.035, 0.17, 0.035, at(-0.014, -0.012, -0.015, 0, 0, 22))
 		end)
 	end
 	-- Dé sur la tête.

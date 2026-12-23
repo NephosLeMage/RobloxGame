@@ -382,7 +382,11 @@ function PetModels.build(petId: string, tier: number?, preview: boolean?): PetMo
 		addTierEffects(head, s, level, tint)
 	end
 	if not preview then
+		-- Le disque au sol n'est pas le bas du pet : sans ça, les pets volants montaient deux
+		-- fois trop haut et leur disque flottait (test dans Studio du 23/12).
+		local low = k.low
 		decorateRarity(k, order, rarity.color)
+		k.low = low
 	end
 	addRarityEffects(head, s, order, rarity.color, level > 0)
 	addThemeEffects(k, head, s, petId, order, info.color)
