@@ -133,7 +133,7 @@ local function buildWallet(parent: Frame)
 		Size = UDim2.fromOffset(LEFT_WIDTH, TILE),
 		LayoutOrder = 1,
 		Parent = parent,
-	})
+	}, 18, 3)
 	HudKit.icon("coins", {
 		Position = UDim2.fromOffset(10, 11),
 		Size = UDim2.fromOffset(50, 50),
@@ -410,7 +410,7 @@ local function makeChip(order: number, iconName: string, width: number): (Frame,
 	local chip = HudKit.card({
 		Size = UDim2.fromOffset(width, 28),
 		LayoutOrder = order,
-	}, 14)
+	}, 14, 2.5)
 	HudKit.icon(iconName, {
 		Name = "Icone",
 		Position = UDim2.fromOffset(8, 4),
@@ -441,7 +441,7 @@ local function buildWorldBar()
 		Name = "Mondes",
 		Size = UDim2.new(1, 0, 0, 18),
 		Parent = top,
-	}, 9)
+	}, 9, 2.5)
 	local track = create("Frame", {
 		Position = UDim2.fromOffset(5, 4),
 		Size = UDim2.new(1, -10, 1, -8),
@@ -590,7 +590,7 @@ local function buildLevel()
 		Position = UDim2.new(0.5, 12, 1, 0),
 		Size = UDim2.fromOffset(276, 22),
 		Parent = bottom,
-	}, 10)
+	}, 11, 2.5)
 	local fill = create("Frame", {
 		BackgroundColor3 = Color.purple,
 		Size = UDim2.fromScale(0, 1),
@@ -654,7 +654,7 @@ local function buildObjective(parent: Instance)
 		LayoutOrder = 2,
 		Visible = false,
 		Parent = parent,
-	})
+	}, 18, 3)
 	local picture = HudKit.icon("chest", {
 		Position = UDim2.fromOffset(12, 8),
 		Size = UDim2.fromOffset(36, 36),

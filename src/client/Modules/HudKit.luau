@@ -161,8 +161,9 @@ function HudKit.imageOf(name: string): string
 	return if id and id ~= 0 then `rbxassetid://{id}` else ""
 end
 
--- Fond sombre arrondi, un peu transparent, sans gros contour.
-function HudKit.card(props: { [string]: any }, radius: number?): Frame
+-- Fond sombre arrondi, un peu transparent. `outline` : même contour que les boutons (23/12 :
+-- sans lui, la carte des pièces paraissait plus petite que les boutons juste en dessous).
+function HudKit.card(props: { [string]: any }, radius: number?, outline: number?): Frame
 	local base: { [string]: any } = {
 		BackgroundColor3 = HudKit.Color.card,
 		BackgroundTransparency = 0.18,
@@ -170,7 +171,11 @@ function HudKit.card(props: { [string]: any }, radius: number?): Frame
 	for key, value in props do
 		base[key] = value
 	end
-	return create("Frame", base, { HudKit.corner(radius or 18) })
+	local card = create("Frame", base, { HudKit.corner(radius or 18) })
+	if outline then
+		HudKit.border(outline).Parent = card
+	end
+	return card
 end
 
 -- Le « pop » quand on appuie ou quand quelque chose de nouveau apparaît.
@@ -243,7 +248,14 @@ function HudKit.tile(
 		HudKit.corner(math.floor(size * 0.24)),
 		HudKit.border(),
 		create("UIGradient", {
-			Color = ColorSequence.new(HudKit.Color.white, Color3.fromRGB(208, 204, 226)),
+			-- Le bas du bouton est plus foncé ; sur le doré, on tire vers l'orange (un gris le
+			-- rendait marron).
+			Color = ColorSequence.new(
+				HudKit.Color.white,
+				if info.color == HudKit.Color.gold
+					then Color3.fromRGB(255, 200, 150)
+					else Color3.fromRGB(208, 204, 226)
+			),
 			Rotation = 90,
 		}),
 	})

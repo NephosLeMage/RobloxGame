@@ -35,6 +35,8 @@ local CasinoTower = require(Modules:WaitForChild("CasinoTower"))
 
 local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
 local BASE_RADIUS = 165 -- distance des bases au centre
+-- Hauteur du nom du propriétaire au-dessus de sa plaque : sans tour, puis tours 1 à 3.
+local NAME_HEIGHTS = { 11.5, 22, 36, 50 }
 local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
 local MAX_BENCHES = 8 -- avec ceux du jardin (amélioration Bigger Base)
 local BASE_SIZE = 40
@@ -255,7 +257,8 @@ local function buildBase(index: number, folder: Folder): Base
 	local post = house.plate
 	-- Nom du propriétaire bien au-dessus du fronton (pour ne pas être caché par les flammes ou
 	-- les pièces d'échecs des skins).
-	local sign = makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, 11.5, 0), 140)
+	local sign =
+		makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, NAME_HEIGHTS[1], 0), 140)
 	sign.Text = "" -- base libre : pas de panneau
 	-- Texte écrit directement sur le panneau jaune (face vers la place).
 	local plateGui = Instance.new("SurfaceGui")
@@ -472,6 +475,7 @@ local function buildExtension(base: Base, level: number)
 		end
 	end
 	model.Parent = base.model
+	base.extension = model
 end
 
 -- Zone protégée bien visible : un liseré lumineux autour du terrain (là, le propriétaire
@@ -696,6 +700,10 @@ local function updateTower(base: Base, level: number, skinId: string)
 		return
 	end
 	base.towerSignature = signature
+	-- Le nom flottant passe au-dessus de la tour : de face, il cachait l'enseigne HOTEL (vu
+	-- dans Studio le 23/12). De près, le nom se lit sur la plaque de la maison.
+	local billboard = base.sign.Parent :: BillboardGui
+	billboard.StudsOffset = Vector3.new(0, NAME_HEIGHTS[level + 1] or 50, 0)
 	if base.tower then
 		base.tower:Destroy()
 		base.tower = nil
