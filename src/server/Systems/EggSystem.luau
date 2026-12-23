@@ -216,6 +216,20 @@ local function buildEggVisual(
 	return pedestal, shell, EggLooks.top(egg.id, b) - 0.9
 end
 
+-- Ce que le client doit savoir d'un panneau pour le poser à côté de l'œuf quand le joueur
+-- s'approche (EggBoardController). `points` = hauteur du contenu.
+local function tagBoard(
+	billboard: BillboardGui,
+	egg: GameData.EggInfo,
+	eggHalfHeight: number,
+	points: number
+)
+	billboard:SetAttribute("EggId", egg.id)
+	billboard:SetAttribute("EggHalfHeight", eggHalfHeight)
+	billboard:SetAttribute("Points", points)
+	CollectionService:AddTag(billboard, "EggBoard")
+end
+
 -- Panneau vide au-dessus d'un œuf qui suit la progression : le client le remplit avec le
 -- prix et les chances de SON joueur (EggBoardController).
 local function dynamicBoard(egg: GameData.EggInfo, shell: BasePart, eggHalfHeight: number)
@@ -224,8 +238,7 @@ local function dynamicBoard(egg: GameData.EggInfo, shell: BasePart, eggHalfHeigh
 	billboard.Size = UDim2.fromScale(8, 6)
 	billboard.StudsOffset = Vector3.new(0, eggHalfHeight + 4.4, 0)
 	billboard.MaxDistance = 70
-	billboard:SetAttribute("EggId", egg.id)
-	billboard:SetAttribute("EggHalfHeight", eggHalfHeight)
+	tagBoard(billboard, egg, eggHalfHeight, 0)
 	-- Accroché à l'œuf par Adornee, mais rangé HORS du modèle de l'œuf : l'œuf flotte et
 	-- tourne avec PivotTo, qui déplaçait aussi les pets en 3D du panneau (test du 20/12).
 	billboard.Adornee = shell
@@ -316,22 +329,30 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	-- Taille en studs (et plus en pixels) : on sait exactement où tombe le bas du panneau.
 	-- Test du 16/12 : avec 5 pets (mondes 5, 10, 15, 20), la dernière ligne était cachée par
 	-- l'œuf. Le bas du panneau est maintenant juste au-dessus du chapeau de l'œuf.
-	local panelHeight = (60 + 24 * #egg.drops) * 0.04
+	local points = 62 + 24 * #egg.drops
+	local panelHeight = points * 0.04
 	billboard.Size = UDim2.fromScale(8, panelHeight)
 	billboard.StudsOffset = Vector3.new(0, b + 1.4 + panelHeight / 2, 0)
 	billboard.MaxDistance = 70
 	billboard.Adornee = shell -- hors du modèle de l'œuf (voir dynamicBoard)
+	tagBoard(billboard, egg, b, points)
 	billboard.Parent = model
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(40, 42, 60)
-	frame.BackgroundTransparency = 0.15
+	-- Même fond que les cartes du HUD, avec un contour de la couleur de l'œuf (23/12).
+	frame.BackgroundColor3 = Color3.fromRGB(38, 28, 62)
+	frame.BackgroundTransparency = 0.05
 	frame.Parent = billboard
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0, 12)
 	round.Parent = frame
+	local border = Instance.new("UIStroke")
+	border.Color = egg.color:Lerp(Color3.new(1, 1, 1), 0.25)
+	border.Thickness = 2.5
+	border.Parent = frame
 	local layout = Instance.new("UIListLayout")
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.Parent = frame
 
 	local function line(text: string, color: Color3, height: number, petId: string?)
@@ -342,7 +363,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 			CollectionService:AddTag(label, "EggPetLine")
 		end
 		-- Hauteur en part du panneau (le panneau a une taille en studs).
-		label.Size = UDim2.new(0.95, 0, height / (60 + 24 * #egg.drops), 0)
+		label.Size = UDim2.new(0.95, 0, height / points, 0)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.FredokaOne
 		label.TextScaled = true
@@ -351,7 +372,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 		label.Parent = frame
 	end
 	line(egg.name, Color3.new(1, 1, 1), 26)
-	line(`{Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
+	line(`{Format.number(egg.price)} coins`, Color3.fromRGB(255, 215, 70), 24)
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
 		-- Chance en « 1 sur n » (demande de Nephos du 15/12).

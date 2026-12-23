@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
+local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local player = Players.LocalPlayer
 
@@ -243,9 +244,16 @@ function InventoryController.start()
 			toggle(tools[index])
 		end
 	end)
-	-- La barre se cache quand une fenêtre est ouverte (elle couvrait des boutons).
+	-- La barre se cache quand une fenêtre est ouverte (elle couvrait des boutons) et pendant
+	-- l'éclosion d'un œuf.
+	local windowOpen, hatching = false, false
 	UIController.onPanelChanged(function(name: string?)
-		screen.Enabled = name == nil
+		windowOpen = name ~= nil
+		screen.Enabled = not (windowOpen or hatching)
+	end)
+	HudController.onHatching(function(value: boolean)
+		hatching = value
+		screen.Enabled = not (windowOpen or hatching)
 	end)
 	-- Les touches et les clics changent l'outil tenu : on met la case en surbrillance.
 	task.spawn(function()

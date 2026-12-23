@@ -17,7 +17,7 @@ local AnnounceController = {}
 local SHOW_TIME = 5 -- secondes à l'écran
 -- Hauteur de la bannière : sous la barre des mondes et les petits messages du HUD (Toast).
 -- Même échelle que le HUD (HudKit.screen) : ils ne se touchent sur aucun écran.
-local SHOW_Y = 174
+local SHOW_Y = 184
 -- Fenêtre ouverte sur PC : juste au-dessus d'elle, pour ne pas cacher son titre.
 local WINDOW_Y = 72
 

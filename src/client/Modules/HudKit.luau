@@ -48,7 +48,7 @@ function HudKit.scaleFor(max: number?): number
 	local size = camera.ViewportSize
 	return math.clamp(
 		math.min(size.X / 1280, size.Y / 720),
-		if HudKit.touch then 0.62 else 0.5,
+		if HudKit.touch then 0.7 else 0.5,
 		max or 1
 	)
 end

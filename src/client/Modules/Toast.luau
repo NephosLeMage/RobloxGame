@@ -12,7 +12,7 @@ local SHOW_TIME = 3 -- secondes à l'écran
 local BACKGROUND = 0.08 -- transparence du fond
 local WIDTH = 470
 local ONE_LINE = 42 -- lettres qui tiennent sur une ligne
-local TOP = UDim2.new(0.5, 0, 0, 100)
+local TOP = UDim2.new(0.5, 0, 0, 110)
 local BOTTOM = UDim2.new(0.5, 0, 1, -24)
 
 local Toast = {}

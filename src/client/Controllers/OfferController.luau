@@ -84,7 +84,7 @@ local function coinReason(missing: number): string
 end
 
 -- Hauteur de la carte à l'écran. Sur PC, sous les messages et les annonces du haut (ils
--- s'arrêtent à 226, à l'échelle du HUD) : elle les cachait (vu dans Studio le 21/12). Sur
+-- s'arrêtent à 236, à l'échelle du HUD) : elle les cachait (vu dans Studio le 21/12). Sur
 -- téléphone il n'y a pas la place : un peu plus bas que le milieu, sous la barre des mondes.
 local function restPosition(): UDim2
 	local camera = Workspace.CurrentCamera
@@ -95,7 +95,7 @@ local function restPosition(): UDim2
 	local half = card.Size.Y.Offset / 2 * cardScale.Scale
 	local inset = GuiService:GetGuiInset().Y
 	local lowest = height - half - 12
-	local wanted = inset + 226 * HudKit.scaleFor(1.2) + 12 + half
+	local wanted = inset + 236 * HudKit.scaleFor(1.2) + 12 + half
 	return UDim2.new(0.5, 0, 0, math.min(math.max(height / 2, wanted), lowest))
 end
 
