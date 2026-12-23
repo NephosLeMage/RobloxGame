@@ -25,6 +25,7 @@ local Monetization = require(Shared:WaitForChild("Monetization"))
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local GateModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("GateModels"))
 
 local VIP_PASS = Monetization.getPass("vipWorld")
 local VIP_PASS_ID = if VIP_PASS then VIP_PASS.id else 0
@@ -141,6 +142,9 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		model,
 		if world.vip then "VIP" else `WORLD {world.index}`
 	)
+
+	-- Cadenas, chaînes et bornes : cachés chez le joueur quand il a ouvert ce monde.
+	GateModels.lock(base, 14, width, color, model)
 
 	-- Panneau : nom du monde et prix (le client affiche "Ouvert" si c'est débloqué).
 	local billboard = Instance.new("BillboardGui")

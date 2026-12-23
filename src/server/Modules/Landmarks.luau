@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Build = require(script.Parent:WaitForChild("Build"))
+local Lamps = require(script.Parent:WaitForChild("Lamps"))
 local Monuments = require(script.Parent:WaitForChild("Monuments"))
 local Nature = require(script.Parent:WaitForChild("Nature"))
 local TownModels = require(script.Parent:WaitForChild("TownModels"))
@@ -377,7 +378,7 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 	if builder then
 		builder(origin, folder)
 	end
-	-- Dans chaque monde : des lampadaires bonbons le long de la route, des parterres de fleurs,
+	-- Dans chaque monde : ses lampadaires le long de la route, des parterres de fleurs,
 	-- une arche au-dessus de la route avec le nom du monde, et un dé, aux couleurs du monde.
 	if info and info.index ~= 0 then
 		local accent = info.portalColor
@@ -389,7 +390,7 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 				continue
 			end
 			local base = origin + Vector3.new(side * 11, 0, z)
-			Monuments.roadLamp(base, accent, folder)
+			Lamps.road(worldId, base, Vector3.new(-side, 0, 0), accent, folder)
 		end
 		-- (Les parterres de fleurs ronds sont retirés : demande de Nephos du 19/12.)
 		Build.arch(

@@ -1778,20 +1778,6 @@ end
 -- Lampadaires
 ------------------------------------------------------------------------
 
--- Lampadaire de la route, aux couleurs du monde : poteau blanc, bagues et lanterne ronde.
-function Monuments.roadLamp(position: Vector3, accent: Color3, parent: Instance)
-	local k = start("Lampadaire", parent, CFrame.new(position), false)
-	k:cyl(dark(accent, 0.2), 2.6, 0.9, at(0, 0.45, 0), HARD)
-	k:cyl(WHITE, 0.8, 9.6, at(0, 5, 0), HARD)
-	k:cyl(accent, 1.3, 0.7, at(0, 2, 0))
-	k:cyl(accent, 1.9, 0.6, at(0, 9.6, 0))
-	local bulb = k:ball(light(accent, 0.45), 2.7, at(0, 11, 0), NEON)
-	k:cyl(dark(accent, 0.2), 2.7, 0.44, at(0, 12, 0))
-	k:oval(accent, 2.3, 1.3, 2.3, at(0, 12.3, 0))
-	k:ball(GOLD, 0.7, at(0, 13.1, 0), METAL)
-	Build.light(bulb, accent, 20, 1)
-end
-
 -- Réverbère de la place de la ville : deux lanternes et un panier de fleurs.
 function Monuments.townLamp(position: Vector3, parent: Instance)
 	local k = start("Reverbere", parent, CFrame.new(position), false)

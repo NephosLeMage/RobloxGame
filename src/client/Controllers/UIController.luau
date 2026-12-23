@@ -3775,6 +3775,42 @@ end
 
 -- Met à jour les barrières pour CE joueur : une barrière ouverte devient traversable
 -- (seulement chez ce joueur ; le serveur vérifie aussi, voir GateSystem).
+-- Le cadenas d'une barrière. Il gonfle puis disparaît quand le joueur, juste devant, vient
+-- d'ouvrir le monde ; sinon (arrivée dans le jeu), il se cache d'un coup.
+local lockShown: { [Instance]: boolean } = {}
+local function showLock(gate: Instance, shown: boolean)
+	local lock = gate:FindFirstChild("Verrou")
+	if not lock or not lock:IsA("Model") or lockShown[gate] == shown then
+		return
+	end
+	lockShown[gate] = shown
+	local camera = Workspace.CurrentCamera
+	local isClose = camera ~= nil
+		and (lock:GetPivot().Position - camera.CFrame.Position).Magnitude < 90
+	local function fade(value: number)
+		for _, part in lock:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = value
+			end
+		end
+	end
+	if shown or not isClose then
+		fade(if shown then 0 else 1)
+		return
+	end
+	task.spawn(function()
+		local start = os.clock()
+		while os.clock() - start < 0.45 do
+			local t = (os.clock() - start) / 0.45
+			lock:ScaleTo(1 + 0.25 * math.sin(math.min(1, t * 1.6) * math.pi / 2))
+			fade(math.clamp((t - 0.35) / 0.65, 0, 1))
+			task.wait()
+		end
+		fade(1)
+		lock:ScaleTo(1)
+	end)
+end
+
 local function refreshGates()
 	local folder = Workspace:FindFirstChild("Barrieres")
 	if not folder then
@@ -3790,6 +3826,7 @@ local function refreshGates()
 				then vip
 				else (world.unlockPrice <= 0 or state.worlds[world.id] == true)
 			wall.CanCollide = not unlocked
+			showLock(gate, not unlocked)
 			wall.Transparency = if unlocked then 0.85 else 0.1
 			local panel = wall:FindFirstChild("Panneau")
 			local status = panel and panel:FindFirstChild("Etat")

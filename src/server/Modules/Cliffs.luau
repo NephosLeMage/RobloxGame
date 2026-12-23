@@ -65,7 +65,7 @@ end
 
 -- Tapis d'herbe (ou de neige...) posé sur une marche, avec un bord rond qui retombe.
 local function carpet(f: Cliff, x: number, w: number, h: number, out: number, color: Color3)
-	f.k:box(color, w + 1.2, 1.6, out + 1.7, at(x, h + 0.5, 0.3 - out / 2), f.top)
+	f.k:box(color, w + 1.35, 1.6, out + 1.7, at(x, h + 0.5, 0.3 - out / 2), f.top)
 	for i = -1, 1, 2 do
 		local d = w * (0.36 + i * 0.07)
 		f.k:disc(
@@ -139,11 +139,11 @@ function styles.terrasses(f: Cliff)
 	scallops(f, f.h + 2.3, 3, f.c.top)
 	local h1, h2 = f.h * f.pick(0.48, 0.6), f.h * f.pick(0.2, 0.3)
 	local x1, x2 = s * f.w * 0.16, -s * f.w * 0.2
-	local w1, w2 = f.w * 0.56, f.w * 0.4
+	local w1, w2 = f.w * 0.56, f.w * 0.41
 	step(f, x1, w1, h1, 2.4 + f.pick(0, 0.4), light(f.c.rock, 0.07))
-	carpet(f, x1, w1, h1, 2.8, light(f.c.top, 0.05))
-	step(f, x2, w2, h2, 4.2 + f.pick(0, 0.4), dark(f.c.rock, 0.08))
-	carpet(f, x2, w2, h2, 4.6, f.c.top)
+	carpet(f, x1, w1, h1, 2.88, light(f.c.top, 0.05))
+	step(f, x2, w2, h2, 4.35 + f.pick(0, 0.4), dark(f.c.rock, 0.08))
+	carpet(f, x2, w2, h2, 4.75, f.c.top)
 	if f.chance(0.55) then
 		roundTree(f, -s * f.w * 0.2, f.h + 2, 6, f.pick(0.9, 1.3), dark(f.c.top, 0.05))
 	end
@@ -209,7 +209,7 @@ function styles.desert(f: Cliff)
 		f.rock
 	)
 	f.k:box(f.c.top, f.w * 0.84, 1.8, f.w - 3, at(s * f.w * 0.06, f.h + 0.9, f.w / 2 + 2), f.top)
-	f.k:box(f.c.top, f.w + 1.2, 1.7, f.w + 1.6, at(0, f.h * 0.7 + 0.4, f.w / 2), f.top)
+	f.k:box(f.c.top, f.w + 1.32, 1.7, f.w + 1.6, at(0, f.h * 0.7 + 0.4, f.w / 2), f.top)
 	if f.chance(0.45) then
 		f.k:box(rgb(64, 44, 40), 8, 13, 1.6, at(0, 6.5, -0.2), f.soft)
 		for _, side in { -1, 1 } do
@@ -563,7 +563,7 @@ function styles.jungle(f: Cliff)
 			2.4,
 			f.h - 1,
 			1.8,
-			at(x + 1.6, f.h / 2, -0.55),
+			at(x + 1.6, f.h / 2, -0.66),
 			{ smooth = true }
 		)
 		f.k:oval(WHITE, 13, 4, 7, at(x, 0.6, -1.2), { smooth = true })
