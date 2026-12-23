@@ -3,7 +3,10 @@
 -- Utilisé par Landmarks et par les systèmes qui ajoutent des effets.
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Sculpt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sculpt"))
 
 local Build = {}
 
@@ -284,7 +287,8 @@ function Build.label(
 	end
 end
 
--- Grande arche de fête : deux piliers, un arc rayé bordé d'ampoules et un panneau en haut.
+-- Grande arche de fête : deux colonnes sur socle, un arc rayé avec des ampoules et un
+-- panneau en haut (redessinée le 23/12, avec presque deux fois moins de pièces qu'avant).
 -- cframe = milieu du sol sous l'arche ; l'arche s'étend le long de son axe X.
 function Build.arch(
 	cframe: CFrame,
@@ -296,119 +300,101 @@ function Build.arch(
 ): Model
 	local m = Instance.new("Model")
 	m.Name = "Arche"
-	local gold = Color3.fromRGB(255, 205, 70)
-	local white = Color3.new(1, 1, 1)
+	local at = Sculpt.at
+	local k = Sculpt.new(m, cframe, 1, { shine = 0.05 })
+	local solid: Sculpt.Look = { solid = true }
+	local gold: Sculpt.Look = { solid = true, shine = 0.28 }
+	local deep = Sculpt.dark(colorA, 0.3)
 	local thick = math.max(3.5, radius * 0.2)
-	local pillarHeight = radius * 0.8
+	local pillar = radius * 0.8 -- hauteur des colonnes
 	for _, side in { -1, 1 } do
 		local x = side * radius
-		Build.gloss(Build.part({
-			Name = "Socle",
-			Size = Vector3.new(thick * 1.6, 2, thick * 1.6),
-			CFrame = cframe * CFrame.new(x, 1, 0),
-			Color = white,
-		}, m))
-		Build.gloss(Build.part({
-			Name = "Pilier",
-			Size = Vector3.new(thick, pillarHeight - 2, thick),
-			CFrame = cframe * CFrame.new(x, 2 + (pillarHeight - 2) / 2, 0),
-			Color = colorA,
-		}, m))
-		-- Bandes blanches sur le pilier.
-		for y = 5, pillarHeight - 3, 4 do
-			Build.part({
-				Name = "Bande",
-				Size = Vector3.new(thick + 0.3, 0.8, thick + 0.3),
-				CFrame = cframe * CFrame.new(x, y, 0),
-				Color = colorB,
-				CanCollide = false,
-			}, m)
+		k:box(deep, thick * 1.9, 1, thick * 1.9, at(x, 0.5, 0), solid)
+		k:box(Sculpt.WHITE, thick * 1.6, 1.4, thick * 1.6, at(x, 1.6, 0), solid)
+		k:cyl(colorA, thick * 1.12, pillar - 2, at(x, 1 + pillar / 2, 0), solid)
+		k:cyl(Sculpt.GOLD, thick * 1.3, 0.7, at(x, 2.6, 0), gold)
+		-- Ruban en spirale autour de la colonne.
+		local turns = if pillar > 13 then 3 else 2
+		for i = 1, turns do
+			local y = 2.6 + (pillar - 4) * (i / (turns + 0.6))
+			k:cyl(colorB, thick * 1.18, 0.9, at(x, y, 0, 0, i * 40, 14))
 		end
-		Build.gloss(
-			Build.part({
-				Name = "Chapiteau",
-				Size = Vector3.new(thick * 1.45, 1.2, thick * 1.45),
-				CFrame = cframe * CFrame.new(x, pillarHeight - 0.4, 0),
-				Color = gold,
-			}, m),
-			0.2
-		)
+		k:box(Sculpt.GOLD, thick * 1.5, 1.2, thick * 1.5, at(x, pillar - 0.4, 0), gold)
+		-- Boule lumineuse de chaque côté, sur un petit socle.
+		local far = x + side * thick * 1.02
+		k:cyl(deep, thick * 0.5, 1.6, at(far, 1.8, 0), solid)
+		k:ball(Sculpt.BULB, thick * 0.56, at(far, 3.2, 0), Sculpt.NEON)
 	end
 	-- L'arc : des morceaux posés le long d'un demi-cercle, couleurs alternées.
-	local count = 21
-	local segment = math.pi * (radius + thick / 2) / count + 0.25
+	local count = if radius > 17 then 17 else 15
+	local outer = radius + thick / 2
 	for i = 0, count - 1 do
-		local angle = math.pi * (i + 0.5) / count
 		-- Un morceau sur deux un peu plus épais : les faces ne sont plus au même endroit, donc
 		-- plus de clignotement là où deux morceaux se touchent (capture de Nephos du 15/12).
-		local extra = if i % 2 == 0 then 0 else 0.12
-		Build.gloss(Build.part({
-			Name = "Arc",
-			Size = Vector3.new(thick + extra, segment, thick + extra),
-			CFrame = cframe
-				* CFrame.new(math.cos(angle) * radius, pillarHeight + math.sin(angle) * radius, 0)
-				* CFrame.Angles(0, 0, angle),
-			Color = if i % 2 == 0 then colorA else colorB,
-		}, m))
+		local extra = (i % 2) * 0.12
+		local length = 2 * (outer + extra / 2) * math.tan(math.pi / count / 2)
+		k:box(
+			if i % 2 == 0 then colorA else colorB,
+			thick + extra,
+			length,
+			thick + extra,
+			at(0, pillar, 0, 0, 0, (i + 0.5) / count * 180) * at(radius, 0, 0),
+			solid
+		)
 	end
-	-- Ampoules sur les deux faces de l'arc.
-	for i = 0, count do
-		local angle = math.pi * i / count
-		for _, z in { -1, 1 } do
-			local bulb = Build.ball(
-				(cframe * CFrame.new(
-					math.cos(angle) * radius,
-					pillarHeight + math.sin(angle) * radius,
-					z * (thick / 2 + 0.25)
-				)).Position,
-				0.9,
-				Color3.fromRGB(255, 245, 190),
-				m,
-				false
-			)
-			bulb.Material = Enum.Material.Neon
-			bulb.CastShadow = false
-		end
+	-- Une ampoule sur un joint sur deux, visible des deux côtés (une seule boule étirée qui
+	-- traverse).
+	for i = 1, count - 1, 2 do
+		k:oval(
+			Sculpt.BULB,
+			1.5,
+			1.5,
+			thick + 1.3,
+			at(0, pillar, 0, 0, 0, i / count * 180) * at(radius, 0, 0),
+			{ neon = true, shadow = false }
+		)
 	end
 	-- Panneau au sommet, lisible des deux côtés : deux plaques dos à dos (une par face),
 	-- qui dépassent bien du cadre (et du mur lumineux des barrières).
 	if title then
-		local top = pillarHeight + radius + thick / 2
+		local top = pillar + radius + thick / 2
 		local depth = math.max(thick * 0.5, 2.6)
-		local signCenter = cframe * CFrame.new(0, top + radius * 0.1, 0)
 		local width, height = radius * 1.25, radius * 0.34
-		local frame = Build.gloss(
-			Build.part({
-				Name = "CadrePanneau",
-				Size = Vector3.new(width + 1, height + 1, depth),
-				CFrame = signCenter,
-				Color = gold,
-				CanCollide = false,
-			}, m),
-			0.2
-		)
-		frame.CastShadow = false
+		local y = top + radius * 0.1
+		k:box(Sculpt.GOLD, width + 1.2, height + 1.2, depth, at(0, y, 0), {
+			shine = 0.28,
+			shadow = false,
+			name = "CadrePanneau",
+		})
 		for _, side in { -1, 1 } do
-			local board = Build.part({
-				Name = "Panneau",
-				Size = Vector3.new(width, height, 0.3),
-				-- La face avant (-Z) de chaque plaque regarde vers l'extérieur.
-				CFrame = signCenter
-					* CFrame.Angles(0, if side < 0 then 0 else math.pi, 0)
-					* CFrame.new(0, 0, -(depth / 2 + 0.15)),
-				Color = colorA,
-				CanCollide = false,
-			}, m)
+			-- La face avant (-Z) de chaque plaque regarde vers l'extérieur.
+			local board = k:box(
+				deep,
+				width,
+				height,
+				0.3,
+				at(0, y, 0, 0, if side < 0 then 0 else 180, 0) * at(0, 0, -(depth / 2 + 0.15)),
+				{ name = "Panneau" }
+			)
 			Build.label(board, title, { Enum.NormalId.Front })
+			-- Boucles de ruban aux deux bouts du panneau.
+			k:oval(
+				colorB,
+				1.6,
+				height * 1.1,
+				depth * 0.8,
+				at(side * (width / 2 + 1), y, 0, 0, 0, side * -10)
+			)
+			k:ball(
+				Sculpt.GOLD,
+				1.7,
+				at(side * (width / 2 + 1.1), y - height * 0.44, 0),
+				Sculpt.METAL
+			)
 		end
-		local star = Build.ball(
-			(cframe * CFrame.new(0, top + radius * 0.3 + 2.2, 0)).Position,
-			2.4,
-			Color3.fromRGB(255, 240, 150),
-			m,
-			false
-		)
-		star.Material = Enum.Material.Neon
+		local star =
+			k:ball(Color3.fromRGB(255, 240, 150), 1.4, at(0, y + height / 2 + 2.6, 0), Sculpt.NEON)
+		k:star(Color3.fromRGB(255, 226, 100), 4.6, 1.5, at(0, y + height / 2 + 2.6, 0), Sculpt.NEON)
 		Build.light(star, colorA, 24, 1.2)
 	end
 	m.Parent = parent
