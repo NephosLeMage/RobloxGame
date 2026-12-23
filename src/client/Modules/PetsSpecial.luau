@@ -170,12 +170,12 @@ function Pets.chiotpass(k: Kit, c: Color3)
 	k:eyes({ iris = rgb(50, 110, 210), lid = c })
 	k:snout(CREAM, 0.44, 0.31, 0.38)
 	k:floppyEars(dark(c, 0.25))
-	-- Casquette.
-	k:oval(RED, 0.98, 0.52, 0.94, at(0, 0.3, 0.04, 4))
-	k:oval(WHITE, 0.4, 0.34, 0.2, at(0, 0.36, -0.36, -28))
-	k:star(GOLD, 0.24, at(0, 0.37, -0.47, -28))
-	k:oval(dark(RED, 0.12), 0.7, 0.08, 0.56, at(0, 0.24, -0.6, -8))
-	k:ball(WHITE, 0.12, at(0, 0.56, 0.02))
+	-- Casquette violette, avec son étoile.
+	local cap = rgb(125, 80, 225)
+	k:oval(cap, 0.98, 0.52, 0.94, at(0, 0.3, 0.04, 4))
+	k:star(GOLD, 0.3, at(0, 0.38, -0.42, -28))
+	k:oval(GOLD, 0.7, 0.08, 0.56, at(0, 0.24, -0.6, -8))
+	k:ball(GOLD, 0.12, at(0, 0.56, 0.02))
 	-- Ticket.
 	k:group(at(0.5, -0.66, -0.34, -10, -14, -16), function()
 		k:box(GOLD, 0.34, 0.52, 0.05, at(0, 0, 0), METAL)
