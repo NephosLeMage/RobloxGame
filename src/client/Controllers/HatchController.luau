@@ -26,7 +26,7 @@ local screen: ScreenGui
 local playing = false
 
 -- L'œuf de l'animation : le même dessin que les œufs posés dans le monde (EggSystem) :
--- coquille brillante, bande en zigzag, gros pois et reflet blanc.
+-- même coquille, même décor et même chapeau (shared/EggLooks), avec un reflet blanc.
 local function makeEgg(eggId: string, color: Color3): Model
 	local model = Instance.new("Model")
 	local a, b = 1.3, 1.7 -- demi-largeur et demi-hauteur
@@ -47,7 +47,7 @@ local function makeEgg(eggId: string, color: Color3): Model
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = shell
 	-- Le même dessin que l'œuf posé dans le monde (shared/EggLooks).
-	EggLooks.decorate(eggId, color, CFrame.new(), a, b, model)
+	EggLooks.decorate(eggId, color, CFrame.new(), a, model)
 	-- Reflet blanc (face à la caméra, qui regarde depuis -Z).
 	local shine = piece({
 		Size = Vector3.new(0.35, 0.65, 0.2),
@@ -101,7 +101,9 @@ local function playOne(
 	square.AspectRatio = 1
 	square.Parent = viewport
 	local camera = Instance.new("Camera")
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, -9), Vector3.zero)
+	-- Un peu plus loin et plus haut que l'œuf : son chapeau (sucette, couronne...) tient dans
+	-- l'image, même quand il tremble.
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -10.4), Vector3.new(0, 0.5, 0))
 	camera.FieldOfView = 40
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera

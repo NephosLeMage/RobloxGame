@@ -136,7 +136,7 @@ local function autoHatchLoop()
 end
 
 -- Socle et œuf cartoon (le même pour tous les œufs). Renvoie le socle, la coquille et la
--- demi-hauteur de l'œuf.
+-- hauteur du haut de l'œuf, chapeau compris, au-dessus de son centre (pour le panneau).
 local function buildEggVisual(
 	egg: GameData.EggInfo,
 	cframe: CFrame,
@@ -154,11 +154,14 @@ local function buildEggVisual(
 	part({
 		Name = "Anneau",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.6, 9.6 * s, 9.6 * s),
+		Size = Vector3.new(0.5, 9.4 * s, 9.4 * s),
 		CFrame = cframe * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = egg.color,
 		Material = Enum.Material.Neon,
 	}, model)
+
+	-- Marche, gemmes et coupe de pétales autour du socle (23/12).
+	EggLooks.pedestal(egg.color, cframe, s, model)
 
 	-- L'œuf cartoon : coquille brillante, motif et objet du dessus uniques (EggLooks),
 	-- reflet blanc et étincelles. Il flotte et tourne (animé par le client).
@@ -173,7 +176,7 @@ local function buildEggVisual(
 	)
 	shell.Name = "Oeuf"
 	-- Motif et objet du dessus propres à chaque œuf (shared/EggLooks, demande du 19/12).
-	EggLooks.decorate(egg.id, egg.color, center, a, b, eggVisual)
+	EggLooks.decorate(egg.id, egg.color, center, a, eggVisual)
 	-- Reflet blanc en haut à gauche (donne l'effet "brillant" cartoon).
 	local shine = Build.oval(
 		(center * CFrame.new(-1.2 * s, 1.6 * s, -1.6 * s)).Position,
@@ -210,7 +213,7 @@ local function buildEggVisual(
 	Build.float(eggVisual, 0.6)
 	Build.spin(eggVisual, 0.5)
 	Build.particles(shell, egg.color:Lerp(Color3.new(1, 1, 1), 0.3), { Rate = 4 })
-	return pedestal, shell, b
+	return pedestal, shell, EggLooks.top(egg.id, b) - 0.9
 end
 
 -- Panneau vide au-dessus d'un œuf qui suit la progression : le client le remplit avec le
@@ -312,7 +315,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	local billboard = Instance.new("BillboardGui")
 	-- Taille en studs (et plus en pixels) : on sait exactement où tombe le bas du panneau.
 	-- Test du 16/12 : avec 5 pets (mondes 5, 10, 15, 20), la dernière ligne était cachée par
-	-- l'œuf. Le bas du panneau est maintenant 1,4 stud au-dessus du haut de l'œuf.
+	-- l'œuf. Le bas du panneau est maintenant juste au-dessus du chapeau de l'œuf.
 	local panelHeight = (60 + 24 * #egg.drops) * 0.04
 	billboard.Size = UDim2.fromScale(8, panelHeight)
 	billboard.StudsOffset = Vector3.new(0, b + 1.4 + panelHeight / 2, 0)
