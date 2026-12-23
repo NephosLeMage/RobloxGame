@@ -46,6 +46,18 @@ end
 -- Rond lumineux « appuie sur E »
 ------------------------------------------------------------------------
 
+-- Rond de couleur au sol : bord blanc, milieu plus clair et quatre petites flèches de lumière.
+-- cf = milieu du rond, d = diamètre. Renvoie la pièce qui porte l'invite.
+function TownModels.pad(k: Kit, cf: CFrame, d: number, tint: Color3): Part
+	k:cyl(WHITE, d * 1.14, 0.3, cf * at(0, -0.02, 0), SOFT)
+	local pad = k:cyl(tint, d, 0.4, cf, { neon = true, alpha = 0.15 })
+	k:cyl(light(tint, 0.55), d * 0.54, 0.44, cf, { neon = true, alpha = 0.1 })
+	around(4, d * 0.39, 0.02, function(piece)
+		k:tri(light(tint, 0.7), d * 0.17, d * 0.12, 0.44, cf * piece * at(0, 0, 0, 90, 0, 0), NEON)
+	end, 45)
+	return pad
+end
+
 -- Petite astuce sous le nom de chaque bâtiment.
 local HINTS: { [string]: string } = {
 	shop = "Passes, boosts and Robux eggs!",
@@ -74,13 +86,7 @@ local function panelPad(
 )
 	local lighten = if options and options.lighten then options.lighten else 0.35
 	local tint = color:Lerp(WHITE, lighten)
-	-- Bord blanc, rond de couleur et petites flèches de lumière qui montrent le milieu.
-	k:cyl(WHITE, 11.4, 0.3, cf * at(0, -0.02, 0), SOFT)
-	local pad = k:cyl(tint, 10, 0.4, cf, { neon = true, alpha = 0.15 })
-	k:cyl(light(tint, 0.55), 5.4, 0.44, cf, { neon = true, alpha = 0.1 })
-	around(4, 3.9, 0.02, function(piece)
-		k:tri(light(tint, 0.7), 1.7, 1.2, 0.44, cf * piece * at(0, 0, 0, 90, 0, 0), NEON)
-	end, 45)
+	local pad = TownModels.pad(k, cf, 10, tint)
 	Build.particles(pad, color:Lerp(WHITE, 0.5), {
 		Rate = 6,
 		EmissionDirection = Enum.NormalId.Right,
@@ -670,6 +676,49 @@ function TownModels.fountain(position: Vector3, parent: Instance)
 		Acceleration = Vector3.new(0, -30, 0),
 		Lifetime = NumberRange.new(0.7, 1),
 	})
+end
+
+-- Pavés de la place : une grande rosace autour de la fontaine et quatre coins de repos (banc
+-- et bac à fleurs) à côté des réverbères. floor = hauteur du dessus de la place.
+function TownModels.plaza(position: Vector3, floor: number, parent: Instance)
+	local k = Sculpt.new(parent, CFrame.new(position + Vector3.new(0, floor, 0)), 1, {
+		shine = 0.05,
+	})
+	local warm, pale = rgb(240, 178, 112), rgb(255, 236, 196)
+	-- Rosace : deux cercles et seize rayons, très fins (on marche dessus sans les sentir).
+	k:cyl(warm, 46, 0.08, at(0, 0, 0), SOFT)
+	k:cyl(pale, 43, 0.16, at(0, 0, 0), SOFT)
+	around(16, 16.4, 0, function(cf, i)
+		k:box(if i % 2 == 0 then warm else light(warm, 0.35), 1.8, 0.24, 8.4, cf, SOFT)
+	end)
+	k:cyl(warm, 25, 0.32, at(0, 0, 0), SOFT)
+	for i = 0, 3 do
+		k:group(at(0, 0, 0, 0, 27 + i * 90, 0) * at(0, 0, -57), function()
+			-- Banc (il regarde la fontaine) et bac à fleurs.
+			for n, z in { 0.7, -0.1 } do
+				k:box(rgb(190, 126, 78), 7, 0.4, 0.7, at(0, 1.7 + n * 0.03, z), PLANKS)
+			end
+			k:box(rgb(190, 126, 78), 7, 1.4, 0.4, at(0, 3, -0.8, 12, 0, 0), PLANKS)
+			for _, x in { -2.8, 2.8 } do
+				k:box(rgb(78, 72, 110), 0.5, 1.6, 1.9, at(x, 0.8, 0.1), HARD)
+				k:box(rgb(78, 72, 110), 0.5, 2.4, 0.4, at(x, 2.6, -1.08, 12, 0, 0), HARD)
+			end
+			k:box(rgb(206, 190, 168), 9, 1.8, 3, at(0, 0.9, -3.6), STONE)
+			k:box(rgb(120, 82, 58), 8.2, 0.3, 2.2, at(0, 1.8, -3.6), SOFT)
+			for n = 0, 4 do
+				local c = ({
+					rgb(255, 120, 160),
+					rgb(255, 214, 80),
+					WHITE,
+					rgb(176, 136, 255),
+					rgb(255, 150, 90),
+				})[n + 1]
+				local x = -3.2 + n * 1.6
+				k:oval(rgb(98, 190, 88), 1.9, 1.5, 1.8, at(x, 2.3, -3.6 + (n % 2) * 0.3))
+				k:ball(c, 1.1, at(x + 0.2, 3.1, -3.8 + (n % 2) * 0.5))
+			end
+		end)
+	end
 end
 
 ------------------------------------------------------------------------

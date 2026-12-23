@@ -19,11 +19,13 @@ local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Format = require(Shared:WaitForChild("Format"))
 local Types = require(Shared:WaitForChild("Types"))
+local Sculpt = require(Shared:WaitForChild("Sculpt"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ShopSystem = require(script.Parent:WaitForChild("ShopSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local TownModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("TownModels"))
 
 -- Grande roue décorative dans la ville, sur le cercle des boutiques, à gauche de la route
 -- du Jardin VIP (angle 202,5°). Son rond rose ouvre la fenêtre de la roue.
@@ -157,18 +159,25 @@ local function buildTownWheel()
 	local gold = rgb(255, 205, 60)
 	local dark = rgb(60, 40, 90)
 
-	-- Socle rond et pied derrière la roue.
-	Build.gloss(Build.cylinder(ground + up * 0.5, 1, 13, rgb(255, 120, 200), folder))
-	Build.gloss(Build.cylinder(ground + up * 1.2, 0.4, 11, white, folder))
-	Build.gloss(
-		Build.cylinder(
-			ground - toPlaza * 1.4 + up * (TOWN_WHEEL_HEIGHT / 2 + 1),
-			TOWN_WHEEL_HEIGHT,
-			1.8,
-			white,
-			folder
-		)
-	)
+	-- Socle à marches, deux montants penchés derrière la roue et guirlande de boules.
+	local at = Sculpt.at
+	local k = Sculpt.new(folder, CFrame.lookAt(ground, ground + toPlaza), 1, { shine = 0.05 })
+	local solid: Sculpt.Look = { solid = true }
+	local pink = rgb(255, 120, 200)
+	k:cyl(dark, 17, 0.8, at(0, 0.4, 0), solid)
+	k:cyl(pink, 15, 1, at(0, 1, 0), solid)
+	k:cyl(white, 12.6, 0.6, at(0, 1.5, 0), solid)
+	Sculpt.around(12, 7.5, 1.3, function(cf, i)
+		k:ball(if i % 2 == 0 then gold else white, 0.9, cf, Sculpt.NEON)
+	end)
+	for _, x in { -1, 1 } do
+		k:box(white, 1.5, TOWN_WHEEL_HEIGHT + 1.4, 1.2, at(x * 2.7, 6.2, 1.8, 0, 0, x * 26), solid)
+		k:box(pink, 1.9, 1.2, 1.5, at(x * 3.9, 3.8, 1.8, 0, 0, x * 26))
+		-- Rideau de velours en bas, de chaque côté.
+		k:oval(rgb(196, 44, 110), 3.4, 5.4, 2.6, at(x * 5.3, 3.6, 1.6), solid)
+		k:cyl(gold, 1.4, 0.5, at(x * 5.3, 4, 1.6), Sculpt.METAL)
+	end
+	k:disc(gold, 3, 1.6, at(0, TOWN_WHEEL_HEIGHT, 1.7), Sculpt.METAL)
 
 	-- La roue : un modèle dont l'axe (Y local du moyeu) pointe vers la place, pour que le
 	-- client la fasse tourner sur elle-même (étiquette "Spin").
@@ -190,6 +199,10 @@ local function buildTownWheel()
 		local a = math.rad(degrees)
 		return (frame * CFrame.new(math.sin(a) * radius, depth, math.cos(a) * radius)).Position
 	end
+	-- Bord doré épais derrière le fond sombre, et grosse étoile au milieu.
+	local w = Sculpt.new(wheel, frame, 1, { shine = 0.05, shadows = false })
+	w:cyl(gold, TOWN_WHEEL_RADIUS * 2 + 2.6, 0.7, at(0, -0.65, 0), Sculpt.METAL)
+	w:star(rgb(255, 235, 130), 3.6, 0.4, at(0, 1.05, 0, -90, 0, 0), Sculpt.NEON)
 	-- Fond sombre un peu plus grand (bord de la roue).
 	Build.part({
 		Name = "Bord",
@@ -227,11 +240,11 @@ local function buildTownWheel()
 		}, wheel)
 	end
 	-- Ampoules tout autour.
-	for k = 0, 23 do
+	for n = 0, 23 do
 		local bulb = Build.ball(
-			point(k * 15, TOWN_WHEEL_RADIUS + 0.35, 0.2),
+			point(n * 15, TOWN_WHEEL_RADIUS + 0.35, 0.2),
 			0.7,
-			if k % 2 == 0 then gold else white,
+			if n % 2 == 0 then gold else white,
 			wheel,
 			false
 		)
@@ -244,39 +257,39 @@ local function buildTownWheel()
 	wheel.Parent = folder
 	Build.spin(wheel, 0.35)
 
-	-- Flèche fixe en haut (losange rouge) et enseigne.
-	Build.part({
-		Name = "Fleche",
-		Size = Vector3.new(1.6, 1.6, 0.8),
-		CFrame = CFrame.lookAt(
-			hub + up * (TOWN_WHEEL_RADIUS + 0.9) + toPlaza * 0.9,
-			hub + up * (TOWN_WHEEL_RADIUS + 0.9) + toPlaza * 2
-		) * CFrame.Angles(0, 0, math.rad(45)),
-		Color = rgb(240, 50, 60),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	}, folder)
-	local signPosition = hub + up * (TOWN_WHEEL_RADIUS + 3.6)
-	local sign = Build.gloss(Build.part({
-		Name = "Enseigne",
-		Size = Vector3.new(15, 3.4, 0.8),
-		CFrame = CFrame.lookAt(signPosition, signPosition + toPlaza),
-		Color = rgb(255, 90, 180),
-	}, folder))
+	-- Flèche fixe en haut et enseigne avec ses ampoules et ses étoiles.
+	local top = TOWN_WHEEL_HEIGHT + TOWN_WHEEL_RADIUS
+	k:tri(gold, 3, 3, 0.7, at(0, top + 2.3, -0.95, 0, 0, 180), Sculpt.METAL)
+	k:tri(rgb(240, 50, 60), 2, 2.1, 0.8, at(0, top + 2, -1.05, 0, 0, 180), Sculpt.NEON)
+	for _, x in { -5.4, 5.4 } do
+		k:cyl(white, 0.8, 9, at(x, top - 0.6, 1.4), solid)
+	end
+	k:box(gold, 17, 4.6, 0.7, at(0, top + 4.6, 0.2), Sculpt.METAL)
+	local sign = k:box(rgb(255, 90, 180), 15.8, 3.4, 1, at(0, top + 4.6, 0), { name = "Enseigne" })
 	Build.label(sign, "LUCKY WHEEL", { Enum.NormalId.Front }, gold)
+	for i = 0, 7 do
+		for _, y in { -2, 2 } do
+			k:ball(
+				if i % 2 == 0 then rgb(255, 240, 180) else white,
+				0.7,
+				at(-7.7 + i * 2.2, top + 4.6 + y, -0.2),
+				Sculpt.NEON
+			)
+		end
+	end
+	for _, x in { -1, 1 } do
+		k:star(
+			rgb(255, 226, 100),
+			3.4,
+			0.6,
+			at(x * 8.6, top + 6.4, -0.3, 0, 0, x * -14),
+			Sculpt.NEON
+		)
+	end
 
 	-- Rond rose devant la roue : touche E pour ouvrir la fenêtre de la roue.
-	local padPosition = ground + toPlaza * 9 + up * 0.2
-	local pad = Build.part({
-		Name = "RondRoue",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.4, 8, 8),
-		CFrame = CFrame.new(padPosition) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = rgb(255, 120, 200),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Transparency = 0.15,
-	}, folder)
+	local pad = TownModels.pad(k, at(0, 0.2, -13.4), 8, pink)
+	pad.Name = "RondRoue"
 	Build.particles(pad, rgb(255, 190, 230), {
 		Rate = 6,
 		EmissionDirection = Enum.NormalId.Right,

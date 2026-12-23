@@ -1826,12 +1826,8 @@ local function updateDecos(base: Base, data: Types.PlayerData?)
 		local decoId = placed[index]
 		local deco = decoId and GameData.Decos[decoId]
 		if decoId and deco then
-			local _, height = DecoModels.build(
-				decoId,
-				at * CFrame.new(0, PEDESTAL_HEIGHT, 0),
-				model,
-				index * 7919 + #decoId
-			)
+			local _, height =
+				DecoModels.build(decoId, at * CFrame.new(0, PEDESTAL_HEIGHT, 0), model)
 			local billboard = Instance.new("BillboardGui")
 			billboard.Size = UDim2.fromOffset(170, 44)
 			billboard.StudsOffset = Vector3.new(0, PEDESTAL_HEIGHT / 2 + height + 1, 0)

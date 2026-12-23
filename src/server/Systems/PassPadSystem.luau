@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Icons = require(Shared:WaitForChild("Icons"))
+local Sculpt = require(Shared:WaitForChild("Sculpt"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ShopSystem = require(script.Parent:WaitForChild("ShopSystem"))
@@ -104,6 +105,13 @@ local function buildPad(pass: Monetization.PassInfo, center: Vector3, parent: In
 	local base = disc(0.3, 0.6, PAD_SIZE, color:Lerp(DARK, 0.25), false)
 	disc(0.4, 0.62, PAD_SIZE - 1.4, color, true) -- fin cercle lumineux
 	disc(0.45, 0.62, PAD_SIZE - 2, color:Lerp(white, 0.15), false) -- gros bouton au milieu
+	-- Quatre bornes dorées avec une boule de la couleur du pass, et une étoile sur le bouton.
+	local k = Sculpt.new(model, CFrame.new(center), 1, { shadows = false })
+	Sculpt.around(4, PAD_SIZE / 2 + 0.2, 0.7, function(cf)
+		k:cyl(Sculpt.GOLD, 0.8, 1, cf, Sculpt.METAL)
+		k:ball(color:Lerp(white, 0.3), 0.74, cf * CFrame.new(0, 0.7, 0), Sculpt.NEON)
+	end, 45)
+	k:star(color:Lerp(white, 0.55), 2.8, 0.16, Sculpt.at(0, 0.82, 0, 90, 0, 0))
 	Build.particles(base, color:Lerp(white, 0.5), {
 		Rate = 5,
 		EmissionDirection = Enum.NormalId.Right,

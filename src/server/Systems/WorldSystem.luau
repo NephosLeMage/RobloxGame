@@ -1130,6 +1130,7 @@ local function buildPlaza(world: GameData.WorldInfo, parent: Instance)
 
 	-- Fontaine au centre.
 	TownModels.fountain(world.origin, parent)
+	TownModels.plaza(world.origin, 0.86, parent)
 
 	do
 		local spawn = Instance.new("SpawnLocation")
