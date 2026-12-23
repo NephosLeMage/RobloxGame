@@ -19,11 +19,11 @@ local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 local FreeChests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FreeChests"))
-local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TexturePack"))
 local Landmarks = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Landmarks"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
 local TownModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("TownModels"))
 local Nature = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Nature"))
+local Cliffs = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Cliffs"))
 local Sculpt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sculpt"))
 
 local SEED = 2026
@@ -51,17 +51,6 @@ local function part(props: { [string]: any }, parent: Instance?): Part
 		p.Parent = parent
 	end
 	return p
-end
-
--- Matière d'une pièce du décor : texture du « Stud pack V1 » si la matière en a une
--- (herbe, terre, roche, bois), sinon la matière lisse du pack de textures.
-local function styled(p: BasePart, material: Enum.Material)
-	local variant = TexturePack.VARIANTS[material]
-	if variant then
-		TexturePack.stud(p, variant)
-	else
-		p.Material = TexturePack.material(material)
-	end
 end
 
 local function vary(color: Color3, amount: number): Color3
@@ -126,7 +115,7 @@ local function block(
 	)
 end
 
-local lighter, darker = Sculpt.light, Sculpt.dark
+local lighter = Sculpt.light
 
 -- Quels décors dans quel monde (dessins dans Modules/Nature) : constructeur, nombre, et rayon
 -- vu de dessus (pour leur trouver une place libre).
@@ -811,125 +800,53 @@ local function buildBorder(world: GameData.WorldInfo, parent: Instance): Part
 		return false
 	end
 
-	-- Falaises en gros blocs, avec un dessus coloré (herbe, neige, lave...).
-	-- Demande de Nephos du 15/12 : des textures comme les props en blocs de sa capture. Sur la
-	-- face tournée vers le monde : des carrés de terre plus clairs ou plus foncés, et l'herbe
-	-- (ou la neige...) qui coule un peu sur le bord.
-	type CliffLook = {
-		rock: Color3,
-		top: Color3,
-		rockMaterial: Enum.Material,
-		topMaterial: Enum.Material,
-	}
-	local ownLook: CliffLook = {
+	-- Falaises : chaque monde a sa propre forme (dessins dans Modules/Cliffs).
+	local ownLook: Cliffs.Colors = {
 		rock = color,
 		top = topColor,
 		rockMaterial = CLIFF_MATERIALS[world.id] or M.Rock,
 		topMaterial = GROUND_MATERIALS[world.id] or M.Grass,
 	}
-	-- Près d'un monde voisin, les falaises prennent petit à petit ses couleurs (transition).
-	local function lookAt(position: Vector3): CliffLook
+	-- Près d'un monde voisin, les falaises prennent petit à petit ses couleurs, puis sa forme
+	-- (transition). Renvoie le monde dont on prend la forme, et les couleurs.
+	local function lookAt(position: Vector3): (string, Cliffs.Colors)
 		local neighbor, share = strongestNeighbor(world, position.X, position.Z)
 		if not neighbor or share <= 0 then
-			return ownLook
+			return world.id, ownLook
 		end
 		local id = neighbor.zones[1].id
 		local mix = share * share * (3 - 2 * share) -- mélange doux
-		return {
-			rock = color:Lerp(BORDER_COLORS[id] or color, mix),
-			top = topColor:Lerp(BORDER_TOPS[id] or topColor, mix),
-			rockMaterial = if share >= 0.5
-				then CLIFF_MATERIALS[id] or M.Rock
-				else ownLook.rockMaterial,
-			topMaterial = if share >= 0.5
-				then GROUND_MATERIALS[id] or M.Grass
-				else ownLook.topMaterial,
-		}
+		return if share >= 0.5 then neighbor.id else world.id,
+			{
+				rock = color:Lerp(BORDER_COLORS[id] or color, mix),
+				top = topColor:Lerp(BORDER_TOPS[id] or topColor, mix),
+				rockMaterial = if share >= 0.5
+					then CLIFF_MATERIALS[id] or M.Rock
+					else ownLook.rockMaterial,
+				topMaterial = if share >= 0.5
+					then GROUND_MATERIALS[id] or M.Grass
+					else ownLook.topMaterial,
+			}
 	end
 
-	-- Relief d'une falaise, sur la face tournée vers le monde : deux contreforts plus bas avec
-	-- leur propre tapis d'herbe (ou de neige...), une bande de roche plus foncée et des pans
-	-- d'herbe qui débordent du sommet.
-	local function cliffDetails(
-		base: Vector3,
-		width: number,
-		height: number,
-		inward: Vector3,
-		look: CliffLook
-	)
-		local face = CFrame.lookAt(base + inward * (width / 2), base + inward * (width / 2 + 1))
-		local folder = Instance.new("Model")
-		folder.Name = "DetailsFalaise"
-		local band = block(
-			face * CFrame.new(0, height * random:NextNumber(0.5, 0.64), 0),
-			Vector3.new(width - 2, random:NextNumber(3, 5), 0.9),
-			darker(look.rock, 0.16),
-			folder,
-			false
-		)
-		band.CastShadow = false
-		styled(band, look.rockMaterial)
-		local side = if random:NextNumber() < 0.5 then -1 else 1
-		for i = 0, 1 do
-			-- Un grand contrefort d'un côté, un petit de l'autre. Chacun a sa profondeur : leurs
-			-- faces ne sont jamais au même niveau.
-			local w = random:NextNumber(9, 13) - i * 2
-			local h = height * random:NextNumber(0.3, 0.42) * (1 - i * 0.45)
-			-- Les falaises sont calées au quart de stud, leurs contreforts entre deux.
-			local out = 3.625 - i * 1.31 + random:NextInteger(0, 2) * 0.25
-			local x = side * (if i == 0 then 1 else -1) * width * random:NextNumber(0.18, 0.28)
-			local step = block(
-				face * CFrame.new(x, h / 2, -out / 2 + 0.5),
-				Vector3.new(w, h, out + 1),
-				if i == 0 then lighter(look.rock, 0.1) else darker(look.rock, 0.1),
-				folder
-			)
-			styled(step, look.rockMaterial)
-			local top = block(
-				face * CFrame.new(x, h + 0.55, -out / 2 + 0.3),
-				Vector3.new(w + 0.9, 1.5, out + 1.5),
-				vary(look.top, 0.04),
-				folder
-			)
-			styled(top, look.topMaterial)
-		end
-		-- Pans d'herbe (ou de neige, de lave...) qui débordent du sommet, un large et un étroit.
-		local kit = Sculpt.new(folder, face, 1, { shadows = false })
-		for i = -1, 1, 2 do
-			local h = random:NextNumber(5, 9) + i
-			local drip = kit:box(
-				if i == 1 then lighter(look.top, 0.08) else darker(look.top, 0.06),
-				(if i == 1 then random:NextNumber(4, 6) else random:NextNumber(8, 12)),
-				h,
-				1.5 + i * 0.1,
-				CFrame.new(i * width * 0.25 + random:NextNumber(-3, 3), height + 2.2 - h / 2, -0.1)
-			)
-			styled(drip, look.topMaterial)
-		end
-		folder.Parent = parent
-	end
-
-	local function cliff(base: Vector3, width: number, height: number, inward: Vector3?)
-		local look = lookAt(base)
-		local rockPart = block(
-			CFrame.new(base + Vector3.new(0, height / 2, 0)),
-			Vector3.new(width, height, width),
-			vary(look.rock, 0.05),
+	local cliffRandom = Random.new(SEED + world.index * 31 + (if world.vip then 7 else 0))
+	local function cliff(base: Vector3, width: number, height: number, inward: Vector3)
+		local styleId, look = lookAt(base)
+		look = table.clone(look)
+		look.rock = vary(look.rock, 0.05)
+		look.top = vary(look.top, 0.05)
+		-- Un petit décalage au hasard : les faces de deux falaises voisines ne sont jamais au
+		-- même niveau (elles clignoteraient).
+		local front = base + inward * (width / 2 + cliffRandom:NextNumber(0, 0.7))
+		Cliffs.build(
+			styleId,
+			CFrame.lookAt(front, front + inward),
+			width,
+			height,
+			look,
+			cliffRandom,
 			parent
 		)
-		rockPart.Name = "Falaise"
-		styled(rockPart, look.rockMaterial)
-		local topPart = block(
-			CFrame.new(base + Vector3.new(0, height + 1.5, 0)),
-			Vector3.new(width + 1, 3, width + 1),
-			vary(look.top, 0.05),
-			parent
-		)
-		topPart.Name = "Falaise"
-		styled(topPart, look.topMaterial)
-		if inward then
-			cliffDetails(base, width, height, inward, look)
-		end
 	end
 
 	local wallHeight = 300
