@@ -150,6 +150,10 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `client/Controllers/AnimationController` | L'animation de course « Best Run » |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
+| `client/Modules/PetsWorlds1To7`, `PetsWorlds8To14`, `PetsWorlds15To20` | Le dessin de chaque pet des 20 mondes (une petite fonction par pet) |
+| `client/Modules/PetsSpecial` | Le dessin des pets du VIP, de la roue, des pass, des Celestial, des Dominus et de Levy |
+| `client/Modules/PetModels` | Construit un pet : son dessin, sa couleur de fusion (Golden, Shiny...) et ses effets de rareté |
+| `client/Modules/PetKit`, `client/Modules/PetSpecies` | Les pièces pour dessiner un pet : yeux, oreilles, ailes, queues, et les familles (chien, chat, dragon...) |
 | `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
 | `client/Controllers/TownController` | « OWNED » sur les plaques des pass qu'on a déjà, rond de la roue éteint là où c'est interdit |
 
@@ -410,6 +414,17 @@ Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization
   de moins d'un demi-stud (`src/shared/TexturePack.luau`).
 - **Métal** : il a maintenant sa propre texture (Weld). Avant, il avait la même que le bois.
 - **Offres de pièces** : la carte se ferme toute seule dès que le joueur a assez de pièces.
+
+### Les pets refaits le 23/12
+
+- Les 138 pets ont un nouveau dessin : chacun est un vrai animal ou une vraie créature, avec sa
+  silhouette, son visage et ses accessoires (avant, presque tous étaient une tête ronde ou carrée
+  avec un décor). Leurs noms, raretés, chances et prix n'ont pas changé.
+- Ils bougent plus : ailes qui battent, queues qui remuent, tentacules, mains, flammes.
+- Pets fusionnés : la couleur du niveau (Golden, Shiny...) garde les ombres du dessin, donc on
+  reconnaît toujours le pet.
+- Pour changer un pet : chercher son nom dans `client/Modules/PetsWorlds...` ou `PetsSpecial`.
+  Pour en ajouter un : le déclarer dans `shared/GameData`, puis écrire sa fonction `Pets.<id>`.
 
 ### Les quêtes
 

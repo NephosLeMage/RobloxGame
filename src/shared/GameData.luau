@@ -16,7 +16,6 @@ export type PetInfo = {
 	luck: number,
 	value: number, -- prix de revente (pièces)
 	color: Color3,
-	style: string?, -- forme spéciale (chien, télé, masque...) dessinée par PetFollowController
 	exclusive: boolean?, -- pet qu'on ne trouve que dans les coffres (jamais dans un œuf)
 }
 
@@ -158,19 +157,13 @@ type WorldTheme = {
 	legendary: boolean?, -- le 3e pet est Légendaire au lieu d'Épique
 	secret: PetTheme?, -- un 4e pet Secret, très rare (mondes 5, 10, 15 et 20)
 	pets: { PetTheme },
-	specials: { SpecialPet }?, -- pets spéciaux en plus (Légendaire ou Secret), chacun avec sa forme
+	specials: { SpecialPet }?, -- pets spéciaux en plus (Légendaire ou Secret)
 }
-type SpecialPet = { pet: PetTheme, rarity: string, style: string }
+type SpecialPet = { pet: PetTheme, rarity: string }
 
 -- Raccourci pour un pet spécial : Légendaire (poids 1) ou Secret (poids 0.2).
-local function special(
-	id: string,
-	name: string,
-	color: Color3,
-	rarity: string,
-	style: string
-): SpecialPet
-	return { pet = { id = id, name = name, color = color }, rarity = rarity, style = style }
+local function special(id: string, name: string, color: Color3, rarity: string): SpecialPet
+	return { pet = { id = id, name = name, color = color }, rarity = rarity }
 end
 
 local function p(id: string, name: string, color: Color3): PetTheme
@@ -198,7 +191,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(60, 160, 70),
 		chestName = "Mossy Chest",
 		chestColor = rgb(90, 150, 70),
-		specials = { special("toutou", "Top Dog", rgb(200, 120, 50), "Legendary", "dog") },
+		specials = { special("toutou", "Top Dog", rgb(200, 120, 50), "Legendary") },
 		pets = {
 			p("feuillu", "Leafy", rgb(70, 150, 70)),
 			p("noisette", "Hazel", rgb(190, 130, 70)),
@@ -225,7 +218,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(240, 180, 70),
 		chestName = "Golden Chest",
 		chestColor = rgb(255, 200, 50),
-		specials = { special("retrotele", "Retro TV", rgb(120, 110, 150), "Legendary", "tv") },
+		specials = { special("retrotele", "Retro TV", rgb(120, 110, 150), "Legendary") },
 		pets = {
 			p("scarabee", "Scarab", rgb(60, 180, 170)),
 			p("cactou", "Cactoo", rgb(110, 190, 80)),
@@ -254,7 +247,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(150, 210, 255),
 		chestName = "Frost Chest",
 		chestColor = rgb(170, 220, 255),
-		specials = { special("masquegivre", "Frost Mask", rgb(40, 130, 255), "Secret", "mask") },
+		specials = { special("masquegivre", "Frost Mask", rgb(40, 130, 255), "Secret") },
 		pets = {
 			p("flocon", "Flake", rgb(210, 240, 255)),
 			p("pingou", "Penguo", rgb(70, 90, 140)),
@@ -269,7 +262,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Crystal Chest",
 		chestColor = rgb(150, 225, 255),
 		specials = {
-			special("seigneurfantome", "Phantom Lord", rgb(180, 255, 230), "Secret", "ghost"),
+			special("seigneurfantome", "Phantom Lord", rgb(180, 255, 230), "Secret"),
 		},
 		pets = {
 			p("glacon", "Icy", rgb(170, 230, 255)),
@@ -285,7 +278,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Swamp Chest",
 		chestColor = rgb(90, 120, 60),
 		specials = {
-			special("panierlapin", "Basket Bun", rgb(215, 150, 70), "Legendary", "basket"),
+			special("panierlapin", "Basket Bun", rgb(215, 150, 70), "Legendary"),
 		},
 		pets = {
 			p("grenouz", "Froggo", rgb(100, 200, 80)),
@@ -329,8 +322,8 @@ local THEMES: { WorldTheme } = {
 		chestName = "Sugar Chest",
 		chestColor = rgb(255, 150, 200),
 		specials = {
-			special("chococot", "Choco Cluck", rgb(75, 40, 22), "Secret", "chicken"),
-			special("coeurcristal", "Crystal Heart", rgb(255, 120, 200), "Legendary", "heart"),
+			special("chococot", "Choco Cluck", rgb(75, 40, 22), "Secret"),
+			special("coeurcristal", "Crystal Heart", rgb(255, 120, 200), "Legendary"),
 		},
 		pets = {
 			p("sucrette", "Sugarpop", rgb(255, 170, 220)),
@@ -345,7 +338,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(200, 170, 100),
 		chestName = "Ancient Chest",
 		chestColor = rgb(150, 130, 90),
-		specials = { special("cyclobot", "Cyclobot", rgb(170, 180, 195), "Secret", "cyclops") },
+		specials = { special("cyclobot", "Cyclobot", rgb(170, 180, 195), "Secret") },
 		pets = {
 			p("totemi", "Totemi", rgb(200, 140, 70)),
 			p("golemou", "Golemy", rgb(140, 140, 150)),
@@ -359,7 +352,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(255, 140, 60),
 		chestName = "Magma Chest",
 		chestColor = rgb(255, 100, 40),
-		specials = { special("masqueenfer", "Inferno Mask", rgb(255, 90, 30), "Secret", "mask") },
+		specials = { special("masqueenfer", "Inferno Mask", rgb(255, 90, 30), "Secret") },
 		pets = {
 			p("braisou", "Embery", rgb(255, 120, 50)),
 			p("fumeron", "Puffsmoke", rgb(110, 100, 100)),
@@ -373,7 +366,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(255, 80, 40),
 		chestName = "Dragon Chest",
 		chestColor = rgb(110, 30, 40),
-		specials = { special("masquevide", "Void Mask", rgb(90, 30, 140), "Secret", "mask") },
+		specials = { special("masquevide", "Void Mask", rgb(90, 30, 140), "Secret") },
 		pets = {
 			p("dracou", "Draco", rgb(120, 40, 40)),
 			p("pyros", "Pyros", rgb(255, 170, 30)),
@@ -539,8 +532,7 @@ local function pet(
 	rarity: string,
 	luck: number,
 	value: number,
-	color: Color3,
-	style: string?
+	color: Color3
 ): PetInfo
 	return {
 		name = name,
@@ -548,7 +540,6 @@ local function pet(
 		luck = luck,
 		value = value,
 		color = color,
-		style = style,
 	}
 end
 
@@ -654,7 +645,7 @@ local pets: { [string]: PetInfo } = {
 		rgb(255, 190, 60)
 	),
 	-- Pet troll de la salle secrète de la pyramide (désert)
-	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185), "levy"),
+	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185)),
 }
 pets.agneauhalo.exclusive = true
 pets.chatchance.exclusive = true
@@ -662,14 +653,13 @@ pets.chiotpass.exclusive = true
 pets.lionroyal.exclusive = true
 for k, theme in THEMES do
 	local common = commonValue(k)
-	local function make(petTheme: PetTheme, rarity: string, style: string?): PetInfo
+	local function make(petTheme: PetTheme, rarity: string): PetInfo
 		return pet(
 			petTheme.name,
 			rarity,
 			luckFor(rarity, k),
 			nice(common * VALUE_PARTS[rarity]),
-			petTheme.color,
-			style
+			petTheme.color
 		)
 	end
 	local third = theme.pets[3]
@@ -685,7 +675,7 @@ for k, theme in THEMES do
 		pets[legend.id] = make(legend, "Legendary")
 	end
 	for _, extra in theme.specials or {} do
-		pets[extra.pet.id] = make(extra.pet, extra.rarity, extra.style)
+		pets[extra.pet.id] = make(extra.pet, extra.rarity)
 	end
 	local exclusive = EXCLUSIVES[theme.id]
 	if exclusive then
@@ -830,8 +820,7 @@ for _, dominus in DOMINUS do
 		"Dominus",
 		dominus.luck,
 		nice(commonValue(20) * dominus.parts),
-		dominus.color,
-		"dominus"
+		dominus.color
 	)
 	info.exclusive = true
 	pets[dominus.id] = info
