@@ -24,7 +24,7 @@ local Monetization = require(Shared:WaitForChild("Monetization"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
-local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local ArchModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("ArchModels"))
 local GateModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("GateModels"))
 
 local VIP_PASS = Monetization.getPass("vipWorld")
@@ -133,12 +133,12 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		CastShadow = false,
 	}, model)
 
-	-- Arche d'entrée au-dessus de la route (piliers, arc rayé, ampoules, panneau).
-	Build.arch(
-		base,
+	-- Arche d'entrée au-dessus de la route : une par monde, qui regarde le monde d'avant.
+	ArchModels.build(
+		world.id,
+		base * CFrame.Angles(0, math.pi, 0),
 		14,
 		color,
-		Color3.new(1, 1, 1),
 		model,
 		if world.vip then "VIP" else `WORLD {world.index}`
 	)

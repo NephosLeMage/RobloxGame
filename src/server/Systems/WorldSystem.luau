@@ -744,6 +744,7 @@ local function buildGround(world: GameData.WorldInfo, parent: Instance)
 			Color = color,
 			Material = mat,
 			CastShadow = false, -- rien n'est en dessous
+			CanTouch = false, -- aucun code n'écoute le sol
 		}, parent)
 	end
 

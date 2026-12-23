@@ -807,7 +807,7 @@ function Cliffs.build(
 	model.Name = "Falaise"
 	local rock: Look = { mat = colors.rockMaterial, solid = true }
 	local cliff: Cliff = {
-		k = Sculpt.new(model, face, 1),
+		k = Sculpt.new(model, face, 1, { shadows = false }),
 		w = width,
 		h = height,
 		c = colors,
@@ -823,6 +823,14 @@ function Cliffs.build(
 		end,
 	}
 	styles[STYLE_OF[worldId] or "terrasses"](cliff)
+	-- Seuls les gros blocs font une ombre : elle couvre celle des détails (moins de calcul).
+	for _, piece in model:GetChildren() do
+		if piece:IsA("BasePart") and piece.CanCollide then
+			local size = piece.Size
+			local big = math.max(size.X, size.Z) > width * 0.6
+			piece.CastShadow = big and size.Y > 6
+		end
+	end
 	model.Parent = parent
 end
 

@@ -287,6 +287,46 @@ function Build.label(
 	end
 end
 
+-- Panneau au sommet d'une arche, lisible des deux côtés : deux plaques dos à dos (une par face),
+-- qui dépassent bien du cadre (et du mur lumineux des barrières). y = hauteur du milieu.
+function Build.archSign(
+	k: Sculpt.Kit,
+	y: number,
+	width: number,
+	color: Color3,
+	ribbon: Color3,
+	title: string
+)
+	local at = Sculpt.at
+	local height, depth = width * 0.272, 2.6
+	k:box(Sculpt.GOLD, width + 1.2, height + 1.2, depth, at(0, y, 0), {
+		shine = 0.28,
+		shadow = false,
+		name = "CadrePanneau",
+	})
+	for _, side in { -1, 1 } do
+		-- La face avant (-Z) de chaque plaque regarde vers l'extérieur.
+		local board = k:box(
+			Sculpt.dark(color, 0.3),
+			width,
+			height,
+			0.3,
+			at(0, y, 0, 0, if side < 0 then 0 else 180, 0) * at(0, 0, -(depth / 2 + 0.15)),
+			{ name = "Panneau" }
+		)
+		Build.label(board, title, { Enum.NormalId.Front })
+		-- Boucles de ruban aux deux bouts du panneau.
+		k:oval(
+			ribbon,
+			1.6,
+			height * 1.1,
+			depth * 0.8,
+			at(side * (width / 2 + 1), y, 0, 0, 0, side * -10)
+		)
+		k:ball(Sculpt.GOLD, 1.7, at(side * (width / 2 + 1.1), y - height * 0.44, 0), Sculpt.METAL)
+	end
+end
+
 -- Grande arche de fête : deux colonnes sur socle, un arc rayé avec des ampoules et un
 -- panneau en haut (redessinée le 23/12, avec presque deux fois moins de pièces qu'avant).
 -- cframe = milieu du sol sous l'arche ; l'arche s'étend le long de son axe X.
@@ -354,47 +394,18 @@ function Build.arch(
 			{ neon = true, shadow = false }
 		)
 	end
-	-- Panneau au sommet, lisible des deux côtés : deux plaques dos à dos (une par face),
-	-- qui dépassent bien du cadre (et du mur lumineux des barrières).
 	if title then
-		local top = pillar + radius + thick / 2
-		local depth = math.max(thick * 0.5, 2.6)
-		local width, height = radius * 1.25, radius * 0.34
-		local y = top + radius * 0.1
-		k:box(Sculpt.GOLD, width + 1.2, height + 1.2, depth, at(0, y, 0), {
-			shine = 0.28,
-			shadow = false,
-			name = "CadrePanneau",
-		})
-		for _, side in { -1, 1 } do
-			-- La face avant (-Z) de chaque plaque regarde vers l'extérieur.
-			local board = k:box(
-				deep,
-				width,
-				height,
-				0.3,
-				at(0, y, 0, 0, if side < 0 then 0 else 180, 0) * at(0, 0, -(depth / 2 + 0.15)),
-				{ name = "Panneau" }
-			)
-			Build.label(board, title, { Enum.NormalId.Front })
-			-- Boucles de ruban aux deux bouts du panneau.
-			k:oval(
-				colorB,
-				1.6,
-				height * 1.1,
-				depth * 0.8,
-				at(side * (width / 2 + 1), y, 0, 0, 0, side * -10)
-			)
-			k:ball(
-				Sculpt.GOLD,
-				1.7,
-				at(side * (width / 2 + 1.1), y - height * 0.44, 0),
-				Sculpt.METAL
-			)
-		end
-		local star =
-			k:ball(Color3.fromRGB(255, 240, 150), 1.4, at(0, y + height / 2 + 2.6, 0), Sculpt.NEON)
-		k:star(Color3.fromRGB(255, 226, 100), 4.6, 1.5, at(0, y + height / 2 + 2.6, 0), Sculpt.NEON)
+		Build.archSign(
+			k,
+			pillar + radius + thick / 2 + radius * 0.1,
+			radius * 1.25,
+			colorA,
+			colorB,
+			title
+		)
+		local y = pillar + radius * 1.27 + thick / 2 + 2.6
+		local star = k:ball(Color3.fromRGB(255, 240, 150), 1.4, at(0, y, 0), Sculpt.NEON)
+		k:star(Color3.fromRGB(255, 226, 100), 4.6, 1.5, at(0, y, 0), Sculpt.NEON)
 		Build.light(star, colorA, 24, 1.2)
 	end
 	m.Parent = parent

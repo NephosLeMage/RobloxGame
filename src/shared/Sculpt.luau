@@ -126,11 +126,16 @@ local function place(self: Kit, p: BasePart, color: Color3, size: Vector3, cf: C
 	p.CanCollide = solid == true
 	p.CanTouch = false
 	p.CanQuery = solid == true
-	-- Petites pièces, lumières et verre : pas d'ombre (plus léger pour les téléphones).
+	-- Pièces fines ou petites, lumières et verre : pas d'ombre (plus léger pour les téléphones).
 	local thickness = math.min(p.Size.X, p.Size.Y, p.Size.Z)
+	local longest = math.max(p.Size.X, p.Size.Y, p.Size.Z)
 	p.CastShadow = if l.shadow ~= nil
 		then l.shadow
-		else options.shadows ~= false and thickness > 1 and not l.neon and not l.glass
+		else options.shadows ~= false
+			and thickness > 1
+			and longest >= 4
+			and not l.neon
+			and not l.glass
 	local weldTo = options.weld
 	if weldTo then
 		p.Anchored = false

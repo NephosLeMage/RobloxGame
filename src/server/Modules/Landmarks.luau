@@ -7,6 +7,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ArchModels = require(script.Parent:WaitForChild("ArchModels"))
 local Build = require(script.Parent:WaitForChild("Build"))
 local Lamps = require(script.Parent:WaitForChild("Lamps"))
 local Monuments = require(script.Parent:WaitForChild("Monuments"))
@@ -393,11 +394,11 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 			Lamps.road(worldId, base, Vector3.new(-side, 0, 0), accent, folder)
 		end
 		-- (Les parterres de fleurs ronds sont retirés : demande de Nephos du 19/12.)
-		Build.arch(
-			CFrame.lookAt(origin, origin + Vector3.zAxis),
+		ArchModels.build(
+			worldId,
+			CFrame.lookAt(origin, origin - Vector3.zAxis),
 			20,
 			accent,
-			rgb(255, 255, 255),
 			folder,
 			info.name
 		)
