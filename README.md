@@ -135,11 +135,16 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/TrailSystem` | Les traînées (stand TRAILS) |
 | `server/Systems/TextureSystem` | Met les textures du « Stud pack » partout (réglages dans `shared/TexturePack`) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
-| `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
+| `shared/Sculpt` | Les pièces pour dessiner tout le jeu sauf les pets : boules, cristaux, étoiles, flammes, yeux, rayures... |
+| `server/Modules/Landmarks` | Où sont posés les monuments des mondes et les bâtiments de la ville |
+| `server/Modules/Monuments` | Le dessin des monuments : moulin, pyramide, château de glace, volcan, maison en bonbons, arc-en-ciel... |
+| `server/Modules/Nature` | Le dessin des arbres, rochers, fleurs, cristaux, nuages et autres petits décors des mondes |
+| `server/Modules/TownModels` | Le dessin de la ville : fontaine, place, boutiques, machine de fusion, stand TRAILS, porte des mondes |
+| `server/Modules/ChestModels` | Le dessin de chaque coffre |
+| `server/Modules/BaseModels` | Le dessin des bases : casino, jardin, établis, kiosques, socles, décor des skins Levy et Devil Jackpot |
 | `server/Modules/DecoModels` | Les 22 décorations en blocs (sapin, caisses, cactus, planète...), aussi copiées dans la fenêtre Base |
 | `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
 | `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
-| `server/Modules/WorldProps` | Décors en blocs des mondes (sapins, champignons, bonbons, lave), eau plate, porte des mondes |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
 | `client/Controllers/HudController` | Le HUD : tout ce qui reste affiché (pièces, boutons, barre des mondes, objectif, niveau) |
 | `client/Controllers/UIController` | Les fenêtres (Pets, Shop, Quests, More...) et les gains au milieu de l'écran |
@@ -425,6 +430,21 @@ Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization
   reconnaît toujours le pet.
 - Pour changer un pet : chercher son nom dans `client/Modules/PetsWorlds...` ou `PetsSpecial`.
   Pour en ajouter un : le déclarer dans `shared/GameData`, puis écrire sa fonction `Pets.<id>`.
+
+### Tout le reste redessiné le 23/12
+
+- Après les pets, tout ce qu'on voit dans le monde a un nouveau dessin : les coffres, les œufs, les
+  ennemis, les décors et monuments des 20 mondes, la ville, le temple, les 22 décorations, les
+  bases et leur tour d'hôtel.
+- Chaque coffre et chaque œuf a maintenant sa propre forme (souche, igloo, chaudron, coquillage,
+  masque de la jungle...). Avant, c'était la même boîte avec une autre couleur.
+- Ce qui n'a pas changé : les prix, les chances, les revenus, les places, les textes, les
+  sauvegardes, le HUD et les menus.
+- Tout est fait avec des Parts et la boîte à outils `shared/Sculpt` : aucune image, aucun modèle
+  importé. Le jeu a plus de pièces qu'avant (environ 60 000 au lieu de 43 000 dans le monde entier).
+  Roblox n'envoie au joueur que ce qui est près de lui (StreamingEnabled).
+- Les skins de base repeignent les pièces selon leur nom (`Mur`, `Toit`, `Coin`...). La liste est en
+  haut de `server/Modules/BaseModels`.
 
 ### Les quêtes
 
