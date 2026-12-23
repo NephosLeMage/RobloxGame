@@ -33,6 +33,7 @@ local PetFollowController = require(script.Parent:WaitForChild("PetFollowControl
 local Modules = script.Parent.Parent:WaitForChild("Modules")
 local HudKit = require(Modules:WaitForChild("HudKit"))
 local MenuKit = require(Modules:WaitForChild("MenuKit"))
+local SkinPreview = require(Modules:WaitForChild("SkinPreview"))
 local Toast = require(Modules:WaitForChild("Toast"))
 
 local player = Players.LocalPlayer
@@ -1138,44 +1139,28 @@ local function renderTrails()
 	trailGrid(list, 1, player:GetAttribute("IsAdmin") == true)
 end
 
--- Petite maison dessinée aux couleurs d'un skin (toit pointu, mur, porte).
-local function housePicture(picture: Frame, wall: Color3, roof: Color3)
-	create("Frame", {
-		Name = "Toit",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.44),
-		Size = UDim2.fromScale(0.6, 0.6),
-		Rotation = 45,
-		BackgroundColor3 = roof,
-		Parent = picture,
-	}, { corner(8), create("UIStroke", { Color = C.ink, Thickness = 3 }) })
-	local front = create("Frame", {
-		Name = "Mur",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 1),
-		Size = UDim2.fromScale(0.74, 0.48),
-		BackgroundColor3 = wall,
-		ZIndex = 2,
-		Parent = picture,
-	}, { corner(7), create("UIStroke", { Color = C.ink, Thickness = 3 }) })
-	create("Frame", {
-		Name = "Porte",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 1),
-		Size = UDim2.fromScale(0.28, 0.72),
-		BackgroundColor3 = roof:Lerp(C.ink, 0.45),
-		Parent = front,
-	}, { corner(5) })
-	for _, x in { 0.18, 0.82 } do
-		create("Frame", {
-			Name = "Fenetre",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(x, 0.42),
-			Size = UDim2.fromScale(0.16, 0.34),
-			BackgroundColor3 = Color3.fromRGB(255, 232, 140),
-			Parent = front,
-		}, { corner(3), create("UIStroke", { Color = C.ink, Thickness = 1.5 }) })
+-- La base du skin en 3D (Modules/SkinPreview), construite une fois puis copiée.
+local skinModels: { [string]: Model } = {}
+local function housePicture(picture: Frame, skin: GameData.HouseSkin)
+	local model = skinModels[skin.id]
+	if not model then
+		model = SkinPreview.build(skin)
+		skinModels[skin.id] = model
 	end
+	film(
+		create("ViewportFrame", {
+			BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(165, 160, 175),
+			LightColor = Color3.new(1, 1, 1),
+			LightDirection = Vector3.new(-0.4, -1, 0.6),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1.6, 1.6),
+			Parent = picture,
+		}),
+		model:Clone(),
+		true
+	)
 end
 
 -- Fenêtre des skins de base (bouton "Skins"). Les admins ont tous les skins gratuitement.
@@ -1199,20 +1184,20 @@ local function renderSkins()
 		local owned = isAdmin or table.find(state.skins, skin.id) ~= nil
 		local wearing = state.houseSkin == skin.id
 		local product = skin.product and Monetization.getProduct(skin.product)
-		-- Pas de couleurs = la base d'origine (murs crème, toit rouge).
-		local wall = skin.wall or Color3.fromRGB(255, 236, 205)
-		local roof = skin.roof or Color3.fromRGB(226, 84, 74)
+		-- Fond : ciel de jour, ou nuit pour les bases aux murs sombres.
+		local wall = skin.wall
+		local isNight = wall ~= nil and wall.R + wall.G + wall.B < 1.22
 		local tile = MenuKit.tile(grid, index, {
 			name = skin.name,
 			note = if skin.adminOnly
 				then "Admins only"
 				elseif product then "Robux skin"
 				else "Coin skin",
-			color = roof,
+			color = if isNight then Color3.fromRGB(72, 52, 140) else Color3.fromRGB(112, 190, 255),
 			picture = picture,
 			glow = if wearing then C.green else nil,
 		})
-		housePicture(tile.picture, wall, roof)
+		housePicture(tile.picture, skin)
 		local buy = MenuKit.tileAction(
 			tile.card,
 			wearProps(
