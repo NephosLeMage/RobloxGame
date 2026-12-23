@@ -8,6 +8,7 @@
 --   - card : fond sombre arrondi, pour les infos (pièces, objectif, monde...) ;
 --   - text / icon : texte avec contour, image du pack.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -310,6 +311,13 @@ function HudKit.tile(
 			badge.Text = text or (if count > 99 then "99" else tostring(count))
 		end,
 	}
+end
+
+-- Hauteur (pour un écran de HudKit.screen) qui place un message tout en haut, au milieu de la
+-- barre de Roblox : la seule bande libre quand des pets sortent de leurs œufs.
+function HudKit.topBarY(scale: number): number
+	local inset = GuiService:GetGuiInset()
+	return (6 - inset.Y) / math.max(scale, 0.01)
 end
 
 -- Écran du HUD, dessiné pour 1280 x 720 : réduit sur les petits écrans (jamais trop petit

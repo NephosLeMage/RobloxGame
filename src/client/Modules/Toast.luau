@@ -18,20 +18,26 @@ local BOTTOM = UDim2.new(0.5, 0, 1, -24)
 local Toast = {}
 
 local holder: Frame? = nil
+local scale: UIScale
 local message: TextLabel
 local token = 0
 local windowOpen = false
 local offerOpen = false
+local hatching = false
 
 local function place(target: Frame)
 	local low = windowOpen or offerOpen
 	target.AnchorPoint = Vector2.new(0.5, if low then 1 else 0)
-	target.Position = if low then BOTTOM else TOP
+	target.Position = if low
+		then BOTTOM
+		elseif hatching then UDim2.new(0.5, 0, 0, HudKit.topBarY(scale.Scale)) -- au-dessus des pets
+		else TOP
 end
 
 local function build(): Frame
-	-- Au-dessus des fenêtres, pour qu'un message envoyé depuis une fenêtre se voie.
-	local screen = HudKit.screen("Messages", 15, 1.2)
+	-- Au-dessus des fenêtres et de l'éclosion (20) : un message se voit toujours.
+	local screen, uiScale = HudKit.screen("Messages", 22, 1.2)
+	scale = uiScale
 	local frame = HudKit.card({
 		Size = UDim2.fromOffset(WIDTH, 40),
 		Visible = false,
@@ -96,6 +102,13 @@ end
 
 function Toast.setOfferOpen(open: boolean)
 	offerOpen = open
+	if holder then
+		place(holder)
+	end
+end
+
+function Toast.setHatching(value: boolean)
+	hatching = value
 	if holder then
 		place(holder)
 	end

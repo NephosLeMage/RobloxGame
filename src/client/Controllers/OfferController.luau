@@ -178,7 +178,7 @@ local function build()
 		Name = "Offres",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
-		DisplayOrder = 18, -- sous les annonces (20)
+		DisplayOrder = 18, -- sous les annonces (21)
 		-- Chaque élément passe devant son parent (sinon le fond cache le titre et l'image).
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Enabled = false,

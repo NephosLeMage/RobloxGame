@@ -176,7 +176,9 @@ local function launchBall(crater: BasePart)
 	ball:SetNetworkOwner(nil)
 	local done = false
 	ball.Touched:Connect(function(hit)
-		if done or hit:IsDescendantOf(crater.Parent :: Instance) then
+		-- Les murs invisibles du bord du monde ne comptent pas (test du 23/12 : une boule sur
+		-- trois explosait en l'air, sans rien autour).
+		if done or hit.Name == "MurInvisible" or hit:IsDescendantOf(crater.Parent :: Instance) then
 			return
 		end
 		if hit.Parent and hit.Parent:FindFirstChildOfClass("Humanoid") then

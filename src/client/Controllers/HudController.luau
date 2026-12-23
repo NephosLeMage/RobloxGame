@@ -72,7 +72,6 @@ local function refreshVisible()
 	-- ouverte sur téléphone : elle prend toute la hauteur.
 	top.Visible = not (hatching or nearEgg or (touch and windowOpen))
 	bottom.Visible = not (windowOpen or (touch and nearEgg))
-	-- Auto Hatch, lui, reste visible pendant l'éclosion : il faut pouvoir l'éteindre.
 	levelBar.Visible = not hatching
 	objective.Visible = objectiveWanted and not hatching
 end
@@ -88,6 +87,7 @@ local function applyHatching(value: boolean)
 	end
 	hatching = value
 	refreshVisible()
+	Toast.setHatching(value)
 	for _, callback in hatchCallbacks do
 		task.spawn(callback, value)
 	end
@@ -772,8 +772,30 @@ local function buildObjective(parent: Instance)
 end
 
 -- Bouton « Auto Hatch » (pass du même nom) : visible près d'un œuf déjà utilisé, et tant
--- qu'il est allumé pour pouvoir l'éteindre.
+-- qu'il est allumé pour pouvoir l'éteindre. Pendant l'éclosion, il passe dans son propre écran,
+-- devant le fond sombre et sous les pets (test du 23/12 : les noms des pets le couvraient).
+local HATCH_GAP = 12 -- entre le bas de l'écran, le bouton et les pets
+local autoHatchHeight = 0
+
+-- Place à laisser en bas de l'écran pendant l'éclosion, en pixels.
+function HudController.autoHatchSpace(): number
+	if player:GetAttribute("AutoHatch") == nil then
+		return 0
+	end
+	return (autoHatchHeight + 2 * HATCH_GAP) * uiScale.Scale
+end
+
 local function buildAutoHatch(parent: Instance, size: UDim2)
+	autoHatchHeight = size.Y.Offset
+	local above = HudKit.screen("AutoHatchDevant", 21, 1.2) -- l'éclosion est à 20
+	above.Parent = player:WaitForChild("PlayerGui")
+	local front = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -HATCH_GAP),
+		Size = size,
+		BackgroundTransparency = 1,
+		Parent = above,
+	})
 	local button = create("TextButton", {
 		Name = "AutoHatch",
 		Text = "",
@@ -797,8 +819,9 @@ local function buildAutoHatch(parent: Instance, size: UDim2)
 		local on = player:GetAttribute("AutoHatch") ~= nil
 		local near = lastEgg ~= nil and next(nearEggs) ~= nil
 		button.Visible = player:GetAttribute("Pass_autoHatch") == true
-			and (near or on)
+			and (on or (near and not hatching))
 			and not UIController.isPanelOpen()
+		button.Parent = if hatching then front else parent
 		text.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
 		button.BackgroundColor3 = if on
 			then Color3.fromRGB(52, 178, 92)
@@ -831,6 +854,7 @@ local function buildAutoHatch(parent: Instance, size: UDim2)
 		end
 	end)
 	UIController.onPanelChanged(refresh)
+	HudController.onHatching(refresh)
 	onAttribute("AutoHatch", refresh)
 	onAttribute("Pass_autoHatch", refresh)
 end

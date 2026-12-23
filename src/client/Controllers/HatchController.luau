@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
@@ -197,7 +198,7 @@ local function addLabels(cell: Frame, pet: GameData.PetInfo, small: boolean)
 		Name = "Rarete",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.875),
-		Size = UDim2.fromScale(if small then 0.86 else 0.62, 0.105),
+		Size = UDim2.fromScale(if small then 0.86 else 0.74, 0.105),
 		BackgroundColor3 = info.color:Lerp(DARK, 0.35),
 		ZIndex = 3,
 		Parent = cell,
@@ -233,14 +234,21 @@ local function playOne(
 		return
 	end
 	local small = total > 3
+	local room = parent.Size
 	local columns = if small then 5 else total
+	if room.X.Offset < room.Y.Offset * 0.8 then
+		columns = if small then 2 else 1 -- téléphone tenu debout
+	end
 	local rows = math.ceil(total / columns)
+	-- Écran haut (iPad, téléphone debout) : la case ne s'étire pas, sinon le nom et les rayons
+	-- s'éloignent du pet.
+	local width, height = room.X.Offset / columns, room.Y.Offset / rows
 	local column = (index - 1) % columns + 1
 	local row = math.floor((index - 1) / columns) + 1
 	local cell = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale((column - 0.5) / columns, (row - 0.5) / rows),
-		Size = UDim2.fromScale(0.94 / columns, 0.96 / rows),
+		Size = UDim2.new(0.94 / columns, 0, 0, math.min(height * 0.96, width * 1.25)),
 		BackgroundTransparency = 1,
 		Parent = parent,
 	}) :: Frame
@@ -374,13 +382,21 @@ local function play(reward: Types.Reward)
 	end
 	-- Il ne reste que l'œuf à l'écran : HUD, barre d'objets et boutons « Hatch » se cachent.
 	HudController.setHatching(true)
+	-- Avec Auto Hatch, le bas de l'écran reste libre pour le bouton qui l'éteint.
+	local space = HudController.autoHatchSpace()
+	local high = (if HudKit.touch then 0.88 else 0.78) + (if space > 0 then 0.08 else 0)
+	local camera = Workspace.CurrentCamera
+	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 	local frame = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.86, if HudKit.touch then 0.88 else 0.78),
+		Position = UDim2.new(0.5, 0, 0.5, -space / 2),
+		Size = UDim2.fromOffset(
+			math.min(view.X * 0.86, 1300),
+			math.min(view.Y * high - space, 760)
+		),
 		BackgroundTransparency = 1,
 		Parent = screen,
-	}, { create("UISizeConstraint", { MaxSize = Vector2.new(1300, 760) }) }) :: Frame
+	}) :: Frame
 
 	-- Fond sombre derrière les œufs.
 	local shade = create("Frame", {
