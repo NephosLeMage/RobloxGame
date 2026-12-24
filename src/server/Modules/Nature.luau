@@ -47,23 +47,57 @@ end
 -- Morceaux communs
 ------------------------------------------------------------------------
 
--- Tronc un peu penché avec ses racines. Le haut est à y = h.
+-- Tronc évasé avec ses racines, un nœud dans l'écorce et deux grosses branches en Y qui
+-- portent le feuillage. Le haut est à y = h.
 local function trunk(k: Kit, bark: Color3, h: number, d: number, roots: number?)
-	k:cyl(bark, d, h * 0.55, at(0, h * 0.27, 0), TRUNK)
-	k:cyl(light(bark, 0.06), d * 0.78, h * 0.55, at(0.12, h * 0.74, 0, 0, 0, -3), BARK)
-	around(roots or 3, d * 0.55, 0.35, function(cf)
-		k:oval(dark(bark, 0.14), d * 0.5, d * 0.5, d * 0.95, cf * at(0, 0, 0, -20, 0, 0), BARK)
-	end)
+	k:cyl(bark, d, h * 0.92, at(0, h * 0.46, 0), TRUNK)
+	k:oval(dark(bark, 0.06), d * 1.6, d * 1.7, d * 1.6, at(0, 0.3, 0), BARK)
+	around(roots or 3, d * 0.86, 0.3, function(cf, i)
+		k:oval(
+			if i % 2 == 0 then dark(bark, 0.14) else dark(bark, 0.06),
+			d * 0.52,
+			d * 0.62,
+			d * 1.35,
+			cf * at(0, 0, 0, -18, 0, 0),
+			BARK
+		)
+	end, 20)
+	for _, side in { -1, 1 } do
+		k:oval(
+			light(bark, 0.05),
+			d * 0.66,
+			h * 0.62,
+			d * 0.66,
+			at(side * h * 0.13, h * 0.94, side * 0.2, 0, 0, side * -34),
+			BARK
+		)
+	end
+	k:oval(dark(bark, 0.24), d * 0.5, d * 0.62, d * 0.24, at(d * 0.1, h * 0.46, -d * 0.46), BARK)
 end
 
--- Feuillage en nuage : dessous foncé, milieu, dessus clair et trois touffes sur les côtés.
+-- Feuillage touffu : un cœur foncé, une couronne de grosses touffes en bas, une plus claire
+-- en haut, et le dessus au soleil. w = largeur.
 local function crown(k: Kit, color: Color3, y: number, w: number)
-	k:oval(dark(color, 0.16), w, w * 0.56, w * 0.96, at(0, y, 0))
-	k:oval(color, w * 0.84, w * 0.62, w * 0.82, at(0.1 * w, y + w * 0.2, 0.05 * w))
-	k:oval(light(color, 0.16), w * 0.56, w * 0.42, w * 0.55, at(-0.08 * w, y + w * 0.42, 0))
-	around(3, w * 0.4, y + w * 0.04, function(cf, i)
-		k:oval(if i == 1 then light(color, 0.08) else color, w * 0.48, w * 0.42, w * 0.48, cf)
+	k:oval(dark(color, 0.2), w * 0.86, w * 0.56, w * 0.86, at(0, y + w * 0.04, 0))
+	around(5, w * 0.33, y + w * 0.02, function(cf, i)
+		k:oval(
+			if i % 2 == 0 then dark(color, 0.09) else color,
+			w * 0.5,
+			w * 0.42,
+			w * 0.46,
+			cf * at(0, (i % 2) * w * 0.05, 0, 8, 0, 0)
+		)
 	end)
+	around(4, w * 0.2, y + w * 0.27, function(cf, i)
+		k:oval(
+			if i % 2 == 0 then light(color, 0.07) else color,
+			w * 0.46,
+			w * 0.38,
+			w * 0.44,
+			cf * at(0, (i % 3) * w * 0.02, 0)
+		)
+	end, 28)
+	k:oval(light(color, 0.18), w * 0.44, w * 0.32, w * 0.42, at(w * 0.03, y + w * 0.45, 0))
 end
 
 -- Touffe d'herbe : trois brins ovales en éventail.
@@ -96,22 +130,29 @@ local function roundTree(
 	bark: Color3,
 	leaves: { Color3 },
 	fruits: { Color3 }?,
-	look: Look?
+	look: Look?,
+	petals: boolean?
 ): Builder
 	return function(position, parent)
-		local k = start(name, position, parent, 0.85, 1.15)
+		local k = start(name, position, parent, 0.85, 1.2)
 		local color = pick(leaves)
-		local h = random:NextNumber(7.4, 9.4)
-		trunk(k, bark, h, 2.1)
-		-- Une branche avec sa touffe de feuilles.
-		k:cyl(bark, 0.7, 3.4, at(1.5, h * 0.62, 0, 0, 0, -58), BARK)
-		k:oval(color, 3.2, 2.7, 3.2, at(3.1, h * 0.62 + 1, 0))
-		crown(k, color, h + 1.6, 9.4)
+		local h = random:NextNumber(7, 9)
+		trunk(k, bark, h, 2)
+		crown(k, color, h + 1.9, 11)
+		-- Une branche basse avec sa touffe.
+		k:oval(bark, 0.8, 4.4, 0.8, at(-1.6, h * 0.62, 0.3, 0, 0, 62), BARK)
+		k:oval(light(color, 0.05), 3.2, 2.6, 3, at(-3.5, h * 0.62 + 1.2, 0.3))
 		if fruits then
 			local fruit = pick(fruits)
-			around(4, 4.5, h + 1.6, function(cf, i)
-				k:ball(fruit, 0.95, cf * at(0, (i % 2) * 1.7 - 0.6, 0.35 - (i % 2) * 0.5), look)
+			around(5, 5.2, h + 1.6, function(cf, i)
+				k:ball(fruit, 1, cf * at(0, (i % 2) * 2.4, (i % 2) * 0.9), look)
 			end, 40)
+		end
+		if petals then
+			-- Pétales tombés au pied de l'arbre.
+			around(4, 3.4, 0.1, function(cf, i)
+				k:oval(light(color, 0.25), 1.1, 0.14, 0.7, cf * at(0, 0, i % 2 * 1.4, 0, i * 50, 0))
+			end, 15)
 		end
 	end
 end
@@ -127,8 +168,10 @@ Nature.oak = roundTree(
 Nature.blossom = roundTree(
 	"Cerisier",
 	rgb(120, 78, 70),
-	{ rgb(255, 172, 208), rgb(255, 196, 222) },
-	{ rgb(255, 255, 255) }
+	{ rgb(255, 160, 204), rgb(255, 184, 218) },
+	{ rgb(255, 250, 235) },
+	nil,
+	true
 )
 -- Arbre barbe à papa (Rainbow).
 Nature.cottonTree = roundTree(
@@ -139,30 +182,61 @@ Nature.cottonTree = roundTree(
 	NEON
 )
 
--- Grand arbre de la forêt : tronc épais avec un trou de hibou, champignons et trois étages.
+-- Grand arbre de la forêt : tronc penché, trois branches qui portent chacune un plateau de
+-- feuilles, un trou de hibou ou des champignons.
 function Nature.forestTree(position: Vector3, parent: Instance)
-	local k = start("ArbreForet", position, parent, 0.85, 1.15)
-	local bark = rgb(112, 76, 48)
-	local color = pick({ rgb(62, 150, 70), rgb(80, 165, 62), rgb(48, 132, 74) })
-	trunk(k, bark, 11, 2.6, 4)
-	k:oval(dark(color, 0.18), 9.6, 4, 9.4, at(0, 9.6, 0))
-	k:oval(color, 8, 4.2, 7.8, at(0.4, 12, 0.2))
-	k:oval(light(color, 0.14), 5.4, 3.8, 5.3, at(-0.2, 14.3, 0))
-	k:oval(color, 4.4, 3, 4.4, at(3.4, 10.4, 1.4))
-	k:oval(color, 4, 2.8, 4, at(-3.2, 10.9, -1.6))
+	local k = start("ArbreForet", position, parent, 0.85, 1.25)
+	local bark = rgb(124, 82, 54)
+	local color = pick({ rgb(70, 164, 76), rgb(92, 178, 66), rgb(54, 146, 82) })
+	k:cyl(bark, 2.6, 8, at(0, 4, 0), TRUNK)
+	k:oval(bark, 2.3, 9, 2.3, at(-0.6, 9.6, 0, 0, 0, 10), BARK)
+	k:oval(dark(bark, 0.06), 4.2, 3.6, 4.2, at(0, 0.3, 0), BARK)
+	around(4, 2.3, 0.35, function(cf, i)
+		k:oval(dark(bark, 0.08 + (i % 2) * 0.08), 1.4, 1.7, 3.6, cf * at(0, 0, 0, -18, 0, 0), BARK)
+	end, 20)
+	-- Trois branches et leurs plateaux (dessous foncé, dessus clair).
+	for i, spec in
+		{
+			{ 3.6, 9, 0.8, 34, 7.4 },
+			{ -4, 11, -0.8, -40, 8 },
+			{ 0.4, 10.4, 3.4, 0, 6.6 },
+		}
+	do
+		local x, y, z, w = spec[1], spec[2], spec[3], spec[5]
+		k:oval(
+			bark,
+			1,
+			5.4,
+			1,
+			at(x * 0.45, y - 1.8, z * 0.45, if i == 3 then 40 else 0, 0, -spec[4] * 1.3),
+			BARK
+		)
+		k:oval(dark(color, 0.16), w, w * 0.34, w * 0.92, at(x, y, z))
+		k:oval(
+			if i == 2 then light(color, 0.08) else color,
+			w * 0.8,
+			w * 0.4,
+			w * 0.76,
+			at(x * 1.04, y + w * 0.14, z)
+		)
+	end
+	-- Le sommet.
+	k:oval(dark(color, 0.1), 8.6, 3.6, 8.2, at(-1.2, 14, 0))
+	k:oval(color, 6.8, 3.4, 6.6, at(-1, 15.4, 0.2))
+	k:oval(light(color, 0.18), 4.2, 2.4, 4, at(-1.3, 16.9, 0))
 	if random:NextNumber() < 0.4 then
 		-- Un hibou regarde depuis son trou.
-		k:oval(INK, 1.3, 1.6, 0.5, at(0, 5, -1.12))
+		k:oval(INK, 1.5, 1.9, 0.6, at(0, 5, -1.12))
 		for _, side in { -1, 1 } do
-			k:ball(rgb(255, 214, 80), 0.42, at(side * 0.28, 5.15, -1.32), NEON)
+			k:ball(rgb(255, 214, 80), 0.5, at(side * 0.32, 5.2, -1.36), NEON)
 		end
 	else
 		for i = 0, 1 do
 			k:oval(
 				pick({ rgb(235, 90, 70), rgb(255, 176, 80) }),
+				1.9 - i * 0.3,
+				0.6,
 				1.7 - i * 0.3,
-				0.5,
-				1.5 - i * 0.3,
 				at(0.5 - i * 1.1, 3 + i * 1.3, -1.35)
 			)
 		end
@@ -174,19 +248,24 @@ local function pine(name: string, greens: { Color3 }, snow: boolean): Builder
 	return function(position, parent)
 		local k = start(name, position, parent, 0.8, 1.15)
 		local green = pick(greens)
-		k:cyl(rgb(128, 82, 52), 1.7, 4, at(0, 2, 0), TRUNK)
-		k:oval(dark(green, 0.2), 3.9, 16.5, 3.9, at(0, 10, 0))
-		for tier, spec in { { 4, 7, 5 }, { 7.1, 6, 4.2 }, { 10.1, 5, 3.3 }, { 12.9, 4, 2.4 } } do
+		local bark = rgb(134, 88, 58)
+		k:cyl(bark, 1.8, 4, at(0, 2, 0), TRUNK)
+		k:oval(dark(bark, 0.08), 3, 1.9, 3, at(0, 0.2, 0), BARK)
+		k:oval(dark(green, 0.22), 4.8, 11, 4.8, at(0, 7.4, 0))
+		k:oval(dark(green, 0.18), 3, 10, 3, at(0, 12.4, 0))
+		for tier, spec in
+			{ { 3.7, 7, 5.8 }, { 6.8, 6, 4.8 }, { 9.8, 5, 3.8 }, { 12.6, 4, 2.8 }, { 15, 3, 1.8 } }
+		do
 			local y, n, long = spec[1], spec[2], spec[3]
-			around(n, long * 0.62, y, function(cf, i)
-				local tone = if (i + tier) % 2 == 0 then green else light(green, 0.12)
-				k:oval(tone, long * 0.82, 1.5, long * 1.25, cf * at(0, 0, 0, -30, 0, 0))
-				if snow and (i + tier) % 2 == 0 then
-					k:oval(SNOW, long * 0.6, 0.8, long * 0.95, cf * at(0, 0.62, -0.15, -30, 0, 0))
+			around(n, long * 0.58, y, function(cf, i)
+				local tone = if (i + tier) % 2 == 0 then green else light(green, 0.1 + tier * 0.02)
+				k:oval(tone, long * 0.86, 1.7, long * 1.24, cf * at(0, 0, 0, -32, 0, 0))
+				if snow and (i + tier) % 2 == 0 and tier < 5 then
+					k:oval(SNOW, long * 0.66, 0.9, long, cf * at(0, 0.66, -0.15, -32, 0, 0))
 				end
 			end, tier * 23)
 		end
-		k:oval(if snow then SNOW else light(green, 0.2), 1.9, 4.6, 1.9, at(0, 16.3, 0))
+		k:oval(if snow then SNOW else light(green, 0.24), 1.3, 3.8, 1.3, at(0, 17, 0))
 	end
 end
 Nature.pine = pine("Sapin", { rgb(54, 142, 92), rgb(66, 156, 92), rgb(44, 126, 84) }, false)
@@ -213,11 +292,24 @@ function Nature.willow(position: Vector3, parent: Instance)
 	local green = pick({ rgb(112, 150, 72), rgb(94, 138, 78), rgb(130, 158, 70) })
 	local bark = rgb(96, 78, 58)
 	trunk(k, bark, 8.4, 2.3, 4)
-	k:oval(dark(green, 0.16), 10, 4.4, 9.6, at(0, 9.6, 0))
-	k:oval(green, 7.6, 3.8, 7.4, at(0.4, 11, 0.3))
-	k:oval(light(green, 0.14), 4.4, 2.4, 4.4, at(-0.5, 12.5, 0))
-	around(8, 4.1, 7, function(cf, i)
-		k:oval(if i % 2 == 0 then green else light(green, 0.14), 1.5, 5.4 + (i % 3) * 1.1, 0.8, cf)
+	k:oval(dark(green, 0.18), 10.4, 4.6, 10, at(0, 9.8, 0))
+	around(4, 2.7, 11, function(cf, i)
+		k:oval(if i % 2 == 0 then green else light(green, 0.08), 5.6, 4, 5.2, cf)
+	end)
+	k:oval(light(green, 0.18), 5, 2.8, 4.8, at(-0.4, 13, 0))
+	-- Mèches : de loin, un rideau ; de près, des pointes plus claires.
+	around(9, 4.5, 7, function(cf, i)
+		local long = 5 + (i * 2 % 3) * 1.2
+		k:oval(
+			if i % 2 == 0 then green else light(green, 0.12),
+			1.8,
+			long,
+			0.9,
+			cf * at(0, 0, 0, 5, 0, 0)
+		)
+		if i % 3 == 0 then
+			k:oval(light(green, 0.3), 0.9, 1.8, 0.6, cf * at(0.2, -long * 0.42, -0.4, 5, 0, 0))
+		end
 	end)
 	if random:NextNumber() < 0.5 then
 		k:ball(rgb(210, 255, 130), 0.6, at(2.4, 5.4, -2.6), NEON)
@@ -230,13 +322,22 @@ function Nature.jungleTree(position: Vector3, parent: Instance)
 	local k = start("ArbreJungle", position, parent, 0.8, 1.15)
 	local green = pick({ rgb(56, 156, 66), rgb(76, 172, 58), rgb(40, 136, 76) })
 	local bark = rgb(132, 92, 56)
-	k:cyl(bark, 2, 12, at(0, 6, 0), TRUNK)
-	around(3, 1.2, 1.4, function(cf)
-		k:wedge(dark(bark, 0.12), 0.7, 3.4, 2.2, cf * at(0, 0.2, -0.4), BARK)
+	k:cyl(bark, 2.1, 12, at(0, 6, 0), TRUNK)
+	k:oval(dark(bark, 0.06), 3.4, 4.6, 3.4, at(0, 0.6, 0), BARK)
+	around(4, 1.6, 1.4, function(cf)
+		k:wedge(dark(bark, 0.12), 0.8, 4.2, 2.8, cf * at(0, 0.4, -0.4, 0, 0, 0), BARK)
 	end)
-	k:oval(dark(green, 0.16), 11.6, 3.8, 11.2, at(0, 11.8, 0))
-	k:oval(green, 9.4, 3.8, 9, at(0.3, 13.6, 0.2))
-	k:oval(light(green, 0.15), 5.8, 3.2, 5.8, at(-0.3, 15.6, 0))
+	k:oval(dark(green, 0.18), 12, 3.6, 11.6, at(0, 11.8, 0))
+	around(5, 3.4, 13, function(cf, i)
+		k:oval(
+			if i % 2 == 0 then green else light(green, 0.07),
+			6,
+			3.8,
+			5.4,
+			cf * at(0, (i % 2) * 0.5, 0)
+		)
+	end)
+	k:oval(light(green, 0.18), 6, 3.2, 5.8, at(-0.3, 15.4, 0))
 	-- Grandes feuilles qui dépassent, lianes et fleur.
 	around(4, 5.6, 11.2, function(cf, i)
 		k:oval(
@@ -319,15 +420,23 @@ local function bush(name: string, leaves: { Color3 }, berries: { Color3 }): Buil
 	return function(position, parent)
 		local k = start(name, position, parent, 0.85, 1.2)
 		local color = pick(leaves)
-		k:oval(dark(color, 0.12), 4.6, 3.2, 4.2, at(0, 1.2, 0))
-		k:oval(color, 3.2, 3, 3.1, at(-0.7, 2.1, 0.3))
-		k:oval(light(color, 0.14), 2.7, 2.3, 2.6, at(1.2, 1.9, -0.4))
+		k:oval(dark(color, 0.16), 4.8, 3, 4.4, at(0, 1.1, 0))
+		around(3, 1.2, 1.7, function(cf, i)
+			k:oval(
+				if i == 0 then light(color, 0.06) else color,
+				2.9,
+				2.7 - i * 0.2,
+				2.7,
+				cf * at(0, i * 0.2, 0)
+			)
+		end)
+		k:oval(light(color, 0.2), 2.1, 1.7, 2, at(0.2, 2.9, 0))
 		local berry = pick(berries)
 		for i = 0, 3 do
 			k:ball(
 				berry,
-				0.55,
-				at(0, 0, 0, 0, i * 90 + 25, 0) * at(0, 1.6 + (i % 2) * 0.9, -1.95 + (i % 2) * 0.35)
+				0.62,
+				at(0, 0, 0, 0, i * 90 + 25, 0) * at(0, 1.5 + (i % 2) * 1.1, -2.5 + (i % 2) * 0.7)
 			)
 		end
 	end

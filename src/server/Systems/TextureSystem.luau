@@ -13,6 +13,7 @@ local TextureSystem = {}
 function TextureSystem.init()
 	-- Les autres systèmes construisent pendant leur init() : on attrape tout ce qui arrive
 	-- dans le Workspace, et on repasse sur ce qui y est déjà.
+	TexturePack.prepare()
 	TexturePack.watch(Workspace)
 end
 

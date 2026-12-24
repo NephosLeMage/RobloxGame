@@ -6,6 +6,7 @@
 -- dans MaterialService par default.project.json) :
 --   - Studs (picots) : herbe, feuillage, et tout ce qui était en plastique ;
 --   - StudsSmall (petits picots) : neige, formes rondes et petites pièces ; Universal : terre, roche, sable, marbre... ; Inlet : bois, tuiles ;
+--   - StudsBig et UniversalBig : les mêmes en plus grand, pour les sols et les falaises ;
 --   - Glue (presque lisse) : tissu, cuir, caoutchouc ; Weld : métaux (avec un peu de reflet).
 -- On garde seulement : néon, verre et champ de force. La glace devient du verre.
 -- Les pets restent lisses (pour leurs visages), et les nuages aussi (attribut « Lisse »).
@@ -14,9 +15,39 @@
 -- Utilisé par le serveur (TextureSystem, BaseSystem, ChestSystem) et le client
 -- (TextureController, pets).
 
+local MaterialService = game:GetService("MaterialService")
+
 local TexturePack = {}
 
 TexturePack.ENABLED = true
+
+-- Grands motifs pour les grandes surfaces (24/12, « améliorer les textures en général ») : sur
+-- un sol ou une falaise, des milliers de petits picots faisaient un grain qui scintille de
+-- loin. Deux fois plus grands, on les lit bien et la surface est plus calme.
+type Big = { name: string, from: string, studs: number }
+local BIGS: { Big } = {
+	{ name = "StudsBig", from = "Studs", studs = 2 },
+	{ name = "UniversalBig", from = "Universal", studs = 4 },
+}
+local BIG_FROM = 12 -- largeur (studs) à partir de laquelle on prend le grand motif
+
+-- Crée les grands motifs s'ils manquent (ils sont aussi dans default.project.json, mais une
+-- place Studio plus ancienne ne les a pas) : une copie du motif normal, étirée. wait = temps
+-- laissé au serveur pour les envoyer (côté joueur).
+function TexturePack.prepare(wait: number?)
+	for _, big in BIGS do
+		local found = if wait
+			then MaterialService:WaitForChild(big.name, wait)
+			else MaterialService:FindFirstChild(big.name)
+		local source = MaterialService:FindFirstChild(big.from)
+		if not found and source and source:IsA("MaterialVariant") then
+			local copy = source:Clone()
+			copy.Name = big.name
+			copy.StudsPerTile = big.studs
+			copy.Parent = MaterialService
+		end
+	end
+end
 
 local M = Enum.Material
 
@@ -97,7 +128,7 @@ function TexturePack.material(material: Enum.Material): Enum.Material
 	return REPLACE[material] or M.SmoothPlastic
 end
 
--- Tout le reste du jeu (bâtiments, casinos, arches, socles, décos...) prend aussi les picots
+-- Tout le reste du jeu (bâtiments, arches, socles, décos...) prend aussi les picots
 -- du pack (Nephos, 15/12 : « applique-le à tout »). Sauf le néon, le verre, le champ de force,
 -- les métaux (dorés, brillants) et les pets (gardés lisses pour leurs visages).
 local DEFAULT_VARIANT = "Studs"
@@ -120,16 +151,33 @@ local function isRound(part: BasePart): boolean
 	return mesh ~= nil and mesh.MeshType == Enum.MeshType.Sphere
 end
 
+-- Largeur de la plus grande face : la dimension du milieu.
+local function faceWidth(part: BasePart): number
+	local size = part.Size
+	return math.max(math.min(size.X, size.Y), math.min(math.max(size.X, size.Y), size.Z))
+end
+
+-- Le grand motif pour les grandes pièces, sinon le motif normal.
+local function bigger(part: BasePart, variant: string): string
+	if faceWidth(part) >= BIG_FROM and not isRound(part) then
+		for _, big in BIGS do
+			if big.from == variant and MaterialService:FindFirstChild(big.name) then
+				return big.name
+			end
+		end
+	end
+	return variant
+end
+
 -- Les picots qui vont à cette pièce (nil = trop petite, elle reste lisse).
 local function studsFor(part: BasePart): string?
-	local size = part.Size
-	-- Largeur de la plus grande face : la dimension du milieu.
-	local width = math.max(math.min(size.X, size.Y), math.min(math.max(size.X, size.Y), size.Z))
+	local width = faceWidth(part)
 	if width < SMOOTH_BELOW then
 		return nil
 	end
 	-- Les gros picots s'étirent sur une surface ronde (passe du 16/12) : on prend les petits.
-	if width < SMALL_STUDS_BELOW or isRound(part) then
+	-- Sauf sur les très grosses boules (collines), où les petits font du grain.
+	if width < SMALL_STUDS_BELOW or (isRound(part) and width < BIG_FROM) then
 		return "StudsSmall"
 	end
 	return "Studs"
@@ -150,7 +198,7 @@ function TexturePack.stud(part: BasePart, variant: string)
 		end
 	end
 	part.Material = Enum.Material.Plastic
-	part.MaterialVariant = variant
+	part.MaterialVariant = bigger(part, variant)
 end
 
 -- Applique le pack à une pièce. smooth = true : garder lisse (pets).

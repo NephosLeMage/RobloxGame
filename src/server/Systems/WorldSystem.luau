@@ -279,29 +279,30 @@ local BORDER_TOPS: { [string]: Color3 } = {
 	vip = Color3.fromRGB(255, 220, 110),
 }
 
--- Couleur des bords du monde (falaises en blocs).
+-- Couleur des bords du monde (falaises en blocs). Éclaircies le 24/12 : dans Studio, les bruns
+-- foncés à l'ombre étaient presque noirs.
 local BORDER_COLORS: { [string]: Color3 } = {
-	ville = Color3.fromRGB(140, 105, 75),
-	prairie = Color3.fromRGB(140, 105, 75),
-	foret = Color3.fromRGB(120, 90, 65),
+	ville = Color3.fromRGB(184, 138, 98),
+	prairie = Color3.fromRGB(184, 138, 98),
+	foret = Color3.fromRGB(160, 120, 88),
 	plage = Color3.fromRGB(200, 170, 120),
 	desert = Color3.fromRGB(210, 160, 100),
-	canyon = Color3.fromRGB(180, 90, 60),
+	canyon = Color3.fromRGB(200, 104, 72),
 	neige = Color3.fromRGB(150, 160, 180),
 	glacier = Color3.fromRGB(140, 190, 230),
-	marais = Color3.fromRGB(90, 80, 60),
+	marais = Color3.fromRGB(126, 114, 86),
 	champignons = Color3.fromRGB(170, 120, 200),
-	cristaux = Color3.fromRGB(100, 70, 150),
+	cristaux = Color3.fromRGB(122, 90, 176),
 	bonbons = Color3.fromRGB(255, 160, 200),
 	ruines = Color3.fromRGB(150, 150, 140),
-	cendres = Color3.fromRGB(50, 40, 45),
-	volcan = Color3.fromRGB(40, 30, 32),
-	etoiles = Color3.fromRGB(60, 50, 110),
-	jungle = Color3.fromRGB(100, 75, 50),
+	cendres = Color3.fromRGB(84, 72, 80),
+	volcan = Color3.fromRGB(76, 58, 62),
+	etoiles = Color3.fromRGB(82, 70, 146),
+	jungle = Color3.fromRGB(150, 112, 76),
 	recif = Color3.fromRGB(230, 200, 170),
 	arcenciel = Color3.fromRGB(200, 160, 255),
-	neon = Color3.fromRGB(30, 25, 50),
-	galaxie = Color3.fromRGB(55, 40, 90),
+	neon = Color3.fromRGB(50, 42, 86),
+	galaxie = Color3.fromRGB(78, 58, 126),
 	vip = Color3.fromRGB(255, 255, 255),
 }
 
@@ -496,7 +497,7 @@ local GROUND_STYLES: { [string]: GroundStyle } = {
 -- Matières Roblox intégrées (texture d'herbe, de sable, de neige...) : pas d'image à envoyer.
 local M = Enum.Material
 local GROUND_MATERIALS: { [string]: Enum.Material } = {
-	ville = M.Sand,
+	ville = M.Grass,
 	prairie = M.Grass,
 	foret = M.LeafyGrass,
 	plage = M.Sand,
@@ -1335,16 +1336,19 @@ local function setupLighting()
 	Lighting.ClockTime = 13.5
 	-- 8 h 24 : « toujours comme ça, un peu moins » : encore un cran plus bas.
 	Lighting.Brightness = 1.05
-	Lighting.ExposureCompensation = -0.45
-	Lighting.Ambient = Color3.fromRGB(88, 88, 95)
-	Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 110)
+	Lighting.ExposureCompensation = -0.5
+	-- 24/12 : ombres plus claires (les falaises et les avatars à l'ombre étaient presque noirs),
+	-- sans rendre le soleil plus fort : l'exposition baisse un peu. AmbientController a les
+	-- mêmes valeurs.
+	Lighting.Ambient = Color3.fromRGB(112, 112, 122)
+	Lighting.OutdoorAmbient = Color3.fromRGB(130, 130, 142)
 	Lighting.ShadowSoftness = 0.45
 	Lighting.EnvironmentDiffuseScale = 0.3
 	Lighting.EnvironmentSpecularScale = 0.1
 
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Saturation = 0.12
-	correction.Contrast = 0.12
+	correction.Contrast = 0.07
 	correction.Brightness = -0.04
 	correction.TintColor = Color3.fromRGB(255, 250, 240)
 	correction.Parent = Lighting

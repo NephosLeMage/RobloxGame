@@ -404,10 +404,10 @@ local function applySky(state: SkyState)
 	-- Mondes de nuit ou de soir (test du 16/12 : Black Hole et Star Kingdom presque noirs
 	-- depuis la lumière plus douce) : plus d'exposition et une lumière ambiante plus claire.
 	local night = state.night
-	Lighting.ExposureCompensation = -0.45 + 0.8 * night
-	Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 110)
-		:Lerp(Color3.fromRGB(155, 150, 190), night)
-	Lighting.Ambient = Color3.fromRGB(88, 88, 95):Lerp(Color3.fromRGB(120, 115, 150), night)
+	Lighting.ExposureCompensation = -0.5 + 0.8 * night
+	Lighting.OutdoorAmbient = Color3.fromRGB(130, 130, 142)
+		:Lerp(Color3.fromRGB(165, 160, 200), night)
+	Lighting.Ambient = Color3.fromRGB(112, 112, 122):Lerp(Color3.fromRGB(132, 126, 160), night)
 	if not skyObject then
 		local created = Instance.new("Sky")
 		created.Name = "CielDuMonde"
