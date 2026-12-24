@@ -1003,7 +1003,7 @@ end
 -- Décorations (liste de Nephos du 15/12)
 ------------------------------------------------------------------------
 -- On les gagne parfois en ouvrant un coffre (plus souvent avec la chance des pets) et on les
--- pose devant son casino (fenêtre Casino). Chaque déco posée donne un bonus de pièces sur les
+-- pose devant sa maison (fenêtre My Base). Chaque déco posée donne un bonus de pièces sur les
 -- coffres. Une déco par monde, et une pour le Jardin VIP. Les modèles 3D sont faits en Parts
 -- (aucune image) par le module serveur DecoModels.
 
@@ -1070,7 +1070,7 @@ local decos: { [string]: DecoInfo } = {
 		chest = "celeste",
 	},
 }
--- Ordre d'affichage dans la fenêtre Casino.
+-- Ordre d'affichage dans la fenêtre My Base.
 local decoOrder: { string } = {}
 for k, theme in DECO_THEMES do
 	decos[theme.id] = {
@@ -1721,10 +1721,10 @@ GameData.Upgrades = table.freeze({
 	},
 	{
 		-- Liste de Nephos du 15/12 : « Upgrade casino, plus grand, plus d'options ». Chaque
-		-- niveau fait monter une tour d'hôtel derrière le casino et ajoute 2 places de déco.
+		-- niveau fait monter une tour derrière la maison et ajoute 2 places de déco.
 		id = "casino",
 		name = "Base Upgrade",
-		description = "Bigger base (hotel tower) and +2 decoration spots",
+		description = "Taller tower behind your base and +2 decoration spots",
 		maxLevel = 3,
 		basePrice = 100000,
 		priceGrowth = 50,
@@ -1746,9 +1746,8 @@ export type HouseSkin = {
 	roofMaterial: Enum.Material?,
 	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
 	sign: string?, -- texte de la grande enseigne (sinon "BASE")
-	trim: Color3?, -- couleur des coins de la maison et du cadre de la porte (sinon blanc)
-	signBoard: Color3?, -- couleur du panneau de l'enseigne
-	signText: Color3?, -- couleur des lettres de l'enseigne
+	signBoard: Color3?, -- couleur du panneau du porche
+	signText: Color3?, -- couleur des lettres du panneau
 	signStroke: Color3?, -- couleur du contour des lettres
 }
 
@@ -1803,31 +1802,23 @@ GameData.HouseSkins = table.freeze({
 		roofMaterial = Enum.Material.Neon,
 	},
 	{
-		-- Casino du diable (skin premium à 500 Robux). Clin d'œil à ANTONBLAST (Summitsphere)
-		-- par les COULEURS et l'ambiance : murs violets, touches magenta et rouges, fenêtres vert
-		-- fluo, ampoules jaunes, porte rouge, zigzag lumineux. Le dessin reste le nôtre (pas de
-		-- porte ronde à pois, pas de bande en zigzag au-dessus de la porte, pas de murs tordus
-		-- comme les leurs, pas de leur enseigne) et nos idées à nous : cornes de diable sur le
-		-- toit, « 7 » de machine à sous sur le fronton. Plaque de crédit sur le côté.
-		-- Décor ajouté par BaseSystem. L'id reste "inferno" : c'est lui qui est sauvegardé.
+		-- Le seul skin casino (skin premium à 500 Robux). Son bâtiment, une tête de diable, est
+		-- dessiné dans shared/DevilCasino : inspiré d'ANTONBLAST (Summitsphere) par les couleurs
+		-- et l'ambiance, avec un dessin à nous et une plaque de crédit sur le côté. L'id reste
+		-- "inferno" : c'est lui qui est sauvegardé.
 		id = "inferno",
 		name = "Devil Jackpot",
 		price = 0,
 		product = "skinInferno",
-		wall = rgb(115, 40, 150),
-		roof = rgb(215, 35, 60),
-		trim = rgb(235, 60, 165),
-		wallMaterial = Enum.Material.SmoothPlastic,
-		roofMaterial = Enum.Material.SmoothPlastic,
+		wall = rgb(92, 42, 134),
+		roof = rgb(218, 28, 58),
 		sign = "DEVIL JACKPOT",
-		signBoard = rgb(70, 15, 90),
 		signText = rgb(255, 50, 60),
 		signStroke = rgb(255, 215, 50),
 	},
 	{
 		-- Maison admin sur le thème des échecs (clin d'œil à un streamer d'échecs, sans son visage,
-		-- son nom ni son logo) : murs blancs, toit noir. Depuis le 15/12, plus de décor en plus
-		-- (demande de Nephos : les skins redeviennent simples, sauf Devil Jackpot).
+		-- son nom ni son logo) : murs blancs, toit noir, un roi et une tour sur le toit.
 		id = "levy",
 		name = "Levy's Base",
 		price = 0,
@@ -1885,7 +1876,7 @@ function GameData.getWalkSpeed(speedLevel: number): number
 		+ 0.75 * math.max(0, speedLevel - 20)
 end
 
--- Places de déco devant le casino : 4 au départ, +2 par niveau de "Casino Upgrade" (10 max).
+-- Places de déco devant la maison : 4 au départ, +2 par niveau de "Base Upgrade" (10 max).
 GameData.BASE_DECO_SPOTS = 4
 GameData.DECO_SPOTS_PER_LEVEL = 2
 GameData.MAX_DECO_SPOTS = 10

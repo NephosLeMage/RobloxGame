@@ -1255,7 +1255,7 @@ local function renderCasino()
 			nameColor = C.goldText,
 			note = if isMax
 				then `Decorations give +{bonus}% coins from chests`
-				else "Next: a taller hotel tower, +2 deco spots",
+				else "Next: a taller tower, +2 deco spots",
 			icon = "base",
 			color = A.casino.from,
 			height = MenuKit.ITEM + bar + (if TOUCH then 0 else -6),

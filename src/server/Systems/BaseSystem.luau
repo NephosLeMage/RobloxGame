@@ -21,7 +21,8 @@ local QuestEvents =
 	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 local Types = require(Shared:WaitForChild("Types"))
 local Format = require(Shared:WaitForChild("Format"))
-local TexturePack = require(Shared:WaitForChild("TexturePack"))
+local DevilCasino = require(Shared:WaitForChild("DevilCasino"))
+local HouseModels = require(Shared:WaitForChild("HouseModels"))
 
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
@@ -32,17 +33,20 @@ local Build = require(Modules:WaitForChild("Build"))
 local DecoModels = require(Modules:WaitForChild("DecoModels"))
 local BaseModels = require(Modules:WaitForChild("BaseModels"))
 local CasinoTower = require(Modules:WaitForChild("CasinoTower"))
+local ClockTower = require(Modules:WaitForChild("ClockTower"))
 
-local BASE_COUNT = 10 -- 10 joueurs max par serveur : un mini casino chacun
+local BASE_COUNT = 10 -- 10 joueurs max par serveur : une base chacun
 local BASE_RADIUS = 165 -- distance des bases au centre
 -- Hauteur du nom du propriétaire au-dessus de sa plaque : sans tour, puis tours 1 à 3.
-local NAME_HEIGHTS = { 11.5, 22, 36, 50 }
+local NAME_HEIGHTS = { 12.5, 24, 38, 54 }
+-- Devil Jackpot est plus haut (cornes et rouleaux « 7 ») : le nom passe encore au-dessus.
+local DEVIL_NAME_HEIGHT = 22
 local HOUSE_BENCHES = 4 -- établis dans la maison (1 au début + amélioration Workbench)
 local MAX_BENCHES = 8 -- avec ceux du jardin (amélioration Bigger Base)
 local BASE_SIZE = 40
 
--- Places des décorations dans le jardin du casino (repère de la base : -Z = vers la ville).
--- Les 4 premières sont libres dès le début, les autres arrivent avec "Casino Upgrade"
+-- Places des décorations dans le jardin (repère de la base : -Z = vers la ville).
+-- Les 4 premières sont libres dès le début, les autres arrivent avec "Base Upgrade"
 -- (2 par niveau, voir GameData.getDecoSpots).
 local DECO_SPOTS: { Vector2 } = {
 	Vector2.new(-9, -8),
@@ -81,24 +85,28 @@ type Base = {
 	benches: { Bench },
 	extension: Model?, -- agrandissement (sol + établis du jardin)
 	extensionLevel: number,
-	marquee: TextLabel, -- texte de la grande enseigne (change avec le skin)
-	marqueeBoard: BasePart, -- panneau de l'enseigne (sa couleur change avec le skin)
-	marqueeStroke: UIStroke, -- contour des lettres de l'enseigne
+	extensionSkin: string, -- skin porté quand il a été construit
+	index: number,
+	accent: Color3, -- couleur de cette base (skins sans couleurs à eux)
+	ground: BaseModels.Ground,
+	house: Model?, -- maison du skin porté (reconstruite quand il change)
+	marquee: TextLabel, -- texte du panneau du porche (change avec le skin)
+	marqueeStroke: UIStroke, -- contour de ses lettres
 	protection: Model?, -- liseré de la zone protégée autour du terrain
 	protectionHalf: number,
 	appliedSkin: string, -- skin de maison affiché en ce moment
 	decoModel: Model?, -- socles et décorations du jardin
 	decoSignature: string, -- ce qui est affiché (pour ne reconstruire que si ça change)
-	tower: Model?, -- tour d'hôtel de l'amélioration "Casino Upgrade"
+	tower: Model?, -- tour de l'amélioration "Base Upgrade"
 	towerSignature: string,
 }
 
 local bases: { Base } = {}
 
--- Couleurs de départ de la grande enseigne (un skin peut les changer).
-local SIGN_BOARD = Color3.fromRGB(150, 20, 40)
+-- Couleurs de départ du panneau du porche (un skin peut les changer).
+local SIGN_BOARD = Color3.fromRGB(64, 48, 96)
 local SIGN_TEXT = Color3.fromRGB(255, 225, 90)
-local SIGN_STROKE = Color3.fromRGB(90, 10, 20)
+local SIGN_STROKE = Color3.fromRGB(34, 24, 58)
 
 -- Couleur de chaque base.
 local BASE_COLORS = {
@@ -207,6 +215,41 @@ local function buildBench(slot: string, cframe: CFrame, parent: Instance): Bench
 	}
 end
 
+-- Construit la maison du skin (dessin dans BaseModels) à la place de l'ancienne. Depuis le 15/12
+-- (demande de Nephos), les skins changent seulement les couleurs, terrain compris. Deux
+-- exceptions : Levy garde ses pièces d'échecs, et Devil Jackpot a son propre bâtiment.
+local function applySkin(base: Base, skinId: string)
+	if base.appliedSkin == skinId then
+		return
+	end
+	base.appliedSkin = skinId
+	local skin = GameData.getHouseSkin(skinId) or GameData.HouseSkins[1]
+	local devil = skin.id == "inferno"
+	local old = base.house
+	local house, signPart, platePart = BaseModels.house(
+		base.center,
+		base.index,
+		skin,
+		base.accent,
+		skin.signBoard or SIGN_BOARD,
+		base.model
+	)
+	-- Les textes passent sur les panneaux de la nouvelle maison.
+	base.marquee.Text = skin.sign or "BASE"
+	base.marquee.TextColor3 = skin.signText or SIGN_TEXT
+	base.marqueeStroke.Color = skin.signStroke or SIGN_STROKE
+	local marqueeGui = base.marquee.Parent :: SurfaceGui
+	marqueeGui.Parent = signPart
+	local plateGui = base.plate.Parent :: SurfaceGui
+	plateGui.Parent = platePart
+	base.plate.TextColor3 = if devil then Color3.fromRGB(255, 224, 92) else Color3.new(1, 1, 1)
+	base.house = house
+	if old then
+		old:Destroy()
+	end
+	BaseModels.paintGround(base.ground, BaseModels.colors(skin, base.accent))
+end
+
 local function buildBase(index: number, folder: Folder): Base
 	-- Décalé d'un demi-cran pour laisser la route (axe Z) libre.
 	local angle = (index - 0.5) / BASE_COUNT * math.pi * 2
@@ -217,20 +260,17 @@ local function buildBase(index: number, folder: Folder): Base
 	local model = Instance.new("Model")
 	model.Name = `Base{index}`
 
-	-- Chaque base a sa couleur (sol, murets, arche).
+	-- Chaque base a sa couleur.
 	local accent = BASE_COLORS[(index - 1) % #BASE_COLORS + 1]
-	model:SetAttribute("Accent", accent)
+	-- Terrain (dessin dans BaseModels). La maison est construite par applySkin.
+	local ground = BaseModels.ground(center, BASE_SIZE, model)
 
-	-- Terrain, jardin et casino (dessin dans BaseModels).
-	local house = BaseModels.house(center, index, accent, BASE_COLORS, BASE_SIZE, model)
-
-	-- Texte de la grande enseigne (il change avec le skin).
+	-- Texte du panneau du porche (il change avec le skin).
 	local marqueeGui = Instance.new("SurfaceGui")
 	marqueeGui.Face = Enum.NormalId.Front
 	marqueeGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	marqueeGui.PixelsPerStud = 40
 	marqueeGui.LightInfluence = 0
-	marqueeGui.Parent = house.sign
 	local marqueeText = Instance.new("TextLabel")
 	marqueeText.Size = UDim2.fromScale(1, 1)
 	marqueeText.BackgroundTransparency = 1
@@ -253,19 +293,20 @@ local function buildBase(index: number, folder: Folder): Base
 		)
 	end
 
-	-- Panneau avec le nom du propriétaire.
-	local post = house.plate
-	-- Nom du propriétaire bien au-dessus du fronton (pour ne pas être caché par les flammes ou
-	-- les pièces d'échecs des skins).
-	local sign =
-		makeBillboard(post, UDim2.fromOffset(220, 40), Vector3.new(0, NAME_HEIGHTS[1], 0), 140)
+	-- Nom du propriétaire bien au-dessus du toit (pour ne pas être caché par les pièces d'échecs
+	-- ou les cornes des skins).
+	local sign = makeBillboard(
+		ground.floor,
+		UDim2.fromOffset(220, 40),
+		Vector3.new(0, NAME_HEIGHTS[1], 0),
+		140
+	)
 	sign.Text = "" -- base libre : pas de panneau
-	-- Texte écrit directement sur le panneau jaune (face vers la place).
+	-- Texte écrit directement sur le panneau jaune de la façade (face vers la place).
 	local plateGui = Instance.new("SurfaceGui")
 	plateGui.Face = Enum.NormalId.Front
 	plateGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	plateGui.PixelsPerStud = 40
-	plateGui.Parent = post
 	local plate = Instance.new("TextLabel")
 	plate.Size = UDim2.fromScale(1, 1)
 	plate.BackgroundTransparency = 1
@@ -285,12 +326,12 @@ local function buildBase(index: number, folder: Folder): Base
 	padding.PaddingBottom = UDim.new(0, 10)
 	padding.Parent = plate
 
-	model.PrimaryPart = house.floor
+	model.PrimaryPart = ground.floor
 	-- Toujours chargée chez les joueurs, même de loin (pour le marqueur "TA BASE").
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model.Parent = folder
 
-	return {
+	local base: Base = {
 		model = model,
 		center = center,
 		owner = nil,
@@ -299,17 +340,23 @@ local function buildBase(index: number, folder: Folder): Base
 		benches = benches,
 		extension = nil,
 		extensionLevel = 0,
+		extensionSkin = "",
+		index = index,
+		accent = accent,
+		ground = ground,
+		house = nil,
 		marquee = marqueeText,
-		marqueeBoard = house.sign,
 		marqueeStroke = marqueeStroke,
 		protection = nil,
 		protectionHalf = 0,
-		appliedSkin = "cottage",
+		appliedSkin = "",
 		decoModel = nil,
 		decoSignature = "",
 		tower = nil,
 		towerSignature = "",
 	}
+	applySkin(base, "cottage")
+	return base
 end
 
 function BaseSystem.getBase(player: Player): Base?
@@ -434,9 +481,11 @@ end
 -- Agrandissement de la base : le terrain grandit et des établis apparaissent dans le jardin,
 -- sous de petits kiosques (ils ne sont pas protégés par le verrou de la maison !).
 local function buildExtension(base: Base, level: number)
-	if base.extensionLevel == level then
+	-- Reconstruit aussi quand le skin change : le terrain et les kiosques prennent ses couleurs.
+	if base.extensionLevel == level and base.extensionSkin == base.appliedSkin then
 		return
 	end
+	base.extensionSkin = base.appliedSkin
 	if base.extension then
 		base.extension:Destroy()
 		base.extension = nil
@@ -452,13 +501,12 @@ local function buildExtension(base: Base, level: number)
 	if level <= 0 then
 		return
 	end
-	local accent = base.model:GetAttribute("Accent")
-	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
+	local colors = BaseModels.colors(GameData.getHouseSkin(base.appliedSkin), base.accent)
 	local model = Instance.new("Model")
 	model.Name = "Agrandissement"
 	local center = base.center
 	local inner = BASE_SIZE / 2
-	BaseModels.terrace(center, inner, inner + 6 * level, color, model)
+	BaseModels.terrace(center, inner, inner + 6 * level, colors, model)
 	-- Les établis du jardin, chacun sous un kiosque.
 	local spots = { { 23, 6 }, { 29, -6 } }
 	for k = 1, level do
@@ -469,7 +517,7 @@ local function buildExtension(base: Base, level: number)
 				* CFrame.Angles(0, math.rad(90), 0)
 			local slot = tostring(HOUSE_BENCHES + (k - 1) * 2 + (if side < 0 then 1 else 2))
 			local bench = buildBench(slot, cframe, model)
-			BaseModels.kiosk(cframe, color, model)
+			BaseModels.kiosk(cframe, colors.accent, model)
 			table.insert(base.benches, bench)
 			wireBench(base, bench)
 		end
@@ -491,9 +539,7 @@ local function updateProtection(base: Base, owned: boolean)
 	if not owned or base.protection then
 		return
 	end
-	local accent = base.model:GetAttribute("Accent")
-	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(120, 220, 255)
-	local glow = color:Lerp(Color3.new(1, 1, 1), 0.35)
+	local glow = base.accent:Lerp(Color3.new(1, 1, 1), 0.35)
 	local model = Instance.new("Model")
 	model.Name = "Protection"
 	for _, side in { -1, 1 } do
@@ -536,99 +582,6 @@ local function updateProtection(base: Base, owned: boolean)
 	base.protectionHalf = half
 end
 
--- Repeint la maison selon le skin choisi (murs et toit). Les couleurs d'origine sont
--- gardées dans des attributs pour pouvoir revenir au skin de départ.
-local SKIN_WALLS = { Mur = true, Facade = true, Linteau = true, Pignon = true }
-local SKIN_TRIM = { CadrePorte = true, Coin = true } -- blancs, sauf si le skin a "trim"
-local function applySkin(base: Base, skinId: string)
-	if base.appliedSkin == skinId then
-		return
-	end
-	base.appliedSkin = skinId
-	local skin = GameData.getHouseSkin(skinId) or GameData.HouseSkins[1]
-	for _, child in base.model:GetChildren() do
-		local isRoof = child.Name == "Toit"
-		local isTrim = SKIN_TRIM[child.Name] == true
-		if child:IsA("BasePart") and (SKIN_WALLS[child.Name] or isRoof or isTrim) then
-			if child:GetAttribute("OrigColor") == nil then
-				child:SetAttribute("OrigColor", child.Color)
-				child:SetAttribute("OrigMaterial", child.Material.Name)
-			end
-			local color = if isRoof then skin.roof elseif isTrim then skin.trim else skin.wall
-			local material = if isRoof
-				then skin.roofMaterial
-				elseif isTrim then nil
-				else skin.wallMaterial
-			local origColor = child:GetAttribute("OrigColor")
-			local origMaterial = child:GetAttribute("OrigMaterial")
-			child.Color = color
-				or (if typeof(origColor) == "Color3" then origColor else child.Color)
-			-- (Toujours passé par le pack de textures lisses.)
-			if material then
-				child.Material = TexturePack.material(material)
-			elseif typeof(origMaterial) == "string" then
-				child.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
-			end
-			-- Pièce au style du pack (picots) : sa texture ne marche que sur du Plastic.
-			if child.MaterialVariant ~= "" then
-				child.Material = Enum.Material.Plastic
-			end
-		end
-	end
-	-- Le skin change aussi le sol du terrain (demande de Nephos du 15/12 : « que les skins
-	-- affectent les plaques aussi ») : bord aux couleurs du toit, dessus aux couleurs des murs.
-	for _, name in { "Sol", "Dessus" } do
-		local plate = base.model:FindFirstChild(name)
-		if plate and plate:IsA("BasePart") then
-			if plate:GetAttribute("OrigColor") == nil then
-				plate:SetAttribute("OrigColor", plate.Color)
-				plate:SetAttribute("OrigMaterial", plate.Material.Name)
-			end
-			local skinColor = if name == "Sol"
-				then (if skin.roof then skin.roof:Lerp(Color3.new(0, 0, 0), 0.25) else nil)
-				else (if skin.wall then skin.wall:Lerp(Color3.new(1, 1, 1), 0.3) else nil)
-			local origColor = plate:GetAttribute("OrigColor")
-			local origMaterial = plate:GetAttribute("OrigMaterial")
-			if skinColor then
-				plate.Color = skinColor
-				plate.Material = if plate.MaterialVariant ~= ""
-					then Enum.Material.Plastic
-					else Enum.Material.SmoothPlastic
-			else
-				plate.Color = if typeof(origColor) == "Color3" then origColor else plate.Color
-				if plate.MaterialVariant ~= "" then
-					-- Texture du pack (picots ou bois) : elle ne marche que sur du Plastic.
-					plate.Material = Enum.Material.Plastic
-				elseif typeof(origMaterial) == "string" then
-					plate.Material = TexturePack.material((Enum.Material :: any)[origMaterial])
-				end
-			end
-		end
-	end
-	-- Texte et couleurs de la grande enseigne, puis décor propre au skin. Depuis le 15/12
-	-- (demande de Nephos), seuls Devil Jackpot et Levy (pièces d'échecs) gardent un décor en
-	-- plus : les autres skins changent seulement les couleurs.
-	base.marquee.Text = skin.sign or "BASE"
-	base.marquee.TextColor3 = skin.signText or SIGN_TEXT
-	base.marqueeStroke.Color = skin.signStroke or SIGN_STROKE
-	base.marqueeBoard.Color = skin.signBoard or SIGN_BOARD
-	local oldDeco = base.model:FindFirstChild("DecoSkin")
-	if oldDeco then
-		oldDeco:Destroy()
-	end
-	if skin.id == "levy" or skin.id == "inferno" then
-		local deco = Instance.new("Model")
-		deco.Name = "DecoSkin"
-		if skin.id == "levy" then
-			-- Nephos (15/12) : « tu peux garder les pièces d'échecs au-dessus ».
-			BaseModels.chess(base.center, deco)
-		else
-			BaseModels.devil(base.center, deco)
-		end
-		deco.Parent = base.model
-	end
-end
-
 -- Socles et décorations du jardin : une place par niveau débloqué, la déco posée dessus et
 -- son nom (avec son bonus). Reconstruit seulement quand quelque chose change.
 local function updateDecos(base: Base, data: Types.PlayerData?)
@@ -648,8 +601,6 @@ local function updateDecos(base: Base, data: Types.PlayerData?)
 	if spots <= 0 then
 		return
 	end
-	local accent = base.model:GetAttribute("Accent")
-	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
 	local model = Instance.new("Model")
 	model.Name = "Decos"
 	for index = 1, math.min(spots, #DECO_SPOTS) do
@@ -658,7 +609,7 @@ local function updateDecos(base: Base, data: Types.PlayerData?)
 		local decoId = placed[index]
 		local deco = decoId and GameData.Decos[decoId]
 		-- Socle avec 4 coins à la couleur de la base (et un « + » lumineux si la place est libre).
-		local pedestal = BaseModels.pedestal(at, PEDESTAL_HEIGHT, color, deco == nil, model)
+		local pedestal = BaseModels.pedestal(at, PEDESTAL_HEIGHT, base.accent, deco == nil, model)
 		if decoId and deco then
 			local _, height =
 				DecoModels.build(decoId, at * CFrame.new(0, PEDESTAL_HEIGHT, 0), model)
@@ -693,17 +644,20 @@ local function updateDecos(base: Base, data: Types.PlayerData?)
 	base.decoModel = model
 end
 
--- Tour d'hôtel derrière le casino ("Casino Upgrade"), aux couleurs du skin porté.
+-- Tour derrière la maison ("Base Upgrade"), aux couleurs du skin : une tour de l'horloge, ou
+-- l'hôtel pour Devil Jackpot (le seul skin casino).
 local function updateTower(base: Base, level: number, skinId: string)
-	local signature = if level > 0 then `{level}|{skinId}` else ""
+	local signature = `{level}|{skinId}`
 	if signature == base.towerSignature then
 		return
 	end
 	base.towerSignature = signature
-	-- Le nom flottant passe au-dessus de la tour : de face, il cachait l'enseigne HOTEL (vu
-	-- dans Studio le 23/12). De près, le nom se lit sur la plaque de la maison.
+	local devil = skinId == "inferno"
+	-- Le nom flottant passe au-dessus de la tour. De près, le nom se lit sur la façade.
 	local billboard = base.sign.Parent :: BillboardGui
-	billboard.StudsOffset = Vector3.new(0, NAME_HEIGHTS[level + 1] or 50, 0)
+	local height = NAME_HEIGHTS[level + 1] or NAME_HEIGHTS[#NAME_HEIGHTS]
+	billboard.StudsOffset =
+		Vector3.new(0, 14 + (if devil then math.max(height, DEVIL_NAME_HEIGHT) else height), 0)
 	if base.tower then
 		base.tower:Destroy()
 		base.tower = nil
@@ -711,19 +665,16 @@ local function updateTower(base: Base, level: number, skinId: string)
 	if level <= 0 then
 		return
 	end
-	local accent = base.model:GetAttribute("Accent")
-	local color = if typeof(accent) == "Color3" then accent else Color3.fromRGB(255, 180, 60)
-	local h, sat = color:ToHSV()
-	local skin = GameData.getHouseSkin(skinId)
-	local index = tonumber(string.match(base.model.Name, "%d+")) or 1
-	base.tower = CasinoTower.build(base.center, level, {
-		wall = if skin and skin.wall then skin.wall else Color3.fromHSV(h, sat * 0.45, 1),
-		wallMaterial = TexturePack.material(
-			if skin and skin.wallMaterial then skin.wallMaterial else Enum.Material.Marble
-		),
-		roof = if skin and skin.roof then skin.roof else color,
-		accent = color,
-	}, base.model, index * 101 + level)
+	local seed = base.index * 101 + level
+	base.tower = if devil
+		then CasinoTower.build(base.center, level, DevilCasino.Colors, base.model, seed)
+		else ClockTower.build(
+			base.center,
+			level,
+			HouseModels.palette(GameData.getHouseSkin(skinId), base.accent),
+			base.model,
+			seed
+		)
 end
 
 -- Met à jour les établis et l'agrandissement d'une base.
@@ -732,8 +683,8 @@ local function refreshBase(base: Base)
 	local owner = base.owner
 	local data = owner and DataSystem.get(owner)
 	if not owner or not data then
-		buildExtension(base, 0)
 		applySkin(base, "cottage")
+		buildExtension(base, 0)
 		updateDecos(base, nil)
 		updateTower(base, 0, "cottage")
 		for _, bench in base.benches do
@@ -747,9 +698,9 @@ local function refreshBase(base: Base)
 		updateProtection(base, false)
 		return
 	end
+	applySkin(base, data.houseSkin)
 	buildExtension(base, DataSystem.getUpgradeLevel(data, "expand"))
 	updateProtection(base, true)
-	applySkin(base, data.houseSkin)
 	updateDecos(base, data)
 	updateTower(base, DataSystem.getUpgradeLevel(data, "casino"), data.houseSkin)
 	rescueChests(data)
@@ -826,7 +777,7 @@ end
 
 -- Tire au sort la récompense d'un coffre et la donne au joueur : toujours un bonus de
 -- pièces, peut-être un pet (surtout le pet exclusif du coffre) et peut-être une décoration
--- pour le casino. La chance des pets équipés augmente les deux (GameData.getPetChance et
+-- pour la base. La chance des pets équipés augmente les deux (GameData.getPetChance et
 -- GameData.getDecoChance).
 local function giveReward(
 	player: Player,

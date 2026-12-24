@@ -1,5 +1,6 @@
 --!strict
--- Tour d'hôtel derrière le casino (amélioration "Casino Upgrade", liste de Nephos du 15/12 :
+-- Tour d'hôtel du skin Devil Jackpot, le seul encore casino (les autres bases ont une tour de
+-- l'horloge, voir ClockTower). Amélioration "Base Upgrade" (liste de Nephos du 15/12 :
 -- « Upgrade casino, plus grand, plus d'options » ; redessinée le 23/12 avec le reste du jeu).
 -- Elle grandit à chaque niveau : 3, 5 puis 7 étages, avec des fenêtres allumées, des balcons et
 -- des ampoules sur le toit. Niveaux 1 et 2 : un dôme. Niveau 2 : grande enseigne HOTEL à
@@ -33,7 +34,6 @@ local DEPTH = 10
 local MID_Z = FRONT_Z + DEPTH / 2
 local BACK_Z = FRONT_Z + DEPTH
 local PODIUM_HEIGHT = 1.6
-local WINDOW_ON = rgb(255, 225, 140)
 local WINDOW_OFF = rgb(70, 80, 110)
 
 export type Colors = {
@@ -41,6 +41,7 @@ export type Colors = {
 	wallMaterial: Enum.Material,
 	roof: Color3,
 	accent: Color3,
+	window: Color3, -- vitres allumées
 }
 
 -- Projecteur sur le toit : un rayon de lumière penché qui tourne autour de la verticale.
@@ -88,7 +89,7 @@ local function dome(k: Kit, cf: CFrame, colors: Colors)
 	k:group(cf, function()
 		k:cyl(colors.wall, 8, 2.4, at(0, 1.2, 0), { mat = colors.wallMaterial })
 		around(6, 3.75, 1.2, function(piece)
-			k:box(WINDOW_ON, 1.3, 1.4, 0.6, piece, NEON)
+			k:box(colors.window, 1.3, 1.4, 0.6, piece, NEON)
 		end)
 		k:cyl(GOLD, 8.7, 0.5, at(0, 2.5, 0), BRASS)
 		k:oval(colors.roof, 8, 7, 8, at(0, 2.7, 0))
@@ -184,7 +185,7 @@ function CasinoTower.build(
 	local function window(cf: CFrame, w: number)
 		local lit = rng:NextNumber() < 0.75
 		k:box(
-			if lit then WINDOW_ON else WINDOW_OFF,
+			if lit then colors.window else WINDOW_OFF,
 			w,
 			3.4,
 			0.3,
