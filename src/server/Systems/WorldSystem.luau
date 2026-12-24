@@ -26,6 +26,7 @@ local Nature = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild
 local Cliffs = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Cliffs"))
 local GroundDetails =
 	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("GroundDetails"))
+local Shade = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Shade"))
 local Roads = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Roads"))
 local Sculpt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sculpt"))
 
@@ -1442,6 +1443,21 @@ function WorldSystem.init()
 	end
 
 	print(`[WorldSystem] {#GameData.Worlds} mondes construits`)
+
+	-- Et dans chaque arbre ou monument, les ombres déjà couvertes par leurs voisines : un monde
+	-- à la fois, pendant que le jeu démarre.
+	task.spawn(function()
+		for _, worldFolder in root:GetChildren() do
+			for _, child in worldFolder:GetChildren() do
+				for _, model in if child:IsA("Folder") then child:GetChildren() else { child } do
+					if model:IsA("Model") then
+						Shade.trim(model)
+					end
+				end
+			end
+			task.wait()
+		end
+	end)
 end
 
 return WorldSystem

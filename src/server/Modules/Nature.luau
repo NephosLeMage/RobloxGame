@@ -1374,7 +1374,7 @@ function Nature.lavaPool(position: Vector3, parent: Instance)
 			h,
 			2.5,
 			cf * at(0, h / 2 - 0.3, 0, 0, i * 9, (i % 3 - 1) * 7),
-			ROCK
+			{ mat = Enum.Material.Slate, solid = true, shadow = false } -- trop basse pour en faire
 		)
 	end)
 	local lava =

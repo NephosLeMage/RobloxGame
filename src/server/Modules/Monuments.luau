@@ -245,6 +245,7 @@ function Monuments.pond(position: Vector3, size: number, parent: Instance, shore
 			{
 				solid = true,
 				name = "Bassin",
+				shadow = false,
 			}
 		)
 		-- Un morceau de plage sur deux un peu plus haut : ils ne clignotent pas.
@@ -259,6 +260,7 @@ function Monuments.pond(position: Vector3, size: number, parent: Instance, shore
 				mat = Enum.Material.Sand,
 				solid = true,
 				name = "Plage",
+				shadow = false,
 			}
 		)
 	end)

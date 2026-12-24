@@ -26,6 +26,7 @@ local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ArchModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("ArchModels"))
 local GateModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("GateModels"))
+local Shade = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Shade"))
 
 local VIP_PASS = Monetization.getPass("vipWorld")
 local VIP_PASS_ID = if VIP_PASS then VIP_PASS.id else 0
@@ -202,6 +203,10 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		tryUnlock(player, world)
 	end)
 
+	local arch = model:FindFirstChild("Arche")
+	if arch then
+		Shade.trim(arch)
+	end
 	model.PrimaryPart = wall
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model.Parent = parent
