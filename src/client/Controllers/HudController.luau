@@ -13,6 +13,7 @@
 -- joueurs sont en haut) ; sur téléphone, en haut (le joystick et le saut sont en bas).
 -- Le client n'a aucun pouvoir : il affiche ce que le serveur envoie.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +43,13 @@ local touch = HudKit.touch
 local LEFT_WIDTH = HudKit.span(3)
 local RIGHT_WIDTH = HudKit.span(2)
 local BLOCK_HEIGHT = HudKit.span(3) -- une carte et 2 rangées de boutons
+-- La carte des mondes, plus petite sur téléphone (24/12 : le haut du HUD y prenait 40 % de
+-- l'écran et cachait les noms des joueurs).
+local WORLD_BAR = if touch then 72 else 80 -- hauteur de la carte
+local NODE = if touch then 36 else 42 -- taille du rond d'un monde
+local NODE_STEP = if touch then 52 else 60 -- distance entre deux mondes sur la barre
+local CHIP = 26 -- hauteur des pastilles
+local TOP_WIDTH, TOP_HEIGHT = HudKit.TOP_WIDTH, HudKit.TOP_HEIGHT -- la carte, 7 d'espace, les pastilles
 local AD_TIME = 10 -- secondes entre deux offres
 
 local HudController = {}
@@ -50,19 +58,66 @@ local screen: ScreenGui
 local uiScale: UIScale
 local top: Frame -- barre des mondes, événement, Boost
 local bottom: Frame -- objectif, niveau
--- Raisons de cacher le bas du HUD (fenêtre ouverte, œuf qui éclot...).
-local bottomHiddenBy: { [string]: boolean } = {}
+local left: Frame -- pièces et menus
+local right: Frame -- récompenses et offre
+local menuGrid: Frame -- les 6 boutons de gauche
+local levelBar: Frame
+local objective: Frame
 
-local function setBottomHidden(reason: string, hidden: boolean)
-	bottomHiddenBy[reason] = if hidden then true else nil
-	if bottom then
-		bottom.Visible = next(bottomHiddenBy) == nil
+-- Ce que fait le joueur en ce moment : le HUD range ce qui gênerait.
+local windowOpen = false
+local nearEgg = false
+local hatching = false
+local objectiveWanted = false
+
+local function refreshVisible()
+	left.Visible = not hatching
+	right.Visible = not hatching
+	-- Téléphone, près d'un œuf : les 6 boutons couvraient les boutons « Hatch ».
+	menuGrid.Visible = not (touch and nearEgg)
+	-- Près d'un œuf, le panneau de ses chances prend le haut (EggBoardController) ; une fenêtre
+	-- ouverte le prend aussi.
+	top.Visible = not (hatching or nearEgg or windowOpen)
+	bottom.Visible = not (windowOpen or (touch and nearEgg))
+	levelBar.Visible = not hatching
+	objective.Visible = objectiveWanted and not hatching
+end
+
+-- Pendant l'éclosion d'un œuf, il ne reste que l'œuf à l'écran (23/12 : on voyait tout le HUD,
+-- la barre d'objets et les boutons « Hatch » derrière les pets).
+local hatchCallbacks: { (hatching: boolean) -> () } = {}
+local hatchToken = 0
+
+local function applyHatching(value: boolean)
+	if hatching == value then
+		return
+	end
+	hatching = value
+	refreshVisible()
+	Toast.setHatching(value)
+	for _, callback in hatchCallbacks do
+		task.spawn(callback, value)
 	end
 end
 
--- Pendant l'éclosion d'un œuf, le nom du pet s'affiche en bas (HatchController).
-function HudController.setHatching(hatching: boolean)
-	setBottomHidden("hatch", hatching)
+function HudController.setHatching(value: boolean)
+	hatchToken += 1
+	local mine = hatchToken
+	if value or player:GetAttribute("AutoHatch") == nil then
+		applyHatching(value)
+		return
+	end
+	-- Auto Hatch : l'œuf suivant arrive tout de suite, le HUD ne clignote pas entre les deux.
+	task.delay(1.2, function()
+		if mine == hatchToken then
+			applyHatching(false)
+		end
+	end)
+end
+
+-- Appelle `callback` quand une éclosion commence et quand elle finit.
+function HudController.onHatching(callback: (hatching: boolean) -> ())
+	table.insert(hatchCallbacks, callback)
 end
 
 local function attributeNumber(name: string, default: number): number
@@ -133,7 +188,7 @@ local function buildWallet(parent: Frame)
 		Size = UDim2.fromOffset(LEFT_WIDTH, TILE),
 		LayoutOrder = 1,
 		Parent = parent,
-	})
+	}, 18, 3)
 	HudKit.icon("coins", {
 		Position = UDim2.fromOffset(10, 11),
 		Size = UDim2.fromOffset(50, 50),
@@ -159,8 +214,8 @@ local function buildWallet(parent: Frame)
 		Parent = card,
 	})
 	-- Chance totale (pets, niveau, bonus) : le trèfle et son multiplicateur.
-	HudKit.icon("luck", {
-		Position = UDim2.fromOffset(150, 42),
+	HudKit.smallIcon("luck", {
+		Position = UDim2.fromOffset(150, 41),
 		Size = UDim2.fromOffset(20, 20),
 		Parent = card,
 	})
@@ -222,10 +277,45 @@ local function menuTile(
 	})
 end
 
+-- Appelle `changed` quand le joueur arrive devant un œuf ou s'en va : quand un de ses boutons
+-- (qui portent un de ces attributs) s'affiche ou se cache.
+local function watchEggs(attributes: { string }, changed: (near: boolean) -> ())
+	local shown: { [ProximityPrompt]: boolean } = {}
+	local function forget(prompt: ProximityPrompt)
+		if shown[prompt] then
+			shown[prompt] = nil
+			changed(next(shown) ~= nil)
+		end
+	end
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		for _, name in attributes do
+			if prompt:GetAttribute(name) ~= nil then
+				shown[prompt] = true
+				changed(true)
+				return
+			end
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(forget)
+	-- Un œuf déchargé pendant que le joueur était devant (téléportation) ne prévient pas
+	-- toujours : sans ça, le haut du HUD restait caché.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for prompt in shown do
+				if not prompt:IsDescendantOf(Workspace) then
+					forget(prompt)
+				end
+			end
+		end
+	end)
+end
+
 local function buildMenus()
-	local left = makeBlock("Gauche", 0, LEFT_WIDTH)
+	left = makeBlock("Gauche", 0, LEFT_WIDTH)
 	buildWallet(left)
 	local grid = makeGrid(left, 3, 2)
+	menuGrid = grid
 	menuTile(grid, 1, "shop", "shop", "Shop", Color.gold)
 	menuTile(grid, 2, "pets", "pets", "Pets", Color.blue)
 	menuTile(grid, 3, "upgrades", "upgrades", "Upgrades", Color.blue)
@@ -233,7 +323,7 @@ local function buildMenus()
 	local index = menuTile(grid, 5, "index", "star", "Index", Color.blue)
 	local more = menuTile(grid, 6, "more", "more", "More", Color.blue)
 
-	local right = makeBlock("Droite", 1, RIGHT_WIDTH)
+	right = makeBlock("Droite", 1, RIGHT_WIDTH)
 	local rewards = makeGrid(right, 2, if touch then 1 else 2)
 	local quests = menuTile(rewards, 1, "quests", "quests", "Quests", Color.purple)
 	local pass = menuTile(rewards, 2, "battlepass", "trophy", "Pass", Color.purple)
@@ -259,28 +349,10 @@ local function buildMenus()
 		end
 	end)
 
-	-- Téléphone : près d'un œuf, les 6 boutons se cachent (ils couvraient « Hatch »).
-	if touch then
-		local nearEggs: { [ProximityPrompt]: boolean } = {}
-		local function refresh()
-			local near = next(nearEggs) ~= nil
-			grid.Visible = not near
-			setBottomHidden("egg", near)
-		end
-		ProximityPromptService.PromptShown:Connect(function(prompt)
-			if prompt:GetAttribute("EggId") ~= nil then
-				nearEggs[prompt] = true
-				refresh()
-			end
-		end)
-		ProximityPromptService.PromptHidden:Connect(function(prompt)
-			if nearEggs[prompt] then
-				nearEggs[prompt] = nil
-				refresh()
-			end
-		end)
-	end
-	return right
+	watchEggs({ "EggId", "RobuxEgg" }, function(near: boolean)
+		nearEgg = near
+		refreshVisible()
+	end)
 end
 
 ------------------------------------------------------------------------
@@ -372,7 +444,7 @@ local function buildAd(parent: Frame)
 			return
 		end
 		currentKey = pass.key
-		picture.Image = HudKit.imageOf(pass.icon)
+		HudKit.setIcon(picture, pass.icon)
 		name.Text = pass.name
 		price.Text = `R$ {pass.price}`
 		if animate then
@@ -408,121 +480,265 @@ end
 -- rebours ne la fasse pas trembler.
 local function makeChip(order: number, iconName: string, width: number): (Frame, TextLabel)
 	local chip = HudKit.card({
-		Size = UDim2.fromOffset(width, 28),
+		Size = UDim2.fromOffset(width, CHIP),
 		LayoutOrder = order,
-	}, 14)
-	HudKit.icon(iconName, {
+	}, 13, 2.5)
+	HudKit.smallIcon(iconName, {
 		Name = "Icone",
-		Position = UDim2.fromOffset(8, 4),
-		Size = UDim2.fromOffset(20, 20),
+		Position = UDim2.fromOffset(7, 2),
+		Size = UDim2.fromOffset(22, 22),
 		Parent = chip,
 	})
 	local text = HudKit.text({
 		Text = "",
-		Position = UDim2.fromOffset(32, 4),
-		Size = UDim2.new(1, -42, 1, -8),
+		Position = UDim2.fromOffset(32, 3),
+		Size = UDim2.new(1, -42, 1, -6),
 		Max = 16,
 		Parent = chip,
 	})
 	return chip, text
 end
 
+-- La barre des mondes (24/12, Nephos : « tu pourrais faire un mini truc par monde sur la barre,
+-- car là c'est juste une barre quasi vide »). Une route qui défile avec le joueur, avec un rond
+-- et un petit dessin par monde : en couleur quand il est ouvert, en ombre avant. Le monde où l'on
+-- est reste au milieu, en plus gros.
+type Node = { frame: Frame, icon: ViewportFrame, scale: UIScale, border: UIStroke }
+
 local function buildWorldBar()
 	top = create("Frame", {
 		Name = "Haut",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, GAP),
-		Size = UDim2.fromOffset(460, 84),
+		Size = UDim2.fromOffset(TOP_WIDTH, TOP_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	})
-	-- Une case par monde : colorée si le monde est ouvert, sombre sinon.
 	local bar = HudKit.card({
 		Name = "Mondes",
-		Size = UDim2.new(1, 0, 0, 18),
+		Size = UDim2.new(1, 0, 0, WORLD_BAR),
+		BackgroundTransparency = 0,
 		Parent = top,
-	}, 9)
-	local track = create("Frame", {
-		Position = UDim2.fromOffset(5, 4),
-		Size = UDim2.new(1, -10, 1, -8),
+	}, 18, 3)
+	local window = create("Frame", {
+		Name = "Route",
+		Position = UDim2.fromOffset(6, 4),
+		Size = UDim2.new(1, -12, 0, NODE + 12),
 		BackgroundTransparency = 1,
+		ClipsDescendants = true,
 		Parent = bar,
 	})
+	-- `strip` glisse : son point 0 est la ville, puis un monde tous les NODE_STEP.
+	local strip = create("Frame", {
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Parent = window,
+	})
 	local count = GameData.WORLD_COUNT
-	local segments: { [number]: Frame } = {}
-	for k = 1, count do
-		segments[k] = create("Frame", {
-			Position = UDim2.new((k - 1) / count, 1, 0, 0),
-			Size = UDim2.new(1 / count, -2, 1, 0),
-			Parent = track,
-		}, { HudKit.corner(4) })
+	local vip: GameData.WorldInfo? = nil
+	for _, world in GameData.Worlds do
+		if world.vip then
+			vip = world
+		end
 	end
-	-- Le joueur : un repère blanc qui avance avec lui.
-	local marker = create("Frame", {
-		Name = "Joueur",
+	local first = if vip then -1 else 0
+	local function line(from: number, to: number, color: Color3, zIndex: number): Frame
+		return create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(from * NODE_STEP, 0),
+			Size = UDim2.fromOffset((to - from) * NODE_STEP, 10),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = zIndex,
+			Parent = strip,
+		}, { HudKit.corner(5) })
+	end
+	line(first, count, Color3.fromRGB(84, 72, 118), 1)
+	local opened = line(first, 0, Color.gold, 2) -- la partie déjà ouverte
+
+	local nodes: { [number]: Node } = {}
+	local function addNode(k: number, world: GameData.WorldInfo)
+		local border = HudKit.border(3)
+		local scale = create("UIScale", {})
+		local frame = create("Frame", {
+			Name = world.id,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(k * NODE_STEP, 0),
+			Size = UDim2.fromOffset(NODE, NODE),
+			BackgroundColor3 = world.portalColor,
+			ZIndex = 3,
+			Parent = strip,
+		}, {
+			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			create("UIGradient", {
+				Color = ColorSequence.new(Color.white, Color3.fromRGB(190, 180, 215)),
+				Rotation = 90,
+			}),
+			border,
+			scale,
+		})
+		local icon = HudKit.icon(`monde_{world.id}`, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.84, 0.84),
+			Parent = frame,
+		})
+		nodes[k] = { frame = frame, icon = icon, scale = scale, border = border }
+	end
+	if vip then
+		addNode(-1, vip)
+	end
+	addNode(0, GameData.Worlds[1])
+	for k = 1, count do
+		local world = GameData.getRoadWorld(k)
+		if world then
+			addNode(k, world)
+		end
+	end
+	-- Le cadenas du prochain monde à ouvrir.
+	local lock = HudKit.smallIcon("lock", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(10, 24),
-		BackgroundColor3 = Color.white,
-		ZIndex = 3,
-		Parent = track,
-	}, { HudKit.corner(5), HudKit.border(2.5) })
+		Position = UDim2.fromScale(0.86, 0.84),
+		Size = UDim2.fromOffset(22, 22),
+		ZIndex = 4,
+		Visible = false,
+	})
+	-- Les bords s'effacent : la route continue des deux côtés.
+	for _, side in { 0, 1 } do
+		create("Frame", {
+			AnchorPoint = Vector2.new(side, 0),
+			Position = UDim2.fromScale(side, 0),
+			Size = UDim2.new(0, 46, 1, 0),
+			BackgroundColor3 = Color.card,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Parent = window,
+		}, {
+			create("UIGradient", {
+				Transparency = NumberSequence.new(0, 1),
+				Rotation = if side == 0 then 0 else 180,
+			}),
+		})
+	end
 
 	-- Dessous : où l'on est (à gauche) et le prochain monde à ouvrir (à droite).
 	local here = HudKit.text({
 		Name = "Ici",
 		Text = "Base Town",
-		Position = UDim2.fromOffset(4, 23),
-		Size = UDim2.new(0.5, -8, 0, 20),
+		Position = UDim2.fromOffset(14, WORLD_BAR - 24),
+		Size = UDim2.new(0.42, -16, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Max = 17,
-		Parent = top,
+		Parent = bar,
 	})
 	local goal = HudKit.text({
 		Name = "Prochain",
 		Text = "",
 		TextColor3 = Color.soft,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 23),
-		Size = UDim2.new(0.5, -8, 0, 20),
+		Position = UDim2.new(1, -14, 0, WORLD_BAR - 24),
+		Size = UDim2.new(0.58, -16, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Max = 17,
-		Parent = top,
+		Parent = bar,
 	})
+	local function setOpen(k: number, world: GameData.WorldInfo, open: boolean)
+		local node = nodes[k]
+		if node then
+			node.frame.BackgroundColor3 = if open
+				then world.portalColor
+				else Color3.fromRGB(92, 82, 128)
+			-- Fermé : une ombre, pour donner envie de savoir ce qu'il y a dedans.
+			node.icon.ImageColor3 = if open then Color.white else Color3.fromRGB(52, 42, 84)
+		end
+	end
 	local function refreshWorlds()
 		local worlds = UIController.getState().worlds
 		local nextWorld: GameData.WorldInfo? = nil
+		local last = 0
 		for k = 1, count do
 			local world = GameData.getRoadWorld(k)
 			if world then
 				local open = world.unlockPrice <= 0 or worlds[world.id] == true
-				segments[k].BackgroundColor3 = if open then world.portalColor else Color.soft
-				segments[k].BackgroundTransparency = if open then 0 else 0.8
+				setOpen(k, world, open)
 				if not open and not nextWorld then
 					nextWorld = world
+					local node = nodes[k]
+					lock.Parent = if node then node.frame else nil
+				elseif open and not nextWorld then
+					last = k
 				end
 			end
 		end
+		if vip then
+			setOpen(-1, vip, player:GetAttribute("Pass_vipWorld") == true)
+		end
+		lock.Visible = nextWorld ~= nil
+		opened.Size = UDim2.fromOffset((last - first) * NODE_STEP, 10)
 		goal.Text = if nextWorld
 			then `Next: {nextWorld.name} {Format.number(nextWorld.unlockPrice)}`
 			else "All worlds open!"
 	end
 	UIController.onStateChanged(refreshWorlds)
-	refreshWorlds()
+	onAttribute("Pass_vipWorld", refreshWorlds)
 
-	-- Position du joueur, et un message quand il entre ou sort de la ville (zone sûre).
-	local length = GameData.WORLD_SIZE * count
+	-- Le monde où l'on est : plus gros, contour blanc.
+	local current: number? = nil
+	local function setCurrent(k: number)
+		if k == current then
+			return
+		end
+		for index, node in nodes do
+			local mine = index == k
+			node.border.Color = if mine then Color.white else Color.ink
+			node.frame.ZIndex = if mine then 4 else 3
+			TweenService:Create(node.scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), {
+				Scale = if mine then 1.14 else 0.86,
+			}):Play()
+		end
+		current = k
+	end
+	setCurrent(0)
+
+	-- La route avance avec le joueur, et un message s'affiche quand il entre ou sort de la ville
+	-- (zone sûre).
 	local wasTown: boolean? = nil
+	local place = 0
 	task.spawn(function()
 		while true do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				local distance = math.clamp(root.Position.Z - GameData.CITY_HALF, 0, length)
-				marker.Position = UDim2.fromScale(distance / length, 0.5)
+				local z = root.Position.Z
 				local world = GameData.getZoneAt(root.Position)
+				local wanted = if z < GameData.CITY_HALF
+					then math.max(0, z / GameData.CITY_HALF * 0.5)
+					else math.min(
+						(z - GameData.CITY_HALF) / GameData.WORLD_SIZE + 0.5,
+						count + 0.3
+					)
+				if world and world.vip then
+					wanted = -1
+				end
+				if math.abs(wanted - place) > 0.004 then
+					-- Loin (téléportation) : on y va d'un coup, sinon ça glisse.
+					local far = math.abs(wanted - place) > 3
+					place = wanted
+					local target = UDim2.new(0.5, -place * NODE_STEP, 0.5, 0)
+					if far then
+						strip.Position = target
+					else
+						TweenService:Create(
+							strip,
+							TweenInfo.new(0.22, Enum.EasingStyle.Linear),
+							{ Position = target }
+						):Play()
+					end
+				end
 				if world then
 					here.Text = world.name
+					setCurrent(world.index)
 					local town = world.index == 0
 					if wasTown ~= nil and town ~= wasTown then
 						Toast.show(
@@ -542,8 +758,8 @@ end
 local function buildChips()
 	local row = create("Frame", {
 		Name = "Infos",
-		Position = UDim2.fromOffset(0, 50),
-		Size = UDim2.new(1, 0, 0, 28),
+		Position = UDim2.fromOffset(0, WORLD_BAR + 7),
+		Size = UDim2.new(1, 0, 0, CHIP),
 		BackgroundTransparency = 1,
 		Parent = top,
 	}, {
@@ -558,7 +774,7 @@ local function buildChips()
 	local EVENT_ICONS = { luck = "luck", coins = "coins", eggs = "egg" }
 	local event, eventText = makeChip(1, "luck", 184)
 	event.Parent = row
-	local eventIcon = event:FindFirstChild("Icone") :: ImageLabel
+	local eventIcon = event:FindFirstChild("Icone") :: Frame
 	local boost, boostText = makeChip(2, "boost", 156)
 	boost.Visible = false
 	boost.Parent = row
@@ -566,7 +782,7 @@ local function buildChips()
 		while true do
 			local active = LuckyHour.current()
 			local shown = active or LuckyHour.nextEvent()
-			eventIcon.Image = HudKit.imageOf(EVENT_ICONS[shown.id] or "star")
+			HudKit.setSmallIcon(eventIcon, EVENT_ICONS[shown.id] or "gift")
 			local name = if active then shown.effect else shown.name
 			eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
 			event.BackgroundColor3 = if active then shown.color else Color.card
@@ -590,7 +806,8 @@ local function buildLevel()
 		Position = UDim2.new(0.5, 12, 1, 0),
 		Size = UDim2.fromOffset(276, 22),
 		Parent = bottom,
-	}, 10)
+	}, 11, 2.5)
+	levelBar = bar
 	local fill = create("Frame", {
 		BackgroundColor3 = Color.purple,
 		Size = UDim2.fromScale(0, 1),
@@ -654,7 +871,8 @@ local function buildObjective(parent: Instance)
 		LayoutOrder = 2,
 		Visible = false,
 		Parent = parent,
-	})
+	}, 18, 3)
+	objective = card
 	local picture = HudKit.icon("chest", {
 		Position = UDim2.fromOffset(12, 8),
 		Size = UDim2.fromOffset(36, 36),
@@ -706,12 +924,13 @@ local function buildObjective(parent: Instance)
 		else
 			step, message = 2, "Follow the road and grab a chest!"
 		end
-		card.Visible = message ~= ""
+		objectiveWanted = message ~= ""
+		refreshVisible()
 		stepText.Text = if learned then "" else `{step}/4`
 		if message ~= shownText then
 			shownText = message
 			text.Text = message
-			picture.Image = HudKit.imageOf(iconName)
+			HudKit.setIcon(picture, iconName)
 			HudKit.pop(card, 0.9)
 		end
 	end
@@ -724,13 +943,35 @@ local function buildObjective(parent: Instance)
 end
 
 -- Bouton « Auto Hatch » (pass du même nom) : visible près d'un œuf déjà utilisé, et tant
--- qu'il est allumé pour pouvoir l'éteindre.
-local function buildAutoHatch(parent: Instance)
+-- qu'il est allumé pour pouvoir l'éteindre. Pendant l'éclosion, il passe dans son propre écran,
+-- devant le fond sombre et sous les pets (test du 23/12 : les noms des pets le couvraient).
+local HATCH_GAP = 12 -- entre le bas de l'écran, le bouton et les pets
+local autoHatchHeight = 0
+
+-- Place à laisser en bas de l'écran pendant l'éclosion, en pixels.
+function HudController.autoHatchSpace(): number
+	if player:GetAttribute("AutoHatch") == nil then
+		return 0
+	end
+	return (autoHatchHeight + 2 * HATCH_GAP) * uiScale.Scale
+end
+
+local function buildAutoHatch(parent: Instance, size: UDim2)
+	autoHatchHeight = size.Y.Offset
+	local above = HudKit.screen("AutoHatchDevant", 21, 1.2) -- l'éclosion est à 20
+	above.Parent = player:WaitForChild("PlayerGui")
+	local front = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -HATCH_GAP),
+		Size = size,
+		BackgroundTransparency = 1,
+		Parent = above,
+	})
 	local button = create("TextButton", {
 		Name = "AutoHatch",
 		Text = "",
 		AutoButtonColor = true,
-		Size = UDim2.fromOffset(180, 40),
+		Size = size,
 		LayoutOrder = 1,
 		Visible = false,
 		Parent = parent,
@@ -738,19 +979,20 @@ local function buildAutoHatch(parent: Instance)
 	local text = HudKit.text({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -20, 1, -14),
+		Size = UDim2.new(1, -24, 0, 28),
 		Text = "",
-		Max = 20,
+		Max = 22,
 		Parent = button,
 	})
 	local lastEgg: string? = nil
-	local nearEggs: { [ProximityPrompt]: boolean } = {}
+	local nearEggs = false
 	local function refresh()
 		local on = player:GetAttribute("AutoHatch") ~= nil
-		local near = lastEgg ~= nil and next(nearEggs) ~= nil
+		local near = lastEgg ~= nil and nearEggs
 		button.Visible = player:GetAttribute("Pass_autoHatch") == true
-			and (near or on)
+			and (on or (near and not hatching))
 			and not UIController.isPanelOpen()
+		button.Parent = if hatching then front else parent
 		text.Text = if on then "Auto Hatch: ON" else "Auto Hatch: OFF"
 		button.BackgroundColor3 = if on
 			then Color3.fromRGB(52, 178, 92)
@@ -763,17 +1005,9 @@ local function buildAutoHatch(parent: Instance)
 			Remotes.SetAutoHatch:FireServer(lastEgg)
 		end
 	end)
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		if typeof(prompt:GetAttribute("EggId")) == "string" then
-			nearEggs[prompt] = true
-			refresh()
-		end
-	end)
-	ProximityPromptService.PromptHidden:Connect(function(prompt)
-		if nearEggs[prompt] then
-			nearEggs[prompt] = nil
-			refresh()
-		end
+	watchEggs({ "EggId" }, function(near: boolean)
+		nearEggs = near
+		refresh()
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local eggId = prompt:GetAttribute("EggId")
@@ -783,6 +1017,7 @@ local function buildAutoHatch(parent: Instance)
 		end
 	end)
 	UIController.onPanelChanged(refresh)
+	HudController.onHatching(refresh)
 	onAttribute("AutoHatch", refresh)
 	onAttribute("Pass_autoHatch", refresh)
 end
@@ -814,17 +1049,21 @@ local function buildBottom()
 	buildObjective(stack)
 	if touch then
 		-- Les boutons « Hatch » prennent le milieu : Auto Hatch va en bas à droite, à côté du
-		-- bouton de saut.
-		buildAutoHatch(create("Frame", {
-			Name = "AutoHatch",
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -190, 1, -MARGIN),
-			Size = UDim2.fromOffset(180, 40),
-			BackgroundTransparency = 1,
-			Parent = screen,
-		}))
+		-- bouton de saut. Plus grand que sur PC : on le touche avec le pouce.
+		local size = UDim2.fromOffset(200, 58)
+		buildAutoHatch(
+			create("Frame", {
+				Name = "AutoHatch",
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -190, 1, -MARGIN),
+				Size = size,
+				BackgroundTransparency = 1,
+				Parent = screen,
+			}),
+			size
+		)
 	else
-		buildAutoHatch(stack)
+		buildAutoHatch(stack, UDim2.fromOffset(190, 42))
 	end
 end
 
@@ -832,29 +1071,34 @@ end
 local function fitCenter()
 	local canvas = screen.AbsoluteSize.X / math.max(uiScale.Scale, 0.01)
 	local free = if touch then canvas - 2 * (MARGIN + LEFT_WIDTH + GAP) else canvas
-	top.Size = UDim2.fromOffset(math.clamp(free, 260, 460), 84)
+	local width = math.clamp(free, 260, TOP_WIDTH)
+	top.Size = UDim2.fromOffset(width, TOP_HEIGHT)
+	-- Dans la barre de Roblox quand il y a la place entre ses boutons : le milieu de l'écran, où
+	-- est le joueur, reste libre.
+	local inBar = HudKit.fitsTopBar(width * uiScale.Scale)
+	top.Position = UDim2.new(0.5, 0, 0, if inBar then HudKit.topBarY(uiScale.Scale) else GAP)
 	bottom.Size = UDim2.fromOffset(math.clamp(free, 260, 440), 140)
 end
 
 function HudController.start()
 	screen, uiScale = HudKit.screen("HUD", 0, 1.2)
 	screen.Parent = player:WaitForChild("PlayerGui")
-	local right = buildMenus()
+	buildMenus()
 	buildAd(right)
 	buildWorldBar()
 	buildChips()
 	buildBottom()
 	fitCenter()
+	refreshVisible()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitCenter)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCenter)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fitCenter)
 
-	-- Fenêtre ouverte : le bas du HUD se range (elle descend jusqu'en bas). Sur téléphone, le
-	-- haut aussi : la fenêtre prend toute la hauteur.
+	-- Fenêtre ouverte : le haut et le bas du HUD se rangent, elle prend toute la hauteur.
 	UIController.onPanelChanged(function(name: string?)
-		local open = name ~= nil
-		setBottomHidden("window", open)
-		top.Visible = not (touch and open)
-		Toast.setWindowOpen(open)
+		windowOpen = name ~= nil
+		refreshVisible()
+		Toast.setWindowOpen(windowOpen)
 	end)
 end
 

@@ -125,6 +125,7 @@ local function autoHatchLoop()
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not egg or not position or not PassSystem.owns(player, "autoHatch") then
 				autoHatch[player] = nil
+				player:SetAttribute("AutoHatch", nil)
 			elseif root and (root.Position - position).Magnitude <= AUTO_RANGE then
 				if not hatch(player, egg, maxHatch(player)) then
 					autoHatch[player] = nil
@@ -136,7 +137,7 @@ local function autoHatchLoop()
 end
 
 -- Socle et œuf cartoon (le même pour tous les œufs). Renvoie le socle, la coquille et la
--- demi-hauteur de l'œuf.
+-- hauteur du haut de l'œuf, chapeau compris, au-dessus de son centre (pour le panneau).
 local function buildEggVisual(
 	egg: GameData.EggInfo,
 	cframe: CFrame,
@@ -154,11 +155,14 @@ local function buildEggVisual(
 	part({
 		Name = "Anneau",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.6, 9.6 * s, 9.6 * s),
+		Size = Vector3.new(0.5, 9.4 * s, 9.4 * s),
 		CFrame = cframe * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = egg.color,
 		Material = Enum.Material.Neon,
 	}, model)
+
+	-- Marche, gemmes et coupe de pétales autour du socle (23/12).
+	EggLooks.pedestal(egg.color, cframe, s, model)
 
 	-- L'œuf cartoon : coquille brillante, motif et objet du dessus uniques (EggLooks),
 	-- reflet blanc et étincelles. Il flotte et tourne (animé par le client).
@@ -173,7 +177,7 @@ local function buildEggVisual(
 	)
 	shell.Name = "Oeuf"
 	-- Motif et objet du dessus propres à chaque œuf (shared/EggLooks, demande du 19/12).
-	EggLooks.decorate(egg.id, egg.color, center, a, b, eggVisual)
+	EggLooks.decorate(egg.id, egg.color, center, a, eggVisual)
 	-- Reflet blanc en haut à gauche (donne l'effet "brillant" cartoon).
 	local shine = Build.oval(
 		(center * CFrame.new(-1.2 * s, 1.6 * s, -1.6 * s)).Position,
@@ -210,7 +214,21 @@ local function buildEggVisual(
 	Build.float(eggVisual, 0.6)
 	Build.spin(eggVisual, 0.5)
 	Build.particles(shell, egg.color:Lerp(Color3.new(1, 1, 1), 0.3), { Rate = 4 })
-	return pedestal, shell, b
+	return pedestal, shell, EggLooks.top(egg.id, b) - 0.9
+end
+
+-- Ce que le client doit savoir d'un panneau pour le poser à côté de l'œuf quand le joueur
+-- s'approche (EggBoardController). `points` = hauteur du contenu.
+local function tagBoard(
+	billboard: BillboardGui,
+	egg: GameData.EggInfo,
+	eggHalfHeight: number,
+	points: number
+)
+	billboard:SetAttribute("EggId", egg.id)
+	billboard:SetAttribute("EggHalfHeight", eggHalfHeight)
+	billboard:SetAttribute("Points", points)
+	CollectionService:AddTag(billboard, "EggBoard")
 end
 
 -- Panneau vide au-dessus d'un œuf qui suit la progression : le client le remplit avec le
@@ -221,8 +239,7 @@ local function dynamicBoard(egg: GameData.EggInfo, shell: BasePart, eggHalfHeigh
 	billboard.Size = UDim2.fromScale(8, 6)
 	billboard.StudsOffset = Vector3.new(0, eggHalfHeight + 4.4, 0)
 	billboard.MaxDistance = 70
-	billboard:SetAttribute("EggId", egg.id)
-	billboard:SetAttribute("EggHalfHeight", eggHalfHeight)
+	tagBoard(billboard, egg, eggHalfHeight, 0)
 	-- Accroché à l'œuf par Adornee, mais rangé HORS du modèle de l'œuf : l'œuf flotte et
 	-- tourne avec PivotTo, qui déplaçait aussi les pets en 3D du panneau (test du 20/12).
 	billboard.Adornee = shell
@@ -243,7 +260,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	local pedestal, shell, b = buildEggVisual(egg, cframe, model)
 
 	local prompt = Instance.new("ProximityPrompt")
-	-- L'œuf VIP : le client écrit le prix de son joueur (EggBoardController).
+	-- L'œuf VIP : le client écrit le prix de son joueur (EggBoardController). Les autres : il
+	-- le change pendant Egg Sale (étiquette « EggPrompt »).
 	prompt.ActionText = if egg.dynamic then "Hatch" else `Hatch ({Format.number(egg.price)} coins)`
 	prompt.ObjectText = if egg.hidden then `{egg.name} (admins only)` else egg.name
 	prompt.MaxActivationDistance = 10
@@ -257,6 +275,9 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	-- un décalage Y positif fait MONTER le bouton.
 	prompt.UIOffset = Vector2.new(0, PROMPT_GAP)
 	prompt.Parent = pedestal
+	if not egg.dynamic then
+		CollectionService:AddTag(prompt, "EggPrompt")
+	end
 	prompt.Triggered:Connect(function(player)
 		hatch(player, egg, 1)
 	end)
@@ -312,26 +333,34 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	local billboard = Instance.new("BillboardGui")
 	-- Taille en studs (et plus en pixels) : on sait exactement où tombe le bas du panneau.
 	-- Test du 16/12 : avec 5 pets (mondes 5, 10, 15, 20), la dernière ligne était cachée par
-	-- l'œuf. Le bas du panneau est maintenant 1,4 stud au-dessus du haut de l'œuf.
-	local panelHeight = (60 + 24 * #egg.drops) * 0.04
+	-- l'œuf. Le bas du panneau est maintenant juste au-dessus du chapeau de l'œuf.
+	local points = 62 + 24 * #egg.drops
+	local panelHeight = points * 0.04
 	billboard.Size = UDim2.fromScale(8, panelHeight)
 	billboard.StudsOffset = Vector3.new(0, b + 1.4 + panelHeight / 2, 0)
 	billboard.MaxDistance = 70
 	billboard.Adornee = shell -- hors du modèle de l'œuf (voir dynamicBoard)
+	tagBoard(billboard, egg, b, points)
 	billboard.Parent = model
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(40, 42, 60)
-	frame.BackgroundTransparency = 0.15
+	-- Même fond que les cartes du HUD, avec un contour de la couleur de l'œuf (23/12).
+	frame.BackgroundColor3 = Color3.fromRGB(38, 28, 62)
+	frame.BackgroundTransparency = 0.05
 	frame.Parent = billboard
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0, 12)
 	round.Parent = frame
+	local border = Instance.new("UIStroke")
+	border.Color = egg.color:Lerp(Color3.new(1, 1, 1), 0.25)
+	border.Thickness = 2.5
+	border.Parent = frame
 	local layout = Instance.new("UIListLayout")
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.Parent = frame
 
-	local function line(text: string, color: Color3, height: number, petId: string?)
+	local function line(text: string, color: Color3, height: number, petId: string?): TextLabel
 		local label = Instance.new("TextLabel")
 		-- Ligne d'un pet : le client y ajoute le pet en 3D (EggBoardController, 20/12).
 		if petId then
@@ -339,16 +368,18 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 			CollectionService:AddTag(label, "EggPetLine")
 		end
 		-- Hauteur en part du panneau (le panneau a une taille en studs).
-		label.Size = UDim2.new(0.95, 0, height / (60 + 24 * #egg.drops), 0)
+		label.Size = UDim2.new(0.95, 0, height / points, 0)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.FredokaOne
 		label.TextScaled = true
 		label.TextColor3 = color
 		label.Text = text
 		label.Parent = frame
+		return label
 	end
 	line(egg.name, Color3.new(1, 1, 1), 26)
-	line(`{Format.number(egg.price)}`, Color3.fromRGB(255, 215, 70), 24)
+	-- Le client écrit le prix réduit ici pendant Egg Sale.
+	line(`{Format.number(egg.price)} coins`, Color3.fromRGB(255, 215, 70), 24).Name = "Prix"
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
 		-- Chance en « 1 sur n » (demande de Nephos du 15/12).

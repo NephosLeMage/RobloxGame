@@ -10,8 +10,8 @@
 --   !tp <monde> [joueur]        téléporte dans un monde (numéro, town ou vip) et le débloque
 --   !pet <joueur> <pet> [nombre] [niveau]   donne des pets   ex. !pet me clover pup 10 golden
 --   !spins <joueur> <nombre>    donne des tours de la roue Robux   ex. !spins me 5
---   !skins <joueur>             donne tous les skins de casino Robux
---   !deco <joueur> <deco|all> [nombre]   donne des décos de casino   ex. !deco me pine tree 3
+--   !skins <joueur>             donne tous les skins de base Robux
+--   !deco <joueur> <deco|all> [nombre]   donne des décos de base     ex. !deco me pine tree 3
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
 --   !temple <joueur>            ouvre le Temple de Midas   ex. !temple me
@@ -479,7 +479,7 @@ local function runCommand(player: Player, message: string)
 	end
 
 	if command == "skins" then
-		-- Tous les skins de casino payants (Robux) pour ce joueur, pour toujours.
+		-- Tous les skins de base payants (Robux) pour ce joueur, pour toujours.
 		for _, target in targets do
 			local data = DataSystem.get(target)
 			if data then

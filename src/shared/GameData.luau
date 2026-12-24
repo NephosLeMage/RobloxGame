@@ -16,7 +16,6 @@ export type PetInfo = {
 	luck: number,
 	value: number, -- prix de revente (pièces)
 	color: Color3,
-	style: string?, -- forme spéciale (chien, télé, masque...) dessinée par PetFollowController
 	exclusive: boolean?, -- pet qu'on ne trouve que dans les coffres (jamais dans un œuf)
 }
 
@@ -158,19 +157,13 @@ type WorldTheme = {
 	legendary: boolean?, -- le 3e pet est Légendaire au lieu d'Épique
 	secret: PetTheme?, -- un 4e pet Secret, très rare (mondes 5, 10, 15 et 20)
 	pets: { PetTheme },
-	specials: { SpecialPet }?, -- pets spéciaux en plus (Légendaire ou Secret), chacun avec sa forme
+	specials: { SpecialPet }?, -- pets spéciaux en plus (Légendaire ou Secret)
 }
-type SpecialPet = { pet: PetTheme, rarity: string, style: string }
+type SpecialPet = { pet: PetTheme, rarity: string }
 
 -- Raccourci pour un pet spécial : Légendaire (poids 1) ou Secret (poids 0.2).
-local function special(
-	id: string,
-	name: string,
-	color: Color3,
-	rarity: string,
-	style: string
-): SpecialPet
-	return { pet = { id = id, name = name, color = color }, rarity = rarity, style = style }
+local function special(id: string, name: string, color: Color3, rarity: string): SpecialPet
+	return { pet = { id = id, name = name, color = color }, rarity = rarity }
 end
 
 local function p(id: string, name: string, color: Color3): PetTheme
@@ -198,7 +191,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(60, 160, 70),
 		chestName = "Mossy Chest",
 		chestColor = rgb(90, 150, 70),
-		specials = { special("toutou", "Top Dog", rgb(200, 120, 50), "Legendary", "dog") },
+		specials = { special("toutou", "Top Dog", rgb(200, 120, 50), "Legendary") },
 		pets = {
 			p("feuillu", "Leafy", rgb(70, 150, 70)),
 			p("noisette", "Hazel", rgb(190, 130, 70)),
@@ -225,7 +218,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(240, 180, 70),
 		chestName = "Golden Chest",
 		chestColor = rgb(255, 200, 50),
-		specials = { special("retrotele", "Retro TV", rgb(120, 110, 150), "Legendary", "tv") },
+		specials = { special("retrotele", "Retro TV", rgb(120, 110, 150), "Legendary") },
 		pets = {
 			p("scarabee", "Scarab", rgb(60, 180, 170)),
 			p("cactou", "Cactoo", rgb(110, 190, 80)),
@@ -254,7 +247,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(150, 210, 255),
 		chestName = "Frost Chest",
 		chestColor = rgb(170, 220, 255),
-		specials = { special("masquegivre", "Frost Mask", rgb(40, 130, 255), "Secret", "mask") },
+		specials = { special("masquegivre", "Frost Mask", rgb(40, 130, 255), "Secret") },
 		pets = {
 			p("flocon", "Flake", rgb(210, 240, 255)),
 			p("pingou", "Penguo", rgb(70, 90, 140)),
@@ -269,7 +262,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Crystal Chest",
 		chestColor = rgb(150, 225, 255),
 		specials = {
-			special("seigneurfantome", "Phantom Lord", rgb(180, 255, 230), "Secret", "ghost"),
+			special("seigneurfantome", "Phantom Lord", rgb(180, 255, 230), "Secret"),
 		},
 		pets = {
 			p("glacon", "Icy", rgb(170, 230, 255)),
@@ -285,7 +278,7 @@ local THEMES: { WorldTheme } = {
 		chestName = "Swamp Chest",
 		chestColor = rgb(90, 120, 60),
 		specials = {
-			special("panierlapin", "Basket Bun", rgb(215, 150, 70), "Legendary", "basket"),
+			special("panierlapin", "Basket Bun", rgb(215, 150, 70), "Legendary"),
 		},
 		pets = {
 			p("grenouz", "Froggo", rgb(100, 200, 80)),
@@ -329,8 +322,8 @@ local THEMES: { WorldTheme } = {
 		chestName = "Sugar Chest",
 		chestColor = rgb(255, 150, 200),
 		specials = {
-			special("chococot", "Choco Cluck", rgb(75, 40, 22), "Secret", "chicken"),
-			special("coeurcristal", "Crystal Heart", rgb(255, 120, 200), "Legendary", "heart"),
+			special("chococot", "Choco Cluck", rgb(75, 40, 22), "Secret"),
+			special("coeurcristal", "Crystal Heart", rgb(255, 120, 200), "Legendary"),
 		},
 		pets = {
 			p("sucrette", "Sugarpop", rgb(255, 170, 220)),
@@ -345,7 +338,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(200, 170, 100),
 		chestName = "Ancient Chest",
 		chestColor = rgb(150, 130, 90),
-		specials = { special("cyclobot", "Cyclobot", rgb(170, 180, 195), "Secret", "cyclops") },
+		specials = { special("cyclobot", "Cyclobot", rgb(170, 180, 195), "Secret") },
 		pets = {
 			p("totemi", "Totemi", rgb(200, 140, 70)),
 			p("golemou", "Golemy", rgb(140, 140, 150)),
@@ -359,7 +352,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(255, 140, 60),
 		chestName = "Magma Chest",
 		chestColor = rgb(255, 100, 40),
-		specials = { special("masqueenfer", "Inferno Mask", rgb(255, 90, 30), "Secret", "mask") },
+		specials = { special("masqueenfer", "Inferno Mask", rgb(255, 90, 30), "Secret") },
 		pets = {
 			p("braisou", "Embery", rgb(255, 120, 50)),
 			p("fumeron", "Puffsmoke", rgb(110, 100, 100)),
@@ -373,7 +366,7 @@ local THEMES: { WorldTheme } = {
 		accent = rgb(255, 80, 40),
 		chestName = "Dragon Chest",
 		chestColor = rgb(110, 30, 40),
-		specials = { special("masquevide", "Void Mask", rgb(90, 30, 140), "Secret", "mask") },
+		specials = { special("masquevide", "Void Mask", rgb(90, 30, 140), "Secret") },
 		pets = {
 			p("dracou", "Draco", rgb(120, 40, 40)),
 			p("pyros", "Pyros", rgb(255, 170, 30)),
@@ -487,10 +480,10 @@ GameData.VIP_HALF = 175
 -- sont rapprochés de la route d'autant (ROAD_X_SCALE : x = 90 devient x = 67,5).
 GameData.WORLD_WIDTH = 250
 GameData.ROAD_X_SCALE = 0.75
--- Pyramides (monuments) : celle du désert (monde 4, œufs des admins) et celle du Red Canyon
--- (monde 5, la « pyramide mesa », Temple de Midas depuis le 20/12). Depuis le centre du monde.
+-- Depuis le centre du monde : la pyramide du désert (monde 4, œufs des admins), la seule du jeu
+-- depuis le 24/12, et le Temple de Midas taillé dans une falaise du Red Canyon (monde 5).
 GameData.DESERT_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -40 * GameData.ROAD_Z_SCALE)
-GameData.CANYON_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -45 * GameData.ROAD_Z_SCALE)
+GameData.CANYON_TEMPLE = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -45 * GameData.ROAD_Z_SCALE)
 GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number
 	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
@@ -539,8 +532,7 @@ local function pet(
 	rarity: string,
 	luck: number,
 	value: number,
-	color: Color3,
-	style: string?
+	color: Color3
 ): PetInfo
 	return {
 		name = name,
@@ -548,7 +540,6 @@ local function pet(
 		luck = luck,
 		value = value,
 		color = color,
-		style = style,
 	}
 end
 
@@ -654,7 +645,7 @@ local pets: { [string]: PetInfo } = {
 		rgb(255, 190, 60)
 	),
 	-- Pet troll de la salle secrète de la pyramide (désert)
-	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185), "levy"),
+	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185)),
 }
 pets.agneauhalo.exclusive = true
 pets.chatchance.exclusive = true
@@ -662,14 +653,13 @@ pets.chiotpass.exclusive = true
 pets.lionroyal.exclusive = true
 for k, theme in THEMES do
 	local common = commonValue(k)
-	local function make(petTheme: PetTheme, rarity: string, style: string?): PetInfo
+	local function make(petTheme: PetTheme, rarity: string): PetInfo
 		return pet(
 			petTheme.name,
 			rarity,
 			luckFor(rarity, k),
 			nice(common * VALUE_PARTS[rarity]),
-			petTheme.color,
-			style
+			petTheme.color
 		)
 	end
 	local third = theme.pets[3]
@@ -685,7 +675,7 @@ for k, theme in THEMES do
 		pets[legend.id] = make(legend, "Legendary")
 	end
 	for _, extra in theme.specials or {} do
-		pets[extra.pet.id] = make(extra.pet, extra.rarity, extra.style)
+		pets[extra.pet.id] = make(extra.pet, extra.rarity)
 	end
 	local exclusive = EXCLUSIVES[theme.id]
 	if exclusive then
@@ -830,8 +820,7 @@ for _, dominus in DOMINUS do
 		"Dominus",
 		dominus.luck,
 		nice(commonValue(20) * dominus.parts),
-		dominus.color,
-		"dominus"
+		dominus.color
 	)
 	info.exclusive = true
 	pets[dominus.id] = info
@@ -1014,7 +1003,7 @@ end
 -- Décorations (liste de Nephos du 15/12)
 ------------------------------------------------------------------------
 -- On les gagne parfois en ouvrant un coffre (plus souvent avec la chance des pets) et on les
--- pose devant son casino (fenêtre Casino). Chaque déco posée donne un bonus de pièces sur les
+-- pose devant sa maison (fenêtre My Base). Chaque déco posée donne un bonus de pièces sur les
 -- coffres. Une déco par monde, et une pour le Jardin VIP. Les modèles 3D sont faits en Parts
 -- (aucune image) par le module serveur DecoModels.
 
@@ -1081,7 +1070,7 @@ local decos: { [string]: DecoInfo } = {
 		chest = "celeste",
 	},
 }
--- Ordre d'affichage dans la fenêtre Casino.
+-- Ordre d'affichage dans la fenêtre My Base.
 local decoOrder: { string } = {}
 for k, theme in DECO_THEMES do
 	decos[theme.id] = {
@@ -1461,7 +1450,7 @@ local worlds: { WorldInfo } = {
 				maxDistance = GameData.CITY_HALF,
 				chest = "",
 				chestCount = 0,
-				groundColor = rgb(225, 168, 72), -- sable doré (moins clair depuis le 16/12)
+				groundColor = rgb(122, 200, 96), -- pelouse (sable doré avant le 24/12)
 			},
 		},
 	},
@@ -1732,10 +1721,10 @@ GameData.Upgrades = table.freeze({
 	},
 	{
 		-- Liste de Nephos du 15/12 : « Upgrade casino, plus grand, plus d'options ». Chaque
-		-- niveau fait monter une tour d'hôtel derrière le casino et ajoute 2 places de déco.
+		-- niveau fait monter une tour derrière la maison et ajoute 2 places de déco.
 		id = "casino",
 		name = "Base Upgrade",
-		description = "Bigger base (hotel tower) and +2 decoration spots",
+		description = "Taller tower behind your base and +2 decoration spots",
 		maxLevel = 3,
 		basePrice = 100000,
 		priceGrowth = 50,
@@ -1757,9 +1746,8 @@ export type HouseSkin = {
 	roofMaterial: Enum.Material?,
 	adminOnly: boolean?, -- réservé aux admins (gratuit pour eux, invisible pour les autres)
 	sign: string?, -- texte de la grande enseigne (sinon "BASE")
-	trim: Color3?, -- couleur des coins de la maison et du cadre de la porte (sinon blanc)
-	signBoard: Color3?, -- couleur du panneau de l'enseigne
-	signText: Color3?, -- couleur des lettres de l'enseigne
+	signBoard: Color3?, -- couleur du panneau du porche
+	signText: Color3?, -- couleur des lettres du panneau
 	signStroke: Color3?, -- couleur du contour des lettres
 }
 
@@ -1814,31 +1802,23 @@ GameData.HouseSkins = table.freeze({
 		roofMaterial = Enum.Material.Neon,
 	},
 	{
-		-- Casino du diable (skin premium à 500 Robux). Clin d'œil à ANTONBLAST (Summitsphere)
-		-- par les COULEURS et l'ambiance : murs violets, touches magenta et rouges, fenêtres vert
-		-- fluo, ampoules jaunes, porte rouge, zigzag lumineux. Le dessin reste le nôtre (pas de
-		-- porte ronde à pois, pas de bande en zigzag au-dessus de la porte, pas de murs tordus
-		-- comme les leurs, pas de leur enseigne) et nos idées à nous : cornes de diable sur le
-		-- toit, « 7 » de machine à sous sur le fronton. Plaque de crédit sur le côté.
-		-- Décor ajouté par BaseSystem. L'id reste "inferno" : c'est lui qui est sauvegardé.
+		-- Le seul skin casino (skin premium à 500 Robux). Son bâtiment, une tête de diable, est
+		-- dessiné dans shared/DevilCasino : inspiré d'ANTONBLAST (Summitsphere) par les couleurs
+		-- et l'ambiance, avec un dessin à nous et une plaque de crédit sur le côté. L'id reste
+		-- "inferno" : c'est lui qui est sauvegardé.
 		id = "inferno",
 		name = "Devil Jackpot",
 		price = 0,
 		product = "skinInferno",
-		wall = rgb(115, 40, 150),
-		roof = rgb(215, 35, 60),
-		trim = rgb(235, 60, 165),
-		wallMaterial = Enum.Material.SmoothPlastic,
-		roofMaterial = Enum.Material.SmoothPlastic,
+		wall = rgb(92, 42, 134),
+		roof = rgb(218, 28, 58),
 		sign = "DEVIL JACKPOT",
-		signBoard = rgb(70, 15, 90),
 		signText = rgb(255, 50, 60),
 		signStroke = rgb(255, 215, 50),
 	},
 	{
 		-- Maison admin sur le thème des échecs (clin d'œil à un streamer d'échecs, sans son visage,
-		-- son nom ni son logo) : murs blancs, toit noir. Depuis le 15/12, plus de décor en plus
-		-- (demande de Nephos : les skins redeviennent simples, sauf Devil Jackpot).
+		-- son nom ni son logo) : murs blancs, toit noir, un roi et une tour sur le toit.
 		id = "levy",
 		name = "Levy's Base",
 		price = 0,
@@ -1896,7 +1876,7 @@ function GameData.getWalkSpeed(speedLevel: number): number
 		+ 0.75 * math.max(0, speedLevel - 20)
 end
 
--- Places de déco devant le casino : 4 au départ, +2 par niveau de "Casino Upgrade" (10 max).
+-- Places de déco devant la maison : 4 au départ, +2 par niveau de "Base Upgrade" (10 max).
 GameData.BASE_DECO_SPOTS = 4
 GameData.DECO_SPOTS_PER_LEVEL = 2
 GameData.MAX_DECO_SPOTS = 10
@@ -1942,7 +1922,7 @@ GameData.PetTiers = table.freeze({
 	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
 	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(125, 85, 235) },
 	-- Au-dessus de tout (demande de Nephos du 19/12) : ne se fusionne pas, on l'obtient au
-	-- Temple de Midas (pyramide du Red Canyon) en sacrifiant des pets Soulbound.
+	-- Temple de Midas (falaise du Red Canyon) en sacrifiant des pets Soulbound.
 	[6] = { name = "Midas Cursed", luck = 12, value = 5000000, color = rgb(255, 180, 30) },
 })
 GameData.MAX_TIER = 6 -- plus haut niveau qu'un pet peut avoir
@@ -1950,16 +1930,17 @@ GameData.FUSE_MAX_TIER = 5 -- plus haut niveau qu'on obtient par fusion (Soulbou
 GameData.MIDAS_TIER = 6
 
 -- Temple de Midas. Depuis le 20/12 (demande de Nephos : « dans une pyramide qui existe déjà,
--- pas une pyramide au monde 20, genre la pyramide mesa »), il est dans la pyramide du Red
--- Canyon (monde 5, le désert rouge façon « mesa »), à gauche de la route. On l'ouvre toujours
+-- pas une pyramide au monde 20, genre la pyramide mesa »), il est dans le Red Canyon (monde
+-- 5), à gauche de la route. Depuis le 24/12 (« les pyramides doivent être en raccord avec
+-- chaque biome »), c'est un temple taillé dans une falaise rouge. On l'ouvre toujours
 -- avec un coffre du monde 20 (normal ou Mythique), sacrifié devant l'entrée : on passe devant
 -- en rentrant du monde 20. Dedans, on sacrifie 1 à 20 pets Soulbound pour tenter d'avoir un
 -- pet Midas Cursed : 1 pet = 1 chance sur 1000, 20 pets = 100 %.
-GameData.TEMPLE_WORLD = 5 -- monde de la pyramide
+GameData.TEMPLE_WORLD = 5 -- monde du temple
 GameData.TEMPLE_KEY_WORLD = 20 -- monde des coffres qui ouvrent le temple
 GameData.TEMPLE_MAX_SACRIFICE = 20
-GameData.TEMPLE_OFFSET = GameData.CANYON_PYRAMID -- depuis le centre du monde 5
--- L'autel des coffres, devant l'entrée de la pyramide (côté -Z), depuis son centre.
+GameData.TEMPLE_OFFSET = GameData.CANYON_TEMPLE -- depuis le centre du monde 5
+-- L'autel des coffres, devant l'entrée du temple (côté -Z), depuis son centre.
 GameData.TEMPLE_ALTAR = Vector3.new(0, 0, -52)
 
 -- Chance de réussir le rituel avec `count` pets sacrifiés : 1/1000 pour 1, 1/1 pour 20, et
@@ -1996,7 +1977,7 @@ function GameData.getLuckMultiplier(totalLuck: number): number
 	return 1 + totalLuck / 100
 end
 
--- Centre du Temple de Midas (sol) : le centre de la pyramide du Red Canyon.
+-- Centre du Temple de Midas (sol) : le centre de sa falaise, dans le Red Canyon.
 function GameData.getTemplePosition(): Vector3
 	for _, world in GameData.Worlds do
 		if world.index == GameData.TEMPLE_WORLD then
@@ -2030,14 +2011,14 @@ GameData.Enemies = table.freeze({
 	desert = enemy("Mummy", "mummy", rgb(235, 225, 195), rgb(120, 255, 200)),
 	canyon = enemy("Canyon Scorpion", "scorpion", rgb(190, 80, 45), rgb(255, 200, 60)),
 	neige = enemy("Evil Snowman", "snowman", rgb(245, 250, 255), rgb(255, 120, 40)),
-	glacier = enemy("Ice Golem", "golem", rgb(150, 215, 250), rgb(60, 140, 255)),
-	marais = enemy("Bog Blob", "blob", rgb(90, 150, 70), rgb(200, 255, 120)),
+	glacier = enemy("Ice Golem", "iceGolem", rgb(150, 215, 250), rgb(60, 140, 255)),
+	marais = enemy("Bog Blob", "bogBlob", rgb(90, 150, 70), rgb(200, 255, 120)),
 	champignons = enemy("Toxic Shroom", "shroom", rgb(220, 50, 90), rgb(255, 245, 235)),
-	cristaux = enemy("Crystal Golem", "golem", rgb(160, 100, 235), rgb(220, 160, 255)),
-	bonbons = enemy("Gummy Brute", "blob", rgb(255, 80, 120), rgb(255, 230, 120)),
-	ruines = enemy("Stone Guardian", "golem", rgb(170, 165, 140), rgb(80, 230, 230)),
+	cristaux = enemy("Crystal Golem", "crystalGolem", rgb(160, 100, 235), rgb(220, 160, 255)),
+	bonbons = enemy("Gummy Brute", "gummy", rgb(255, 80, 120), rgb(255, 230, 120)),
+	ruines = enemy("Stone Guardian", "stoneGolem", rgb(170, 165, 140), rgb(80, 230, 230)),
 	cendres = enemy("Ash Wraith", "ghost", rgb(70, 60, 65), rgb(255, 130, 40)),
-	volcan = enemy("Magma Slime", "blob", rgb(50, 35, 35), rgb(255, 110, 30)),
+	volcan = enemy("Magma Slime", "magmaBlob", rgb(50, 35, 35), rgb(255, 110, 30)),
 	etoiles = enemy("Shadow Star", "star", rgb(60, 45, 120), rgb(255, 230, 90)),
 	jungle = enemy("Angry Tiki", "tiki", rgb(160, 105, 55), rgb(80, 200, 90)),
 	recif = enemy("Spiky Puffer", "puffer", rgb(255, 190, 70), rgb(255, 255, 255)),

@@ -24,7 +24,9 @@ local Monetization = require(Shared:WaitForChild("Monetization"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
-local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local ArchModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("ArchModels"))
+local GateModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("GateModels"))
+local Shade = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Shade"))
 
 local VIP_PASS = Monetization.getPass("vipWorld")
 local VIP_PASS_ID = if VIP_PASS then VIP_PASS.id else 0
@@ -132,15 +134,18 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		CastShadow = false,
 	}, model)
 
-	-- Arche d'entrée au-dessus de la route (piliers, arc rayé, ampoules, panneau).
-	Build.arch(
-		base,
+	-- Arche d'entrée au-dessus de la route : une par monde, qui regarde le monde d'avant.
+	ArchModels.build(
+		world.id,
+		base * CFrame.Angles(0, math.pi, 0),
 		14,
 		color,
-		Color3.new(1, 1, 1),
 		model,
 		if world.vip then "VIP" else `WORLD {world.index}`
 	)
+
+	-- Cadenas, chaînes et bornes : cachés chez le joueur quand il a ouvert ce monde.
+	GateModels.lock(base, 14, width, color, model)
 
 	-- Panneau : nom du monde et prix (le client affiche "Ouvert" si c'est débloqué).
 	local billboard = Instance.new("BillboardGui")
@@ -198,6 +203,10 @@ local function buildGate(world: GameData.WorldInfo, parent: Instance)
 		tryUnlock(player, world)
 	end)
 
+	local arch = model:FindFirstChild("Arche")
+	if arch then
+		Shade.trim(arch)
+	end
 	model.PrimaryPart = wall
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model.Parent = parent

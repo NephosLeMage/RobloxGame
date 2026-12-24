@@ -11,6 +11,7 @@ local TexturePack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 local TextureController = {}
 
 function TextureController.init()
+	task.spawn(TexturePack.prepare, 10) -- le serveur envoie les grands motifs ; sinon on les crée
 	TexturePack.watch(Workspace)
 end
 

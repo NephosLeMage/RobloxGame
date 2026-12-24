@@ -21,7 +21,9 @@ local DataSystem = require(Systems:WaitForChild("DataSystem"))
 local PassSystem = require(Systems:WaitForChild("PassSystem"))
 local ShopSystem = require(Systems:WaitForChild("ShopSystem"))
 local RewardSystem = require(Systems:WaitForChild("RewardSystem"))
-local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local Modules = script.Parent.Parent:WaitForChild("Modules")
+local Build = require(Modules:WaitForChild("Build"))
+local ChestModels = require(Modules:WaitForChild("ChestModels"))
 
 local OPEN_RANGE = 14 -- distance max au coffre (vérifiée par le serveur)
 local AFK_NOTIFY_EVERY = 3 -- un message toutes les 3 minutes de bonus VIP
@@ -29,10 +31,6 @@ local AFK_NOTIFY_EVERY = 3 -- un message toutes les 3 minutes de bonus VIP
 local FreeChestSystem = {}
 
 local lastClaim: { [Player]: number } = {}
-
-local function rgb(r: number, g: number, b: number): Color3
-	return Color3.fromRGB(r, g, b)
-end
 
 -- Prochaine heure (os.time) où le joueur pourra ouvrir ce coffre, pour le client.
 local function publish(player: Player, info: FreeChests.FreeChestInfo)
@@ -69,7 +67,7 @@ local function claim(player: Player, info: FreeChests.FreeChestInfo, anchor: Bas
 		Remotes.Notify:FireClient(
 			player,
 			if info.need == "group"
-				then "Join the game's group to open this chest every 12 hours!"
+				then "Join the game's group, then rejoin: this chest opens every 12 hours!"
 				else "Get the VIP pass to open this chest every 12 hours!"
 		)
 		return
@@ -91,7 +89,8 @@ local function claim(player: Player, info: FreeChests.FreeChestInfo, anchor: Bas
 	DataSystem.replicate(player)
 end
 
--- Le coffre : un gros coffre doré sur un socle, qui brille, avec une invite E.
+-- Le coffre : un gros coffre doré sur un socle, qui brille, avec une invite E (son dessin est
+-- dans Modules/ChestModels).
 local function buildChest(info: FreeChests.FreeChestInfo, parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = info.name
@@ -101,56 +100,11 @@ local function buildChest(info: FreeChests.FreeChestInfo, parent: Instance)
 	if math.abs(ground.X) < 1 then
 		facing = CFrame.lookAt(ground, Vector3.zero)
 	end
-	local white = rgb(255, 255, 255)
-	local gold = rgb(255, 205, 60)
-	local wood = info.color
-	Build.gloss(Build.cylinder(ground + Vector3.new(0, 0.6, 0), 1.2, 11, white, model))
-	local ring = Build.cylinder(ground + Vector3.new(0, 1.25, 0), 0.2, 11.6, info.color, model)
-	ring.Material = Enum.Material.Neon
-	local base = Build.gloss(Build.part({
-		Name = "Corps",
-		Size = Vector3.new(5.6, 3, 4),
-		CFrame = facing * CFrame.new(0, 2.7, 0),
-		Color = wood,
-	}, model))
-	local lid = Build.gloss(Build.part({
-		Name = "Couvercle",
-		Shape = Enum.PartType.Cylinder,
-		-- Un poil plus grand que le corps, pour que leurs faces ne clignotent pas.
-		Size = Vector3.new(5.7, 4.06, 4.06),
-		-- Le cylindre est couché le long de X : c'est le couvercle arrondi du coffre.
-		CFrame = facing * CFrame.new(0, 4.2, 0),
-		Color = wood:Lerp(white, 0.15),
-	}, model))
-	lid.CastShadow = false
-	for _, x in { -2.2, 0, 2.2 } do
-		Build.gloss(
-			Build.part({
-				Size = Vector3.new(0.5, 3.1, 4.1),
-				CFrame = facing * CFrame.new(x, 2.7, 0),
-				Color = gold,
-			}, model),
-			0.3
-		)
-	end
-	local lock = Build.gloss(
-		Build.part({
-			Name = "Serrure",
-			Size = Vector3.new(1, 1.2, 0.4),
-			CFrame = facing * CFrame.new(0, 3.6, -2.1),
-			Color = gold,
-		}, model),
-		0.3
-	)
+	local base, lock = ChestModels.free(info.color, facing, info.id == "vip", model)
 	local glow = Build.ball(ground + Vector3.new(0, 4.5, 0), 1, info.color, model, false)
 	glow.Transparency = 1
 	Build.light(glow, info.color, 18, 1.2)
-	Build.particles(glow, info.color:Lerp(white, 0.4), { Rate = 6 })
-	for _, piece in model:GetDescendants() do
-		if piece:IsA("BasePart") then
-			piece.CastShadow = false
-		end
-	end
+	Build.particles(glow, info.color:Lerp(Color3.new(1, 1, 1), 0.4), { Rate = 6 })
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "OuvrirCoffreGratuit"
@@ -168,7 +122,7 @@ local function buildChest(info: FreeChests.FreeChestInfo, parent: Instance)
 	local board = Instance.new("BillboardGui")
 	board.Name = "Panneau"
 	board.Size = UDim2.fromScale(9, 3.2)
-	board.StudsOffset = Vector3.new(0, 4.5, 0)
+	board.StudsOffset = Vector3.new(0, 6.4, 0)
 	board.MaxDistance = 80
 	board:SetAttribute("ChestId", info.id)
 	board.Parent = lock

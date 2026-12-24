@@ -6,7 +6,10 @@
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Sculpt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sculpt"))
 
 local LAVA_DAMAGE = 20 -- dégâts par brûlure
 local BURN_COOLDOWN = 0.8 -- secondes entre deux brûlures
@@ -154,6 +157,18 @@ local function launchBall(crater: BasePart)
 	local angle = random:NextNumber(0, math.pi * 2)
 	local speed = random:NextNumber(35, 60)
 	ball.AssemblyLinearVelocity = Vector3.new(math.cos(angle) * speed, 90, math.sin(angle) * speed)
+	-- Des croûtes de roche noire collées dessus, et une traînée de flammes.
+	local kit = Sculpt.new(ball, ball.CFrame, 1, { weld = ball, shadows = false })
+	for _, turn in { { 0, 0 }, { 80, 70 }, { 150, 200 }, { 60, 250 }, { 100, 150 } } do
+		kit:oval(
+			Color3.fromRGB(64, 48, 52),
+			2.5,
+			0.8,
+			2,
+			Sculpt.at(0, 0, 0, turn[1], turn[2], 0) * CFrame.new(0, 1.8, 0),
+			{ mat = Enum.Material.Slate }
+		)
+	end
 	local fire = Instance.new("Fire")
 	fire.Size = 6
 	fire.Parent = ball
@@ -161,7 +176,9 @@ local function launchBall(crater: BasePart)
 	ball:SetNetworkOwner(nil)
 	local done = false
 	ball.Touched:Connect(function(hit)
-		if done or hit:IsDescendantOf(crater.Parent :: Instance) then
+		-- Les murs invisibles du bord du monde ne comptent pas (test du 23/12 : une boule sur
+		-- trois explosait en l'air, sans rien autour).
+		if done or hit.Name == "MurInvisible" or hit:IsDescendantOf(crater.Parent :: Instance) then
 			return
 		end
 		if hit.Parent and hit.Parent:FindFirstChildOfClass("Humanoid") then

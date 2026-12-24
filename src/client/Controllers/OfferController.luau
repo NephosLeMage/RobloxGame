@@ -34,6 +34,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
 local MenuKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("MenuKit"))
 local Toast = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Toast"))
+local HudController = require(script.Parent:WaitForChild("HudController"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local player = Players.LocalPlayer
@@ -54,12 +55,13 @@ type Pending = {
 local screen: ScreenGui
 local card: Frame
 local cardScale: UIScale
-local picture: ImageLabel
+local picture: ViewportFrame
 local titleLabel: TextLabel
 local reasonLabel: TextLabel
 local descriptionLabel: TextLabel
 local buyButton: TextButton
 local current: Pending? = nil
+local hatching = false -- un œuf s'ouvre
 local queue: { Pending } = {}
 local shownKeys: { [string]: boolean } = {}
 local lastShown = -math.huge
@@ -83,8 +85,31 @@ local function coinReason(missing: number): string
 	return `You need {Format.number(missing)} more coins!`
 end
 
--- Hauteur de la carte à l'écran. Sur PC, sous les messages et les annonces du haut (ils
--- s'arrêtent à 226, à l'échelle du HUD) : elle les cachait (vu dans Studio le 21/12). Sur
+-- Pièces données par ce paquet à ce joueur. Même calcul que le serveur
+-- (ShopSystem.coinReference) : au moins le revenu d'un coffre du meilleur monde ouvert.
+local function coinPackAmount(key: string): number
+	local income = player:GetAttribute("Income")
+	local best = player:GetAttribute("BestWorld")
+	local perSecond = math.max(
+		if typeof(income) == "number" then income else 0,
+		if typeof(best) == "number" then GameData.getWorldChest(best).income else 0
+	)
+	return Monetization.getCoinPackAmount(key, perSecond)
+end
+
+-- Le plus petit paquet de pièces qui couvre ce qui manque (nil si aucun ne suffit : on ne
+-- propose pas un paquet trop petit).
+local function coinPackFor(missing: number): string?
+	for _, key in { "coinsSmall", "coinsMedium", "coinsLarge" } do
+		if coinPackAmount(key) >= missing then
+			return key
+		end
+	end
+	return nil
+end
+
+-- Hauteur de la carte à l'écran. Sur PC, sous les messages et les annonces du haut (122 de haut,
+-- à l'échelle du HUD) : elle les cachait (vu dans Studio le 21/12). Sur
 -- téléphone il n'y a pas la place : un peu plus bas que le milieu, sous la barre des mondes.
 local function restPosition(): UDim2
 	local camera = Workspace.CurrentCamera
@@ -94,8 +119,10 @@ local function restPosition(): UDim2
 	local height = camera.ViewportSize.Y
 	local half = card.Size.Y.Offset / 2 * cardScale.Scale
 	local inset = GuiService:GetGuiInset().Y
+	local scale = HudKit.scaleFor(1.2)
+
 	local lowest = height - half - 12
-	local wanted = inset + 226 * HudKit.scaleFor(1.2) + 12 + half
+	local wanted = inset + (HudKit.underTop(scale) + 122) * scale + 12 + half
 	return UDim2.new(0.5, 0, 0, math.min(math.max(height / 2, wanted), lowest))
 end
 
@@ -125,12 +152,16 @@ local function show(offer: Pending)
 	else
 		shownKeys[offer.key] = true
 	end
-	picture.Image = HudKit.imageOf(info.icon)
+	HudKit.setIcon(picture, info.icon)
 	titleLabel.Text = info.name
 	reasonLabel.Text = offer.reason
-	descriptionLabel.Text = info.description
+	-- Paquet de pièces : ce que ce joueur va vraiment recevoir (24/12 : la carte disait « You need
+	-- 50K more coins! » à côté de « 5,000 minimum »).
+	descriptionLabel.Text = if offer.target
+		then `+{Format.number(coinPackAmount(offer.key))} coins right now. That's enough!`
+		else info.description
 	buyButton.Text = `R$ {info.price}`
-	screen.Enabled = true
+	screen.Enabled = not hatching
 	Toast.setOfferOpen(true)
 	card.Position = UDim2.new(0.5, 0, 1.6, 0)
 	TweenService:Create(
@@ -166,6 +197,7 @@ end
 local function canShowNow(): boolean
 	local now = os.clock()
 	return current == nil
+		and not hatching
 		and Settings.get(player, "offers")
 		and now - joinedAt >= FIRST_DELAY
 		and now - lastShown >= GAP
@@ -178,7 +210,7 @@ local function build()
 		Name = "Offres",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
-		DisplayOrder = 18, -- sous les annonces (20)
+		DisplayOrder = 18, -- sous les annonces (21)
 		-- Chaque élément passe devant son parent (sinon le fond cache le titre et l'image).
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Enabled = false,
@@ -301,27 +333,14 @@ local function build()
 	end)
 end
 
--- Le plus petit paquet de pièces qui couvre ce qui manque (nil si aucun ne suffit : on ne
--- propose pas un paquet trop petit).
-local function coinPackFor(missing: number): string?
-	-- Même calcul que le serveur (ShopSystem.coinReference) : au moins le revenu d'un coffre
-	-- du meilleur monde ouvert.
-	local income = player:GetAttribute("Income")
-	local best = player:GetAttribute("BestWorld")
-	local perSecond = math.max(
-		if typeof(income) == "number" then income else 0,
-		if typeof(best) == "number" then GameData.getWorldChest(best).income else 0
-	)
-	for _, key in { "coinsSmall", "coinsMedium", "coinsLarge" } do
-		if Monetization.getCoinPackAmount(key, perSecond) >= missing then
-			return key
-		end
-	end
-	return nil
-end
-
 function OfferController.start()
 	build()
+	-- Un œuf s'ouvre : la carte déjà affichée se cache, et revient après (test du 24/12 : elle
+	-- restait derrière les pets, avec ses boutons).
+	HudController.onHatching(function(value: boolean)
+		hatching = value
+		screen.Enabled = current ~= nil and not hatching
+	end)
 
 	-- Starter Pack après 3 minutes de jeu.
 	task.delay(3 * 60, function()

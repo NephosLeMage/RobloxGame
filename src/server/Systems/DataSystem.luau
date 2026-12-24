@@ -644,13 +644,13 @@ function DataSystem.getCoinMultiplier(player: Player, data: PlayerData): number
 	return multiplier
 end
 
--- Bonus des décorations posées devant le casino (+2 % à +11 % chacune).
+-- Bonus des décorations posées devant la maison (+2 % à +11 % chacune).
 function DataSystem.getDecoMultiplier(data: PlayerData): number
 	return 1 + GameData.getDecoBonus(data.placedDecos) / 100
 end
 
 -- Tout ce qui multiplie les pièces des coffres : l'amélioration "Shiny Treasure", les décos
--- du casino, le pass x2 et le boost.
+-- de la base, le pass x2 et le boost.
 function DataSystem.getIncomeMultiplier(player: Player, data: PlayerData): number
 	return GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
 		* DataSystem.getDecoMultiplier(data)

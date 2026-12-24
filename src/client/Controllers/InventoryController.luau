@@ -1,6 +1,6 @@
 --!strict
 -- Barre d'objets, en bas au centre (liste de Nephos du 15/12). Elle remplace la barre d'outils
--- de Roblox : une case par outil, avec son numéro et son icône ; touches 1 à 9 ou clic pour
+-- de Roblox : une case par outil, avec son numéro et l'objet en 3D ; touches 1 à 9 ou clic pour
 -- prendre et ranger l'outil. Mêmes boutons que le reste du HUD (Modules/HudKit).
 
 local Players = game:GetService("Players")
@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
+local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local player = Players.LocalPlayer
 
@@ -59,12 +60,56 @@ local function refreshSelection()
 	end
 end
 
+-- L'image de la case : le vrai objet en 3D. L'icône reste tant que les pièces de l'objet ne sont pas arrivées.
+local function showModel(button: TextButton, tool: Tool)
+	local icon = button:FindFirstChild("Icone") :: ViewportFrame?
+	local handle = tool:WaitForChild("Handle", 10)
+	if not handle or not icon or not button.Parent then
+		return
+	end
+	local model = Instance.new("Model")
+	for _, child in tool:GetChildren() do
+		if child:IsA("BasePart") then
+			local copy = child:Clone()
+			for _, inside in copy:GetChildren() do
+				if not inside:IsA("SpecialMesh") then
+					inside:Destroy()
+				end
+			end
+			copy.Anchored = true
+			copy.Parent = model
+		end
+	end
+	local viewport = HudKit.create("ViewportFrame", {
+		Name = "Objet",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.03),
+		Size = UDim2.fromScale(0.74, 0.7),
+		Ambient = Color3.fromRGB(165, 160, 175),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-0.4, -1, -0.7),
+		Parent = button,
+	})
+	model.Parent = viewport
+	-- L'objet penché, vu de trois quarts, bien cadré.
+	local box, size = model:GetBoundingBox()
+	local camera = HudKit.create("Camera", { FieldOfView = 25, Parent = viewport })
+	local distance = size.Magnitude / 2 / math.tan(math.rad(12.5)) * 0.92
+	camera.CFrame = CFrame.new(box.Position)
+		* CFrame.Angles(0, math.rad(35), 0)
+		* CFrame.Angles(math.rad(-12), 0, math.rad(32))
+		* CFrame.new(0, 0, distance)
+	viewport.CurrentCamera = camera
+	HudKit.keepDrawn(viewport)
+	icon.Visible = false
+end
+
 local function addSlot(index: number, tool: Tool)
 	local iconName = tool:GetAttribute("Icon")
 	local shortName = tool:GetAttribute("ShortName") -- nom court, lisible dans la case
 	local tile = HudKit.tile({
 		icon = if typeof(iconName) == "string" then iconName else nil,
-		image = if tool.TextureId ~= "" then tool.TextureId else nil,
 		text = if typeof(shortName) == "string" then shortName else tool.Name,
 		order = index,
 		parent = bar,
@@ -85,6 +130,9 @@ local function addSlot(index: number, tool: Tool)
 		})
 	end
 	table.insert(slots, { cell = tile.cell, button = tile.button, tool = tool })
+	if tool.TextureId == "" then
+		task.spawn(showModel, tile.button, tool)
+	end
 end
 
 -- Reconstruit la barre : les outils du sac et celui qu'on tient, dans un ordre fixe.
@@ -195,9 +243,16 @@ function InventoryController.start()
 			toggle(tools[index])
 		end
 	end)
-	-- La barre se cache quand une fenêtre est ouverte (elle couvrait des boutons).
+	-- La barre se cache quand une fenêtre est ouverte (elle couvrait des boutons) et pendant
+	-- l'éclosion d'un œuf.
+	local windowOpen, hatching = false, false
 	UIController.onPanelChanged(function(name: string?)
-		screen.Enabled = name == nil
+		windowOpen = name ~= nil
+		screen.Enabled = not (windowOpen or hatching)
+	end)
+	HudController.onHatching(function(value: boolean)
+		hatching = value
+		screen.Enabled = not (windowOpen or hatching)
 	end)
 	-- Les touches et les clics changent l'outil tenu : on met la case en surbrillance.
 	task.spawn(function()

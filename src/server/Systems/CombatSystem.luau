@@ -15,6 +15,8 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local QuestEvents =
 	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 
+local ToolModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("ToolModels"))
+
 local BaseSystem = require(script.Parent:WaitForChild("BaseSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 local EnemySystem = require(script.Parent:WaitForChild("EnemySystem"))
@@ -30,54 +32,17 @@ local CombatSystem = {}
 local lastSwing: { [Player]: number } = {}
 local hits: { [Player]: { count: number, at: number } } = {}
 
--- Fabrique le marteau (en Parts, aucune image).
+-- Fabrique le marteau (dessiné dans Modules/ToolModels).
 local function makeHammer(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = "Bonk Hammer"
 	tool.ToolTip = "Click to bonk! 3 bonks = they drop their chest. Bonk your enemy to stun it"
 	tool.CanBeDropped = false
-	tool:SetAttribute("Icon", "hammer") -- icône dans la barre d'objets (Icons.luau)
+	tool:SetAttribute("Icon", "hammer") -- icône de secours de sa case (Icons.luau)
 	tool:SetAttribute("ShortName", "Hammer") -- nom dans sa case
 	tool.Grip = CFrame.new(0, -1, 0)
 
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.4, 3, 0.4)
-	handle.Color = Color3.fromRGB(255, 255, 255)
-	handle.Material = Enum.Material.SmoothPlastic
-	handle.CanCollide = false
-	handle.Massless = true
-	handle.Parent = tool
-	-- Rayures rouges du manche (sucre d'orge).
-	for i = -1, 1 do
-		local stripe = Instance.new("Part")
-		stripe.Size = Vector3.new(0.45, 0.3, 0.45)
-		stripe.Color = Color3.fromRGB(240, 60, 80)
-		stripe.Material = Enum.Material.SmoothPlastic
-		stripe.CanCollide = false
-		stripe.Massless = true
-		stripe.CFrame = handle.CFrame * CFrame.new(0, i * 0.9, 0)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = handle
-		weld.Part1 = stripe
-		weld.Parent = stripe
-		stripe.Parent = tool
-	end
-	local head = Instance.new("Part")
-	head.Name = "Tete"
-	head.Shape = Enum.PartType.Cylinder
-	head.Size = Vector3.new(2.2, 1.6, 1.6)
-	head.Color = Color3.fromRGB(255, 120, 190)
-	head.Material = Enum.Material.SmoothPlastic
-	head.Reflectance = 0.15
-	head.CanCollide = false
-	head.Massless = true
-	head.CFrame = handle.CFrame * CFrame.new(0, 1.6, 0) * CFrame.Angles(0, math.rad(90), 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = handle
-	weld.Part1 = head
-	weld.Parent = head
-	head.Parent = tool
+	local head = ToolModels.hammer(tool)
 
 	local stars = Instance.new("ParticleEmitter")
 	stars.Name = "Etoiles"

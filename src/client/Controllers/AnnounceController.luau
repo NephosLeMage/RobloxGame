@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
+local HudController = require(script.Parent:WaitForChild("HudController"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
 local Toast = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Toast"))
@@ -17,18 +18,22 @@ local AnnounceController = {}
 local SHOW_TIME = 5 -- secondes à l'écran
 -- Hauteur de la bannière : sous la barre des mondes et les petits messages du HUD (Toast).
 -- Même échelle que le HUD (HudKit.screen) : ils ne se touchent sur aucun écran.
-local SHOW_Y = 174
+local SHOW_UNDER = 70 -- sous le haut du HUD (HudKit.underTop) : la place d'un message
 -- Fenêtre ouverte sur PC : juste au-dessus d'elle, pour ne pas cacher son titre.
 local WINDOW_Y = 72
+local HATCH_WAIT = 3 -- attente maximum, pour ne pas dire le nom du pet avant l'ouverture
 
 local banner: TextLabel
+local scale: UIScale
 local queue: { { text: string, color: Color3 } } = {}
 local showing = false
 local onScreen = false -- la bannière est descendue (elle n'est pas en train de partir)
 local windowOpen = false
+local hatching = false
 
 local function build()
-	local screen = HudKit.screen("Annonces", 20, 1.2)
+	local screen, uiScale = HudKit.screen("Annonces", 21, 1.2) -- devant l'éclosion (20)
+	scale = uiScale
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	banner = Instance.new("TextLabel")
@@ -69,7 +74,15 @@ end
 local function place(info: TweenInfo)
 	banner.Visible = not (HudKit.touch and windowOpen)
 	TweenService:Create(banner, info, {
-		Position = UDim2.new(0.5, 0, 0, if windowOpen then WINDOW_Y else SHOW_Y),
+		Position = UDim2.new(
+			0.5,
+			0,
+			0,
+			if windowOpen
+				then WINDOW_Y
+				elseif hatching then HudKit.topBarY(scale.Scale)
+				else HudKit.underTop(scale.Scale) + SHOW_UNDER
+		),
 	}):Play()
 end
 
@@ -81,6 +94,12 @@ local function showNext()
 	-- Téléphone : pas la place pour une annonce avec une offre ou une fenêtre, elle attend.
 	while HudKit.touch and (windowOpen or Toast.isOfferOpen()) do
 		task.wait(1)
+	end
+	-- « Nephos hatched a SECRET... » arrivait pendant que l'œuf tremblait encore. (Avec Auto
+	-- Hatch, les œufs s'enchaînent : on n'attend pas plus de 3 secondes.)
+	local waited = 0
+	while hatching and waited < HATCH_WAIT do
+		waited += task.wait(0.2)
 	end
 	local item = table.remove(queue, 1) :: { text: string, color: Color3 }
 	banner.Text = item.text
@@ -106,6 +125,12 @@ end
 
 function AnnounceController.start()
 	build()
+	HudController.onHatching(function(value: boolean)
+		hatching = value
+		if onScreen then
+			place(TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+		end
+	end)
 	UIController.onPanelChanged(function(name: string?)
 		windowOpen = name ~= nil
 		if onScreen then

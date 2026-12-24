@@ -6,14 +6,15 @@
 --
 --   - tile : bouton carré avec son icône, son nom DEDANS et sa pastille rouge ;
 --   - card : fond sombre arrondi, pour les infos (pièces, objectif, monde...) ;
---   - text / icon : texte avec contour, image du pack.
+--   - text / icon : texte avec contour, icône dessinée en 3D (IconModels).
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
+local IconFlat = require(script.Parent:WaitForChild("IconFlat"))
+local IconModels = require(script.Parent:WaitForChild("IconModels"))
 
 local HudKit = {}
 
@@ -48,7 +49,7 @@ function HudKit.scaleFor(max: number?): number
 	local size = camera.ViewportSize
 	return math.clamp(
 		math.min(size.X / 1280, size.Y / 720),
-		if HudKit.touch then 0.62 else 0.5,
+		if HudKit.touch then 0.7 else 0.5,
 		max or 1
 	)
 end
@@ -143,26 +144,115 @@ function HudKit.text(props: { [string]: any }): TextLabel
 	})
 end
 
--- Image du pack (shared/Icons). Sans image, rien ne s'affiche (jamais d'emoji).
-function HudKit.icon(name: string, props: { [string]: any }): ImageLabel
-	local base: { [string]: any } = {
-		BackgroundTransparency = 1,
-		ScaleType = Enum.ScaleType.Fit,
-		Image = HudKit.imageOf(name),
-	}
-	for key, value in props do
-		base[key] = value
+-- Un ViewportFrame (image en 3D) ne se redessine à coup sûr que si sa caméra change : un pet qui
+-- danse ou une roue qui tourne peut rester figé. On bouge la caméra d'un cheveu. (L'angle de vue
+-- de la caméra doit être un nombre entier.)
+function HudKit.redraw(viewport: ViewportFrame)
+	local camera = viewport.CurrentCamera
+	if camera then
+		local view = math.floor(camera.FieldOfView + 0.001)
+		camera.FieldOfView = if camera.FieldOfView > view + 0.005 then view else view + 0.01
 	end
-	return create("ImageLabel", base)
 end
 
-function HudKit.imageOf(name: string): string
-	local id = Icons[name]
-	return if id and id ~= 0 then `rbxassetid://{id}` else ""
+-- Les images 3D toujours affichées sont redessinées à tour de rôle, 4 toutes les 0,15 s : si
+-- Roblox en vide une de la mémoire, elle revient toute seule (24/12, Nephos : « des fois les
+-- images partent du HUD »).
+-- Une image dans une fenêtre fermée ne compte pas : elle sera redessinée quand la fenêtre
+-- s'ouvrira (avant, plus de 300 images attendaient leur tour, et une image du HUD ne revenait
+-- qu'au bout de 10 secondes).
+local kept: { [ViewportFrame]: true } = {}
+local keeping = false
+
+local function onScreen(viewport: ViewportFrame): boolean
+	local object: Instance? = viewport
+	while object do
+		if object:IsA("GuiObject") then
+			if not object.Visible then
+				return false
+			end
+			if object:IsA("ScrollingFrame") then
+				-- Plus haut ou plus bas dans la liste : elle ne se voit pas.
+				local top, listTop = viewport.AbsolutePosition.Y, object.AbsolutePosition.Y
+				if
+					top + viewport.AbsoluteSize.Y < listTop
+					or top > listTop + object.AbsoluteSize.Y
+				then
+					return false
+				end
+			end
+		elseif object:IsA("ScreenGui") then
+			return object.Enabled
+		end
+		object = object.Parent
+	end
+	return false
 end
 
--- Fond sombre arrondi, un peu transparent, sans gros contour.
-function HudKit.card(props: { [string]: any }, radius: number?): Frame
+function HudKit.keepDrawn(viewport: ViewportFrame)
+	kept[viewport] = true
+	viewport.Destroying:Connect(function()
+		kept[viewport] = nil
+	end)
+	if keeping then
+		return
+	end
+	keeping = true
+	task.spawn(function()
+		while true do
+			local round = table.clone(kept)
+			local count = 0
+			for one in round do
+				if kept[one] and onScreen(one) then
+					HudKit.redraw(one)
+					count += 1
+					if count % 4 == 0 then
+						task.wait(0.15)
+					end
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
+-- Icône dessinée en 3D (voir IconModels). Nom inconnu ou vide = rien ne s'affiche.
+function HudKit.icon(name: string, props: { [string]: any }): ViewportFrame
+	local icon = IconModels.create(name)
+	HudKit.keepDrawn(icon)
+	for key, value in props do
+		if key ~= "Parent" then
+			(icon :: any)[key] = value
+		end
+	end
+	icon.Parent = props.Parent
+	return icon
+end
+
+-- Change le dessin d'une icône.
+HudKit.setIcon = IconModels.show
+
+-- Petite icône (moins de 30 pixels environ) : dessin à plat, aux bords bien nets (IconFlat).
+-- Un nom qui n'a pas de dessin à plat garde son image 3D.
+function HudKit.smallIcon(name: string, props: { [string]: any }): GuiObject
+	if not IconFlat.has(name) then
+		return HudKit.icon(name, props)
+	end
+	local icon = IconFlat.create(name)
+	for key, value in props do
+		if key ~= "Parent" then
+			(icon :: any)[key] = value
+		end
+	end
+	icon.Parent = props.Parent
+	return icon
+end
+
+HudKit.setSmallIcon = IconFlat.show
+
+-- Fond sombre arrondi, un peu transparent. `outline` : même contour que les boutons (23/12 :
+-- sans lui, la carte des pièces paraissait plus petite que les boutons juste en dessous).
+function HudKit.card(props: { [string]: any }, radius: number?, outline: number?): Frame
 	local base: { [string]: any } = {
 		BackgroundColor3 = HudKit.Color.card,
 		BackgroundTransparency = 0.18,
@@ -170,7 +260,11 @@ function HudKit.card(props: { [string]: any }, radius: number?): Frame
 	for key, value in props do
 		base[key] = value
 	end
-	return create("Frame", base, { HudKit.corner(radius or 18) })
+	local card = create("Frame", base, { HudKit.corner(radius or 18) })
+	if outline then
+		HudKit.border(outline).Parent = card
+	end
+	return card
 end
 
 -- Le « pop » quand on appuie ou quand quelque chose de nouveau apparaît.
@@ -213,8 +307,7 @@ export type Tile = {
 
 function HudKit.tile(
 	info: {
-		icon: string?, -- nom dans shared/Icons
-		image: string?, -- ou une image directe
+		icon: string?, -- nom dans IconModels
 		text: string,
 		color: Color3?,
 		size: number?,
@@ -243,18 +336,22 @@ function HudKit.tile(
 		HudKit.corner(math.floor(size * 0.24)),
 		HudKit.border(),
 		create("UIGradient", {
-			Color = ColorSequence.new(HudKit.Color.white, Color3.fromRGB(208, 204, 226)),
+			-- Le bas du bouton est plus foncé ; sur le doré, on tire vers l'orange (un gris le
+			-- rendait marron).
+			Color = ColorSequence.new(
+				HudKit.Color.white,
+				if info.color == HudKit.Color.gold
+					then Color3.fromRGB(255, 200, 150)
+					else Color3.fromRGB(208, 204, 226)
+			),
 			Rotation = 90,
 		}),
 	})
-	create("ImageLabel", {
+	HudKit.icon(info.icon or "", {
 		Name = "Icone",
-		BackgroundTransparency = 1,
-		ScaleType = Enum.ScaleType.Fit,
-		Image = info.image or HudKit.imageOf(info.icon or ""),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.09),
-		Size = UDim2.fromScale(0.58, 0.58),
+		Position = UDim2.fromScale(0.5, 0.05),
+		Size = UDim2.fromScale(0.66, 0.66),
 		Parent = button,
 	})
 	HudKit.text({
@@ -298,6 +395,39 @@ function HudKit.tile(
 			badge.Text = text or (if count > 99 then "99" else tostring(count))
 		end,
 	}
+end
+
+-- Hauteur (pour un écran de HudKit.screen) qui place un message tout en haut, au milieu de la
+-- barre de Roblox : la seule bande libre quand des pets sortent de leurs œufs.
+function HudKit.topBarY(scale: number): number
+	local inset = GuiService:GetGuiInset()
+	return (6 - inset.Y) / math.max(scale, 0.01)
+end
+
+-- Vrai si un bloc de cette largeur (en pixels), centré, tient dans la barre de Roblox sans
+-- toucher ses boutons (menu, chat, micro à gauche).
+function HudKit.fitsTopBar(width: number): boolean
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return false
+	end
+	local free = GuiService.TopbarInset
+	local middle = camera.ViewportSize.X / 2
+	return free.Height >= 30
+		and free.Min.X + 46 <= middle - width / 2 -- 46 : un bouton de plus (HD Admin)
+		and free.Max.X >= middle + width / 2
+end
+
+-- La barre des mondes et ses pastilles (HudController) : largeur et hauteur.
+HudKit.TOP_WIDTH = if HudKit.touch then 420 else 460
+HudKit.TOP_HEIGHT = if HudKit.touch then 105 else 113
+
+-- Hauteur (pour un écran de HudKit.screen) où commence la place libre sous la barre des mondes.
+function HudKit.underTop(scale: number): number
+	local start = if HudKit.fitsTopBar(HudKit.TOP_WIDTH * scale)
+		then HudKit.topBarY(scale)
+		else HudKit.GAP
+	return start + HudKit.TOP_HEIGHT + 10
 end
 
 -- Écran du HUD, dessiné pour 1280 x 720 : réduit sur les petits écrans (jamais trop petit

@@ -21,10 +21,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Types = require(Shared:WaitForChild("Types"))
+local Sculpt = require(Shared:WaitForChild("Sculpt"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local Build = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Build"))
+local TownModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("TownModels"))
 
 local TOP_COUNT = 10
 local READ_INTERVAL = 60 -- secondes entre deux lectures des classements
@@ -126,50 +128,53 @@ end
 local function topper(info: BoardInfo, at: CFrame, parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Decor"
+	local at0 = Sculpt.at
+	local k = Sculpt.new(model, at, 1, { shadows = false })
 	if info.id == "donors" then
+		-- Cœur : deux boules et une pointe, avec un reflet.
 		local pink = rgb(255, 80, 170)
 		for _, side in { -1, 1 } do
-			local ball =
-				Build.ball((at * CFrame.new(side * 1.05, 0.6, 0)).Position, 2.6, pink, model, false)
-			ball.Material = Enum.Material.Neon
+			k:oval(pink, 2.9, 3.7, 1.9, at0(side * 0.92, 0.35, 0, 0, 0, side * -38), Sculpt.NEON)
 		end
-		local point = Build.part({
-			Size = Vector3.new(2.3, 2.3, 2.3),
-			CFrame = at * CFrame.new(0, -0.45, 0) * CFrame.Angles(0, 0, math.rad(45)),
-			Color = pink,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		}, model)
-		model.PrimaryPart = point
+		k:oval(rgb(255, 190, 225), 0.8, 1.2, 0.5, at0(1.2, 1, -0.86, 0, 0, 30), Sculpt.NEON)
+		k:ring({ Sculpt.GOLD }, 3.3, 0.4, 0.4, 14, at0(0, 0, 0, 78, 0, 12), Sculpt.METAL)
+		model.PrimaryPart = k.root
 		model.WorldPivot = at
 	else
-		local face = Build.part({
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.6, 4.4, 4.4),
-			CFrame = at * CFrame.Angles(0, math.rad(90), 0),
-			Color = Color3.new(1, 1, 1),
-			CanCollide = false,
-		}, model)
-		Build.part({
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.5, 5.2, 5.2),
-			CFrame = at * CFrame.new(0, 0, 0.12) * CFrame.Angles(0, math.rad(90), 0),
-			Color = info.color,
-			CanCollide = false,
-		}, model)
+		-- Réveil : cadran blanc, douze points, deux cloches et deux pieds.
+		k:disc(info.color, 5.4, 1, at0(0, 0, 0.15))
+		k:disc(Color3.new(1, 1, 1), 4.5, 1.2, at0(0, 0, 0.1))
+		for hour = 0, 11 do
+			k:disc(
+				if hour % 3 == 0 then info.color else rgb(190, 190, 210),
+				if hour % 3 == 0 then 0.5 else 0.3,
+				0.2,
+				at0(0, 0, 0, 0, 0, hour * 30) * at0(0, 1.8, -0.5)
+			)
+		end
+		for _, side in { -1, 1 } do
+			k:oval(
+				Sculpt.GOLD,
+				2,
+				1.5,
+				1.6,
+				at0(side * 1.7, 2.6, 0.15, 0, 0, side * -34),
+				Sculpt.METAL
+			)
+			k:cyl(Sculpt.GOLD, 0.5, 1.4, at0(side * 1.6, -2.8, 0.15, 0, 0, side * 24), Sculpt.METAL)
+		end
 		-- Les aiguilles (vers 10 h 10, comme sur les publicités de montres).
 		for _, hand in { { length = 1.5, angle = -60 }, { length = 1.9, angle = 60 } } do
-			Build.part({
-				Size = Vector3.new(0.25, hand.length, 0.1),
-				CFrame = at
-					* CFrame.new(0, 0, -0.35)
-					* CFrame.Angles(0, 0, math.rad(-hand.angle))
-					* CFrame.new(0, hand.length / 2, 0),
-				Color = DARK,
-				CanCollide = false,
-			}, model)
+			k:box(
+				DARK,
+				0.3,
+				hand.length,
+				0.1,
+				at0(0, 0, -0.65, 0, 0, -hand.angle) * at0(0, hand.length / 2, 0)
+			)
 		end
-		model.PrimaryPart = face
+		k:disc(rgb(240, 70, 90), 0.6, 0.2, at0(0, 0, -0.7))
+		model.PrimaryPart = k.root
 		model.WorldPivot = at
 	end
 	model.Parent = parent
@@ -186,22 +191,27 @@ local function buildBoard(info: BoardInfo, folder: Instance): Board
 	local model = Instance.new("Model")
 	model.Name = `Classement_{info.id}`
 	local white = Color3.new(1, 1, 1)
-	for _, side in { -1, 1 } do
-		Build.gloss(Build.part({
-			Name = "Pied",
-			Size = Vector3.new(1.6, 6, 1.6),
-			CFrame = facing * CFrame.new(side * 9, 3, 0.4),
-			Color = white,
-		}, model))
-	end
 	local height = 26
 	local bottom = 5.5
-	Build.gloss(Build.part({
-		Name = "Cadre",
-		Size = Vector3.new(23.6, height + 1.6, 1),
-		CFrame = facing * CFrame.new(0, bottom + height / 2, 0.3),
-		Color = info.color,
-	}, model))
+	-- Socle, deux colonnes et cadre doré bordé de couleur.
+	local at = Sculpt.at
+	local k = Sculpt.new(model, facing, 1, { shine = 0.05 })
+	local solid: Sculpt.Look = { solid = true }
+	local middle = bottom + height / 2
+	k:box(info.color:Lerp(DARK, 0.45), 28, 0.9, 5, at(0, 0.45, 0.6), solid)
+	k:box(white, 26, 0.9, 3.8, at(0, 1.1, 0.6), solid)
+	for _, side in { -1, 1 } do
+		k:cyl(info.color, 1.9, height + 3.4, at(side * 12.4, middle - 0.9, 0.5), solid)
+		for i = 0, 4 do
+			k:cyl(white, 2.05, 0.7, at(side * 12.4, 5 + i * 6, 0.5))
+		end
+		k:cyl(Sculpt.GOLD, 2.8, 1, at(side * 12.4, bottom + height + 1.4, 0.5), Sculpt.METAL)
+		k:ball(rgb(255, 232, 140), 2.2, at(side * 12.4, bottom + height + 2.8, 0.5), Sculpt.NEON)
+		k:cyl(white, 1.4, 4.4, at(side * 6, 3.4, 0.6), solid)
+	end
+	k:box(info.color, 23.6, height + 1.6, 1, at(0, middle, 0.3), solid)
+	k:box(Sculpt.GOLD, 24.6, 1.2, 1.7, at(0, bottom + height + 0.9, 0.3), Sculpt.METAL)
+	k:box(Sculpt.GOLD, 24.6, 1, 1.7, at(0, bottom - 0.9, 0.3), Sculpt.METAL)
 	local panel = Build.part({
 		Name = "Panneau",
 		Size = Vector3.new(22, height, 1),
@@ -211,7 +221,7 @@ local function buildBoard(info: BoardInfo, folder: Instance): Board
 	-- Ampoules sur le haut du cadre.
 	for i = 0, 10 do
 		local bulb = Build.ball(
-			(facing * CFrame.new(-11 + i * 2.2, bottom + height + 0.5, -0.35)).Position,
+			(facing * CFrame.new(-11 + i * 2.2, bottom + height + 0.9, -0.6)).Position,
 			0.6,
 			if i % 2 == 0 then rgb(255, 230, 120) else white,
 			model,
@@ -275,17 +285,8 @@ local function buildBoard(info: BoardInfo, folder: Instance): Board
 
 	if info.id == "donors" then
 		-- Rond rose devant le panneau : touche E pour ouvrir la fenêtre des dons.
-		local padPosition = ground + facing.LookVector * 7 + Vector3.new(0, 0.2, 0)
-		local pad = Build.part({
-			Name = "RondDons",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.4, 7, 7),
-			CFrame = CFrame.new(padPosition) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = rgb(255, 120, 200),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Transparency = 0.15,
-		}, model)
+		local pad = TownModels.pad(k, at(0, 0.2, -7), 7, rgb(255, 120, 200))
+		pad.Name = "RondDons"
 		Build.particles(pad, rgb(255, 190, 230), {
 			Rate = 5,
 			EmissionDirection = Enum.NormalId.Right,

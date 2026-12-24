@@ -51,6 +51,26 @@
           "MaterialPattern": "Regular"
         }
       },
+      "StudsBig": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509831729",
+          "NormalMap": "rbxassetid://10509831753",
+          "StudsPerTile": 2,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "UniversalBig": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://10509840768",
+          "NormalMap": "rbxassetid://10509840812",
+          "StudsPerTile": 4,
+          "MaterialPattern": "Regular"
+        }
+      },
       "Inlet": {
         "$className": "MaterialVariant",
         "$properties": {

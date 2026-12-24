@@ -112,7 +112,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/WorldSystem` | Construit la ville, les 20 mondes de la route et la zone VIP en blocs : sol, route, décors, falaises |
 | `server/Systems/GateSystem` | Les barrières entre les mondes, le déblocage et le pass VIP |
 | `server/Systems/EggSystem` | Les œufs sur les places et le tirage des pets |
-| `server/Systems/BaseSystem` | Les 10 bases (mini casinos) au milieu de la ville, l'établi qui craque le code des coffres, les skins, les récompenses |
+| `server/Systems/BaseSystem` | Les 10 bases au milieu de la ville, l'établi qui craque le code des coffres, les skins, les récompenses |
 | `server/Systems/ChestSystem` | Les coffres dans le monde : apparition, ramassage, transport sur la tête |
 | `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
 | `server/Systems/EconomySystem` | Les pièces par seconde des coffres qui craquent sur les établis |
@@ -123,9 +123,9 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/SpinSystem` | La roue Robux (Lucky Wheel) et la grande roue de la ville |
 | `server/Systems/LeaderboardSystem` | Les classements des donateurs et du temps de jeu (2 grands panneaux) |
 | `server/Systems/PassPadSystem` | L'allée des Game Pass : une plaque par pass sur la route du Jardin VIP |
-| `server/Systems/DecoSystem` | Poser et retirer les décorations dans son casino |
+| `server/Systems/DecoSystem` | Poser et retirer les décorations de sa base |
 | `server/Systems/RewardSystem` | Cadeau quotidien (Daily), cadeaux de temps de jeu (Rewards), codes et réglages |
-| `server/Systems/TempleSystem` | Temple de Midas (dans la pyramide du Red Canyon, monde 5) : autel des coffres, porte, sacrifice de pets Soulbound |
+| `server/Systems/TempleSystem` | Temple de Midas (dans la falaise du Red Canyon, monde 5) : autel des coffres, porte, sacrifice de pets Soulbound |
 | `server/Systems/EnemySystem` | L'ennemi de chaque joueur dans les mondes : il le poursuit et lui fait tomber son coffre (dessins dans `server/Modules/EnemyModels`) |
 | `server/Systems/FreeChestSystem` | Coffres gratuits toutes les 12 h (Group Chest, VIP Chest) et bonus de pièces du Jardin VIP |
 | `server/Systems/QuestSystem` | Les quêtes (3 à la fois, une nouvelle après chaque récompense) |
@@ -135,21 +135,43 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/TrailSystem` | Les traînées (stand TRAILS) |
 | `server/Systems/TextureSystem` | Met les textures du « Stud pack » partout (réglages dans `shared/TexturePack`) |
 | `server/Systems/AdminSystem` | Les commandes admin (chat et fenêtre Admin) |
-| `server/Modules/Landmarks` | Les monuments : moulins, pyramides, château de glace, champignons géants, volcan, arc-en-ciel... |
+| `shared/Sculpt` | Les pièces pour dessiner tout le jeu sauf les pets : boules, cristaux, étoiles, flammes, yeux, rayures... |
+| `server/Modules/Landmarks` | Où sont posés les monuments des mondes et les bâtiments de la ville |
+| `server/Modules/Monuments` | Le dessin des monuments : moulin, pyramide du désert, château de glace, volcan, maison en bonbons, arc-en-ciel... |
+| `server/Modules/Wonders`, `server/Modules/Temples` | La grande construction de chaque monde : ferme, cabane, phare, chalet, fusée, temples... (la pyramide est seulement dans le désert) |
+| `server/Modules/Curios` | Une petite curiosité par monde au bord de la route, et les jouets géants autour de la ville |
+| `server/Modules/Shade` | Éteint les ombres qui ne changent rien à l'image, pour alléger le jeu |
+| `server/Modules/Cliffs` | Les falaises du bord des mondes, une forme par monde (gâteau, immeubles, orgues de basalte...) |
+| `server/Modules/Roads`, `server/Modules/Lamps` | La route et les lampadaires, un dessin par monde |
+| `server/Modules/ArchModels`, `server/Modules/GateModels` | L'arche d'entrée de chaque monde, et le cadenas endormi des mondes fermés |
+| `server/Modules/GroundDetails` | Les petits objets posés au sol (coquillages, feuilles, traces dans la neige...) |
+| `server/Modules/Nature` | Le dessin des arbres, rochers, fleurs, cristaux, nuages et autres petits décors des mondes |
+| `server/Modules/TownModels` | Le dessin de la ville : fontaine, place, boutiques, machine de fusion, stand TRAILS, porte des mondes |
+| `server/Modules/ChestModels` | Le dessin de chaque coffre |
+| `server/Modules/BaseModels` | Le terrain des bases : jardin, établis, kiosques, socles |
+| `shared/HouseModels`, `shared/DevilCasino` | La maison de chaque skin, et le bâtiment de Devil Jackpot (le seul skin casino) |
 | `server/Modules/DecoModels` | Les 22 décorations en blocs (sapin, caisses, cactus, planète...), aussi copiées dans la fenêtre Base |
-| `server/Modules/CasinoTower` | La tour d'hôtel derrière le casino (Casino Upgrade) |
+| `server/Modules/ToolModels` | Le marteau du joueur |
+| `server/Modules/ClockTower`, `server/Modules/CasinoTower` | La tour derrière la base (Base Upgrade) : une tour de l'horloge, ou l'hôtel pour Devil Jackpot |
 | `server/Modules/Codes` | La liste des codes (côté serveur : les joueurs ne peuvent pas la lire) |
-| `server/Modules/WorldProps` | Décors en blocs des mondes (sapins, champignons, bonbons, lave), eau plate, porte des mondes |
 | `server/Modules/Build` | Outils pour construire en Parts et ajouter des particules |
 | `client/Controllers/HudController` | Le HUD : tout ce qui reste affiché (pièces, boutons, barre des mondes, objectif, niveau) |
 | `client/Controllers/UIController` | Les fenêtres (Pets, Shop, Quests, More...) et les gains au milieu de l'écran |
 | `client/Controllers/InventoryController` | La barre d'objets en bas (touches 1 à 9) |
 | `client/Modules/HudKit` | Le style du HUD : couleurs, tailles, boutons. C'est ici qu'on change son apparence |
 | `client/Modules/MenuKit` | Le style des fenêtres (Shop, Pets, Quests...) : cadre, cartes, boutons, une couleur par menu |
+| `client/Modules/IconModels`, `client/Modules/IconFlat` | Les icônes de l'interface : en 3D, et à plat pour les petites tailles |
 | `client/Modules/Toast` | Les petits messages (« You need 5K more coins ») |
+| `client/Modules/SkinPreview` | La base en petit et en 3D dans la fenêtre Skins |
+| `client/Controllers/HatchController` | L'animation d'un œuf qui s'ouvre : fissures, coquille, rayons, nom et rareté |
+| `client/Controllers/EggBoardController` | Le panneau des chances, qui se place à côté de l'œuf quand on s'en approche |
 | `client/Controllers/AnimationController` | L'animation de course « Best Run » |
 | `client/Controllers/AmbientController` | Effets : décors animés, météo (neige, braises, spores), confettis |
 | `client/Controllers/PetFollowController` | Les pets qui suivent les joueurs |
+| `client/Modules/PetsWorlds1To7`, `PetsWorlds8To14`, `PetsWorlds15To20` | Le dessin de chaque pet des 20 mondes (une petite fonction par pet) |
+| `client/Modules/PetsSpecial` | Le dessin des pets du VIP, de la roue, des pass, des Celestial, des Dominus et de Levy |
+| `client/Modules/PetModels` | Construit un pet : son dessin, sa couleur de fusion (Golden, Shiny...) et ses effets de rareté |
+| `client/Modules/PetKit`, `client/Modules/PetSpecies` | Les pièces pour dessiner un pet : yeux, oreilles, ailes, queues, et les familles (chien, chat, dragon...) |
 | `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
 | `client/Controllers/TownController` | « OWNED » sur les plaques des pass qu'on a déjà, rond de la roue éteint là où c'est interdit |
 
@@ -239,7 +261,7 @@ Tout est dans `src/shared/Monetization.luau` (liste, descriptions, prix conseill
 | Paquets de pièces | 59 / 239 / 599 | 15 min / 1 h / 4 h du revenu des coffres |
 | Legendary Chest | 239 | Livré sur l'établi de ta base |
 | Boost x2 | 119 | Pièces doublées 30 min |
-| Skins de casino | 179 / 299 / 500 | Golden Palace, Neon Vegas, Devil Jackpot |
+| Skins de base | 179 / 299 / 500 | Golden Palace, Neon Vegas, Devil Jackpot |
 | Lucky Spin / x5 | 99 / 399 | 1 ou 5 tours de la roue Robux |
 | Dons | 10 / 50 / 100 / 500 / 1000 | Rien dans le jeu, juste un grand merci (classement des donateurs) |
 
@@ -266,16 +288,16 @@ gratuitement.
   pass. Marcher dessus propose le pass. Les pass qu'on a déjà affichent « OWNED ».
 - **HUD** : une carte dorée montre à tour de rôle les pass qu'on n'a pas encore, avec leur prix.
 
-### Les décorations et le Casino Upgrade
+### Les décorations et le Base Upgrade
 
 - **Décorations** : chaque monde a sa décoration (Grass Block, Pine Tree, Cactus Pot, Snowman, Mini
   Planet...), et le Sky Chest du Jardin VIP donne la Sky Fountain. Elle sort parfois quand un coffre de
   ce monde finit de craquer. La chance des pets (luck) aide aussi pour les décos.
-- Bouton **Base** à gauche de l'écran : on pose ses décos sur les socles devant son casino. Chaque
+- Bouton **Base** à gauche de l'écran : on pose ses décos sur les socles devant sa maison. Chaque
   déco posée donne **+2 % à +11 % de pièces** (selon le monde). On peut la retirer pour en mettre une autre.
-- **Casino Upgrade** (3 niveaux, dans la fenêtre Base ou Upgrades) : une tour d'hôtel pousse derrière
-  le casino (3, 5 puis 7 étages, enseigne HOTEL, couronne et projecteurs au niveau 3) et donne **2 places
-  de déco** en plus par niveau (4 au départ, 10 au maximum).
+- **Base Upgrade** (3 niveaux, dans la fenêtre Base ou Upgrades) : une tour de l'horloge pousse derrière
+  la maison (3, 5 puis 7 étages) et donne **2 places de déco** en plus par niveau (4 au départ, 10 au
+  maximum).
 - Les chiffres sont dans `GameData.luau` (`DECO_THEMES`, `getDecoChance`, `getDecoSpots`).
 
 ### Le HUD
@@ -287,7 +309,7 @@ et peu de couleurs.
   Index et **More**. « More » ouvre les menus moins utilisés : Spin, Skins, Trails, Titles, Codes, Settings
   (et Admin, visible seulement par les admins).
 - **Bloc de droite** : ce qui se réclame (Quests, Pass, Daily, Rewards) et l'offre du moment.
-- **En haut** : la barre des mondes (une case par monde), le prochain monde et son prix, l'événement et
+- **En haut** : la barre des mondes (un petit dessin par monde), le prochain monde et son prix, l'événement et
   le Boost.
 - **En bas** : l'objectif du moment, le niveau et la barre d'objets.
 
@@ -323,9 +345,9 @@ Ce qu'on trouve dans certaines fenêtres :
 
 ### Ce qui a été ajouté le 19/12
 
-- **Temple de Midas** (depuis le 20/12 : dans la pyramide du Red Canyon, monde 5). On porte
+- **Temple de Midas** (dans une falaise du Red Canyon, monde 5). On porte
   un coffre Galaxy du monde 20 (normal ou Mythique) jusqu'à l'autel devant l'entrée et on le sacrifie
-  (touche E maintenue) : ça ouvre la pyramide pour toujours. Dedans : un pet Midas Cursed
+  (touche E maintenue) : ça ouvre le temple pour toujours. Dedans : un pet Midas Cursed
   exposé, et l'autel du rituel. On choisit 1 à 20 pets Soulbound à sacrifier : 1 = 1 chance
   sur 1000, 20 = 100 % (x1,44 à chaque pet en plus). Réussi : le meilleur des pets choisis
   revient en Midas Cursed. Raté : ils sont perdus. Admin : `!temple me` ou « Open temple ».
@@ -411,6 +433,58 @@ Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization
 - **Métal** : il a maintenant sa propre texture (Weld). Avant, il avait la même que le bois.
 - **Offres de pièces** : la carte se ferme toute seule dès que le joueur a assez de pièces.
 
+### Les pets refaits le 23/12
+
+- Les 138 pets ont un nouveau dessin : chacun est un vrai animal ou une vraie créature, avec sa
+  silhouette, son visage et ses accessoires (avant, presque tous étaient une tête ronde ou carrée
+  avec un décor). Leurs noms, raretés, chances et prix n'ont pas changé.
+- Ils bougent plus : ailes qui battent, queues qui remuent, tentacules, mains, flammes.
+- Pets fusionnés : la couleur du niveau (Golden, Shiny...) garde les ombres du dessin, donc on
+  reconnaît toujours le pet.
+- Pour changer un pet : chercher son nom dans `client/Modules/PetsWorlds...` ou `PetsSpecial`.
+  Pour en ajouter un : le déclarer dans `shared/GameData`, puis écrire sa fonction `Pets.<id>`.
+
+### Tout le reste redessiné le 23/12
+
+- Après les pets, tout ce qu'on voit dans le monde a un nouveau dessin : les coffres, les œufs, les
+  ennemis, les décors et monuments des 20 mondes, la ville, le temple, les 22 décorations, les
+  bases et leur tour.
+- Chaque coffre et chaque œuf a maintenant sa propre forme (souche, igloo, chaudron, coquillage,
+  masque de la jungle...). Avant, c'était la même boîte avec une autre couleur.
+- Ce qui n'a pas changé : les prix, les chances, les revenus, les places, les textes, les
+  sauvegardes, le HUD et les menus.
+- Tout est fait avec des Parts et la boîte à outils `shared/Sculpt` : aucune image, aucun modèle
+  importé. Le jeu a plus de pièces qu'avant (environ 60 000 au lieu de 43 000 dans le monde entier).
+  Roblox n'envoie au joueur que ce qui est près de lui (StreamingEnabled).
+
+### Le HUD vérifié et la fin du nouveau style (23/12)
+
+- **HUD** : près d'un œuf, le panneau des chances se met à côté de l'œuf et le haut de l'écran se cache. Pendant
+  l'ouverture d'un œuf, il ne reste que l'animation (et le bouton Auto Hatch). La barre des mondes est dans une
+  carte sombre, lisible sur tous les fonds. Sur téléphone, les boutons sont plus grands.
+- **Mondes** : falaises, route, lampadaires, petits objets au sol, collines et arche sont différents dans chaque
+  monde. Pour changer un monde, chercher son nom interne (`prairie`, `foret`, `plage`...) dans le fichier voulu.
+- **Mondes fermés** : un cadenas endormi est accroché sous l'arche. Il disparaît quand on ouvre le monde.
+- **Fluidité** : le sol d'un monde est une seule grande dalle avec le motif posé dessus (4 fois moins de pièces),
+  et seuls les gros objets font une ombre (`place` dans `shared/Sculpt`).
+
+### La liste du 24/12
+
+- **Roue** : le disque tourne avec ses images.
+- **HUD** : les icônes sont dessinées en 3D avec les pièces du jeu, et restent affichées. La barre des mondes
+  montre un petit dessin par monde. Quand il y a la place, elle se range dans la barre noire de Roblox.
+- **Bases** : une maison d'artisan à coffres, sans rien de casino. Seul le skin **Devil Jackpot** est un casino, avec
+  son propre bâtiment (dessin à nous ; une plaque dit qu'il est inspiré d'ANTONBLAST, de Summitsphere).
+- **Mondes** : une seule pyramide, dans le désert. Les autres mondes ont chacun leur construction.
+- **Arbres et textures** : arbres redessinés, et motifs deux fois plus grands sur les sols et les falaises (variantes
+  `StudsBig` et `UniversalBig`, que le jeu crée au démarrage si elles manquent).
+- **Pets** : nouveaux yeux et sourires, golems et dauphins redessinés, et 10 Dominus à capuche et à col doré.
+- **Bugs corrigés** : le gain d'une fusion montre le vrai pet et son niveau ; pendant Egg Sale, les œufs montrent le
+  prix réduit ; les pets d'un joueur parti ne restent plus plantés ; le haut du HUD revient toujours après un œuf ;
+  la roue ne s'ouvre plus toute seule pour un tour offert.
+- **Fluidité** : une fenêtre ouverte n'est refaite que si son contenu change, les pets d'une longue liste sont dessinés
+  petit à petit, les pets lointains ont moins de pièces, et 2 000 pièces du décor ne font plus d'ombre inutile.
+
 ### Les quêtes
 
 Bouton **Quests** à droite de l'écran : 3 quêtes à la fois (faire éclore des œufs, ouvrir des
@@ -433,15 +507,17 @@ visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseu
 | `!deco <joueur> <deco ou all> [nombre]` | `!deco me pine tree 2` | Donne des décorations |
 | `!pass <joueur> <pass ou all>` | `!pass me coins2x` | Donne un Game Pass (gardé pour toujours) |
 | `!passes` | | Liste des noms de pass |
-| `!skins <joueur>` | `!skins me` | Donne tous les skins de casino Robux |
+| `!skins <joueur>` | `!skins me` | Donne tous les skins de base Robux |
 | `!tp <monde> [joueur]` | `!tp 5`, `!tp town`, `!tp vip` | Téléporte (et débloque le monde) |
 | `!blunder <joueur> [taille]` | `!blunder me huge` | Donne un Blunder Chest (admins seulement) |
 
 ### Les icônes de l'interface
 
-Les icônes viennent du pack gratuit « Simulator Icon Pack » de DevJoob (Creator Store). Leurs numéros sont dans
-`src/shared/Icons.luau`. Si une image ne s'affiche plus, mets son numéro à `0` : l'interface dessine une pastille
-de couleur avec l'initiale à la place.
+Depuis le 24/12, elles sont dessinées avec des Parts, comme le reste du jeu : `src/client/Modules/IconModels.luau` (en 3D)
+et `src/client/Modules/IconFlat.luau` (à plat, pour les toutes petites). Une icône = une petite fonction à son nom.
+
+Les plaques de la route VIP et le visage du pet Levy utilisent encore quelques images du pack gratuit « Simulator Icon Pack »
+de DevJoob (Creator Store) : leurs numéros sont dans `src/shared/Icons.luau`.
 
 ### Tester la sauvegarde dans Studio
 

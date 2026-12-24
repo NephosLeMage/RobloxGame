@@ -50,7 +50,7 @@ export type PlayerData = {
 	robuxSpent: number, -- Robux dépensés dans le jeu, dons compris (classement des donateurs)
 	timePlayed: number, -- secondes de jeu en tout (classement du temps de jeu)
 	decos: { [string]: number }, -- décorations possédées (id -> nombre d'exemplaires)
-	placedDecos: { string }, -- décorations posées devant le casino, dans l'ordre des places
+	placedDecos: { string }, -- décorations posées devant la maison, dans l'ordre des places
 	dailyStreak: number, -- jours de suite où le cadeau quotidien a été pris
 	lastDailyDay: number, -- jour (UTC, Rewards.dayNumber) du dernier cadeau quotidien
 	codes: { string }, -- codes déjà utilisés
@@ -110,6 +110,7 @@ export type Reward = {
 	source: string?, -- nom à afficher (ex. "Petit œuf Robux")
 	coins: number?,
 	pet: string?,
+	tier: number?, -- niveau de fusion du pet gagné (machine de fusion, Temple de Midas)
 	pets: { string }?, -- plusieurs pets d'un coup (pass Triple Hatch)
 	deco: string?, -- décoration trouvée dans le coffre
 }

@@ -1,12 +1,12 @@
 --!strict
 -- Temple de Midas (demandes de Nephos du 19/12). Depuis le 20/12 (« dans une pyramide qui
--- existe déjà, pas une pyramide au monde 20, genre la pyramide mesa »), il est dans la
--- pyramide du Red Canyon (monde 5), à gauche de la route. Ce n'est pas la salle de Levy
--- (pyramide du désert, monde 4).
+-- existe déjà, pas une pyramide au monde 20, genre la pyramide mesa »), il est dans le
+-- Red Canyon (monde 5), à gauche de la route. Depuis le 24/12, sa façade est taillée dans une
+-- falaise rouge (Modules/Temples) : la seule pyramide du jeu est celle du désert (monde 4).
 --
 -- 1. Devant l'entrée, un autel : on y porte un coffre du monde 20 (normal ou Mythique) et on
 --    le sacrifie. Ça ouvre la porte pour toujours (le coffre sert seulement à l'activer). On
---    passe devant la pyramide en rentrant du monde 20 vers la ville.
+--    passe devant le temple en rentrant du monde 20 vers la ville.
 -- 2. Dedans, on voit la rareté Midas Cursed (un pet exposé, fait par le client) et l'autel du
 --    rituel : on sacrifie 1 à 20 pets Soulbound (1 = 1 chance sur 1000, 20 = 100 %).
 --    Réussi : le meilleur des pets sacrifiés revient en Midas Cursed. Raté : ils sont perdus.
@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Sculpt = require(Shared:WaitForChild("Sculpt"))
 
 local Systems = script.Parent
 local DataSystem = require(Systems:WaitForChild("DataSystem"))
@@ -56,11 +57,11 @@ local function allowed(player: Player): boolean
 	return true
 end
 
--- Construction (en Parts, aucune image). Depuis le 20/12, le temple est DANS la pyramide du
--- Red Canyon (monument construit par Landmarks, mode "temple") : ici on ajoute seulement le
--- voile doré de l'entrée, l'enseigne, l'autel du rituel au milieu de la salle, le présentoir
--- du pet Midas Cursed sur l'estrade du fond, et l'autel des coffres devant l'entrée.
--- Repère : centre de la pyramide au sol, l'entrée regarde -Z (vers la ville).
+-- Construction (en Parts, aucune image). La falaise, la façade et la salle sont un monument
+-- (Modules/Temples, posé par Landmarks) : ici on ajoute seulement le voile doré de l'entrée,
+-- l'enseigne, l'autel du rituel au milieu de la salle, le présentoir du pet Midas Cursed sur
+-- l'estrade du fond, et l'autel des coffres devant l'entrée.
+-- Repère : centre du temple au sol, l'entrée regarde -Z (vers la ville).
 -- La salle : sol à y = 0,4, plafond à y = 20 ; le couloir d'entrée va de z = -41,5 à -33,
 -- il fait 10 de large et 11,4 de haut ; l'estrade du fond est à z = 20 (dessus à y = 1,6).
 local function build(): BasePart
@@ -76,17 +77,17 @@ local function build(): BasePart
 			Color = color,
 		}, folder)
 	end
-	local function gold(p: Part): Part
-		p.Material = Enum.Material.Metal
-		p.Reflectance = 0.35
-		return p
-	end
 	local function neon(p: Part): Part
 		p.Material = Enum.Material.Neon
 		p.CastShadow = false
 		return p
 	end
 	local floorY = 0.4
+	local at = Sculpt.at
+	local k = Sculpt.new(folder, cf, 1, { shine = 0.05 })
+	local solid: Sculpt.Look = { solid = true }
+	local shiny: Sculpt.Look = { shine = 0.3, solid = true }
+	local gem = rgb(255, 70, 110)
 
 	-- Enseigne sur le devant du couloir d'entrée, posée juste au-dessus de la poutre dorée de la
 	-- porte (elle finit à 12,1 et cachait le bas des lettres, vu le 21/12).
@@ -101,11 +102,33 @@ local function build(): BasePart
 	CollectionService:AddTag(door, "TempleDoor")
 
 	-- Présentoir du pet Midas Cursed, sur l'estrade du fond (le client pose le pet sur
-	-- « MidasShowcase »).
+	-- « MidasShowcase ») : marches noires et or, quatre obélisques et un soleil derrière.
 	local dais = 1.6
-	block(0, dais, 20, Vector3.new(7, 0.6, 7), BLACK)
-	gold(Build.cylinder((cf * CFrame.new(0, dais + 1.3, 20)).Position, 1.4, 4.5, GOLD, folder))
-	neon(Build.cylinder((cf * CFrame.new(0, dais + 2.05, 20)).Position, 0.1, 4.6, GLOW, folder))
+	k:box(BLACK, 7, 0.6, 7, at(0, dais + 0.3, 20), solid)
+	k:cyl(GOLD, 5.2, 1.4, at(0, dais + 1.3, 20), shiny)
+	k:cyl(BLACK, 5.4, 0.5, at(0, dais + 1.2, 20), solid)
+	k:cyl(GLOW, 4.6, 0.1, at(0, dais + 2.05, 20), Sculpt.NEON)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			k:group(at(x * 4.6, dais, 20 + z * 3.4), function()
+				k:box(BLACK, 1.2, 3.4, 1.2, at(0, 1.7, 0), solid)
+				k:tri(GOLD, 1.24, 1.1, 1.24, at(0, 3.4, 0), Sculpt.METAL)
+				k:box(GLOW, 0.4, 2.2, 1.3, at(0, 1.6, 0), Sculpt.NEON)
+			end)
+		end
+	end
+	k:disc(GOLD, 8, 0.6, at(0, dais + 6, 25.2), Sculpt.METAL)
+	k:disc(GLOW, 6.6, 0.8, at(0, dais + 6, 25.2), Sculpt.NEON)
+	for i = 0, 11 do
+		k:tri(
+			GOLD,
+			1.3,
+			2.4,
+			0.4,
+			at(0, dais + 6, 25.2, 0, 0, i * 30) * at(0, 4.2, 0),
+			Sculpt.METAL
+		)
+	end
 	local showcase = Build.part({
 		Name = "PresentoirMidas",
 		Size = Vector3.one,
@@ -140,8 +163,31 @@ local function build(): BasePart
 	-- Autel du rituel, au milieu : ouvre la fenêtre « temple » (TempleRitual côté serveur).
 	local altar = block(0, floorY, -2, Vector3.new(7, 3, 4), BLACK)
 	altar.Name = "AutelRituel"
-	gold(block(0, floorY + 3, -2, Vector3.new(7.4, 0.4, 4.4), GOLD))
-	local bowl = neon(block(0, floorY + 3.4, -2, Vector3.new(2, 0.6, 2), GLOW))
+	k:box(GOLD, 7.8, 0.6, 4.8, at(0, floorY + 0.3, -2), shiny)
+	k:box(GOLD, 7.6, 0.5, 4.6, at(0, floorY + 3.1, -2), shiny)
+	for _, z in { -1, 1 } do
+		-- Œil doré gravé sur les deux longs côtés, et pierres rouges.
+		k:oval(GOLD, 2.8, 1.5, 0.3, at(0, floorY + 1.7, -2 + z * 2), Sculpt.METAL)
+		k:ball(GLOW, 0.8, at(0, floorY + 1.7, -2 + z * 2), Sculpt.NEON)
+		for _, x in { -1, 1 } do
+			k:gem(gem, 0.8, at(x * 2.5, floorY + 1.7, -2 + z * 2))
+		end
+	end
+	for _, x in { -1, 1 } do
+		-- Deux mains dorées en coupe, de chaque côté du feu (Midas change tout en or).
+		for i = -1, 1 do
+			k:oval(
+				GOLD,
+				0.44,
+				1.7,
+				0.5,
+				at(x * 1.7, floorY + 4, -2 + i * 0.55, 0, 0, x * 26),
+				Sculpt.METAL
+			)
+		end
+	end
+	k:cyl(GOLD, 2.6, 0.5, at(0, floorY + 3.5, -2), Sculpt.METAL)
+	local bowl = k:cyl(GLOW, 2, 0.6, at(0, floorY + 3.6, -2), Sculpt.NEON)
 	Build.particles(bowl, GLOW, {
 		Rate = 14,
 		EmissionDirection = Enum.NormalId.Top,
@@ -158,21 +204,40 @@ local function build(): BasePart
 	ritualPrompt:SetAttribute("OpenPanel", "temple")
 	ritualPrompt.Parent = altar
 
-	-- Deux flammes dorées de chaque côté de l'entrée, dehors.
+	-- Deux grandes torches noires et or de chaque côté de l'entrée, dehors.
 	for _, side in { -1, 1 } do
-		local base = (cf * CFrame.new(side * 9, 0, -45)).Position
-		Build.gloss(Build.cylinder(base + Vector3.new(0, 4, 0), 8, 2, BLACK, folder))
-		gold(Build.cylinder(base + Vector3.new(0, 8.4, 0), 0.8, 2.8, GOLD, folder))
-		local flame = neon(Build.cylinder(base + Vector3.new(0, 9.3, 0), 1, 1.6, GLOW, folder))
-		Build.light(flame, GLOW, 18, 1.4)
+		k:group(at(side * 9, 0, -45), function()
+			k:cyl(GOLD, 3, 0.8, at(0, 0.4, 0), shiny)
+			k:cyl(BLACK, 1.9, 7.6, at(0, 4.2, 0), solid)
+			for _, y in { 2.4, 4.6, 6.8 } do
+				k:cyl(GOLD, 2.1, 0.5, at(0, y, 0), Sculpt.METAL)
+			end
+			k:cyl(GOLD, 3.2, 1, at(0, 8.4, 0), shiny)
+			k:flame(3, at(0, 8.6, 0), rgb(255, 170, 30), rgb(255, 240, 150))
+			local flame = k:ball(GLOW, 0.8, at(0, 9.4, 0), Sculpt.NEON)
+			Build.light(flame, GLOW, 18, 1.4)
+		end)
 	end
 
 	-- Autel des coffres, devant l'entrée : on y sacrifie les coffres Galaxy portés.
 	local spot = GameData.TEMPLE_ALTAR
 	local offering = block(spot.X, 0, spot.Z, Vector3.new(6, 3, 6), BLACK)
 	offering.Name = "AutelCoffres"
-	gold(block(spot.X, 3, spot.Z, Vector3.new(6.4, 0.4, 6.4), GOLD))
-	local fire = neon(block(spot.X, 3.4, spot.Z, Vector3.new(3, 0.6, 3), GLOW))
+	k:box(GOLD, 7, 0.7, 7, at(spot.X, 0.35, spot.Z), shiny)
+	k:box(GOLD, 6.6, 0.5, 6.6, at(spot.X, 3.1, spot.Z), shiny)
+	Sculpt.around(4, 3, 1.8, function(piece)
+		-- Un petit coffre doré gravé sur chaque côté.
+		local side = at(spot.X, 0, spot.Z) * piece
+		k:box(GOLD, 2.4, 1, 0.3, side * at(0, -0.3, 0), Sculpt.METAL)
+		k:box(GOLD, 2.4, 0.7, 0.4, side * at(0, 0.65, 0), Sculpt.METAL)
+		k:ball(gem, 0.6, side * at(0, 0.2, -0.2), Sculpt.NEON)
+	end)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			k:tri(GOLD, 1, 1.6, 1, at(spot.X + x * 2.7, 3.3, spot.Z + z * 2.7), Sculpt.METAL)
+		end
+	end
+	local fire = k:cyl(GLOW, 3.6, 0.6, at(spot.X, 3.5, spot.Z), Sculpt.NEON)
 	Build.light(fire, GLOW, 18, 1.5)
 	Build.particles(fire, GLOW, {
 		Rate = 18,
@@ -216,7 +281,7 @@ local function build(): BasePart
 	return altar
 end
 
--- Sacrifier le coffre porté sur l'autel devant la porte : il ouvre la pyramide pour toujours.
+-- Sacrifier le coffre porté sur l'autel devant la porte : il ouvre le temple pour toujours.
 function TempleSystem.sacrificeChest(player: Player)
 	local data = DataSystem.get(player)
 	if not data or not allowed(player) then
@@ -326,7 +391,10 @@ local function onRitual(player: Player, uids: any)
 		})
 		data.nextUid += 1
 		local tierInfo = GameData.PetTiers[GameData.MIDAS_TIER]
-		Remotes.RewardGiven:FireClient(player, { pet = best.id, source = tierInfo.name })
+		Remotes.RewardGiven:FireClient(
+			player,
+			{ pet = best.id, tier = GameData.MIDAS_TIER, source = "Midas Temple" }
+		)
 		Remotes.Announce:FireAllClients(
 			`{player.DisplayName} got a Midas Cursed {info.name}!`,
 			tierInfo.color
@@ -340,7 +408,7 @@ local function onRitual(player: Player, uids: any)
 	DataSystem.replicate(player)
 end
 
--- Commande admin (!temple) : ouvrir la pyramide sans coffre, pour tester.
+-- Commande admin (!temple) : ouvrir le temple sans coffre, pour tester.
 function TempleSystem.open(player: Player)
 	local data = DataSystem.get(player)
 	if not data then

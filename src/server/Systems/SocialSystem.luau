@@ -72,13 +72,25 @@ local function refreshAll()
 end
 
 local function onPlayerAdded(player: Player)
-	local ok, result = pcall(function()
-		return player:IsInGroupAsync(GROUP_ID)
-	end)
-	if not player.Parent then
-		return
+	-- 3 essais : si Roblox ne répond pas du premier coup, un membre du groupe perdait son bonus
+	-- et le Group Chest pour toute la partie.
+	local member = false
+	for try = 1, 3 do
+		local ok, result = pcall(function()
+			return player:IsInGroupAsync(GROUP_ID)
+		end)
+		if not player.Parent then
+			return
+		end
+		if ok then
+			member = result == true
+			break
+		end
+		if try < 3 then
+			task.wait(try * 3)
+		end
 	end
-	inGroup[player] = ok and result == true
+	inGroup[player] = member
 	refreshAll()
 	-- Petit rappel des bonus, un peu après l'arrivée.
 	task.delay(20, function()
@@ -88,7 +100,7 @@ local function onPlayerAdded(player: Player)
 		if inGroup[player] then
 			Remotes.Notify:FireClient(player, "Group member bonus: +10% luck!")
 		else
-			Remotes.Notify:FireClient(player, "Join the game's group for +10% luck!")
+			Remotes.Notify:FireClient(player, "Join the game's group for +10% luck, then rejoin!")
 		end
 		task.wait(6)
 		if player.Parent then

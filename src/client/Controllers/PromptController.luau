@@ -14,6 +14,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local HudController = require(script.Parent:WaitForChild("HudController"))
+
 local PromptController = {}
 
 local DARK = Color3.fromRGB(45, 30, 70)
@@ -35,6 +37,7 @@ type Group = {
 local container: Folder
 local groups: { [Instance]: Group } = {}
 local touch = UserInputService.TouchEnabled
+local hatching = false
 
 -- Nom court de la touche du clavier (E, T, Y...).
 local function keyName(prompt: ProximityPrompt): string
@@ -227,12 +230,14 @@ local function render(parent: Instance)
 			end)
 		)
 		-- Le texte change (prix d'un œuf, état d'un coffre...) : on redessine.
-		table.insert(
-			group.connections,
-			prompt:GetPropertyChangedSignal("ActionText"):Connect(function()
-				task.defer(render, parent)
-			end)
-		)
+		for _, property in { "ActionText", "ObjectText" } do
+			table.insert(
+				group.connections,
+				prompt:GetPropertyChangedSignal(property):Connect(function()
+					task.defer(render, parent)
+				end)
+			)
+		end
 	end
 	if hasTitle then
 		local title = Instance.new("TextLabel")
@@ -275,6 +280,7 @@ local function onShown(prompt: ProximityPrompt)
 		gui.Active = true
 		gui.ClipsDescendants = false
 		gui.Adornee = parent
+		gui.Enabled = not hatching
 		gui.Parent = container
 		group = { gui = gui, prompts = {}, connections = {} }
 		groups[parent] = group
@@ -315,6 +321,13 @@ function PromptController.start()
 	Workspace.DescendantAdded:Connect(adopt)
 	ProximityPromptService.PromptShown:Connect(onShown)
 	ProximityPromptService.PromptHidden:Connect(onHidden)
+	-- Pendant l'éclosion d'un œuf, les boutons « Hatch » ne restent pas derrière les pets.
+	HudController.onHatching(function(value: boolean)
+		hatching = value
+		for _, group in groups do
+			group.gui.Enabled = not value
+		end
+	end)
 end
 
 return PromptController

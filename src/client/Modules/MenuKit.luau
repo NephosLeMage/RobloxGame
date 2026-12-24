@@ -144,8 +144,9 @@ function MenuKit.note(props: { [string]: any }): TextLabel
 	return MenuKit.label(base)
 end
 
--- Image du pack (shared/Icons).
+-- Icône dessinée en 3D (IconModels).
 MenuKit.icon = HudKit.icon
+MenuKit.smallIcon = HudKit.smallIcon -- à plat, pour les petites tailles
 
 -- Bouton en relief : bas plus foncé, contour, rebond. Icon = petite icône à gauche du texte
 -- (les prix en pièces). Accroche-le par son milieu ou un bord : il grossit sous la souris.
@@ -195,7 +196,7 @@ function MenuKit.button(props: { [string]: any }): TextButton
 		}),
 	})
 	if iconName then
-		MenuKit.icon(iconName, {
+		MenuKit.smallIcon(iconName, {
 			Name = "Icone",
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 6 - side, 0.5, 0),
@@ -617,7 +618,7 @@ function MenuKit.chips(
 			Size = UDim2.new(1 / #chips, if #chips > 1 then -6 else 0, 1, 0),
 			Parent = holder,
 		}, nil, 14)
-		MenuKit.icon(chip.icon, {
+		MenuKit.smallIcon(chip.icon, {
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 8, 0.5, 0),
 			Size = UDim2.fromOffset(px(26), px(26)),
