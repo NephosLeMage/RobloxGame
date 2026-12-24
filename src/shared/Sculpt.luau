@@ -386,7 +386,8 @@ function Sculpt.ring(
 	end)
 end
 
--- Cône lisse : n coins en rond, la pente vers l'extérieur. cf = centre du bas.
+-- Cône à n faces bien nettes (toit pointu, sapin, corne) : chaque face est un triangle plat
+-- penché vers la pointe. cf = centre du bas. Deux pièces par face.
 function Sculpt.cone(
 	self: Kit,
 	color: Color3,
@@ -396,12 +397,19 @@ function Sculpt.cone(
 	n: number?,
 	look: Look?
 ): { WedgePart }
-	local count = n or 8
+	local count = n or 7
 	local r = d / 2
-	local w = 2 * r * math.tan(math.pi / count)
+	local base = 2 * r * math.tan(math.pi / count)
+	local slant = math.sqrt(r * r + h * h)
+	local thick = math.max(0.1, d * 0.06)
+	local lean = math.deg(math.atan2(r, h))
 	local pieces: { WedgePart } = {}
-	Sculpt.around(count, r / 2, h / 2, function(piece)
-		table.insert(pieces, self:wedge(color, w, h, r, cf * piece, look))
+	Sculpt.around(count, r, 0, function(piece)
+		local face = cf * piece * at(0, 0, 0, lean, 0, 0)
+		for _, side in { -1, 1 } do
+			local half = face * at(side * base / 4, slant / 2, thick / 2, 0, -side * 90, 0)
+			table.insert(pieces, self:wedge(color, thick, slant, base / 2, half, look))
+		end
 	end)
 	return pieces
 end

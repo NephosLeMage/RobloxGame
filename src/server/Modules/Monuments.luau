@@ -97,8 +97,8 @@ function Monuments.windmill(position: Vector3, parent: Instance)
 	end)
 	k:ring({ light(beam, 0.12) }, 8.2, 0.4, 0.4, 10, at(0, 15.2, 0, 0, 18, 0), WOOD)
 	-- Toit pointu et girouette.
-	k:cone(red, 15, 10, at(0, 28, 0), 12, HARD)
-	k:cone(light(red, 0.16), 9.4, 6.6, at(0, 31.8, 0), 12)
+	k:cone(red, 15, 10, at(0, 28, 0), 8, HARD)
+	k:cone(light(red, 0.16), 9.4, 6.6, at(0, 31.8, 0), 8)
 	k:cyl(GOLD, 0.4, 3.4, at(0, 39, 0), METAL)
 	k:ball(GOLD, 1.7, at(0, 38, 0), METAL)
 	k:tri(GOLD, 1.6, 2.4, 0.3, at(0.6, 40.2, 0, 0, 0, -90), METAL)
@@ -436,7 +436,7 @@ function Monuments.ancientTree(position: Vector3, parent: Instance)
 end
 
 ------------------------------------------------------------------------
--- Pyramides
+-- Pyramide du désert
 ------------------------------------------------------------------------
 
 local SAND_LIGHT = rgb(244, 218, 154)
@@ -471,9 +471,7 @@ end
 
 -- Salle décorée à l'intérieur des pyramides : sol en damier, tapis, colonnes en fleur de
 -- lotus, sarcophage, trésors, chats sacrés, vases, torches et frises lumineuses.
--- mode = "temple" (Red Canyon) : le Temple de Midas, pas de sarcophage sur l'estrade (le
--- présentoir du pet Midas Cursed y est posé par TempleSystem, et l'autel au milieu).
-local function pyramidRoom(k: Kit, mode: string?)
+local function pyramidRoom(k: Kit)
 	for ix = -3, 2 do
 		for iz = -3, 2 do
 			k:box(
@@ -514,37 +512,35 @@ local function pyramidRoom(k: Kit, mode: string?)
 			end)
 		end
 	end
-	-- Estrade au fond, et le sarcophage doré (sauf dans le temple).
+	-- Estrade au fond, et le sarcophage doré.
 	k:box(SAND_DARK, 14, 1.2, 10, at(0, 1, 20), SAND)
-	if mode == nil then
-		k:group(at(0, 1.6, 20), function()
-			k:box(GOLD, 6, 2.4, 9, at(0, 1.2, 0), GOLD_HARD)
-			k:oval(GOLD, 5.6, 3.4, 8.8, at(0, 2.4, 0), { shine = 0.28, solid = false })
-			for i, z in { -0.6, 0.9, 2.4 } do
-				k:box(
-					if i % 2 == 0 then TURQUOISE else LAPIS,
-					5.2,
-					0.5,
-					0.7,
-					at(0, 3.5 - i * 0.12, z),
-					SOFT
-				)
-			end
-			-- Masque du pharaon : coiffe rayée et visage.
-			k:oval(LAPIS, 4.4, 2.6, 3.4, at(0, 3.4, -2.7), SOFT)
-			k:oval(
-				light(GOLD, 0.2),
-				2.5,
-				2,
-				2.4,
-				at(0, 4.2, -2.7),
-				{ shine = 0.2, solid = false, smooth = true }
+	k:group(at(0, 1.6, 20), function()
+		k:box(GOLD, 6, 2.4, 9, at(0, 1.2, 0), GOLD_HARD)
+		k:oval(GOLD, 5.6, 3.4, 8.8, at(0, 2.4, 0), { shine = 0.28, solid = false })
+		for i, z in { -0.6, 0.9, 2.4 } do
+			k:box(
+				if i % 2 == 0 then TURQUOISE else LAPIS,
+				5.2,
+				0.5,
+				0.7,
+				at(0, 3.5 - i * 0.12, z),
+				SOFT
 			)
-			for _, side in { -1, 1 } do
-				k:oval(INK, 0.6, 0.3, 0.34, at(side * 0.55, 5.1, -2.9), SOFT)
-			end
-		end)
-	end
+		end
+		-- Masque du pharaon : coiffe rayée et visage.
+		k:oval(LAPIS, 4.4, 2.6, 3.4, at(0, 3.4, -2.7), SOFT)
+		k:oval(
+			light(GOLD, 0.2),
+			2.5,
+			2,
+			2.4,
+			at(0, 4.2, -2.7),
+			{ shine = 0.2, solid = false, smooth = true }
+		)
+		for _, side in { -1, 1 } do
+			k:oval(INK, 0.6, 0.3, 0.34, at(side * 0.55, 5.1, -2.9), SOFT)
+		end
+	end)
 	for _, x in { -10, 10 } do
 		sacredCat(k, at(x, 0.4, 18))
 	end
@@ -605,8 +601,9 @@ local function pyramidRoom(k: Kit, mode: string?)
 	Build.light(sun, rgb(255, 215, 150), 45, 1.4)
 end
 
--- Pyramide à marches, creuse, avec sa salle décorée (porte côté -Z). mode : voir pyramidRoom.
-function Monuments.pyramid(position: Vector3, parent: Instance, mode: string?)
+-- Pyramide à marches, creuse, avec sa salle décorée (porte côté -Z). La seule du jeu, dans le
+-- désert (demande de Nephos du 24/12).
+function Monuments.pyramid(position: Vector3, parent: Instance)
 	local k = start("Pyramide", parent, CFrame.new(position), true)
 	local m = k.parent :: Model
 	-- Place à garder libre devant la porte (un cactus la bouchait, vu le 21/12 ; WorldSystem).
@@ -708,56 +705,8 @@ function Monuments.pyramid(position: Vector3, parent: Instance, mode: string?)
 		sacredCat(k, at(side * 12.4, 0, -43.4))
 		k:oval(rgb(255, 230, 168), 16, 3, 9, at(side * 33, 0, -40), SOFT)
 	end
-	-- (Elle finit à 12,1 : l'enseigne du temple est juste au-dessus, voir TempleSystem.)
 	k:box(GOLD, 14.6, 1.2, 1.5, at(0, 11.5, -42.2), GOLD_HARD)
-	pyramidRoom(k, mode)
-end
-
--- Mesa du canyon : grands plateaux de roche en couches et une petite arche naturelle.
-function Monuments.mesa(position: Vector3, height: number, width: number, parent: Instance)
-	local k = start("Mesa", parent, CFrame.new(position), true)
-	local tones = {
-		rgb(190, 92, 60),
-		rgb(226, 132, 84),
-		rgb(168, 80, 56),
-		rgb(240, 166, 112),
-		rgb(204, 106, 70),
-	}
-	local layers = 6
-	local h = height / layers
-	for i = 0, layers - 1 do
-		local w = width * (1 - i * 0.105) * (if i % 2 == 0 then 1 else 0.93)
-		-- Deux blocs tournés : le plateau a huit coins.
-		for turn = 0, 1 do
-			local extra = turn * 0.08
-			k:box(
-				if turn == 0 then tones[i % 5 + 1] else light(tones[i % 5 + 1], 0.05),
-				w * 0.9,
-				h + 0.4 + extra,
-				w * 0.9,
-				at(0, h * (i + 0.5), 0, 0, turn * 45 + i * 7, 0),
-				SAND
-			)
-		end
-	end
-	local top = height
-	k:cyl(rgb(196, 176, 92), width * 0.4, 0.9, at(0, top + 0.2, 0), SOFT)
-	for i = 0, 2 do
-		local cf = at(0, top, 0, 0, i * 120 + 20, 0) * at(0, 0, -width * 0.12)
-		k:oval(rgb(94, 176, 100), 1.8, 6 - i, 1.8, cf * at(0, 2.4, 0), SOFT)
-		k:oval(rgb(255, 130, 170), 1, 0.8, 1, cf * at(0, 5.4 - i * 0.5, 0), SOFT)
-	end
-	-- Éboulis au pied et arche naturelle devant.
-	for i = 0, 4 do
-		k:box(
-			tones[i % 5 + 1],
-			6 - i * 0.6,
-			4.4,
-			5,
-			at(0, 0, 0, 0, i * 72 + 30, 0) * at(0, 1.4, -width * 0.53, i * 9, i * 30, 8),
-			SAND
-		)
-	end
+	pyramidRoom(k)
 end
 
 ------------------------------------------------------------------------
@@ -778,8 +727,8 @@ local function iceTower(k: Kit, cf: CFrame, d: number, h: number, roof: Color3)
 		around(8, d * 0.55, h + 2.3, function(piece)
 			k:box(ice, d * 0.24, 1.9, d * 0.12, piece)
 		end)
-		k:cone(roof, d * 1.12, d * 1.15, at(0, h + 1.5, 0), 10)
-		k:cone(SNOW, d * 0.62, d * 0.66, at(0, h + 1.5 + d * 0.53, 0), 10)
+		k:cone(roof, d * 1.12, d * 1.15, at(0, h + 1.5, 0), 7)
+		k:cone(SNOW, d * 0.62, d * 0.66, at(0, h + 1.5 + d * 0.53, 0), 7)
 		k:cyl(GOLD, 0.4, 5, at(0, h + 1.5 + d * 1.3, 0), METAL)
 		k:tri(rgb(255, 110, 150), 2, 3.4, 0.2, at(0.2, h + 2.9 + d * 1.3, 0, 0, 0, -90))
 		-- Stalactites sous les créneaux.
@@ -1067,11 +1016,12 @@ function Monuments.volcano(position: Vector3, parent: Instance)
 	local k = start("Volcan", parent, CFrame.new(position), true)
 	local height, radius = 92, 72
 	local rock = rgb(78, 62, 66)
-	local slopes = k:cone(rock, radius * 2, height, at(0, 0, 0), 20, HARD)
+	local slopes = k:cone(rock, radius * 2, height, at(0, 0, 0), 14, HARD)
 	for i, slope in slopes do
-		if i % 3 == 0 then
+		local face = (i - 1) // 2 -- deux pièces par pan de montagne
+		if face % 3 == 0 then
 			slope.Color = light(rock, 0.08)
-		elseif i % 3 == 1 then
+		elseif face % 3 == 1 then
 			slope.Color = dark(rock, 0.18)
 		end
 	end
@@ -1113,10 +1063,12 @@ function Monuments.volcano(position: Vector3, parent: Instance)
 		)
 	end)
 	-- Coulées de lave posées sur 4 faces du cône (elles tuent aussi), plus claires au milieu.
-	for i, slope in slopes do
-		local dir = ((slope.Position - position) * Vector3.new(1, 0, 1)).Unit
+	for face = 0, #slopes // 2 - 1 do
+		-- Milieu du pan : entre ses deux pièces.
+		local middle = (slopes[face * 2 + 1].Position + slopes[face * 2 + 2].Position) / 2
+		local dir = ((middle - position) * Vector3.new(1, 0, 1)).Unit
 		local normal = (dir * height + Vector3.yAxis * radius).Unit
-		if i % 5 == 3 then
+		if face % 4 == 2 or face == 13 then
 			local high = position + dir * 8 + Vector3.yAxis * height * (1 - 8 / radius)
 			local low = position + dir * (radius - 2) + Vector3.yAxis * height * (2 / radius)
 			local flow = Build.part({
@@ -1139,16 +1091,16 @@ function Monuments.volcano(position: Vector3, parent: Instance)
 				CanQuery = false,
 				CastShadow = false,
 			}, k.parent)
-		elseif i % 5 == 0 or i % 5 == 1 then
+		else
 			-- Arêtes de basalte qui sortent de la pente.
-			local share = if i % 2 == 0 then 0.34 else 0.6
+			local share = if face % 2 == 0 then 0.34 else 0.6
 			local spot = position + dir * radius * share + Vector3.yAxis * height * (1 - share)
 			local ledge = CFrame.lookAt(spot, spot + dir)
 			Build.part({
 				Name = "Arete",
 				Size = Vector3.new(9, 13, 7),
-				CFrame = ledge * CFrame.Angles(math.rad(-20), math.rad(i * 13), math.rad(8)),
-				Color = if i % 2 == 0 then dark(rock, 0.22) else light(rock, 0.1),
+				CFrame = ledge * CFrame.Angles(math.rad(-20), math.rad(face * 13), math.rad(8)),
+				Color = if face % 2 == 0 then dark(rock, 0.22) else light(rock, 0.1),
 				Material = Enum.Material.Slate,
 			}, k.parent)
 		end
@@ -1681,97 +1633,6 @@ function Monuments.candyHouse(position: Vector3, parent: Instance)
 	end
 	local lamp = k:ball(rgb(255, 226, 150), 1.6, at(0, 10, 0), NEON)
 	Build.light(lamp, rgb(255, 200, 140), 24, 1)
-end
-
-------------------------------------------------------------------------
--- Jouets géants (décor de fond, couleurs vives)
-------------------------------------------------------------------------
-
--- Dé géant aux arêtes adoucies, posé un peu de travers.
-function Monuments.giantDie(
-	position: Vector3,
-	size: number,
-	color: Color3,
-	dotColor: Color3,
-	parent: Instance
-)
-	local frame = CFrame.new(position + Vector3.new(0, size / 2, 0))
-		* CFrame.Angles(0, random:NextNumber(0, math.pi), 0)
-		* CFrame.Angles(math.rad(random:NextNumber(-8, 8)), 0, 0)
-	local k = start("DeGeant", parent, frame, true)
-	local s = size
-	local soft = s * 0.88
-	k:box(color, s, soft, soft, at(0, 0, 0), { solid = true, shine = 0.12 })
-	k:box(color, soft, s, soft, at(0, 0, 0), { solid = true, shine = 0.12 })
-	k:box(color, soft, soft, s, at(0, 0, 0), { solid = true, shine = 0.12 })
-	k:box(
-		dark(color, 0.1),
-		s * 0.95,
-		s * 0.95,
-		s * 0.95,
-		at(0, 0, 0),
-		{ solid = true, shine = 0.12 }
-	)
-	local far = s * 0.25
-	local faces: { { cf: CFrame, dots: { { number } } } } = {
-		{
-			cf = at(0, 0, 0, 90, 0, 0),
-			dots = { { -1, -1 }, { 1, 1 }, { 0, 0 }, { 1, -1 }, { -1, 1 } },
-		},
-		{ cf = at(0, 0, 0), dots = { { -1, -1 }, { 1, 1 } } },
-		{ cf = at(0, 0, 0, 0, -90, 0), dots = { { -1, -1 }, { 0, 0 }, { 1, 1 } } },
-		{ cf = at(0, 0, 0, 0, 90, 0), dots = { { -1, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 } } },
-		{ cf = at(0, 0, 0, 0, 180, 0), dots = { { 0, 0 } } },
-	}
-	for _, face in faces do
-		for _, dot in face.dots do
-			k:disc(
-				dotColor,
-				s * 0.19,
-				0.5,
-				face.cf * at(dot[1] * far, dot[2] * far, -s / 2),
-				{ solid = false, shine = 0.12 }
-			)
-		end
-	end
-end
-
--- Pile géante de jetons de casino, un peu de travers, avec un as de pique dessus.
-function Monuments.giantChips(position: Vector3, color: Color3, parent: Instance)
-	local k = start("JetonsGeants", parent, CFrame.new(position), true)
-	local count = random:NextInteger(5, 8)
-	for i = 0, count - 1 do
-		local c = if i % 2 == 0 then color else color:Lerp(rgb(30, 25, 40), 0.55)
-		k:group(
-			at(
-				random:NextNumber(-0.8, 0.8),
-				1.5 + i * 3,
-				random:NextNumber(-0.8, 0.8),
-				0,
-				random:NextNumber(0, 180),
-				0
-			),
-			function()
-				k:cyl(c, 18, 2.9, at(0, 0, 0), { solid = true, shine = 0.14 })
-				-- Trois barres traversent le jeton : elles font les six bandes blanches du bord.
-				for j = 0, 2 do
-					k:box(WHITE, 3, 2.3 + j * 0.06, 18.3, at(0, 0, 0, 0, j * 60, 0), SOFT)
-				end
-				if i == count - 1 then
-					k:cyl(c, 14, 3.1, at(0, 0, 0), HARD)
-					k:cyl(WHITE, 11, 3.3, at(0, 0, 0), HARD)
-					k:cyl(c, 9.4, 3.44, at(0, 0, 0), HARD)
-					k:star(
-						rgb(255, 224, 110),
-						7,
-						0.4,
-						at(0, 1.8, 0, 90, 0, 0),
-						{ shine = 0.2, solid = false }
-					)
-				end
-			end
-		)
-	end
 end
 
 ------------------------------------------------------------------------

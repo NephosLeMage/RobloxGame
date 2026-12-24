@@ -1,12 +1,12 @@
 --!strict
 -- Temple de Midas (demandes de Nephos du 19/12). Depuis le 20/12 (« dans une pyramide qui
--- existe déjà, pas une pyramide au monde 20, genre la pyramide mesa »), il est dans la
--- pyramide du Red Canyon (monde 5), à gauche de la route. Ce n'est pas la salle de Levy
--- (pyramide du désert, monde 4).
+-- existe déjà, pas une pyramide au monde 20, genre la pyramide mesa »), il est dans le
+-- Red Canyon (monde 5), à gauche de la route. Depuis le 24/12, sa façade est taillée dans une
+-- falaise rouge (Modules/Temples) : la seule pyramide du jeu est celle du désert (monde 4).
 --
 -- 1. Devant l'entrée, un autel : on y porte un coffre du monde 20 (normal ou Mythique) et on
 --    le sacrifie. Ça ouvre la porte pour toujours (le coffre sert seulement à l'activer). On
---    passe devant la pyramide en rentrant du monde 20 vers la ville.
+--    passe devant le temple en rentrant du monde 20 vers la ville.
 -- 2. Dedans, on voit la rareté Midas Cursed (un pet exposé, fait par le client) et l'autel du
 --    rituel : on sacrifie 1 à 20 pets Soulbound (1 = 1 chance sur 1000, 20 = 100 %).
 --    Réussi : le meilleur des pets sacrifiés revient en Midas Cursed. Raté : ils sont perdus.
@@ -57,11 +57,10 @@ local function allowed(player: Player): boolean
 	return true
 end
 
--- Construction (en Parts, aucune image). Depuis le 20/12, le temple est DANS la pyramide du
--- Red Canyon (monument construit par Landmarks, mode "temple") : ici on ajoute seulement le
--- voile doré de l'entrée, l'enseigne, l'autel du rituel au milieu de la salle, le présentoir
--- du pet Midas Cursed sur l'estrade du fond, et l'autel des coffres devant l'entrée.
--- Repère : centre de la pyramide au sol, l'entrée regarde -Z (vers la ville).
+-- Construction (en Parts, aucune image). La falaise, la façade et la salle sont un monument
+-- (Modules/Temples, posé par Landmarks) : ici on ajoute seulement le voile doré de l'entrée,
+-- l'enseigne, l'autel du rituel au milieu de la salle, le présentoir du pet Midas Cursed sur l'estrade du fond, et l'autel des coffres devant l'entrée.
+-- Repère : centre du temple au sol, l'entrée regarde -Z (vers la ville).
 -- La salle : sol à y = 0,4, plafond à y = 20 ; le couloir d'entrée va de z = -41,5 à -33,
 -- il fait 10 de large et 11,4 de haut ; l'estrade du fond est à z = 20 (dessus à y = 1,6).
 local function build(): BasePart
@@ -281,7 +280,7 @@ local function build(): BasePart
 	return altar
 end
 
--- Sacrifier le coffre porté sur l'autel devant la porte : il ouvre la pyramide pour toujours.
+-- Sacrifier le coffre porté sur l'autel devant la porte : il ouvre le temple pour toujours.
 function TempleSystem.sacrificeChest(player: Player)
 	local data = DataSystem.get(player)
 	if not data or not allowed(player) then
@@ -405,7 +404,7 @@ local function onRitual(player: Player, uids: any)
 	DataSystem.replicate(player)
 end
 
--- Commande admin (!temple) : ouvrir la pyramide sans coffre, pour tester.
+-- Commande admin (!temple) : ouvrir le temple sans coffre, pour tester.
 function TempleSystem.open(player: Player)
 	local data = DataSystem.get(player)
 	if not data then

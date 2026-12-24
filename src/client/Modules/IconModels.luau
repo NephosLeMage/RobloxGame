@@ -632,7 +632,7 @@ end
 function WORLDS.ville(k)
 	for _, x in { -3.2, 3.2 } do
 		k:cyl(CREAM, 3, 6, at(x, -1.6, 0))
-		k:cone(BLUE, 4, 4, at(x, 1.4, 0), 8)
+		k:cone(BLUE, 4, 4, at(x, 1.4, 0), 6)
 	end
 	k:box(CREAM, 5.4, 4.6, 2.6, at(0, -2.3, 0))
 	k:box(WOOD, 2.6, 3, 0.6, at(0, -3, -1.5))
@@ -654,7 +654,7 @@ function WORLDS.foret(k)
 	ground(k, rgb(70, 160, 76), rgb(120, 78, 50))
 	k:cyl(rgb(128, 82, 52), 1.8, 3, at(0, -2, 0))
 	for i, spec in { { 8, 3.8, -1.4 }, { 6.4, 3.6, 1 }, { 4.6, 3.4, 3.2 } } do
-		k:cone(light(rgb(40, 134, 72), (i - 1) * 0.13), spec[1], spec[2], at(0, spec[3], 0), 8)
+		k:cone(light(rgb(40, 134, 72), (i - 1) * 0.13), spec[1], spec[2], at(0, spec[3], 0), 6)
 	end
 end
 
@@ -777,7 +777,7 @@ end
 
 function WORLDS.volcan(k)
 	local rock = rgb(98, 68, 72)
-	k:cone(rock, 11.6, 8.4, at(0, -5, 0), 10)
+	k:cone(rock, 11.6, 8.4, at(0, -5, 0), 7)
 	k:cyl(rock, 4.2, 2, at(0, 1.6, 0))
 	k:cyl(rgb(255, 110, 30), 3.6, 0.8, at(0, 2.6, 0), NEON)
 	bar(k, rgb(255, 120, 30), 0.4, 2.4, 1.2, -2, 1.3, 1.2, -2.6)

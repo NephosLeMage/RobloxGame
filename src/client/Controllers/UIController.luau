@@ -660,13 +660,13 @@ local function renderFuse()
 	MenuKit.line(
 		list,
 		100000,
-		"After Soulbound: Midas Cursed, at the Red Canyon pyramid!",
+		"After Soulbound: Midas Cursed, at the Red Canyon temple!",
 		if TOUCH then 2 else 1
 	).TextColor3 =
 		light(GameData.PetTiers[GameData.MIDAS_TIER].color)
 end
 
--- Fenêtre du Temple de Midas (autel du rituel, pyramide du Red Canyon) : on touche les pets Soulbound à
+-- Fenêtre du Temple de Midas (autel du rituel, falaise du Red Canyon) : on touche les pets Soulbound à
 -- sacrifier (20 au plus), la chance s'affiche, puis « Sacrifice » et « Confirm ».
 -- Réussi : le meilleur des pets choisis revient en Midas Cursed. Le serveur vérifie tout.
 local templeSelected: { [number]: boolean } = {}

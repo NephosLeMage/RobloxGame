@@ -652,7 +652,7 @@ builders.lampelave = function(k: Kit): number
 	local metal = rgb(200, 204, 226)
 	local shine: Look = { shine = 0.3 }
 	k:cyl(dark(metal, 0.4), 2.2, 0.3, at(0, 0.15, 0), shine)
-	k:cone(metal, 2.6, 1.75, at(0, 0.25, 0), 12, shine)
+	k:cone(metal, 2.6, 1.75, at(0, 0.25, 0), 8, shine)
 	k:cyl(rgb(255, 120, 70), 1.9, 0.2, at(0, 0.7, 0), NEON)
 	k:cyl(metal, 1.3, 0.5, at(0, 1.35, 0), shine)
 	local body =
@@ -660,7 +660,7 @@ builders.lampelave = function(k: Kit): number
 	k:cyl(rgb(255, 90, 50), 1.2, 0.5, at(0, 1.8, 0), NEON)
 	k:cyl(metal, 1.6, 0.24, at(0, 1.6, 0), shine)
 	k:cyl(metal, 1.6, 0.24, at(0, 4.5, 0), shine)
-	k:cone(metal, 1.5, 1.1, at(0, 4.6, 0), 12, shine)
+	k:cone(metal, 1.5, 1.1, at(0, 4.6, 0), 8, shine)
 	k:ball(rgb(255, 150, 80), 0.44, at(0, 5.6, 0), NEON)
 	for i, blob in { { -0.2, 2.4, 0.62 }, { 0.22, 3.1, 0.48 }, { -0.1, 3.8, 0.54 } } do
 		local bubble = k:oval(
@@ -937,7 +937,7 @@ builders.planete = function(k: Kit): number
 	k:cyl(rgb(48, 38, 86), 2.5, 0.3, at(0, 0.15, 0))
 	k:cyl(GOLD, 2.1, 0.16, at(0, 0.34, 0), METAL)
 	k:cyl(rgb(70, 54, 124), 1.8, 0.3, at(0, 0.4, 0))
-	k:cone(rgb(180, 130, 255), 1.3, 1.1, at(0, 0.5, 0), 10, { neon = true, alpha = 0.35 })
+	k:cone(rgb(180, 130, 255), 1.3, 1.1, at(0, 0.5, 0), 7, { neon = true, alpha = 0.35 })
 	for i, p in { { -1.5, 1.9, -0.6 }, { 1.6, 4.4, -0.4 }, { -1.3, 4.7, 0.3 } } do
 		k:star(
 			if i == 2 then WHITE else rgb(255, 236, 140),

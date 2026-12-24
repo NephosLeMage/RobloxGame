@@ -1073,8 +1073,8 @@ local function reserveEggStands(world: GameData.WorldInfo)
 			end
 		end
 	end
-	-- Temple de Midas (TempleSystem), dans la pyramide du Red Canyon : l'autel des coffres
-	-- devant l'entrée (la pyramide est un monument, sa place est déjà prise).
+	-- Temple de Midas (TempleSystem), dans le Red Canyon : l'autel des coffres
+	-- devant l'entrée (le temple est un monument, sa place est déjà prise).
 	if world.index == GameData.TEMPLE_WORLD then
 		WorldSystem.reserve(world, GameData.getTemplePosition() + GameData.TEMPLE_ALTAR, 9)
 	end

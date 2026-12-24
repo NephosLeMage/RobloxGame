@@ -771,8 +771,8 @@ function TownModels.worldsGate(cframe: CFrame, colors: { Color3 }, parent: Insta
 					end
 				end
 			end
-			k:cone(violet, 11.4, 13, at(0, towerH + 3.2, 0), 12, HARD)
-			k:cone(light(violet, 0.2), 6.4, 7.3, at(0, towerH + 9.1, 0), 12)
+			k:cone(violet, 11.4, 13, at(0, towerH + 3.2, 0), 8, HARD)
+			k:cone(light(violet, 0.2), 6.4, 7.3, at(0, towerH + 9.1, 0), 8)
 			k:ball(GOLD, 1.8, at(0, towerH + 16.6, 0), METAL)
 			k:cyl(GOLD, 0.4, 5, at(0, towerH + 19, 0), METAL)
 			k:tri(

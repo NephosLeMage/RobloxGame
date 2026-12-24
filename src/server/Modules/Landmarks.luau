@@ -1,7 +1,12 @@
 --!strict
--- Où vont les monuments de chaque monde : moulin, pyramide, château de glace, volcan,
--- arc-en-ciel... Leur dessin est ailleurs (refait le 23/12) :
---   Monuments = les grands monuments, TownModels = la ville, Nature = plantes et rochers.
+-- Où vont les monuments de chaque monde. Leur dessin est ailleurs :
+--   Wonders = la grande construction de chaque monde (ferme, phare, chalet, fusée...),
+--   Temples = Temple de Midas (canyon), temple rond (ruines), temple du tigre (jungle),
+--   Monuments = moulin, pyramide du désert, château de glace, volcan, arc-en-ciel...,
+--   Curios = une petite curiosité par monde et les jouets géants de la ville,
+--   TownModels = la ville, Nature = plantes et rochers.
+-- Demande de Nephos du 24/12 : une seule pyramide (le désert), une construction différente et
+-- dans le thème pour chaque autre monde, et plus aucun dé ni jeton de casino.
 -- Tout est construit en Parts (aucune image), avec des particules et des animations
 -- (étiquettes "Spin" et "Float" animées par le client, voir AmbientController).
 
@@ -9,10 +14,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ArchModels = require(script.Parent:WaitForChild("ArchModels"))
 local Build = require(script.Parent:WaitForChild("Build"))
+local Curios = require(script.Parent:WaitForChild("Curios"))
 local Lamps = require(script.Parent:WaitForChild("Lamps"))
 local Monuments = require(script.Parent:WaitForChild("Monuments"))
 local Nature = require(script.Parent:WaitForChild("Nature"))
+local Temples = require(script.Parent:WaitForChild("Temples"))
 local TownModels = require(script.Parent:WaitForChild("TownModels"))
+local Wonders = require(script.Parent:WaitForChild("Wonders"))
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 
 local Landmarks = {}
@@ -102,37 +110,15 @@ local function city(origin: Vector3, folder: Instance)
 	-- Boutique des traînées, près du point d'apparition (côté opposé à la fontaine).
 	TownModels.trailStand(origin + Vector3.new(-32, 0, -28), origin, folder)
 	-- Jouets géants autour de la ville, derrière les bases.
-	Monuments.giantDie(
-		origin + Vector3.new(221, 0, 195),
-		26,
-		rgb(255, 255, 255),
-		rgb(40, 40, 50),
-		folder
-	)
-	Monuments.giantDie(
-		origin + Vector3.new(-228, 0, 214),
-		22,
-		rgb(240, 60, 70),
-		rgb(255, 255, 255),
-		folder
-	)
-	Monuments.giantDie(
-		origin + Vector3.new(-214, 0, -208),
-		24,
-		rgb(40, 40, 55),
-		rgb(255, 255, 255),
-		folder
-	)
-	Monuments.giantDie(
-		origin + Vector3.new(228, 0, -78),
-		18,
-		rgb(255, 255, 255),
-		rgb(240, 60, 70),
-		folder
-	)
-	Monuments.giantChips(origin + Vector3.new(-234, 0, 52), rgb(230, 50, 70), folder)
-	Monuments.giantChips(origin + Vector3.new(234, 0, 78), rgb(60, 140, 255), folder)
-	Monuments.giantChips(origin + Vector3.new(195, 0, -228), rgb(40, 180, 90), folder)
+	Curios.toys(origin, {
+		Vector3.new(221, 0, 195),
+		Vector3.new(-228, 0, 214),
+		Vector3.new(-214, 0, -208),
+		Vector3.new(228, 0, -78),
+		Vector3.new(-234, 0, 52),
+		Vector3.new(234, 0, 78),
+		Vector3.new(195, 0, -228),
+	}, folder)
 	-- Arches aux deux sorties de la ville (route des mondes et zone VIP).
 	-- Entrée de la route des mondes (liste de Nephos du 15/12 : « entrée à refaire ») : une
 	-- grande porte en blocs avec un portail qui tourne et un fanion par monde.
@@ -169,21 +155,29 @@ local zScale = 1
 local function at(origin: Vector3, x: number, y: number, z: number): Vector3
 	return origin + Vector3.new(x * xScale, y, z * zScale)
 end
+-- Même place, tournée vers la route et vers ceux qui arrivent (ils viennent du côté -Z).
+local function facing(origin: Vector3, x: number, z: number): CFrame
+	local position = at(origin, x, 0, z)
+	return CFrame.lookAt(position, Vector3.new(origin.X, position.Y, position.Z - 30))
+end
 
 local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 	ville = city,
 	prairie = function(o, f)
 		Monuments.windmill(at(o, 95, 0, 40), f)
-		Monuments.windmill(at(o, -100, 0, -60), f)
+		Wonders.build("prairie", facing(o, -98, -56), f, 1.25)
+
 		Monuments.balloon(at(o, -60, 80, 80), rgb(255, 150, 80), f)
 	end,
 	foret = function(o, f)
 		Monuments.ancientTree(at(o, -90, 0, 30), f)
 		pond(at(o, 90, 0, -60), 26, f, rgb(215, 200, 145))
+		Wonders.build("foret", facing(o, 92, 62), f, 1.12)
 	end,
 	plage = function(o, f)
 		oasis(at(o, 90, 0, 0), f)
 		pond(at(o, -90, 0, 40), 40, f)
+		Wonders.build("plage", facing(o, -92, -58), f, 1.1)
 	end,
 	desert = function(o, f)
 		-- Pyramide avec sa salle et son sarcophage (les œufs admin sont retirés le 20/12).
@@ -191,14 +185,15 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		oasis(at(o, 90, 0, 70), f)
 	end,
 	canyon = function(o, f)
-		Monuments.mesa(at(o, 90, 0, -60), 40, 50, f)
-		Monuments.mesa(at(o, -95, 0, 50), 55, 60, f)
-		-- La « pyramide mesa » : le Temple de Midas est dedans depuis le 20/12 (TempleSystem).
-		Monuments.pyramid(o + GameData.CANYON_PYRAMID, f, "temple")
+		Temples.arch(facing(o, 94, -62), f)
+		Temples.mine(facing(o, -100, 74), f, 0.9)
+		-- Le Temple de Midas, taillé dans la falaise (la porte et les autels : TempleSystem).
+		Temples.canyon(o + GameData.CANYON_TEMPLE, f)
 	end,
 	neige = function(o, f)
 		Monuments.igloo(at(o, 80, 0, 40), f)
 		Monuments.igloo(at(o, -80, 0, -50), f)
+		Wonders.build("neige", facing(o, -92, 62), f, 1.25)
 	end,
 	glacier = function(o, f)
 		Monuments.iceCastle(at(o, -90, 0, 20), f)
@@ -208,6 +203,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		pond(at(o, 80, 0, 50), 40, f, rgb(150, 140, 100))
 		pond(at(o, -80, 0, -60), 34, f, rgb(150, 140, 100))
 		Monuments.ancientTree(at(o, -90, 0, 70), f)
+		Wonders.build("marais", facing(o, 90, -56), f, 1.25)
 	end,
 	champignons = function(o, f)
 		-- Maisons champignons en blocs (liste de Nephos du 15/12 : « champi pas cool »).
@@ -218,6 +214,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 	cristaux = function(o, f)
 		Monuments.crystalArch(at(o, -80, 0, -30), f)
 		Monuments.crystalArch(at(o, 80, 0, 60), f)
+		Wonders.build("cristaux", facing(o, 92, -54), f, 1.15)
 	end,
 	bonbons = function(o, f)
 		-- Liste de Nephos du 15/12 : « l'île des bonbons à fix ». Avant, il n'y avait que des
@@ -232,15 +229,21 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		Monuments.balloon(at(o, -80, 80, -60), rgb(130, 230, 255), f)
 	end,
 	ruines = function(o, f)
-		Monuments.pyramid(at(o, 95, 0, 40), f)
+		Temples.ruins(facing(o, 98, 40), f)
+
 		for i = 0, 3 do
 			Monuments.brazier(at(o, if i < 2 then 20 else -20, 0, -60 + (i % 2) * 120), f)
 		end
 	end,
 	cendres = function(o, f)
-		-- Pics d'obsidienne au hasard, loin du dé et des parterres de fleurs.
-		local avoid =
-			{ Vector3.new(-120, 0, -110), Vector3.new(45, 0, -60), Vector3.new(-50, 0, 70) }
+		Wonders.build("cendres", facing(o, 92, 12), f, 1.25)
+		-- Pics d'obsidienne au hasard, loin de la forge et du crâne de dragon.
+		local avoid = {
+			Vector3.new(-120, 0, -110),
+			Vector3.new(76, 0, -14),
+			Vector3.new(92, 0, 12),
+			Vector3.new(96, 0, 34),
+		}
 		local placed = 0
 		for _ = 1, 40 do
 			local side = if random:NextNumber() < 0.5 then 1 else -1
@@ -248,7 +251,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 				Vector3.new(side * random:NextNumber(30, 130), 0, random:NextNumber(-130, 130))
 			local free = true
 			for _, spot in avoid do
-				if (spot - offset).Magnitude < 22 then
+				if (spot - offset).Magnitude < 26 then
 					free = false
 				end
 			end
@@ -279,11 +282,14 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 			)
 		end
 		Monuments.rainbow(at(o, -90, 0, 0), f)
+		Wonders.build("etoiles", facing(o, 92, 36), f, 1.2)
 	end,
 	jungle = function(o, f)
 		Monuments.ancientTree(at(o, -90, 0, 60), f)
 		Monuments.ancientTree(at(o, 95, 0, -70), f)
 		pond(at(o, 85, 0, 60), 36, f, rgb(215, 200, 145))
+		Temples.tiger(facing(o, -98, -40), f)
+
 		for i = 1, 6 do
 			Nature.palm(at(o, if i % 2 == 0 then 45 else -45, 0, -120 + i * 38), f)
 		end
@@ -291,6 +297,8 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 	recif = function(o, f)
 		Monuments.coralGarden(at(o, -85, 0, -40), f)
 		Monuments.coralGarden(at(o, 90, 0, 50), f)
+		Wonders.build("recif", facing(o, 92, -58), f)
+
 		for i = 1, 6 do
 			local side = if i % 2 == 0 then 1 else -1
 			Monuments.jellyfish(
@@ -309,6 +317,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 		Monuments.rainbow(at(o, 90, 0, 60), f)
 		Monuments.balloon(at(o, 70, 75, -60), rgb(255, 140, 220), f)
 		Monuments.balloon(at(o, -70, 85, 80), rgb(140, 220, 255), f)
+		Wonders.build("arcenciel", facing(o, 94, -52), f, 1.1)
 	end,
 	neon = function(o, f)
 		local colors = { rgb(0, 255, 220), rgb(255, 60, 200), rgb(255, 230, 60), rgb(120, 90, 255) }
@@ -318,7 +327,7 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 			Vector2.new(-95, -40),
 			Vector2.new(110, -20),
 			Vector2.new(-70, 20),
-			Vector2.new(75, 40),
+
 			Vector2.new(-100, 100),
 			Vector2.new(90, 120),
 		}
@@ -330,12 +339,14 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 				f
 			)
 		end
+		Wonders.build("neon", facing(o, 88, 44), f)
 	end,
 	galaxie = function(o, f)
 		Monuments.blackHole(at(o, 95, 45, 0), f)
 		for i = 1, 3 do
 			Monuments.floatingIsland(at(o, -90, 40 + i * 10, -100 + i * 55), f, ISLANDS.galaxie)
 		end
+		Wonders.build("galaxie", facing(o, 92, -72), f, 1.12)
 	end,
 	vip = function(o, f)
 		Monuments.rainbow(at(o, -90, 0, 0), f)
@@ -365,6 +376,11 @@ local BUILDERS: { [string]: (Vector3, Instance) -> () } = {
 	end,
 }
 
+-- Places des curiosités qui ne vont pas à l'endroit habituel (trop près d'un monument).
+local CURIO_SPOTS: { [string]: Vector2 } = {
+	canyon = Vector2.new(92, 66),
+}
+
 -- Construit les monuments d'un monde. Renvoie leur dossier et les trous d'eau à creuser.
 function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (Folder, { Hole })
 	local folder = Instance.new("Folder")
@@ -380,7 +396,7 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 		builder(origin, folder)
 	end
 	-- Dans chaque monde : ses lampadaires le long de la route, des parterres de fleurs,
-	-- une arche au-dessus de la route avec le nom du monde, et un dé, aux couleurs du monde.
+	-- une arche au-dessus de la route avec le nom du monde, et sa petite curiosité.
 	if info and info.index ~= 0 then
 		local accent = info.portalColor
 		for z = -info.half + 30, info.half - 30, 40 do
@@ -402,7 +418,8 @@ function Landmarks.build(worldId: string, origin: Vector3, parent: Instance): (F
 			folder,
 			info.name
 		)
-		Monuments.giantDie(at(origin, -120, 0, -110), 16, accent, rgb(255, 255, 255), folder)
+		local spot = CURIO_SPOTS[worldId] or Vector2.new(-116, -110)
+		Curios.world(worldId, facing(origin, spot.X, spot.Y), folder)
 	end
 	local result = holes
 	holes = {}

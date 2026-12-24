@@ -480,10 +480,10 @@ GameData.VIP_HALF = 175
 -- sont rapprochés de la route d'autant (ROAD_X_SCALE : x = 90 devient x = 67,5).
 GameData.WORLD_WIDTH = 250
 GameData.ROAD_X_SCALE = 0.75
--- Pyramides (monuments) : celle du désert (monde 4, œufs des admins) et celle du Red Canyon
--- (monde 5, la « pyramide mesa », Temple de Midas depuis le 20/12). Depuis le centre du monde.
+-- Depuis le centre du monde : la pyramide du désert (monde 4, œufs des admins), la seule du jeu
+-- depuis le 24/12, et le Temple de Midas taillé dans une falaise du Red Canyon (monde 5).
 GameData.DESERT_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -40 * GameData.ROAD_Z_SCALE)
-GameData.CANYON_PYRAMID = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -45 * GameData.ROAD_Z_SCALE)
+GameData.CANYON_TEMPLE = Vector3.new(-90 * GameData.ROAD_X_SCALE, 0, -45 * GameData.ROAD_Z_SCALE)
 GameData.CITY_HALF = 260 -- la Ville des bases fait 520 x 520
 local function eggPrice(k: number): number
 	return nice(150 * 7 ^ (k - 1)) -- chaque monde : œuf 7 fois plus cher
@@ -1922,7 +1922,7 @@ GameData.PetTiers = table.freeze({
 	[4] = { name = "Best Friend", luck = 5, value = 25000, color = rgb(255, 120, 190) },
 	[5] = { name = "Soulbound", luck = 7.5, value = 300000, color = rgb(125, 85, 235) },
 	-- Au-dessus de tout (demande de Nephos du 19/12) : ne se fusionne pas, on l'obtient au
-	-- Temple de Midas (pyramide du Red Canyon) en sacrifiant des pets Soulbound.
+	-- Temple de Midas (falaise du Red Canyon) en sacrifiant des pets Soulbound.
 	[6] = { name = "Midas Cursed", luck = 12, value = 5000000, color = rgb(255, 180, 30) },
 })
 GameData.MAX_TIER = 6 -- plus haut niveau qu'un pet peut avoir
@@ -1930,16 +1930,17 @@ GameData.FUSE_MAX_TIER = 5 -- plus haut niveau qu'on obtient par fusion (Soulbou
 GameData.MIDAS_TIER = 6
 
 -- Temple de Midas. Depuis le 20/12 (demande de Nephos : « dans une pyramide qui existe déjà,
--- pas une pyramide au monde 20, genre la pyramide mesa »), il est dans la pyramide du Red
--- Canyon (monde 5, le désert rouge façon « mesa »), à gauche de la route. On l'ouvre toujours
+-- pas une pyramide au monde 20, genre la pyramide mesa »), il est dans le Red Canyon (monde
+-- 5), à gauche de la route. Depuis le 24/12 (« les pyramides doivent être en raccord avec
+-- chaque biome »), c'est un temple taillé dans une falaise rouge. On l'ouvre toujours
 -- avec un coffre du monde 20 (normal ou Mythique), sacrifié devant l'entrée : on passe devant
 -- en rentrant du monde 20. Dedans, on sacrifie 1 à 20 pets Soulbound pour tenter d'avoir un
 -- pet Midas Cursed : 1 pet = 1 chance sur 1000, 20 pets = 100 %.
-GameData.TEMPLE_WORLD = 5 -- monde de la pyramide
+GameData.TEMPLE_WORLD = 5 -- monde du temple
 GameData.TEMPLE_KEY_WORLD = 20 -- monde des coffres qui ouvrent le temple
 GameData.TEMPLE_MAX_SACRIFICE = 20
-GameData.TEMPLE_OFFSET = GameData.CANYON_PYRAMID -- depuis le centre du monde 5
--- L'autel des coffres, devant l'entrée de la pyramide (côté -Z), depuis son centre.
+GameData.TEMPLE_OFFSET = GameData.CANYON_TEMPLE -- depuis le centre du monde 5
+-- L'autel des coffres, devant l'entrée du temple (côté -Z), depuis son centre.
 GameData.TEMPLE_ALTAR = Vector3.new(0, 0, -52)
 
 -- Chance de réussir le rituel avec `count` pets sacrifiés : 1/1000 pour 1, 1/1 pour 20, et
@@ -1976,7 +1977,7 @@ function GameData.getLuckMultiplier(totalLuck: number): number
 	return 1 + totalLuck / 100
 end
 
--- Centre du Temple de Midas (sol) : le centre de la pyramide du Red Canyon.
+-- Centre du Temple de Midas (sol) : le centre de sa falaise, dans le Red Canyon.
 function GameData.getTemplePosition(): Vector3
 	for _, world in GameData.Worlds do
 		if world.index == GameData.TEMPLE_WORLD then
