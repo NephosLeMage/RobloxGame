@@ -18,7 +18,7 @@ local AnnounceController = {}
 local SHOW_TIME = 5 -- secondes à l'écran
 -- Hauteur de la bannière : sous la barre des mondes et les petits messages du HUD (Toast).
 -- Même échelle que le HUD (HudKit.screen) : ils ne se touchent sur aucun écran.
-local SHOW_Y = 184
+local SHOW_UNDER = 70 -- sous le haut du HUD (HudKit.underTop) : la place d'un message
 -- Fenêtre ouverte sur PC : juste au-dessus d'elle, pour ne pas cacher son titre.
 local WINDOW_Y = 72
 local HATCH_WAIT = 3 -- attente maximum, pour ne pas dire le nom du pet avant l'ouverture
@@ -78,7 +78,10 @@ local function place(info: TweenInfo)
 			0.5,
 			0,
 			0,
-			if windowOpen then WINDOW_Y elseif hatching then HudKit.topBarY(scale.Scale) else SHOW_Y
+			if windowOpen
+				then WINDOW_Y
+				elseif hatching then HudKit.topBarY(scale.Scale)
+				else HudKit.underTop(scale.Scale) + SHOW_UNDER
 		),
 	}):Play()
 end

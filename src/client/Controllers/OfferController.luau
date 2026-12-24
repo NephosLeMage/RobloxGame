@@ -85,8 +85,31 @@ local function coinReason(missing: number): string
 	return `You need {Format.number(missing)} more coins!`
 end
 
--- Hauteur de la carte à l'écran. Sur PC, sous les messages et les annonces du haut (ils
--- s'arrêtent à 236, à l'échelle du HUD) : elle les cachait (vu dans Studio le 21/12). Sur
+-- Pièces données par ce paquet à ce joueur. Même calcul que le serveur
+-- (ShopSystem.coinReference) : au moins le revenu d'un coffre du meilleur monde ouvert.
+local function coinPackAmount(key: string): number
+	local income = player:GetAttribute("Income")
+	local best = player:GetAttribute("BestWorld")
+	local perSecond = math.max(
+		if typeof(income) == "number" then income else 0,
+		if typeof(best) == "number" then GameData.getWorldChest(best).income else 0
+	)
+	return Monetization.getCoinPackAmount(key, perSecond)
+end
+
+-- Le plus petit paquet de pièces qui couvre ce qui manque (nil si aucun ne suffit : on ne
+-- propose pas un paquet trop petit).
+local function coinPackFor(missing: number): string?
+	for _, key in { "coinsSmall", "coinsMedium", "coinsLarge" } do
+		if coinPackAmount(key) >= missing then
+			return key
+		end
+	end
+	return nil
+end
+
+-- Hauteur de la carte à l'écran. Sur PC, sous les messages et les annonces du haut (122 de haut,
+-- à l'échelle du HUD) : elle les cachait (vu dans Studio le 21/12). Sur
 -- téléphone il n'y a pas la place : un peu plus bas que le milieu, sous la barre des mondes.
 local function restPosition(): UDim2
 	local camera = Workspace.CurrentCamera
@@ -96,8 +119,10 @@ local function restPosition(): UDim2
 	local height = camera.ViewportSize.Y
 	local half = card.Size.Y.Offset / 2 * cardScale.Scale
 	local inset = GuiService:GetGuiInset().Y
+	local scale = HudKit.scaleFor(1.2)
+
 	local lowest = height - half - 12
-	local wanted = inset + 236 * HudKit.scaleFor(1.2) + 12 + half
+	local wanted = inset + (HudKit.underTop(scale) + 122) * scale + 12 + half
 	return UDim2.new(0.5, 0, 0, math.min(math.max(height / 2, wanted), lowest))
 end
 
@@ -130,7 +155,11 @@ local function show(offer: Pending)
 	HudKit.setIcon(picture, info.icon)
 	titleLabel.Text = info.name
 	reasonLabel.Text = offer.reason
-	descriptionLabel.Text = info.description
+	-- Paquet de pièces : ce que ce joueur va vraiment recevoir (24/12 : la carte disait « You need
+	-- 50K more coins! » à côté de « 5,000 minimum »).
+	descriptionLabel.Text = if offer.target
+		then `+{Format.number(coinPackAmount(offer.key))} coins right now. That's enough!`
+		else info.description
 	buyButton.Text = `R$ {info.price}`
 	screen.Enabled = not hatching
 	Toast.setOfferOpen(true)
@@ -302,25 +331,6 @@ local function build()
 	later.Activated:Connect(function()
 		hide()
 	end)
-end
-
--- Le plus petit paquet de pièces qui couvre ce qui manque (nil si aucun ne suffit : on ne
--- propose pas un paquet trop petit).
-local function coinPackFor(missing: number): string?
-	-- Même calcul que le serveur (ShopSystem.coinReference) : au moins le revenu d'un coffre
-	-- du meilleur monde ouvert.
-	local income = player:GetAttribute("Income")
-	local best = player:GetAttribute("BestWorld")
-	local perSecond = math.max(
-		if typeof(income) == "number" then income else 0,
-		if typeof(best) == "number" then GameData.getWorldChest(best).income else 0
-	)
-	for _, key in { "coinsSmall", "coinsMedium", "coinsLarge" } do
-		if Monetization.getCoinPackAmount(key, perSecond) >= missing then
-			return key
-		end
-	end
-	return nil
 end
 
 function OfferController.start()

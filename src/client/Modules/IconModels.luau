@@ -26,7 +26,10 @@ local rgb = Color3.fromRGB
 local WHITE, GOLD, NEON = Sculpt.WHITE, Sculpt.GOLD, Sculpt.NEON
 
 local OUTLINE = rgb(38, 24, 62) -- couleur du contour
-local OUTLINE_WIDTH = 0.42 -- largeur du contour (le dessin fait environ 10)
+local OUTLINE_WIDTH = 0.36 -- largeur du contour (le dessin fait environ 10)
+-- Autour du contour, un bord à moitié transparent : Roblox ne lisse pas les bords d'une image 3D,
+-- et sans lui on voyait des escaliers (test dans Studio du 24/12).
+local SOFT_WIDTH = 0.16
 local INK = rgb(52, 36, 78)
 local CREAM = rgb(255, 246, 226)
 local PALE_GOLD = rgb(255, 228, 120)
@@ -927,24 +930,28 @@ local function buildTemplate(draw: (Kit) -> ()): Template
 		end
 	end
 	local middle = Vector2.new((left + right) / 2, (bottom + top) / 2)
-	local half = math.max(right - left, top - bottom) / 2 + OUTLINE_WIDTH + 0.1
+	local half = math.max(right - left, top - bottom) / 2 + OUTLINE_WIDTH + SOFT_WIDTH + 0.06
 	local target = view.Position + view.RightVector * middle.X + view.UpVector * middle.Y
 	local distance = half / math.tan(math.rad(FOV / 2)) + 4
 	local eye = target + DIRECTION * distance
 	-- Le contour : une copie sombre de chaque pièce, un peu plus grosse et loin derrière. Vue de
 	-- la caméra, elle dépasse tout autour du dessin.
-	local far = 1 + 30 / distance
-	local margin = Vector3.one * (OUTLINE_WIDTH * 2 * far)
-	for _, part in parts do
-		local copy = part:Clone()
-		copy.Color = OUTLINE
-		copy.Material = Enum.Material.SmoothPlastic
-		copy.Transparency = 0
-		copy.Reflectance = 0
-		copy.Size = part.Size * far + margin
-		copy.CFrame = CFrame.new(eye + (part.Position - eye) * far) * part.CFrame.Rotation
-		copy.Parent = model
+	local function outline(width: number, behind: number, transparency: number)
+		local far = 1 + behind / distance
+		local margin = Vector3.one * (width * 2 * far)
+		for _, part in parts do
+			local copy = part:Clone()
+			copy.Color = OUTLINE
+			copy.Material = Enum.Material.SmoothPlastic
+			copy.Transparency = transparency
+			copy.Reflectance = 0
+			copy.Size = part.Size * far + margin
+			copy.CFrame = CFrame.new(eye + (part.Position - eye) * far) * part.CFrame.Rotation
+			copy.Parent = model
+		end
 	end
+	outline(OUTLINE_WIDTH, 30, 0)
+	outline(OUTLINE_WIDTH + SOFT_WIDTH, 60, 0.6)
 	return { model = model, camera = CFrame.lookAt(eye, target) }
 end
 

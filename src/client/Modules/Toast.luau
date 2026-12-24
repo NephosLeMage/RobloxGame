@@ -12,7 +12,7 @@ local SHOW_TIME = 3 -- secondes à l'écran
 local BACKGROUND = 0.08 -- transparence du fond
 local WIDTH = 470
 local ONE_LINE = 42 -- lettres qui tiennent sur une ligne
-local TOP = UDim2.new(0.5, 0, 0, 110)
+
 local BOTTOM = UDim2.new(0.5, 0, 1, -24)
 
 local Toast = {}
@@ -32,7 +32,7 @@ local function place(target: Frame)
 	target.Position = if low
 		then BOTTOM
 		elseif hatching then UDim2.new(0.5, 0, 0, HudKit.topBarY(scale.Scale)) -- au-dessus des pets
-		else TOP
+		else UDim2.new(0.5, 0, 0, HudKit.underTop(scale.Scale)) -- sous la barre des mondes
 end
 
 local function build(): Frame
@@ -73,6 +73,8 @@ end
 -- Montre un message (couleur du texte : blanc par défaut).
 function Toast.show(text: string, color: Color3?)
 	local frame = holder or build()
+	place(frame) -- la taille de l'écran a pu changer
+
 	token += 1
 	local mine = token
 	message.Text = text

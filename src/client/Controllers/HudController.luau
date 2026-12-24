@@ -13,6 +13,7 @@
 -- joueurs sont en haut) ; sur téléphone, en haut (le joystick et le saut sont en bas).
 -- Le client n'a aucun pouvoir : il affiche ce que le serveur envoie.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,10 +43,13 @@ local touch = HudKit.touch
 local LEFT_WIDTH = HudKit.span(3)
 local RIGHT_WIDTH = HudKit.span(2)
 local BLOCK_HEIGHT = HudKit.span(3) -- une carte et 2 rangées de boutons
-local WORLD_BAR = 84 -- hauteur de la carte des mondes
-local NODE = 44 -- taille du rond d'un monde
-local NODE_STEP = 62 -- distance entre deux mondes sur la barre
-local TOP_HEIGHT = WORLD_BAR + 9 + 28 -- carte des mondes, espace et pastilles
+-- La carte des mondes, plus petite sur téléphone (24/12 : le haut du HUD y prenait 40 % de
+-- l'écran et cachait les noms des joueurs).
+local WORLD_BAR = if touch then 72 else 80 -- hauteur de la carte
+local NODE = if touch then 36 else 42 -- taille du rond d'un monde
+local NODE_STEP = if touch then 52 else 60 -- distance entre deux mondes sur la barre
+local CHIP = 26 -- hauteur des pastilles
+local TOP_WIDTH, TOP_HEIGHT = HudKit.TOP_WIDTH, HudKit.TOP_HEIGHT -- la carte, 7 d'espace, les pastilles
 local AD_TIME = 10 -- secondes entre deux offres
 
 local HudController = {}
@@ -210,8 +214,8 @@ local function buildWallet(parent: Frame)
 		Parent = card,
 	})
 	-- Chance totale (pets, niveau, bonus) : le trèfle et son multiplicateur.
-	HudKit.icon("luck", {
-		Position = UDim2.fromOffset(150, 42),
+	HudKit.smallIcon("luck", {
+		Position = UDim2.fromOffset(150, 41),
 		Size = UDim2.fromOffset(20, 20),
 		Parent = card,
 	})
@@ -455,19 +459,19 @@ end
 -- rebours ne la fasse pas trembler.
 local function makeChip(order: number, iconName: string, width: number): (Frame, TextLabel)
 	local chip = HudKit.card({
-		Size = UDim2.fromOffset(width, 28),
+		Size = UDim2.fromOffset(width, CHIP),
 		LayoutOrder = order,
-	}, 14, 2.5)
-	HudKit.icon(iconName, {
+	}, 13, 2.5)
+	HudKit.smallIcon(iconName, {
 		Name = "Icone",
-		Position = UDim2.fromOffset(8, 4),
-		Size = UDim2.fromOffset(20, 20),
+		Position = UDim2.fromOffset(7, 2),
+		Size = UDim2.fromOffset(22, 22),
 		Parent = chip,
 	})
 	local text = HudKit.text({
 		Text = "",
-		Position = UDim2.fromOffset(32, 4),
-		Size = UDim2.new(1, -42, 1, -8),
+		Position = UDim2.fromOffset(32, 3),
+		Size = UDim2.new(1, -42, 1, -6),
 		Max = 16,
 		Parent = chip,
 	})
@@ -485,7 +489,7 @@ local function buildWorldBar()
 		Name = "Haut",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, GAP),
-		Size = UDim2.fromOffset(460, TOP_HEIGHT),
+		Size = UDim2.fromOffset(TOP_WIDTH, TOP_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	})
@@ -498,7 +502,7 @@ local function buildWorldBar()
 	local window = create("Frame", {
 		Name = "Route",
 		Position = UDim2.fromOffset(6, 4),
-		Size = UDim2.new(1, -12, 0, NODE + 14),
+		Size = UDim2.new(1, -12, 0, NODE + 12),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Parent = bar,
@@ -572,10 +576,10 @@ local function buildWorldBar()
 		end
 	end
 	-- Le cadenas du prochain monde à ouvrir.
-	local lock = HudKit.icon("lock", {
+	local lock = HudKit.smallIcon("lock", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.86, 0.84),
-		Size = UDim2.fromOffset(20, 20),
+		Size = UDim2.fromOffset(22, 22),
 		ZIndex = 4,
 		Visible = false,
 	})
@@ -601,7 +605,7 @@ local function buildWorldBar()
 	local here = HudKit.text({
 		Name = "Ici",
 		Text = "Base Town",
-		Position = UDim2.fromOffset(14, WORLD_BAR - 25),
+		Position = UDim2.fromOffset(14, WORLD_BAR - 24),
 		Size = UDim2.new(0.42, -16, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Max = 17,
@@ -612,7 +616,7 @@ local function buildWorldBar()
 		Text = "",
 		TextColor3 = Color.soft,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, WORLD_BAR - 25),
+		Position = UDim2.new(1, -14, 0, WORLD_BAR - 24),
 		Size = UDim2.new(0.58, -16, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Max = 17,
@@ -733,8 +737,8 @@ end
 local function buildChips()
 	local row = create("Frame", {
 		Name = "Infos",
-		Position = UDim2.fromOffset(0, WORLD_BAR + 9),
-		Size = UDim2.new(1, 0, 0, 28),
+		Position = UDim2.fromOffset(0, WORLD_BAR + 7),
+		Size = UDim2.new(1, 0, 0, CHIP),
 		BackgroundTransparency = 1,
 		Parent = top,
 	}, {
@@ -749,7 +753,7 @@ local function buildChips()
 	local EVENT_ICONS = { luck = "luck", coins = "coins", eggs = "egg" }
 	local event, eventText = makeChip(1, "luck", 184)
 	event.Parent = row
-	local eventIcon = event:FindFirstChild("Icone") :: ViewportFrame
+	local eventIcon = event:FindFirstChild("Icone") :: Frame
 	local boost, boostText = makeChip(2, "boost", 156)
 	boost.Visible = false
 	boost.Parent = row
@@ -757,7 +761,7 @@ local function buildChips()
 		while true do
 			local active = LuckyHour.current()
 			local shown = active or LuckyHour.nextEvent()
-			HudKit.setIcon(eventIcon, EVENT_ICONS[shown.id] or "star")
+			HudKit.setSmallIcon(eventIcon, EVENT_ICONS[shown.id] or "gift")
 			local name = if active then shown.effect else shown.name
 			eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
 			event.BackgroundColor3 = if active then shown.color else Color.card
@@ -1054,7 +1058,12 @@ end
 local function fitCenter()
 	local canvas = screen.AbsoluteSize.X / math.max(uiScale.Scale, 0.01)
 	local free = if touch then canvas - 2 * (MARGIN + LEFT_WIDTH + GAP) else canvas
-	top.Size = UDim2.fromOffset(math.clamp(free, 260, 460), TOP_HEIGHT)
+	local width = math.clamp(free, 260, TOP_WIDTH)
+	top.Size = UDim2.fromOffset(width, TOP_HEIGHT)
+	-- Dans la barre de Roblox quand il y a la place entre ses boutons : le milieu de l'écran, où
+	-- est le joueur, reste libre.
+	local inBar = HudKit.fitsTopBar(width * uiScale.Scale)
+	top.Position = UDim2.new(0.5, 0, 0, if inBar then HudKit.topBarY(uiScale.Scale) else GAP)
 	bottom.Size = UDim2.fromOffset(math.clamp(free, 260, 440), 140)
 end
 
@@ -1070,6 +1079,7 @@ function HudController.start()
 	refreshVisible()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitCenter)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCenter)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fitCenter)
 
 	-- Fenêtre ouverte : le haut et le bas du HUD se rangent, elle prend toute la hauteur.
 	UIController.onPanelChanged(function(name: string?)

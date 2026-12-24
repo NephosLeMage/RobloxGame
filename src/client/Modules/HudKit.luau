@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local IconFlat = require(script.Parent:WaitForChild("IconFlat"))
 local IconModels = require(script.Parent:WaitForChild("IconModels"))
 
 local HudKit = {}
@@ -157,8 +158,26 @@ end
 -- Les images 3D toujours affichées sont redessinées à tour de rôle, 4 toutes les 0,15 s : si
 -- Roblox en vide une de la mémoire, elle revient toute seule (24/12, Nephos : « des fois les
 -- images partent du HUD »).
+-- Une image dans une fenêtre fermée ne compte pas : elle sera redessinée quand la fenêtre
+-- s'ouvrira (avant, plus de 300 images attendaient leur tour, et une image du HUD ne revenait
+-- qu'au bout de 10 secondes).
 local kept: { [ViewportFrame]: true } = {}
 local keeping = false
+
+local function onScreen(viewport: ViewportFrame): boolean
+	local object: Instance? = viewport
+	while object do
+		if object:IsA("GuiObject") then
+			if not object.Visible then
+				return false
+			end
+		elseif object:IsA("ScreenGui") then
+			return object.Enabled
+		end
+		object = object.Parent
+	end
+	return false
+end
 
 function HudKit.keepDrawn(viewport: ViewportFrame)
 	kept[viewport] = true
@@ -174,7 +193,7 @@ function HudKit.keepDrawn(viewport: ViewportFrame)
 			local round = table.clone(kept)
 			local count = 0
 			for one in round do
-				if kept[one] and one.Visible then
+				if kept[one] and onScreen(one) then
 					HudKit.redraw(one)
 					count += 1
 					if count % 4 == 0 then
@@ -182,7 +201,7 @@ function HudKit.keepDrawn(viewport: ViewportFrame)
 					end
 				end
 			end
-			task.wait(0.15)
+			task.wait(0.5)
 		end
 	end)
 end
@@ -202,6 +221,24 @@ end
 
 -- Change le dessin d'une icône.
 HudKit.setIcon = IconModels.show
+
+-- Petite icône (moins de 30 pixels environ) : dessin à plat, aux bords bien nets (IconFlat).
+-- Un nom qui n'a pas de dessin à plat garde son image 3D.
+function HudKit.smallIcon(name: string, props: { [string]: any }): GuiObject
+	if not IconFlat.has(name) then
+		return HudKit.icon(name, props)
+	end
+	local icon = IconFlat.create(name)
+	for key, value in props do
+		if key ~= "Parent" then
+			(icon :: any)[key] = value
+		end
+	end
+	icon.Parent = props.Parent
+	return icon
+end
+
+HudKit.setSmallIcon = IconFlat.show
 
 -- Fond sombre arrondi, un peu transparent. `outline` : même contour que les boutons (23/12 :
 -- sans lui, la carte des pièces paraissait plus petite que les boutons juste en dessous).
@@ -355,6 +392,32 @@ end
 function HudKit.topBarY(scale: number): number
 	local inset = GuiService:GetGuiInset()
 	return (6 - inset.Y) / math.max(scale, 0.01)
+end
+
+-- Vrai si un bloc de cette largeur (en pixels), centré, tient dans la barre de Roblox sans
+-- toucher ses boutons (menu, chat, micro à gauche).
+function HudKit.fitsTopBar(width: number): boolean
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return false
+	end
+	local free = GuiService.TopbarInset
+	local middle = camera.ViewportSize.X / 2
+	return free.Height >= 30
+		and free.Min.X + 46 <= middle - width / 2 -- 46 : un bouton de plus (HD Admin)
+		and free.Max.X >= middle + width / 2
+end
+
+-- La barre des mondes et ses pastilles (HudController) : largeur et hauteur.
+HudKit.TOP_WIDTH = if HudKit.touch then 420 else 460
+HudKit.TOP_HEIGHT = if HudKit.touch then 105 else 113
+
+-- Hauteur (pour un écran de HudKit.screen) où commence la place libre sous la barre des mondes.
+function HudKit.underTop(scale: number): number
+	local start = if HudKit.fitsTopBar(HudKit.TOP_WIDTH * scale)
+		then HudKit.topBarY(scale)
+		else HudKit.GAP
+	return start + HudKit.TOP_HEIGHT + 10
 end
 
 -- Écran du HUD, dessiné pour 1280 x 720 : réduit sur les petits écrans (jamais trop petit
