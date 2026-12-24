@@ -416,7 +416,35 @@ local function draw(board: BillboardGui)
 	end
 end
 
+-- Œufs des mondes : leur panneau et leur bouton sont écrits par le serveur, au prix normal.
+-- Pendant Egg Sale (-30 %), le serveur fait payer moins : on montre le vrai prix.
+local function refreshPrices()
+	local factor = LuckyHour.eggPriceFactor()
+	local function priceOf(object: Instance): string?
+		local eggId = object:GetAttribute("EggId")
+		local egg = typeof(eggId) == "string" and GameData.getEgg(eggId) or nil
+		if not egg or egg.dynamic or egg.product then
+			return nil
+		end
+		return Format.number(math.max(1, math.floor(egg.price * factor)))
+	end
+	for _, board in CollectionService:GetTagged("EggBoard") do
+		local label = board:FindFirstChild("Prix", true)
+		local price = priceOf(board)
+		if price and label and label:IsA("TextLabel") then
+			label.Text = if factor < 1 then `{price} coins (SALE!)` else `{price} coins`
+		end
+	end
+	for _, prompt in CollectionService:GetTagged("EggPrompt") do
+		local price = priceOf(prompt)
+		if price and prompt:IsA("ProximityPrompt") then
+			prompt.ActionText = `Hatch ({price} coins)`
+		end
+	end
+end
+
 local function refreshAll()
+	refreshPrices()
 	for _, board in CollectionService:GetTagged("DynamicEggBoard") do
 		if board:IsA("BillboardGui") then
 			draw(board)
@@ -485,9 +513,15 @@ function EggBoardController.start()
 			refreshAll()
 		end
 	end)
-	-- Egg Sale commence ou finit : le prix de l'œuf VIP change.
 	task.spawn(function()
 		while true do
+			-- Un œuf déchargé pendant que le joueur était devant ne prévient pas toujours.
+			for prompt in shownPrompts do
+				if not prompt:IsDescendantOf(Workspace) then
+					onPrompt(prompt, false)
+				end
+			end
+			-- Egg Sale commence ou finit : les prix changent.
 			refreshAll()
 			task.wait(2)
 		end

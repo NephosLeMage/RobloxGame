@@ -138,7 +138,10 @@ local function onFusePet(player: Player, petId: any, tier: any)
 	local tierName = GameData.PetTiers[newTier].name
 	Remotes.Notify:FireClient(player, `Fused into a {tierName} {GameData.Pets[petId].name}!`)
 	QuestEvents.fire(player, "fuse")
-	Remotes.RewardGiven:FireClient(player, { pet = petId, source = `{tierName} fusion` })
+	Remotes.RewardGiven:FireClient(
+		player,
+		{ pet = petId, tier = newTier, source = "Fusion Machine" }
+	)
 	DataSystem.replicate(player)
 end
 

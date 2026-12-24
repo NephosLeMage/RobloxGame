@@ -125,6 +125,7 @@ local function autoHatchLoop()
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not egg or not position or not PassSystem.owns(player, "autoHatch") then
 				autoHatch[player] = nil
+				player:SetAttribute("AutoHatch", nil)
 			elseif root and (root.Position - position).Magnitude <= AUTO_RANGE then
 				if not hatch(player, egg, maxHatch(player)) then
 					autoHatch[player] = nil
@@ -259,7 +260,8 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	local pedestal, shell, b = buildEggVisual(egg, cframe, model)
 
 	local prompt = Instance.new("ProximityPrompt")
-	-- L'œuf VIP : le client écrit le prix de son joueur (EggBoardController).
+	-- L'œuf VIP : le client écrit le prix de son joueur (EggBoardController). Les autres : il
+	-- le change pendant Egg Sale (étiquette « EggPrompt »).
 	prompt.ActionText = if egg.dynamic then "Hatch" else `Hatch ({Format.number(egg.price)} coins)`
 	prompt.ObjectText = if egg.hidden then `{egg.name} (admins only)` else egg.name
 	prompt.MaxActivationDistance = 10
@@ -273,6 +275,9 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	-- un décalage Y positif fait MONTER le bouton.
 	prompt.UIOffset = Vector2.new(0, PROMPT_GAP)
 	prompt.Parent = pedestal
+	if not egg.dynamic then
+		CollectionService:AddTag(prompt, "EggPrompt")
+	end
 	prompt.Triggered:Connect(function(player)
 		hatch(player, egg, 1)
 	end)
@@ -355,7 +360,7 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.Parent = frame
 
-	local function line(text: string, color: Color3, height: number, petId: string?)
+	local function line(text: string, color: Color3, height: number, petId: string?): TextLabel
 		local label = Instance.new("TextLabel")
 		-- Ligne d'un pet : le client y ajoute le pet en 3D (EggBoardController, 20/12).
 		if petId then
@@ -370,9 +375,11 @@ local function buildStand(egg: GameData.EggInfo, cframe: CFrame, parent: Instanc
 		label.TextColor3 = color
 		label.Text = text
 		label.Parent = frame
+		return label
 	end
 	line(egg.name, Color3.new(1, 1, 1), 26)
-	line(`{Format.number(egg.price)} coins`, Color3.fromRGB(255, 215, 70), 24)
+	-- Le client écrit le prix réduit ici pendant Egg Sale.
+	line(`{Format.number(egg.price)} coins`, Color3.fromRGB(255, 215, 70), 24).Name = "Prix"
 	for _, odd in GameData.getOdds(egg.drops) do
 		local info = GameData.Pets[odd.pet]
 		-- Chance en « 1 sur n » (demande de Nephos du 15/12).

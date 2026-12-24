@@ -75,7 +75,7 @@ function BaseMarkerController.start()
 	-- La base est attribuée par le serveur juste après l'arrivée : on vérifie régulièrement.
 	while true do
 		refresh()
-		task.wait(0.3)
+		task.wait(0.5)
 	end
 end
 

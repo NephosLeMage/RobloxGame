@@ -277,6 +277,40 @@ local function menuTile(
 	})
 end
 
+-- Appelle `changed` quand le joueur arrive devant un œuf ou s'en va : quand un de ses boutons
+-- (qui portent un de ces attributs) s'affiche ou se cache.
+local function watchEggs(attributes: { string }, changed: (near: boolean) -> ())
+	local shown: { [ProximityPrompt]: boolean } = {}
+	local function forget(prompt: ProximityPrompt)
+		if shown[prompt] then
+			shown[prompt] = nil
+			changed(next(shown) ~= nil)
+		end
+	end
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		for _, name in attributes do
+			if prompt:GetAttribute(name) ~= nil then
+				shown[prompt] = true
+				changed(true)
+				return
+			end
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(forget)
+	-- Un œuf déchargé pendant que le joueur était devant (téléportation) ne prévient pas
+	-- toujours : sans ça, le haut du HUD restait caché.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for prompt in shown do
+				if not prompt:IsDescendantOf(Workspace) then
+					forget(prompt)
+				end
+			end
+		end
+	end)
+end
+
 local function buildMenus()
 	left = makeBlock("Gauche", 0, LEFT_WIDTH)
 	buildWallet(left)
@@ -315,22 +349,9 @@ local function buildMenus()
 		end
 	end)
 
-	local nearEggs: { [ProximityPrompt]: boolean } = {}
-	local function refresh()
-		nearEgg = next(nearEggs) ~= nil
+	watchEggs({ "EggId", "RobuxEgg" }, function(near: boolean)
+		nearEgg = near
 		refreshVisible()
-	end
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		if prompt:GetAttribute("EggId") ~= nil or prompt:GetAttribute("RobuxEgg") ~= nil then
-			nearEggs[prompt] = true
-			refresh()
-		end
-	end)
-	ProximityPromptService.PromptHidden:Connect(function(prompt)
-		if nearEggs[prompt] then
-			nearEggs[prompt] = nil
-			refresh()
-		end
 	end)
 end
 
@@ -964,10 +985,10 @@ local function buildAutoHatch(parent: Instance, size: UDim2)
 		Parent = button,
 	})
 	local lastEgg: string? = nil
-	local nearEggs: { [ProximityPrompt]: boolean } = {}
+	local nearEggs = false
 	local function refresh()
 		local on = player:GetAttribute("AutoHatch") ~= nil
-		local near = lastEgg ~= nil and next(nearEggs) ~= nil
+		local near = lastEgg ~= nil and nearEggs
 		button.Visible = player:GetAttribute("Pass_autoHatch") == true
 			and (on or (near and not hatching))
 			and not UIController.isPanelOpen()
@@ -984,17 +1005,9 @@ local function buildAutoHatch(parent: Instance, size: UDim2)
 			Remotes.SetAutoHatch:FireServer(lastEgg)
 		end
 	end)
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		if typeof(prompt:GetAttribute("EggId")) == "string" then
-			nearEggs[prompt] = true
-			refresh()
-		end
-	end)
-	ProximityPromptService.PromptHidden:Connect(function(prompt)
-		if nearEggs[prompt] then
-			nearEggs[prompt] = nil
-			refresh()
-		end
+	watchEggs({ "EggId" }, function(near: boolean)
+		nearEggs = near
+		refresh()
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local eggId = prompt:GetAttribute("EggId")

@@ -115,7 +115,7 @@ function RewardSystem.give(
 		data.spins += info.amount
 		Remotes.Notify:FireClient(
 			player,
-			`{source}: +{info.amount} Lucky Spin{if info.amount > 1 then "s" else ""}!`
+			`{source}: +{info.amount} Lucky Spin{if info.amount > 1 then "s" else ""}! Open More, then Spin.`
 		)
 	end
 	DataSystem.replicate(player)

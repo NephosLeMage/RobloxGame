@@ -230,12 +230,14 @@ local function render(parent: Instance)
 			end)
 		)
 		-- Le texte change (prix d'un œuf, état d'un coffre...) : on redessine.
-		table.insert(
-			group.connections,
-			prompt:GetPropertyChangedSignal("ActionText"):Connect(function()
-				task.defer(render, parent)
-			end)
-		)
+		for _, property in { "ActionText", "ObjectText" } do
+			table.insert(
+				group.connections,
+				prompt:GetPropertyChangedSignal(property):Connect(function()
+					task.defer(render, parent)
+				end)
+			)
+		end
 	end
 	if hasTitle then
 		local title = Instance.new("TextLabel")

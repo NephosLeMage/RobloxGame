@@ -1,8 +1,8 @@
 --!strict
--- Décorations du casino (liste de Nephos du 15/12) : le joueur pose ou enlève ses décos
--- depuis la fenêtre Casino. On les gagne dans les coffres (voir BaseSystem.giveReward).
--- BaseSystem dessine les décos posées devant le casino, sur les places débloquées par
--- l'amélioration "Casino Upgrade". Chaque déco posée donne un bonus de pièces.
+-- Décorations de la base (liste de Nephos du 15/12) : le joueur pose ou enlève ses décos
+-- depuis la fenêtre My Base. On les gagne dans les coffres (voir BaseSystem.giveReward).
+-- BaseSystem dessine les décos posées devant la maison, sur les places débloquées par
+-- l'amélioration « Base Upgrade » (id "casino", gardé pour les sauvegardes). Chaque déco posée donne un bonus de pièces.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

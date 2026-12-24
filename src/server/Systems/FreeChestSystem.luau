@@ -67,7 +67,7 @@ local function claim(player: Player, info: FreeChests.FreeChestInfo, anchor: Bas
 		Remotes.Notify:FireClient(
 			player,
 			if info.need == "group"
-				then "Join the game's group to open this chest every 12 hours!"
+				then "Join the game's group, then rejoin: this chest opens every 12 hours!"
 				else "Get the VIP pass to open this chest every 12 hours!"
 		)
 		return

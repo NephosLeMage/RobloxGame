@@ -86,6 +86,8 @@ local currentPanel: string? = nil
 local priceButtons: { { button: TextButton, price: number } } = {}
 -- Appelés quand le serveur envoie un nouvel état (HudController).
 local stateChanged: { () -> () } = {}
+-- Redessine la fenêtre ouverte (définie plus bas, avec la liste des fenêtres).
+local renderCurrent: (onlyIfChanged: boolean?) -> ()
 
 -- Roue Robux (Lucky Wheel) : petite scène 3D dans la fenêtre, et ce qui change à l'écran.
 local WHEEL_PIXELS = 250 -- taille de la roue à l'écran
@@ -142,8 +144,22 @@ end
 ------------------------------------------------------------------------
 
 -- Image d'un gain : un pet en 3D, ou une icône.
-type Prize = { pet: string?, icon: string? }
+type Prize = { pet: string?, tier: number?, icon: string? }
 local showPopup: (source: string, title: string, detail: string, color: Color3, prize: Prize) -> ()
+
+-- Couleur d'un pet dans les fenêtres : celle de son niveau de fusion, sinon de sa rareté.
+local function petColor(petId: string, tier: number?): Color3
+	if tier and tier > 0 then
+		return GameData.PetTiers[tier].color
+	end
+	return GameData.Rarities[GameData.Pets[petId].rarity].color
+end
+
+-- Nom d'un pet avec son niveau de fusion (« Golden Gloupi »).
+local function petName(petId: string, tier: number?): string
+	local name = GameData.Pets[petId].name
+	return if tier and tier > 0 then `{GameData.PetTiers[tier].name} {name}` else name
+end
 
 local function showReward(reward: Types.Reward)
 	local source = reward.source or ""
@@ -164,10 +180,14 @@ local function showReward(reward: Types.Reward)
 			title = "A rare item!"
 		elseif reward.egg or string.find(string.lower(source), "egg") then
 			title = "The egg hatched!"
+		elseif reward.tier then
+			-- Machine de fusion ou Temple de Midas : le nouveau pet, avec son niveau.
+			title = `{GameData.PetTiers[reward.tier].name}!`
 		else
 			title = "Gift!"
 		end
-		detail = `{pet.name} ({pet.rarity}) +{pet.luck}% luck`
+		local luck = GameData.getPetLuck(reward.pet, reward.tier)
+		detail = `{petName(reward.pet, reward.tier)} ({pet.rarity}) +{luck}% luck`
 		if reward.coins and reward.coins > 0 then
 			detail ..= `\n+{Format.number(reward.coins)} coins`
 		end
@@ -175,7 +195,7 @@ local function showReward(reward: Types.Reward)
 		if extra then
 			detail ..= `\n+ {extra.name} decoration`
 		end
-		color = GameData.Rarities[pet.rarity].color
+		color = petColor(reward.pet, reward.tier)
 		petId = reward.pet
 	elseif reward.deco and GameData.Decos[reward.deco] then
 		local deco = GameData.Decos[reward.deco]
@@ -191,7 +211,7 @@ local function showReward(reward: Types.Reward)
 		detail = `+{Format.number(reward.coins or 0)} coins`
 		color = C.gold
 	end
-	showPopup(source, title, detail, color, { pet = petId, icon = iconName })
+	showPopup(source, title, detail, color, { pet = petId, tier = reward.tier, icon = iconName })
 	if reward.deco then
 		task.delay(1.5, function()
 			Toast.show("New decoration! Open My Base to place it.")
@@ -212,9 +232,9 @@ local function clearList(list: ScrollingFrame)
 	end
 end
 
--- Met un modèle dans une image 3D et place la caméra pour qu'il la remplisse.
--- whole = true : la caméra se met juste assez loin pour que rien ne dépasse, même un modèle
--- très haut (décorations). Les pets sont filmés d'un peu plus près.
+-- Met un modèle dans une image 3D et place la caméra pour qu'il la remplisse sans dépasser.
+-- Les pets sont filmés d'un peu plus loin que nécessaire ; whole = true : juste au bord
+-- (décorations et bases, souvent très hautes).
 local function film(viewport: ViewportFrame, model: Model, whole: boolean?)
 	model.Parent = viewport
 	local box, size = model:GetBoundingBox()
@@ -223,29 +243,28 @@ local function film(viewport: ViewportFrame, model: Model, whole: boolean?)
 	camera.FieldOfView = 30
 	-- Le modèle regarde vers -Z : la caméra est devant lui, un peu au-dessus.
 	-- Caméra plus proche (test du 20/12 : pets trop petits dans les cartes).
-	local eye = box.Position + Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1)
-	camera.CFrame = CFrame.lookAt(eye, box.Position)
-	if whole then
-		-- Chaque coin de la boîte du modèle doit rester dans le champ (avec 4 % de marge).
-		local view = camera.CFrame
-		local reach = math.tan(math.rad(camera.FieldOfView / 2)) * 0.96
-		local distance = 0
-		for _, x in { -0.5, 0.5 } do
-			for _, y in { -0.5, 0.5 } do
-				for _, z in { -0.5, 0.5 } do
-					local side = box:VectorToWorldSpace(size * Vector3.new(x, y, z))
-					local offset = math.max(
-						math.abs(side:Dot(view.RightVector)),
-						math.abs(side:Dot(view.UpVector))
-					)
-					distance = math.max(distance, offset / reach - side:Dot(view.LookVector))
-				end
+	local offset = Vector3.new(radius * 0.8, radius * 0.75, -radius * 3.1)
+	local view = CFrame.lookAt(box.Position + offset, box.Position)
+	-- Chaque coin de la boîte du modèle doit rester dans le champ (avec 4 % de marge). Même pour
+	-- un pet : la couronne d'un pet fusionné, au-dessus de longues oreilles, était coupée.
+	local reach = math.tan(math.rad(camera.FieldOfView / 2)) * 0.96
+	local distance = if whole then 0 else offset.Magnitude
+	for _, x in { -0.5, 0.5 } do
+		for _, y in { -0.5, 0.5 } do
+			for _, z in { -0.5, 0.5 } do
+				local side = box:VectorToWorldSpace(size * Vector3.new(x, y, z))
+				local aside = math.max(
+					math.abs(side:Dot(view.RightVector)),
+					math.abs(side:Dot(view.UpVector))
+				)
+				distance = math.max(distance, aside / reach - side:Dot(view.LookVector))
 			end
 		end
-		camera.CFrame = CFrame.lookAt(box.Position - view.LookVector * distance, box.Position)
 	end
+	camera.CFrame = CFrame.lookAt(box.Position - view.LookVector * distance, box.Position)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
+	HudKit.keepDrawn(viewport)
 end
 
 -- Image 3D d'un pet (19/12 : les listes montraient un simple rond de couleur) : le vrai
@@ -289,26 +308,73 @@ local function petPreview(
 end
 
 -- Le pet en 3D dans l'image d'une carte.
-local function petPicture(picture: Frame, petId: string, tier: number?, known: boolean?)
-	petPreview(petId, tier, {
+local function petPicture(
+	picture: Frame,
+	petId: string,
+	tier: number?,
+	known: boolean?
+): ViewportFrame
+	return petPreview(petId, tier, {
 		Size = UDim2.fromScale(1.25, 1.25),
 		Position = UDim2.fromScale(-0.125, -0.125),
 		Parent = picture,
 	}, known)
 end
 
--- Couleur d'un pet dans les fenêtres : celle de son niveau de fusion, sinon de sa rareté.
-local function petColor(petId: string, tier: number?): Color3
-	if tier and tier > 0 then
-		return GameData.PetTiers[tier].color
+-- Longues listes de pets (Pets, Index, Fusion, Temple). Un pet en 3D, c'est une cinquantaine de
+-- pièces, et l'Index en montre 138 (24/12, « optimiser le jeu tout en le gardant beau ») :
+--   - les images sont faites quelques-unes à la fois : la fenêtre s'ouvre tout de suite ;
+--   - quand la fenêtre est redessinée, celles qui sont prêtes sont reprises, pas refaites.
+local IMAGE_TIME = 0.004 -- secondes de travail par image d'écran
+type PetImage = { picture: Frame, petId: string, tier: number?, known: boolean?, key: string }
+local waitingImages: { PetImage } = {}
+local readyImages: { [ViewportFrame]: string } = {} -- celles de la fenêtre ouverte
+local spareImages: { [string]: { ViewportFrame } } = {} -- à reprendre pendant un redessin
+
+local function listPicture(picture: Frame, petId: string, tier: number?, known: boolean?)
+	local key = `{petId}:{tier or 0}:{known ~= false}`
+	local spares = spareImages[key]
+	local view = spares and table.remove(spares)
+	if view then
+		view.Parent = picture
+		HudKit.redraw(view)
+		readyImages[view] = key
+		return
 	end
-	return GameData.Rarities[GameData.Pets[petId].rarity].color
+	table.insert(waitingImages, {
+		picture = picture,
+		petId = petId,
+		tier = tier,
+		known = known,
+		key = key,
+	})
 end
 
--- Nom d'un pet avec son niveau de fusion (« Golden Gloupi »).
-local function petName(petId: string, tier: number?): string
-	local name = GameData.Pets[petId].name
-	return if tier and tier > 0 then `{GameData.PetTiers[tier].name} {name}` else name
+-- À chaque image d'écran (voir build) : dessine les suivantes.
+local function drawWaitingImages()
+	local start = os.clock()
+	while #waitingImages > 0 and os.clock() - start < IMAGE_TIME do
+		local one = table.remove(waitingImages, 1) :: PetImage
+		readyImages[petPicture(one.picture, one.petId, one.tier, one.known)] = one.key
+	end
+end
+
+-- Redessine une fenêtre en gardant ses images.
+local function keepImages(render: () -> ())
+	for view, key in readyImages do
+		view.Parent = nil
+		spareImages[key] = spareImages[key] or {}
+		table.insert(spareImages[key], view)
+	end
+	table.clear(readyImages)
+	table.clear(waitingImages)
+	render()
+	for _, views in spareImages do
+		for _, view in views do
+			view:Destroy()
+		end
+	end
+	table.clear(spareImages)
 end
 
 -- Texte de couleur, éclairci pour rester lisible sur le fond violet : plus la couleur est
@@ -349,7 +415,7 @@ function showPopup(source: string, title: string, detail: string, color: Color3,
 		}),
 	})
 	if prize.pet then
-		petPicture(disc, prize.pet)
+		petPicture(disc, prize.pet, prize.tier)
 	else
 		icon(prize.icon or "gift", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -397,14 +463,26 @@ function showPopup(source: string, title: string, detail: string, color: Color3,
 end
 
 -- Petit rond avec le pet en 3D, pour les lignes (fusion, fenêtre admin).
-local function petSlot(parent: Instance, petId: string, tier: number?, side: number, x: number)
+-- `listed` : dans une longue liste (voir listPicture).
+local function petSlot(
+	parent: Instance,
+	petId: string,
+	tier: number?,
+	side: number,
+	x: number,
+	listed: boolean?
+)
 	local slot = MenuKit.slot({
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, x, 0.5, 0),
 		Size = UDim2.fromOffset(side, side),
 		Parent = parent,
 	}, petColor(petId, tier))
-	petPicture(slot, petId, tier)
+	if listed then
+		listPicture(slot, petId, tier)
+	else
+		petPicture(slot, petId, tier)
+	end
 end
 
 -- Bouton « acheter avec des pièces » : vert si on a assez, gris sinon (mis à jour en direct).
@@ -497,7 +575,7 @@ local function renderPets()
 			picture = picture,
 			badge = if canFuse then "Fuse!" else nil,
 		})
-		petPicture(tile.picture, owned.id, tier)
+		listPicture(tile.picture, owned.id, tier)
 		if owned.equipped then
 			icon("accept", {
 				Name = "Equipe",
@@ -604,7 +682,7 @@ local function renderFuse()
 		-- Le pet qu'on a, une flèche, et ce qu'il devient.
 		local left = 10
 		if both then
-			petSlot(card, group.id, group.tier, side, left)
+			petSlot(card, group.id, group.tier, side, left, true)
 			label({
 				Text = ">",
 				TextColor3 = light(nextTier.color),
@@ -616,7 +694,7 @@ local function renderFuse()
 			})
 			left += side + px(28)
 		end
-		petSlot(card, group.id, group.tier + 1, side, left)
+		petSlot(card, group.id, group.tier + 1, side, left, true)
 		left += side + 14
 		local room = UDim2.new(0.73, -left - 12, 0, MenuKit.NAME)
 		label({
@@ -666,8 +744,8 @@ local function renderFuse()
 		light(GameData.PetTiers[GameData.MIDAS_TIER].color)
 end
 
--- Fenêtre du Temple de Midas (autel du rituel, falaise du Red Canyon) : on touche les pets Soulbound à
--- sacrifier (20 au plus), la chance s'affiche, puis « Sacrifice » et « Confirm ».
+-- Fenêtre du Temple de Midas (autel du rituel, falaise du Red Canyon) : on touche les pets
+-- Soulbound à sacrifier (20 au plus), la chance s'affiche, puis « Sacrifice » et « Confirm ».
 -- Réussi : le meilleur des pets choisis revient en Midas Cursed. Le serveur vérifie tout.
 local templeSelected: { [number]: boolean } = {}
 local templeConfirm = false
@@ -765,12 +843,12 @@ local function renderTemple()
 			end
 		end
 		templeConfirm = false
-		renderTemple()
+		renderCurrent()
 	end)
 	action("Clear", C.off, 0.3, 0.21, function()
 		table.clear(templeSelected)
 		templeConfirm = false
-		renderTemple()
+		renderCurrent()
 	end)
 	action(
 		if templeConfirm then "Confirm?" else "Sacrifice",
@@ -783,7 +861,7 @@ local function renderTemple()
 			end
 			if not templeConfirm then
 				templeConfirm = true
-				renderTemple()
+				renderCurrent()
 				return
 			end
 			local uids: { number } = {}
@@ -793,6 +871,7 @@ local function renderTemple()
 			table.clear(templeSelected)
 			templeConfirm = false
 			Remotes.TempleRitual:FireServer(uids)
+			renderCurrent()
 		end
 	)
 
@@ -808,7 +887,7 @@ local function renderTemple()
 			picture = picture,
 			glow = if selected then midas.color else nil,
 		})
-		petPicture(tile.picture, owned.id, owned.tier)
+		listPicture(tile.picture, owned.id, owned.tier)
 		local pick = MenuKit.tileAction(tile.card, {
 			Text = if selected then "Selected" else "Select",
 			BackgroundColor3 = if selected then C.gold else C.purple,
@@ -820,7 +899,7 @@ local function renderTemple()
 				templeSelected[owned.uid] = true
 			end
 			templeConfirm = false
-			renderTemple()
+			renderCurrent()
 		end)
 	end
 end
@@ -1225,7 +1304,7 @@ local function renderSkins()
 	trailGrid(list, 4, isAdmin)
 end
 
--- Fenêtre Base (liste de Nephos du 15/12) : amélioration de la base (tour d'hôtel et places
+-- Fenêtre Base (liste de Nephos du 15/12) : amélioration de la base (tour et places
 -- de déco), décorations posées et décorations à poser.
 local function renderCasino()
 	local list = panelLists.casino
@@ -2703,7 +2782,7 @@ local function renderIndex()
 			-- Sur téléphone, seuls les pets trouvés sont en 3D (test du 19/12 : 128 images 3D
 			-- d'un coup, c'est lourd) ; les autres ont un cadenas.
 			if has or not TOUCH then
-				petPicture(image, petId, nil, has)
+				listPicture(image, petId, nil, has)
 			else
 				icon("lock", {
 					AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2872,48 +2951,94 @@ function renderMore()
 	grid.Size = UDim2.new(1, 0, 0, rows * size + (rows - 1) * gap + 20)
 end
 
-local function renderCurrent()
-	if currentPanel == "pets" then
-		renderPets()
-	elseif currentPanel == "upgrades" then
-		renderUpgrades()
-	elseif currentPanel == "shop" then
-		renderShop()
-	elseif currentPanel == "skins" then
-		renderSkins()
-	elseif currentPanel == "trails" then
-		renderTrails()
-	elseif currentPanel == "casino" then
-		renderCasino()
-	elseif currentPanel == "fuse" then
-		renderFuse()
-	elseif currentPanel == "temple" then
-		renderTemple()
-	elseif currentPanel == "wheel" then
-		renderWheel()
-	elseif currentPanel == "donate" then
-		renderDonate()
-	elseif currentPanel == "admin" then
-		renderAdminPets()
-	elseif currentPanel == "daily" then
-		renderDaily()
-	elseif currentPanel == "gifts" then
-		renderGifts()
-	elseif currentPanel == "codes" then
-		renderCodes()
-	elseif currentPanel == "settings" then
-		renderSettings()
-	elseif currentPanel == "quests" then
-		renderQuests()
-	elseif currentPanel == "battlepass" then
-		renderBattlePass()
-	elseif currentPanel == "index" then
-		renderIndex()
-	elseif currentPanel == "titles" then
-		renderTitles()
-	elseif currentPanel == "more" then
-		renderMore()
+-- Toutes les fenêtres qui montrent l'état du joueur.
+type Window = {
+	render: () -> (),
+	-- Ce qu'elle montre de l'état : elle n'est redessinée que si ça change (24/12 : avant, la
+	-- fenêtre ouverte était refaite en entier à chaque message du serveur, même l'Index et ses
+	-- 138 pets en 3D). Vide = l'état n'y change rien.
+	shows: { string },
+	extra: (() -> any)?, -- autre chose qu'elle montre
+	heavy: boolean?, -- beaucoup d'images 3D : vidée quand elle se ferme
+}
+local WINDOWS: { [string]: Window } = {
+	pets = {
+		render = renderPets,
+		shows = { "pets", "maxEquipped" },
+		extra = function()
+			return player:GetAttribute("Luck")
+		end,
+		heavy = true,
+	},
+	index = { render = renderIndex, shows = { "index", "indexClaimed" }, heavy = true },
+	fuse = { render = renderFuse, shows = { "pets" }, heavy = true },
+	temple = { render = renderTemple, shows = { "pets" }, heavy = true },
+	shop = { render = renderShop, shows = { "pendingChests" }, heavy = true },
+	skins = {
+		render = renderSkins,
+		shows = { "skins", "houseSkin", "trails", "trail" },
+		heavy = true,
+	},
+	trails = { render = renderTrails, shows = { "trails", "trail" }, heavy = true },
+	casino = {
+		render = renderCasino,
+		shows = { "upgrades", "decos", "placedDecos" },
+		heavy = true,
+	},
+	battlepass = { render = renderBattlePass, shows = { "passXp", "passClaimed" }, heavy = true },
+	upgrades = { render = renderUpgrades, shows = { "upgrades" } },
+	quests = { render = renderQuests, shows = { "quests", "questsDone" } },
+	titles = {
+		render = renderTitles,
+		shows = { "level", "titles", "title", "stats", "totalEarned", "index" },
+	},
+	daily = {
+		render = renderDaily,
+		shows = { "dailyStreak", "lastDailyDay" },
+		extra = function()
+			return Rewards.dayNumber(serverNow())
+		end,
+	},
+	gifts = { render = renderGifts, shows = {} }, -- ses boutons changent avec refreshTimers
+	wheel = { render = renderWheel, shows = { "spins" } },
+	more = { render = renderMore, shows = { "spins" } },
+	donate = { render = renderDonate, shows = { "robuxSpent" } },
+	settings = { render = renderSettings, shows = {} },
+	-- On y écrit : refaites, les cases perdraient le clavier.
+	codes = { render = renderCodes, shows = {} },
+	admin = { render = renderAdminPets, shows = {} },
+}
+
+-- Une valeur de l'état en texte, pour savoir si elle a changé.
+local function summary(value: any): string
+	if typeof(value) ~= "table" then
+		return tostring(value)
 	end
+	local pieces = {}
+	for key, inner in value do
+		table.insert(pieces, `{key}={summary(inner)}`)
+	end
+	table.sort(pieces)
+	return `\{{table.concat(pieces, ",")}}`
+end
+
+local drawnContent = "" -- ce que montre la fenêtre ouverte
+
+function renderCurrent(onlyIfChanged: boolean?)
+	local window = if currentPanel then WINDOWS[currentPanel] else nil
+	if not window then
+		return
+	end
+	local pieces = { summary(if window.extra then window.extra() else nil) }
+	for _, field in window.shows do
+		table.insert(pieces, summary((state :: any)[field]))
+	end
+	local content = table.concat(pieces, "|")
+	if onlyIfChanged and content == drawnContent then
+		return
+	end
+	drawnContent = content
+	keepImages(window.render)
 end
 
 -- Appelés quand une fenêtre s'ouvre ou se ferme (nil = plus de fenêtre).
@@ -2922,6 +3047,13 @@ local panelChanged: { (string?) -> () } = {}
 function openPanel(name: string?)
 	if currentPanel == name then
 		name = nil -- recliquer sur le bouton referme la fenêtre
+	end
+	-- La fenêtre d'avant : on vide sa liste si elle est lourde.
+	table.clear(readyImages)
+	table.clear(waitingImages)
+	local before = if currentPanel then WINDOWS[currentPanel] else nil
+	if before and before.heavy and currentPanel then
+		clearList(panelLists[currentPanel])
 	end
 	currentPanel = name
 	for panelName, panel in panels do
@@ -3721,6 +3853,7 @@ local function build()
 		end
 	end
 	fitPanels()
+	RunService.Heartbeat:Connect(drawWaitingImages)
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitPanels)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanels)
 
@@ -3881,21 +4014,25 @@ function UIController.getReady(): { [string]: number }
 end
 
 function UIController.init()
+	local gateState = ""
 	Remotes.StateUpdated.OnClientEvent:Connect(function(newState: Types.ClientState)
-		-- Des tours de roue en plus (achat ou cadeau) : on ouvre la roue.
-		local gainedSpins = synced and newState.spins > state.spins
+		-- Des tours de roue achetés : on ouvre la roue. (Pas pour un cadeau, de niveau par
+		-- exemple : elle s'ouvrait toute seule en pleine course avec un coffre.)
+		local boughtSpins = synced
+			and newState.spins > state.spins
+			and (newState.robuxSpent > state.robuxSpent or currentPanel == "shop")
 		state = newState
 		synced = true
-		-- Codes et Admin ne montrent rien de l'état : on n'y touche pas, sinon la case où le
-		-- joueur écrit perdait le clavier à chaque message du serveur.
-		if currentPanel ~= "codes" and currentPanel ~= "admin" then
-			renderCurrent()
+		renderCurrent(true)
+		local worlds = summary(state.worlds)
+		if worlds ~= gateState then
+			gateState = worlds
+			refreshGates()
 		end
-		refreshGates()
 		for _, callback in stateChanged do
 			callback()
 		end
-		if gainedSpins and screen then
+		if boughtSpins and screen then
 			openWheel()
 		end
 	end)
@@ -3911,7 +4048,7 @@ function UIController.init()
 				showReward(reward)
 			end
 			local color = if reward.pet
-				then GameData.Rarities[GameData.Pets[reward.pet].rarity].color
+				then petColor(reward.pet, reward.tier)
 				else Color3.fromRGB(255, 210, 70)
 			AmbientController.burst(color)
 		end
@@ -3936,7 +4073,11 @@ function UIController.start()
 			folder.ChildAdded:Connect(function()
 				task.defer(refreshGates)
 			end)
-			refreshGates()
+			-- Et de temps en temps, au cas où un morceau de barrière arrive en retard.
+			while true do
+				refreshGates()
+				task.wait(10)
+			end
 		end
 	end)
 end

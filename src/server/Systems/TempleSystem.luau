@@ -59,7 +59,8 @@ end
 
 -- Construction (en Parts, aucune image). La falaise, la façade et la salle sont un monument
 -- (Modules/Temples, posé par Landmarks) : ici on ajoute seulement le voile doré de l'entrée,
--- l'enseigne, l'autel du rituel au milieu de la salle, le présentoir du pet Midas Cursed sur l'estrade du fond, et l'autel des coffres devant l'entrée.
+-- l'enseigne, l'autel du rituel au milieu de la salle, le présentoir du pet Midas Cursed sur
+-- l'estrade du fond, et l'autel des coffres devant l'entrée.
 -- Repère : centre du temple au sol, l'entrée regarde -Z (vers la ville).
 -- La salle : sol à y = 0,4, plafond à y = 20 ; le couloir d'entrée va de z = -41,5 à -33,
 -- il fait 10 de large et 11,4 de haut ; l'estrade du fond est à z = 20 (dessus à y = 1,6).
@@ -390,7 +391,10 @@ local function onRitual(player: Player, uids: any)
 		})
 		data.nextUid += 1
 		local tierInfo = GameData.PetTiers[GameData.MIDAS_TIER]
-		Remotes.RewardGiven:FireClient(player, { pet = best.id, source = tierInfo.name })
+		Remotes.RewardGiven:FireClient(
+			player,
+			{ pet = best.id, tier = GameData.MIDAS_TIER, source = "Midas Temple" }
+		)
 		Remotes.Announce:FireAllClients(
 			`{player.DisplayName} got a Midas Cursed {info.name}!`,
 			tierInfo.color

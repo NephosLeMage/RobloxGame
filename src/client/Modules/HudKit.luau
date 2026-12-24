@@ -171,6 +171,16 @@ local function onScreen(viewport: ViewportFrame): boolean
 			if not object.Visible then
 				return false
 			end
+			if object:IsA("ScrollingFrame") then
+				-- Plus haut ou plus bas dans la liste : elle ne se voit pas.
+				local top, listTop = viewport.AbsolutePosition.Y, object.AbsolutePosition.Y
+				if
+					top + viewport.AbsoluteSize.Y < listTop
+					or top > listTop + object.AbsoluteSize.Y
+				then
+					return false
+				end
+			end
 		elseif object:IsA("ScreenGui") then
 			return object.Enabled
 		end

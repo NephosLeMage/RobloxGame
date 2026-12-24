@@ -69,6 +69,10 @@ local function setPlain(visual: PetVisual, plain: boolean)
 	end
 end
 
+-- Joueurs dont les pets sont rangés : leur personnage n'est plus là (il réapparaît, ou il est
+-- trop loin pour être chargé). Avant, les pets restaient plantés à leur dernière place.
+local away: { [Player]: boolean } = {}
+
 local function clearPets(player: Player)
 	local list = visuals[player]
 	if list then
@@ -77,6 +81,7 @@ local function clearPets(player: Player)
 		end
 	end
 	visuals[player] = nil
+	away[player] = nil
 end
 
 -- Étiquette au-dessus du pet (demande de Nephos du 16/12) : son rang de fusion (Golden,
@@ -180,6 +185,18 @@ local FAR_DISTANCE = 180
 local FAR_STEP = 0.2
 local lastFar: { [Player]: number } = {}
 
+local function setAway(player: Player, list: { PetVisual }, isAway: boolean)
+	if (away[player] == true) == isAway then
+		return
+	end
+	away[player] = if isAway then true else nil
+	local home = if player == Players.LocalPlayer then ownPets else folder
+	for _, visual in list do
+		visual.built.model.Parent = if isAway then nil else home
+		visual.last = Vector3.new(0, 1e6, 0) -- ils reviennent d'un coup à côté du joueur
+	end
+end
+
 local function update(frameTime: number)
 	local t = os.clock()
 	local camera = Workspace.CurrentCamera
@@ -188,6 +205,7 @@ local function update(frameTime: number)
 	for player, list in visuals do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		setAway(player, list, root == nil)
 		local dt = frameTime
 		local distance = if root and camera
 			then (root.Position - camera.CFrame.Position).Magnitude
