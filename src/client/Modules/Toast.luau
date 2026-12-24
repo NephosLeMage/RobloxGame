@@ -26,7 +26,8 @@ local offerOpen = false
 local hatching = false
 
 local function place(target: Frame)
-	local low = windowOpen or offerOpen
+	-- Pendant l'éclosion, toujours en haut : en bas, il y a le bouton Auto Hatch.
+	local low = (windowOpen or offerOpen) and not hatching
 	target.AnchorPoint = Vector2.new(0.5, if low then 1 else 0)
 	target.Position = if low
 		then BOTTOM

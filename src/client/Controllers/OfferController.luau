@@ -34,6 +34,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
 local MenuKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("MenuKit"))
 local Toast = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Toast"))
+local HudController = require(script.Parent:WaitForChild("HudController"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local player = Players.LocalPlayer
@@ -60,6 +61,7 @@ local reasonLabel: TextLabel
 local descriptionLabel: TextLabel
 local buyButton: TextButton
 local current: Pending? = nil
+local hatching = false -- un œuf s'ouvre
 local queue: { Pending } = {}
 local shownKeys: { [string]: boolean } = {}
 local lastShown = -math.huge
@@ -130,7 +132,7 @@ local function show(offer: Pending)
 	reasonLabel.Text = offer.reason
 	descriptionLabel.Text = info.description
 	buyButton.Text = `R$ {info.price}`
-	screen.Enabled = true
+	screen.Enabled = not hatching
 	Toast.setOfferOpen(true)
 	card.Position = UDim2.new(0.5, 0, 1.6, 0)
 	TweenService:Create(
@@ -166,6 +168,7 @@ end
 local function canShowNow(): boolean
 	local now = os.clock()
 	return current == nil
+		and not hatching
 		and Settings.get(player, "offers")
 		and now - joinedAt >= FIRST_DELAY
 		and now - lastShown >= GAP
@@ -322,6 +325,12 @@ end
 
 function OfferController.start()
 	build()
+	-- Un œuf s'ouvre : la carte déjà affichée se cache, et revient après (test du 24/12 : elle
+	-- restait derrière les pets, avec ses boutons).
+	HudController.onHatching(function(value: boolean)
+		hatching = value
+		screen.Enabled = current ~= nil and not hatching
+	end)
 
 	-- Starter Pack après 3 minutes de jeu.
 	task.delay(3 * 60, function()
