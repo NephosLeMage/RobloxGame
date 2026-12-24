@@ -22,27 +22,51 @@ type PetVisual = {
 	built: PetModels.PetModel,
 	yaw: number, -- direction où regarde le pet (lissée)
 	last: Vector3, -- position à l'image précédente (pour savoir s'il avance)
+	details: { [BasePart]: true }, -- petites pièces (reflets des yeux, griffes...)
+	plain: boolean, -- vrai quand ses petites pièces sont cachées (pet loin de la caméra)
 }
 
 local visuals: { [Player]: { PetVisual } } = {}
 local folder: Folder
+local ownPets: Model -- les pets du joueur, sous un seul contour noir
 
 local DARK = Color3.fromRGB(35, 25, 45)
 local WHITE = Color3.new(1, 1, 1)
 
+-- Une pièce plus petite que ça ne se voit plus à 60 studs : on la cache et on ne la bouge plus
+-- (24/12, « optimiser le jeu tout en le gardant beau » : environ un tiers des pièces d'un pet).
+local DETAIL_SIZE = 0.42
+
 local function makePet(petId: string, own: boolean, tier: number?): PetVisual
 	local built = PetModels.build(petId, tier)
-	-- Contour noir cartoon pour ses propres pets (les "Highlight" sont limités en nombre).
-	if own then
-		local highlight = Instance.new("Highlight")
-		highlight.FillTransparency = 1
-		highlight.OutlineColor = DARK
-		highlight.OutlineTransparency = 0
-		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-		highlight.Parent = built.model
+	built.model.Parent = if own then ownPets else folder
+	local details: { [BasePart]: true } = {}
+	if not own then
+		for _, entry in built.parts do
+			local size = entry.part.Size
+			if entry.part ~= built.root and math.max(size.X, size.Y, size.Z) < DETAIL_SIZE then
+				details[entry.part] = true
+			end
+		end
 	end
-	built.model.Parent = folder
-	return { built = built, yaw = 0, last = Vector3.new(0, 1e6, 0) }
+	return {
+		built = built,
+		yaw = 0,
+		last = Vector3.new(0, 1e6, 0),
+		details = details,
+		plain = false,
+	}
+end
+
+-- Cache ou remontre les petites pièces d'un pet.
+local function setPlain(visual: PetVisual, plain: boolean)
+	if visual.plain == plain then
+		return
+	end
+	visual.plain = plain
+	for part in visual.details do
+		part.LocalTransparencyModifier = if plain then 1 else 0
+	end
 end
 
 local function clearPets(player: Player)
@@ -227,12 +251,16 @@ local function update(frameTime: number)
 				local cframe = CFrame.new(nextPosition + Vector3.new(0, hop, 0))
 					* CFrame.Angles(0, visual.yaw, 0)
 					* CFrame.Angles(tilt, 0, 0)
+				setPlain(visual, not lively)
 				if lively then
 					for _, swing in built.swings do
 						swing.now = PetKit.swingNow(swing, t + index)
 					end
 				end
 				for _, entry in built.parts do
+					if not lively and visual.details[entry.part] then
+						continue
+					end
 					local offset = entry.offset
 					if entry.swing and lively then
 						offset = entry.swing.now * offset
@@ -271,6 +299,17 @@ end
 function PetFollowController.start()
 	folder = Instance.new("Folder")
 	folder.Name = "PetsVisuels"
+	-- Contour noir cartoon pour ses propres pets. Un seul pour tous (24/12) : chaque contour est
+	-- un dessin de plus à chaque image, et leur nombre est limité.
+	ownPets = Instance.new("Model")
+	ownPets.Name = "MesPets"
+	ownPets.Parent = folder
+	local highlight = Instance.new("Highlight")
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = DARK
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = ownPets
 	folder.Parent = Workspace
 
 	Players.PlayerAdded:Connect(watchPlayer)

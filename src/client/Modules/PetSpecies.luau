@@ -232,37 +232,49 @@ function Species.dragon(k: Kit, c: Color3, o: DragonLook)
 	end
 end
 
--- Golem de pierre : des blocs, de gros poings, des fissures lumineuses.
+-- Golem de pierre : une grosse tête, des sourcils de roche, des yeux qui brillent, de gros
+-- poings et un cœur lumineux.
 function Species.golem(k: Kit, rock: Color3, glow: Color3, big: number?)
 	local e = big or 1
-	local shade = dark(rock, 0.18)
-	k:box(rock, 0.86, 0.72, 0.74, at(0, 0, 0), ROCK)
-	k.skull = { cf = CFrame.new(), size = Vector3.new(0.86, 0.72, 0.74), box = true }
-	k:box(shade, 0.98, 0.2, 0.84, at(0, 0.3, 0, 0, 4, 0), ROCK)
-	k:box(light(rock, 0.12), 0.6, 0.2, 0.2, at(0, -0.3, -0.32), ROCK)
-	k:eyes({ kind = "glow", iris = glow, x = 0.2, y = 0.04, size = 1.05 })
-	k:box(rock, 1.14 * e, 0.68, 0.76, at(0, -0.68, 0.06, 0, 0, 0), ROCK)
-	k:box(shade, 0.8 * e, 0.34, 0.66, at(0, -1.08, 0.06), ROCK)
-	k.torso = { cf = at(0, -0.68, 0.06), size = Vector3.new(1.14 * e, 0.68, 0.76), box = true }
+	local shade, pale = dark(rock, 0.18), light(rock, 0.14)
+	k:box(rock, 0.92, 0.74, 0.76, at(0, 0, 0), ROCK)
+	k.skull = { cf = CFrame.new(), size = Vector3.new(0.92, 0.74, 0.76), box = true }
+	k:box(shade, 1.02, 0.18, 0.86, at(0, 0.33, 0, 0, 4, 0), ROCK)
+	k:box(pale, 0.66, 0.2, 0.18, at(0, -0.29, -0.35), ROCK)
+	k:eyes({ iris = glow, x = 0.23, y = 0.02, size = 1.02, cheeks = false })
+	k:group(at(0, 0, -0.1), function()
+		k:mouth("smile", -0.27)
+	end)
 	k:sides(function(side)
-		k:box(shade, 0.42 * e, 0.38, 0.5, at(side * 0.66 * e, -0.5, 0.04, 0, 0, side * -12), ROCK)
-		k:box(rock, 0.3 * e, 0.42, 0.34, at(side * 0.74 * e, -0.82, 0, 0, 0, side * 6), ROCK)
-		k:box(
-			light(rock, 0.1),
-			0.46 * e,
-			0.38,
-			0.48,
-			at(side * 0.76 * e, -1.12, -0.04, 0, side * 8, 0),
-			ROCK
-		)
+		-- Sourcil et oreille de pierre.
+		k:box(shade, 0.36, 0.11, 0.16, at(side * 0.24, 0.23, -0.39, 0, 0, side * 10), ROCK)
+		k:box(pale, 0.14, 0.32, 0.32, at(side * 0.5, -0.02, 0.04, 8, 0, side * 6), ROCK)
+	end)
+	k:box(rock, 1.1 * e, 0.6, 0.74, at(0, -0.66, 0.06), ROCK)
+	k:box(shade, 0.84 * e, 0.36, 0.64, at(0, -1.06, 0.06), ROCK)
+	k.torso = { cf = at(0, -0.66, 0.06), size = Vector3.new(1.1 * e, 0.6, 0.74), box = true }
+	-- Le cœur : un cristal lumineux dans son creux.
+	k:oval(dark(rock, 0.5), 0.42, 0.42, 0.12, at(0, -0.68, -0.31))
+	k:gem(glow, 0.24, at(0, -0.68, -0.35), NEON)
+	k:sides(function(side)
+		k:oval(shade, 0.56 * e, 0.5, 0.58, at(side * 0.64 * e, -0.5, 0.04, 0, 0, side * -12), ROCK)
+		k:box(rock, 0.26 * e, 0.36, 0.3, at(side * 0.74 * e, -0.82, 0, 0, 0, side * 6), ROCK)
+		k:box(glow, 0.29 * e, 0.05, 0.33, at(side * 0.745 * e, -0.86, 0, 0, 0, side * 6), NEON)
+		k:box(pale, 0.46 * e, 0.36, 0.46, at(side * 0.76 * e, -1.12, -0.04, 0, side * 8, 0), ROCK)
+		for i = -1, 1 do
+			k:box(
+				rock,
+				0.13 * e,
+				0.17,
+				0.1,
+				at(side * 0.76 * e + i * 0.15 * e, -1.18, -0.29 - i * side * 0.02, 0, side * 8, 0),
+				ROCK
+			)
+		end
 		k:leg(if side == 1 then 0 else math.pi, function()
-			k:box(rock, 0.36, 0.34, 0.46, at(side * 0.26, -1.36, 0), ROCK)
+			k:box(rock, 0.38, 0.32, 0.48, at(side * 0.26, -1.36, 0), ROCK)
 		end)
 	end)
-	-- Fissures lumineuses sur le torse.
-	for _, p in { { -0.18, -0.6, 28, 0.34 }, { 0.02, -0.72, -36, 0.3 }, { 0.2, -0.6, 30, 0.26 } } do
-		k:box(glow, 0.055, p[4], 0.04, at(p[1] * e, p[2], -0.33, 0, 0, p[3]), NEON)
-	end
 end
 
 -- Coiffe égyptienne (némès) : calotte, pans rayés sur les côtés et dans le dos.
@@ -393,18 +405,21 @@ function Species.bird(k: Kit, c: Color3, o: BirdLook)
 	k:feet(o.beak, 0.18, -1.06, 0.9, 0.02)
 end
 
--- Dauphin : dos coloré, ventre clair, aileron et nageoire de queue.
+-- Dauphin qui saute : dos coloré, ventre clair, aileron, et la queue qui se relève.
 function Species.dolphin(k: Kit, c: Color3, cream: Color3, iris: Color3)
-	k:head(0.96, 0.88, 1, c)
-	k:body(0.84, 0.76, 1.3, at(0, -0.02, 0.5, 8), c)
-	k:oval(cream, 0.7, 0.6, 1.4, at(0, -0.16, 0.28, 6))
-	k:oval(c, 0.36, 0.17, 0.46, at(0, -0.1, -0.56, 6))
-	k:oval(cream, 0.31, 0.13, 0.42, at(0, -0.18, -0.52, 6))
-	k:eyes({ iris = iris, x = 0.32, y = 0.06 })
-	k:oval(dark(c, 0.15), 0.12, 0.46, 0.34, at(0, 0.42, 0.44, 32))
-	k:flippers(dark(c, 0.15), 0.38, -0.14, 0.18, 0.56, 0.26, 52)
-	k:tube(c, { 0.27, 0.2, 0.13 }, 0.62, 24, at(0, -0.02, 1, 72))
-	k:fluke(dark(c, 0.15), 0.72, at(0, 0.08, 1.55, -14), true)
+	local fin = dark(c, 0.15)
+	k:head(1.02, 0.94, 0.98, c)
+	k:body(0.88, 0.8, 1.26, at(0, -0.44, 0.4, 50), c)
+	k:oval(cream, 0.7, 0.62, 1.16, at(0, -0.52, 0.18, 50))
+	k:oval(c, 0.42, 0.18, 0.46, at(0, -0.11, -0.52, 6))
+	k:oval(cream, 0.36, 0.14, 0.42, at(0, -0.2, -0.48, 6))
+	k:oval(rgb(255, 125, 145), 0.2, 0.05, 0.2, at(0, -0.165, -0.6, 6), { keep = true })
+	k:eyes({ iris = iris, x = 0.29, y = 0.07, size = 1.08 })
+	k:oval(light(c, 0.4), 0.3, 0.13, 0.12, k:toward(k.skull, 0.2, 0.75, -0.45))
+	k:oval(fin, 0.13, 0.52, 0.36, at(0, -0.06, 0.78, 64))
+	k:flippers(fin, 0.42, -0.4, 0.02, 0.6, 0.28, 50)
+	local tip = k:tube(c, { 0.27, 0.22, 0.17, 0.12 }, 0.8, -96, at(0, -0.84, 0.72, 128))
+	k:fluke(fin, 0.8, tip * CFrame.Angles(-math.pi / 2, 0, 0), true)
 end
 
 -- Masque de démon qui flotte, avec ses deux mains griffues.
@@ -469,72 +484,145 @@ function Species.mask(k: Kit, c: Color3, glow: Color3, horn: { Color3 })
 	end)
 end
 
--- Dominus : une grande capuche au visage noir, une couronne de pointes et une cape.
+-- Dominus (refait le 24/12, Nephos : « des Dominus qui ressemblent vraiment à des Dominus ») :
+-- une grande capuche qui monte en pointe et retombe derrière, un visage tout noir au fond, deux
+-- yeux fendus qui brillent, un large galon autour de l'ouverture, une pèlerine à pointes sur les
+-- épaules et une robe qui flotte au-dessus du sol. Chaque Dominus ajoute ensuite son thème.
 export type DominusLook = {
-	trim: Color3,
-	glow: Color3,
-	spike: Color3,
+	trim: Color3 | { Color3 }, -- le galon (plusieurs couleurs : elles alternent)
+	glow: Color3, -- yeux, runes, lueur au fond de la capuche
+	robe: Color3?, -- la robe sous la pèlerine (défaut : la couleur du pet, plus foncée)
+	hem: { Color3 }?, -- pointes du bas de la robe
 	cloth: Look?,
-	spikeLook: Look?,
+	trimLook: Look?,
+	fur: boolean?, -- galon en fourrure
+	bare: boolean?, -- sans les pointes du bas (tentacules, glaçons...)
+	eyes: string?, -- "angry" (défaut), "wide", "calm"
 }
+
+-- L'ouverture de la capuche : une ogive. Points de la moitié droite, de bas en haut.
+local OPENING = {
+	{ 0, -0.6, -0.33 },
+	{ 0.2, -0.55, -0.38 },
+	{ 0.37, -0.39, -0.43 },
+	{ 0.46, -0.16, -0.47 },
+	{ 0.46, 0.1, -0.51 },
+	{ 0.36, 0.34, -0.56 },
+	{ 0.19, 0.53, -0.61 },
+	{ 0, 0.68, -0.66 },
+}
+
 function Species.dominus(k: Kit, c: Color3, o: DominusLook)
-	local deep = dark(c, 0.4)
-	k.hover = 0.35
-	-- Capuche, avec sa pointe tombante derrière.
-	k:head(1.26, 1.3, 1.14, c, o.cloth)
-	local tip = k:tube(c, { 0.36, 0.28, 0.19, 0.1 }, 0.95, 105, at(0, 0.24, 0.28, 48), o.cloth)
-	k:ball(o.glow, 0.2, tip, NEON)
-	-- Visage vide : noir, avec deux yeux qui brillent.
-	k:oval(rgb(12, 8, 18), 0.88, 0.94, 0.44, at(0, -0.06, -0.4), { keep = true })
+	local robe = o.robe or dark(c, 0.32)
+	local trims: { Color3 } = if typeof(o.trim) == "Color3" then { o.trim } else o.trim :: any
+	local trimLook = o.trimLook or METAL
+	local fold = dark(c, 0.16)
+	k.hover = 0.4
+
+	-- La capuche : le crâne, l'avancée au-dessus du visage, puis la pointe qui retombe.
+	k:head(1.3, 1.24, 0.92, c, o.cloth)
+	k:oval(c, 1.26, 1.2, 0.9, at(0, 0, 0.16), o.cloth)
+	k:oval(c, 1.04, 1.1, 0.78, at(0, 0.26, -0.05, -14), o.cloth)
 	k:sides(function(side)
+		k:oval(c, 0.42, 1.06, 0.74, at(side * 0.45, -0.04, -0.1, 0, side * 6, side * 6), o.cloth)
+		-- Plis du tissu, de l'ouverture vers la pointe.
 		k:oval(
-			o.glow,
-			0.24,
-			0.12,
+			fold,
 			0.08,
-			at(side * 0.18, 0.02, -0.6, 0, side * -14, side * 18),
+			0.86,
+			0.13,
+			at(side * 0.6, 0.12, -0.02, -24, side * 16, side * 10),
+			o.cloth
+		)
+	end)
+	k:tube(
+		c,
+		{ 0.52, 0.47, 0.41, 0.34, 0.27, 0.2, 0.13, 0.06 },
+		1.42,
+		104,
+		at(0, 0.2, 0.0, 2),
+		o.cloth
+	)
+
+	-- Le visage : du noir profond, et une lueur tout au fond.
+	local black = rgb(10, 7, 16)
+	k:oval(black, 0.9, 1.06, 0.5, at(0, -0.06, -0.3, -6), { keep = true })
+	k:oval(black, 0.62, 0.74, 0.5, at(0, 0.24, -0.35, -10), { keep = true })
+	local kind = o.eyes or "angry"
+	k:sides(function(side)
+		local turn = if kind == "angry" then 20 elseif kind == "wide" then 8 else -4
+		local tall = if kind == "wide" then 0.17 else 0.11
+		local place = at(side * 0.19, 0, -0.555, 0, side * -16, side * turn)
+		k:oval(o.glow, 0.27, tall, 0.07, place, { neon = true, keep = true })
+		k:oval(
+			WHITE,
+			0.12,
+			tall * 0.5,
+			0.05,
+			place * at(-side * 0.02, 0, -0.022),
 			{ neon = true, keep = true }
 		)
 	end)
-	-- Bord de la capuche.
-	for i = 0, 11 do
-		local a = i / 12 * math.pi * 2
-		k:oval(
-			o.trim,
-			0.3,
-			0.15,
-			0.24,
-			at(
-				math.sin(a) * 0.47,
-				math.cos(a) * 0.51 - 0.05,
-				-0.39 - math.cos(a) * 0.03,
-				0,
-				0,
-				-math.deg(a)
-			),
-			METAL
-		)
-	end
-	-- Couronne de pointes en éventail.
-	for i = -2, 2 do
-		local long = 0.62 - math.abs(i) * 0.1
-		k:group(at(0, 0, -0.02, -6, 0, -i * 27), function()
-			k:tri(o.spike, 0.2, long, 0.12, at(0, 0.56, 0), o.spikeLook or METAL)
-			if i % 2 == 0 then
-				k:ball(o.glow, 0.11, at(0, 0.6 + long, 0), NEON)
+
+	-- Le galon, d'un seul tenant tout autour de l'ouverture.
+	local index = 0
+	for _, side in { 1, -1 } do
+		for i = 1, #OPENING - 1 do
+			local a, b = OPENING[i], OPENING[i + 1]
+			local from = Vector3.new(a[1] * side, a[2], a[3])
+			local to = Vector3.new(b[1] * side, b[2], b[3])
+			local long = (to - from).Magnitude
+			local place = CFrame.lookAt((from + to) / 2, to, Vector3.zAxis)
+			index += 1
+			local color = trims[(index - 1) % #trims + 1]
+			if o.fur then
+				k:oval(color, 0.27, 0.27, long * 1.4, place, trimLook)
+			else
+				-- Les morceaux se recouvrent, sauf aux deux bouts où ils dépasseraient.
+				local reach = if i == 1 or i == #OPENING - 1 then 1.5 else 2.5
+				k:oval(color, 0.19, 0.17, long * reach, place, trimLook)
 			end
+		end
+	end
+
+	-- La robe, puis la pèlerine qui couvre les épaules, avec son bord et ses deux pans devant.
+	k:body(1, 0.8, 0.86, at(0, -0.88, 0.1), robe, o.cloth)
+	k:oval(robe, 1.16, 0.5, 1, at(0, -1.12, 0.12), o.cloth)
+	k:oval(c, 1.38, 0.56, 1.12, at(0, -0.64, 0.08), o.cloth)
+	k:oval(trims[1], 1.42, 0.12, 1.16, at(0, -0.72, 0.08), trimLook)
+	for i, x in { -0.21, 0.21 } do
+		k:group(at(x, -0.66, -0.47 + math.abs(x) * 0.12, 7, -x * 60, 0), function()
+			k:tri(trims[1], 0.34, 0.56, 0.05, at(0, 0, 0.02, 0, 0, 180), trimLook)
+			k:tri(c, 0.23, 0.4, 0.05, at(0, -0.02, -0.01, 0, 0, 180), o.cloth)
+			k:box(
+				o.glow,
+				0.045,
+				0.15,
+				0.03,
+				at(0, -0.12, -0.035, 0, 0, if i == 1 then 24 else -24),
+				NEON
+			)
 		end)
 	end
-	-- Cape : épaules, buste, bas de la robe.
-	k:body(0.92, 0.6, 0.74, at(0, -0.72, 0.08), c, o.cloth)
-	k:oval(deep, 1, 0.5, 0.84, at(0, -1.02, 0.1), o.cloth)
-	k:oval(o.trim, 0.96, 0.17, 0.8, at(0, -0.54, 0.06), METAL)
-	k:sides(function(side)
-		k:oval(c, 0.4, 0.3, 0.44, at(side * 0.44, -0.62, 0.04, 0, 0, -side * 18), o.cloth)
-		-- Rubans qui pendent devant.
-		k:box(o.trim, 0.12, 0.42, 0.04, at(side * 0.16, -0.86, -0.36, 8, 0, side * 4), METAL)
-	end)
-	k:box(o.glow, 0.17, 0.17, 0.1, at(0, -0.56, -0.36, 0, 0, 45), NEON)
+	-- L'agrafe de la pèlerine.
+	k:gem(o.glow, 0.17, at(0, -0.65, -0.5), NEON)
+
+	-- Le bas de la robe : des pointes de tissu qui flottent.
+	if not o.bare then
+		local hem = o.hem or { robe, dark(robe, 0.2) }
+		for i = 0, 6 do
+			local a = (i + 0.5) / 7 * math.pi * 2
+			k:tri(
+				hem[i % #hem + 1],
+				0.56,
+				0.5 - (i % 2) * 0.12,
+				0.07,
+				at(math.sin(a) * 0.47, -1.18, -math.cos(a) * 0.4 + 0.12, 0, -math.deg(a), 0)
+					* at(0, 0, 0, 14, 0, 180),
+				o.cloth
+			)
+		end
+	end
 end
 
 -- Fantôme : un drap qui flotte, sans pattes.

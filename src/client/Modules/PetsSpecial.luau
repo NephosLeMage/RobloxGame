@@ -548,175 +548,301 @@ function Pets.cosmos(k: Kit, c: Color3)
 end
 
 ------------------------------------------------------------------------
--- Dominus (œufs Robux) : la même capuche, un thème chacun
+-- Dominus (œufs Robux) : la même capuche (Species.dominus), un thème chacun
 ------------------------------------------------------------------------
 
--- Stone Dominus : taillé dans la roche, de la mousse et des runes.
+-- Une corne : elle part du côté de la capuche, monte et se courbe. side = -1 ou 1.
+local function dominusHorn(
+	k: Kit,
+	colors: Color3 | { Color3 },
+	side: number,
+	radii: { number },
+	length: number,
+	bend: number,
+	spread: number
+)
+	k:tube(
+		colors,
+		radii,
+		length,
+		bend,
+		at(side * 0.46, 0.34, 0, 0, side * 90, 0) * CFrame.Angles(math.rad(spread), 0, 0)
+	)
+end
+
+-- Un anneau de rayons derrière la capuche. draw reçoit le numéro et la place du rayon (+Y = vers
+-- l'extérieur), de `from` à `to` degrés (0 = en haut).
+local function dominusRays(
+	k: Kit,
+	count: number,
+	from: number,
+	to: number,
+	radius: number,
+	z: number,
+	draw: (i: number, cf: CFrame) -> ()
+)
+	for i = 0, count - 1 do
+		local a = from + (to - from) * i / (count - 1)
+		draw(i, at(0, 0.02, z, 0, 0, -a) * at(0, radius, 0))
+	end
+end
+
+-- Stone Dominus : taillé dans la roche, fissures qui brillent, mousse et petites cornes.
 function Pets.dominuspierre(k: Kit, c: Color3)
-	local moss = rgb(105, 170, 75)
+	local moss, glow = rgb(105, 170, 75), rgb(120, 230, 255)
+	local stone = light(c, 0.22)
 	Species.dominus(k, c, {
-		trim = dark(c, 0.35),
-		glow = rgb(120, 230, 255),
-		spike = light(c, 0.2),
+		trim = stone,
+		trimLook = ROCK,
+		glow = glow,
 		cloth = ROCK,
-		spikeLook = ROCK,
+		hem = { dark(c, 0.2), dark(c, 0.36) },
 	})
-	for i, p in
-		{
-			{ -0.42, 0.42, -0.12, 0.42 },
-			{ 0.5, 0.2, 0.16, 0.34 },
-			{ -0.46, -0.5, 0.0, 0.4 },
-			{ 0.3, 0.46, 0.3, 0.36 },
-		}
-	do
+	-- Cornes en blocs.
+	k:sides(function(side)
+		k:box(stone, 0.26, 0.34, 0.26, at(side * 0.56, 0.5, 0, 0, 0, -side * 34), ROCK)
+		k:box(dark(c, 0.1), 0.19, 0.3, 0.19, at(side * 0.68, 0.76, 0, 0, 0, -side * 14), ROCK)
+		k:tri(stone, 0.17, 0.24, 0.17, at(side * 0.71, 0.9, 0, 0, 0, side * 4), ROCK)
+		k:box(stone, 0.4, 0.3, 0.44, at(side * 0.64, -0.6, 0.02, 10, side * 20, side * 20), ROCK)
+		k:oval(moss, 0.4, 0.13, 0.42, at(side * 0.64, -0.44, 0.02, 0, 0, side * 14))
+	end)
+	-- Fissures sur la capuche.
+	for _, p in { { 0.47, 0.42, 34, 0.3 }, { 0.56, 0.24, -22, 0.24 }, { -0.5, 0.36, -30, 0.32 } } do
+		k:box(
+			glow,
+			0.045,
+			p[4],
+			0.05,
+			k:toward(k.skull, p[1], p[2], -0.42) * at(0, 0, 0, 0, 0, p[3]),
+			NEON
+		)
+	end
+	for i, p in { { 0.16, 0.66, 0.06, 0.52 }, { -0.24, 0.58, 0.2, 0.44 }, { 0.3, 0.5, 0.36, 0.4 } } do
 		k:oval(
-			if i % 2 == 0 then light(moss, 0.12) else moss,
+			if i % 2 == 0 then light(moss, 0.14) else moss,
 			p[4],
-			0.17,
+			0.2,
 			p[4],
-			at(p[1], p[2], p[3], 0, 0, -p[1] * 70)
+			at(p[1], p[2], p[3], 14, 0, -p[1] * 60)
 		)
 	end
-	k:sides(function(side)
-		k:box(c, 0.34, 0.3, 0.36, at(side * 0.66, -0.74, -0.1, 10, 20, side * 20), ROCK)
-	end)
+	k:flower(WHITE, GOLD, 0.24, at(-0.3, 0.68, 0.06, -40, 20, 0))
 end
 
--- Frost Dominus : givre, cristaux et stalactites.
+-- Frost Dominus : col de fourrure blanche, couronne de glace et stalactites.
 function Pets.dominusgivre(k: Kit, c: Color3)
+	local ice, glass = rgb(190, 236, 255), { shine = 0.22 } :: PetKit.Look
 	Species.dominus(k, c, {
-		trim = WHITE,
+		trim = { WHITE, rgb(236, 248, 255) },
+		trimLook = {},
+		fur = true,
 		glow = rgb(90, 235, 255),
-		spike = rgb(200, 240, 255),
-		spikeLook = { shine = 0.2 },
+		bare = true,
 	})
-	k:sides(function(side)
-		k:crystal(rgb(185, 235, 255), 0.2, 0.52, at(side * 0.5, -0.5, 0.12, 0, 0, -side * 40))
-		k:crystal(WHITE, 0.15, 0.36, at(side * 0.56, -0.52, -0.08, 0, 0, -side * 62))
+	dominusRays(k, 5, -58, 58, 0.56, 0.06, function(i, cf)
+		local long = 0.72 - math.abs(i - 2) * 0.14
+		k:crystal(if i % 2 == 0 then ice else rgb(140, 214, 255), 0.21, long, cf, glass)
 	end)
-	for i, x in { -0.34, -0.14, 0.12, 0.32 } do
+	k:sides(function(side)
+		k:crystal(ice, 0.2, 0.5, at(side * 0.54, -0.6, 0.12, 0, 0, -side * 44), glass)
+		k:crystal(WHITE, 0.15, 0.36, at(side * 0.58, -0.66, -0.12, 0, 0, -side * 66), glass)
+	end)
+	-- Glaçons sous la robe.
+	for i = 0, 8 do
+		local a = i / 9 * math.pi * 2
 		k:tri(
-			rgb(225, 248, 255),
-			0.13,
-			0.24 + (i % 2) * 0.1,
-			0.09,
-			at(x, 0.4 - math.abs(x) * 0.25, -0.54, 0, 0, 180),
-			{ shine = 0.2 }
+			if i % 2 == 0 then ice else WHITE,
+			0.24,
+			0.52 - (i % 3) * 0.13,
+			0.16,
+			at(math.sin(a) * 0.36, -1.24, -math.cos(a) * 0.3 + 0.12, 0, -math.deg(a), 180),
+			glass
 		)
 	end
-end
-
--- Emerald Dominus : des émeraudes taillées et de l'or.
-function Pets.dominusemeraude(k: Kit, c: Color3)
-	local gem = rgb(60, 255, 150)
-	Species.dominus(
-		k,
-		c,
-		{ trim = GOLD, glow = gem, spike = rgb(30, 220, 120), spikeLook = { shine = 0.3 } }
-	)
-	k:octa(gem, 0.32, 0.24, 0.3, at(0, 0.6, -0.42, -14), { shine = 0.25 })
-	k:sides(function(side)
-		k:gem(rgb(30, 220, 120), 0.27, at(side * 0.56, -0.52, 0), { shine = 0.3 })
-		k:cyl(GOLD, 0.34, 0.06, at(side * 0.55, -0.6, 0.01, 0, 0, -side * 26), METAL)
+	k:turning(0.8, function()
+		for i = 0, 2 do
+			local a = i * math.pi * 2 / 3
+			k:sparkle(
+				WHITE,
+				0.28,
+				at(math.sin(a) * 1.16, 0.1 + i * 0.2, math.cos(a) * 1.16, 0, math.deg(a), 0)
+			)
+		end
 	end)
 end
 
--- Shadow Dominus : des cornes, des ailes de nuit et des flammes noires.
-function Pets.dominusombre(k: Kit, c: Color3)
-	local glow = rgb(190, 70, 255)
-	Species.dominus(k, c, { trim = rgb(35, 24, 52), glow = glow, spike = rgb(35, 24, 52) })
-	k:batWings(rgb(35, 24, 52), dark(glow, 0.35), 1.2, at(0.26, -0.5, 0.42))
+-- Emerald Dominus : galon d'or, grosse émeraude au front et diadème.
+function Pets.dominusemeraude(k: Kit, c: Color3)
+	local gem, cut = rgb(40, 235, 130), { shine = 0.3 } :: PetKit.Look
+	Species.dominus(k, c, { trim = GOLD, glow = rgb(90, 255, 170), hem = { dark(c, 0.3), GOLD } })
+	k:octa(gem, 0.36, 0.3, 0.34, at(0, 0.78, -0.72, -14), cut)
+	dominusRays(k, 5, -66, 66, 0.6, -0.02, function(i, cf)
+		local long = 0.5 - math.abs(i - 2) * 0.08
+		k:oval(GOLD, 0.15, long, 0.12, cf * at(0, long * 0.4, 0), METAL)
+		if i ~= 2 then
+			k:gem(gem, 0.18, cf * at(0, long * 0.96, 0), cut)
+		end
+	end)
 	k:sides(function(side)
-		k:tube(
-			{ rgb(35, 24, 52), rgb(70, 45, 105), glow },
-			{ 0.15, 0.12, 0.05 },
-			0.66,
-			-80,
-			at(side * 0.5, 0.3, 0.04, 0, side * 90, 0) * CFrame.Angles(math.rad(64), 0, 0)
+		k:cyl(GOLD, 0.44, 0.08, at(side * 0.56, -0.5, 0.04, 0, 0, -side * 28), METAL)
+		k:gem(gem, 0.3, at(side * 0.59, -0.42, 0.04), cut)
+	end)
+	k:turning(1, function()
+		for i = 0, 3 do
+			local a = i * math.pi / 2
+			k:gem(
+				if i % 2 == 0 then gem else rgb(150, 255, 200),
+				0.2,
+				at(math.sin(a) * 1.22, -0.1 + (i % 2) * 0.4, math.cos(a) * 1.22),
+				cut
+			)
+		end
+	end)
+end
+
+-- Shadow Dominus : longues cornes, ailes de nuit, robe en lambeaux et flammes violettes.
+function Pets.dominusombre(k: Kit, c: Color3)
+	local night, glow = rgb(38, 26, 56), rgb(196, 80, 255)
+	Species.dominus(k, c, { trim = night, glow = glow, hem = { night, dark(c, 0.3) } })
+	k:batWings(night, dark(glow, 0.3), 1.3, at(0.3, -0.56, 0.42))
+	k:sides(function(side)
+		dominusHorn(
+			k,
+			{ night, night, rgb(74, 46, 112), rgb(110, 60, 170), glow },
+			side,
+			{ 0.17, 0.15, 0.12, 0.09, 0.05 },
+			0.95,
+			-88,
+			66
+		)
+		-- Flammes sur les épaules.
+		for i = 0, 1 do
+			k:oval(
+				if i == 0 then glow else rgb(120, 50, 200),
+				0.17 - i * 0.03,
+				0.42 - i * 0.08,
+				0.17,
+				at(
+					side * (0.5 + i * 0.13),
+					-0.42 - i * 0.02,
+					0.06 + i * 0.12,
+					0,
+					0,
+					-side * (10 + i * 20)
+				),
+				NEON
+			)
+		end
+	end)
+end
+
+-- Golden Dominus : tout en or, un soleil derrière la tête, des lauriers et des ailes.
+function Pets.dominusdore(k: Kit, c: Color3)
+	local pale, deep = rgb(255, 240, 170), rgb(226, 148, 20)
+	Species.dominus(k, c, {
+		trim = pale,
+		glow = rgb(255, 120, 40),
+		robe = deep,
+		hem = { deep, pale },
+		cloth = { shine = 0.26 },
+	})
+	-- Le soleil : un disque et des rayons, un long et un court.
+	k:cyl(pale, 1.62, 0.06, at(0, 0.1, 0.42, 90), METAL)
+	k:cyl(deep, 1.38, 0.09, at(0, 0.1, 0.42, 90), METAL)
+	dominusRays(k, 7, -108, 108, 0.84, 0.42, function(i, cf)
+		k:tri(
+			if i % 2 == 0 then GOLD else pale,
+			0.26,
+			if i % 2 == 0 then 0.46 else 0.28,
+			0.07,
+			cf,
+			METAL
 		)
 	end)
-end
-
--- Golden Dominus : tout en or, avec couronne, lauriers et ailes.
-function Pets.dominusdore(k: Kit, c: Color3)
-	local pale = rgb(255, 238, 150)
-	Species.dominus(
-		k,
-		c,
-		{ trim = pale, glow = rgb(255, 120, 40), spike = pale, cloth = { shine = 0.28 } }
-	)
-	k:featherWings(c, pale, 1.3, at(0.3, -0.46, 0.4), { shine = 0.25 })
+	k:featherWings(c, pale, 1.35, at(0.32, -0.5, 0.46), { shine = 0.22 })
 	k:sides(function(side)
-		for i = 0, 2 do
+		for i = 0, 3 do
 			k:leaf(
-				rgb(235, 165, 20),
+				deep,
 				0.17,
 				0.3,
 				at(
-					side * (0.56 + i * 0.03),
-					0.02 + i * 0.17,
-					-0.2 + i * 0.04,
+					side * (0.62 - i * 0.05),
+					0.02 + i * 0.16,
+					-0.36 - i * 0.05,
 					-20,
 					0,
-					-side * (62 - i * 18)
+					-side * (66 - i * 18)
 				)
 			)
 		end
 	end)
-	k:gem(RED, 0.24, at(0, 0.52, -0.5), NEON)
-	k:turning(1.4, function()
-		for i = 0, 3 do
-			local a = i * math.pi / 2
-			k:cyl(
-				GOLD,
-				0.26,
-				0.06,
-				at(math.sin(a) * 1.3, 0.1, math.cos(a) * 1.3, 90, math.deg(a), 0),
-				METAL
+	k:gem(RED, 0.27, at(0, 0.76, -0.78), NEON)
+end
+
+-- Crimson Dominus : cornes de bélier, flammes et braises.
+function Pets.dominuscramoisi(k: Kit, c: Color3)
+	local coal, bone = rgb(58, 18, 28), rgb(110, 34, 44)
+	Species.dominus(k, c, {
+		trim = coal,
+		glow = rgb(255, 196, 70),
+		robe = coal,
+		hem = { LAVA, rgb(225, 45, 40), rgb(255, 190, 60) },
+	})
+	k:sides(function(side)
+		dominusHorn(
+			k,
+			{ coal, bone },
+			side,
+			{ 0.22, 0.21, 0.19, 0.16, 0.13, 0.1, 0.06 },
+			1.55,
+			-280,
+			44
+		)
+		k:oval(LAVA, 0.3, 0.52, 0.28, at(side * 0.56, -0.44, 0.08, 0, 0, -side * 24), NEON)
+		k:oval(GOLD, 0.17, 0.32, 0.2, at(side * 0.55, -0.5, -0.02, 0, 0, -side * 24), NEON)
+	end)
+	-- Une flamme au front.
+	k:oval(rgb(225, 45, 40), 0.3, 0.52, 0.26, at(0, 0.88, -0.56, -10), NEON)
+	k:oval(LAVA, 0.21, 0.36, 0.24, at(0, 0.83, -0.62, -10), NEON)
+	k:oval(GOLD, 0.12, 0.22, 0.2, at(0, 0.79, -0.68, -10), NEON)
+	k:turning(1.6, function()
+		for i = 0, 4 do
+			local a = i * math.pi * 2 / 5
+			k:ball(
+				if i % 2 == 0 then LAVA else GOLD,
+				0.12,
+				at(math.sin(a) * 1.2, -0.5 + (i % 3) * 0.4, math.cos(a) * 1.2),
+				NEON
 			)
 		end
 	end)
 end
 
--- Crimson Dominus : du sang et des flammes, de grandes cornes de bélier.
-function Pets.dominuscramoisi(k: Kit, c: Color3)
-	Species.dominus(
-		k,
-		c,
-		{ trim = rgb(60, 16, 26), glow = rgb(255, 190, 60), spike = LAVA, spikeLook = NEON }
-	)
-	k:sides(function(side)
-		k:tube(
-			{ rgb(60, 16, 26), rgb(95, 26, 38) },
-			{ 0.19, 0.18, 0.16, 0.13, 0.1, 0.06 },
-			1.3,
-			-250,
-			at(side * 0.5, 0.26, 0.02, 0, side * 90, 0) * CFrame.Angles(math.rad(48), 0, 0)
-		)
-		k:tri(LAVA, 0.27, 0.5, 0.1, at(side * 0.5, -0.5, 0.1, 0, 0, -side * 42), NEON)
-	end)
-end
-
--- Crystal Dominus : une capuche de verre et des ailes de cristal.
+-- Crystal Dominus : une couronne et des ailes de cristal.
 function Pets.dominuscristal(k: Kit, c: Color3)
-	local lilac = rgb(215, 180, 255)
+	local lilac, rose, cut = rgb(215, 180, 255), rgb(255, 170, 230), { shine = 0.28 } :: PetKit.Look
 	Species.dominus(k, c, {
 		trim = lilac,
+		trimLook = cut,
 		glow = rgb(255, 120, 230),
-		spike = WHITE,
-		cloth = { shine = 0.3 },
-		spikeLook = { shine = 0.35 },
+		hem = { lilac, c, rose },
+		cloth = { shine = 0.2 },
 	})
+	dominusRays(k, 7, -72, 72, 0.54, 0.08, function(i, cf)
+		local long = 0.84 - math.abs(i - 3) * 0.13
+		k:crystal(({ c, lilac, rose })[i % 3 + 1], 0.2, long, cf, cut)
+	end)
 	k:sides(function(side)
-		k:swinging(at(side * 0.34, -0.5, 0.4, 0, side * 90, 0), 10, 4, 0, function()
+		k:swinging(at(side * 0.36, -0.56, 0.44, 0, side * 90, 0), 10, 4, 0, function()
 			k:group(CFrame.Angles(0, -side * math.pi / 2 - side * 0.35, 0), function()
-				for i = 0, 2 do
+				for i = 0, 3 do
 					k:crystal(
-						({ c, lilac, rgb(255, 190, 235) })[i + 1],
-						0.24,
-						1.16 - i * 0.26,
-						at(0, 0, i * 0.04, 0, 0, -side * (36 + i * 34)),
-						{ shine = 0.25 }
+						({ c, lilac, rose, WHITE })[i + 1],
+						0.25 - i * 0.02,
+						1.3 - i * 0.26,
+						at(0, 0, i * 0.04, 0, 0, -side * (30 + i * 28)),
+						cut
 					)
 				end
 			end)
@@ -724,35 +850,67 @@ function Pets.dominuscristal(k: Kit, c: Color3)
 	end)
 end
 
--- Void Dominus : le vide, des tentacules sous la cape et un œil au front.
+-- Void Dominus : le vide. Des étoiles au fond de la capuche, un œil au front, des tentacules.
 function Pets.dominusvide(k: Kit, c: Color3)
-	local glow, black = rgb(120, 255, 240), rgb(24, 12, 44)
+	local glow, black = rgb(120, 255, 240), rgb(26, 14, 48)
 	Species.dominus(
 		k,
 		c,
-		{ trim = black, glow = glow, spike = black, spikeLook = { shine = 0.15 } }
+		{ trim = black, trimLook = { shine = 0.16 }, glow = glow, robe = black, bare = true }
 	)
-	k:oval(WHITE, 0.42, 0.27, 0.12, at(0, 0.5, -0.5, -20), { keep = true })
-	k:oval(glow, 0.21, 0.23, 0.1, at(0, 0.5, -0.54, -20), { neon = true, keep = true })
-	k:oval(INK, 0.08, 0.2, 0.08, at(0, 0.5, -0.57, -20), { keep = true })
-	for i = 0, 5 do
-		local a = (i + 0.5) / 6 * math.pi * 2
+	k:sides(function(side)
+		dominusHorn(k, { black, c, black, glow }, side, { 0.18, 0.15, 0.11, 0.06 }, 0.82, 70, 58)
+	end)
+	-- L'œil au front.
+	k:group(at(0, 0.8, -0.66, -24), function()
+		k:oval(WHITE, 0.44, 0.28, 0.14, at(0, 0, 0), { keep = true })
+		k:oval(glow, 0.22, 0.24, 0.1, at(0, 0, -0.045), { neon = true, keep = true })
+		k:oval(INK, 0.08, 0.2, 0.08, at(0, 0, -0.075), { keep = true })
+	end)
+	-- Des étoiles dans le noir.
+	for _, p in
+		{
+			{ 0.24, -0.26, 0.05 },
+			{ -0.12, -0.34, 0.035 },
+			{ -0.26, 0.24, 0.045 },
+			{ 0.1, 0.3, 0.035 },
+		}
+	do
+		k:ball(WHITE, p[3], at(p[1], p[2], -0.53 + p[1] * p[1] * 0.6), { neon = true, keep = true })
+	end
+	for i = 0, 6 do
+		local a = (i + 0.5) / 7 * math.pi * 2
 		k:swinging(
-			at(math.sin(a) * 0.36, -1.0, -math.cos(a) * 0.32 + 0.08, 0, -math.deg(a), 0),
+			at(math.sin(a) * 0.36, -1.12, -math.cos(a) * 0.3 + 0.12, 0, -math.deg(a), 0),
 			10,
 			2.6,
 			i,
 			function()
 				k:tube(
-					{ black, c },
-					{ 0.15, 0.13, 0.1, 0.06 },
-					0.72,
+					{ black, black, c, glow },
+					{ 0.17, 0.14, 0.11, 0.06 },
+					0.8,
 					-150,
 					at(0, 0, 0, 160) * CFrame.Angles(0, math.pi, 0)
 				)
 			end
 		)
 	end
+	-- Un anneau penché qui tourne autour de lui.
+	k:turning(0.9, function()
+		for i = 0, 9 do
+			local a = i / 10 * math.pi * 2
+			k:oval(
+				if i % 2 == 0 then glow else c,
+				0.34,
+				0.07,
+				0.07,
+				at(0, -0.1, 0, 0, 0, 16)
+					* at(math.sin(a) * 1.24, 0, math.cos(a) * 1.24, 0, math.deg(a), 0),
+				NEON
+			)
+		end
+	end)
 end
 
 local RAINBOW = {
@@ -764,53 +922,65 @@ local RAINBOW = {
 	rgb(180, 100, 255),
 }
 
--- Rainbow Dominus : une couronne et un arc de toutes les couleurs.
+-- Rainbow Dominus : le galon, la robe et l'arc derrière lui, de toutes les couleurs.
 function Pets.dominusarcenciel(k: Kit, c: Color3)
-	Species.dominus(
-		k,
-		c,
-		{ trim = WHITE, glow = rgb(255, 250, 200), spike = rgb(255, 230, 70), spikeLook = NEON }
-	)
-	for i, color in RAINBOW do
-		local a = math.rad((i - 3.5) * 27)
-		k:oval(
-			color,
-			0.3,
-			0.72,
-			0.13,
-			at(math.sin(a) * 1.02, math.cos(a) * 1.02 - 0.02, 0.24, 0, 0, -math.deg(a)),
-			NEON
-		)
-		-- Rubans arc-en-ciel sous la cape.
-		k:wag(at((i - 3.5) * 0.15, -1.08, 0.36, 150), 10, 3, function()
-			k:oval(color, 0.13, 0.62, 0.06, at(0, 0.26, 0))
+	Species.dominus(k, c, {
+		trim = RAINBOW,
+		trimLook = { shine = 0.1 },
+		glow = rgb(255, 250, 200),
+		robe = WHITE,
+		hem = RAINBOW,
+		eyes = "wide",
+	})
+	-- L'arc-en-ciel : trois bandes, qui finissent dans des nuages.
+	for band = 0, 2 do
+		dominusRays(k, 9, -92, 92, 0.94 + band * 0.13, 0.34, function(_, cf)
+			k:oval(RAINBOW[5 - band * 2], 0.46, 0.17, 0.12, cf)
 		end)
 	end
 	k:sides(function(side)
-		k:star(rgb(255, 230, 70), 0.34, at(side * 0.5, -0.5, -0.2, 0, -side * 24, 0))
+		for i, p in { { 1.06, -0.12, 0.42 }, { 0.84, -0.16, 0.34 }, { 1.26, -0.18, 0.32 } } do
+			k:ball(if i == 1 then WHITE else rgb(236, 244, 255), p[3], at(side * p[1], p[2], 0.34))
+		end
+	end)
+	k:star(GOLD, 0.42, at(0, 0.82, -0.78, -10), { shine = 0.2 })
+	k:sides(function(side)
+		k:star(GOLD, 0.34, at(side * 0.58, -0.5, -0.24, -10, -side * 28, 0), { shine = 0.2 })
 	end)
 end
 
--- Robux Dominus : le meilleur pet du jeu. Vert et or, billets, gemmes et double anneau.
+-- Robux Dominus : le meilleur pet du jeu. Vert et or, une couronne, des ailes d'or, et des
+-- pièces à gemme et des billets qui tournent autour de lui.
 function Pets.dominusrobux(k: Kit, c: Color3)
-	local mint = rgb(150, 255, 180)
-	Species.dominus(k, c, { trim = GOLD, glow = mint, spike = GOLD, cloth = { shine = 0.2 } })
-	k:featherWings(c, GOLD, 1.45, at(0.3, -0.42, 0.4), { shine = 0.15 })
-	k:gem(mint, 0.3, at(0, 0.6, -0.44), NEON)
-	k:sides(function(side)
-		k:gem(GOLD, 0.27, at(side * 0.56, -0.5, -0.04), METAL)
+	local mint, cash = rgb(150, 255, 180), rgb(70, 190, 110)
+	Species.dominus(k, c, {
+		trim = GOLD,
+		glow = mint,
+		hem = { GOLD, dark(c, 0.3) },
+		cloth = { shine = 0.16 },
+	})
+	-- La couronne, autour de la capuche.
+	dominusRays(k, 5, -72, 72, 0.6, -0.04, function(i, cf)
+		local long = 0.62 - math.abs(i - 2) * 0.13
+		k:tri(GOLD, 0.26, long, 0.12, cf, METAL)
+		k:ball(if i % 2 == 1 then mint else RED, 0.13, cf * at(0, long + 0.02, 0), NEON)
 	end)
-	-- Pièces à gemme verte et billets en orbite.
+	k:octa(mint, 0.34, 0.28, 0.32, at(0, 0.76, -0.74, -14), { shine = 0.25 })
+	k:featherWings(GOLD, c, 1.5, at(0.32, -0.5, 0.46), { shine = 0.18 })
+	k:sides(function(side)
+		k:cyl(GOLD, 0.46, 0.08, at(side * 0.56, -0.5, 0.04, 0, 0, -side * 28), METAL)
+		k:gem(mint, 0.3, at(side * 0.59, -0.42, 0.04), NEON)
+	end)
 	k:turning(1.2, function()
 		for i = 0, 5 do
 			local a = i * math.pi / 3
 			local spot =
-				at(math.sin(a) * 1.38, 0.12 + (i % 2) * 0.24, math.cos(a) * 1.38, 0, math.deg(a), 0)
+				at(math.sin(a) * 1.42, 0.02 + (i % 2) * 0.24, math.cos(a) * 1.42, 0, math.deg(a), 0)
 			if i % 2 == 0 then
-				k:cyl(GOLD, 0.32, 0.07, spot * at(0, 0, 0, 90), METAL)
-				k:gem(c, 0.13, spot)
+				k:cyl(GOLD, 0.34, 0.07, spot * at(0, 0, 0, 90), METAL)
+				k:gem(c, 0.14, spot)
 			else
-				k:box(rgb(70, 190, 110), 0.38, 0.2, 0.05, spot * at(0, 0, 0, 0, 0, 14))
+				k:box(cash, 0.4, 0.21, 0.05, spot * at(0, 0, 0, 0, 0, 14))
 				k:oval(mint, 0.13, 0.13, 0.08, spot)
 			end
 		end

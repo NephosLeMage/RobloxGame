@@ -320,10 +320,10 @@ end
 function Pets.dauphinou(k: Kit, c: Color3)
 	Species.dolphin(k, dark(c, 0.14), rgb(255, 246, 225), rgb(30, 90, 190))
 	k:sides(function(side)
-		k:oval(rgb(120, 225, 255), 0.05, 0.2, 0.9, at(side * 0.41, 0.04, 0.55, 6))
+		k:oval(rgb(120, 225, 255), 0.05, 0.2, 0.9, at(side * 0.43, -0.36, 0.44, 50))
 	end)
 	-- Le ballon : des quartiers de couleur.
-	k:swinging(at(0, 0.26, -0.72), 8, 3, 0, function()
+	k:swinging(at(0, 0.46, -0.6), 8, 3, 0, function()
 		k:ball(WHITE, 0.56, at(0, 0.02, 0))
 		for i, color in { rgb(255, 80, 90), rgb(255, 210, 60), rgb(70, 190, 255) } do
 			k:oval(color, 0.2, 0.58, 0.58, at(0, 0.02, 0, 0, i * 60, 0))
@@ -331,14 +331,14 @@ function Pets.dauphinou(k: Kit, c: Color3)
 	end)
 	-- L'eau qui éclabousse.
 	local foam, water = rgb(235, 250, 255), rgb(90, 205, 255)
-	k:oval(water, 1.7, 0.22, 1.7, at(0, -0.94, 0.5), { alpha = 0.15 })
+	k:oval(water, 1.7, 0.22, 1.7, at(0, -1.02, 0.56), { alpha = 0.15 })
 	for i = 0, 7 do
 		local a = i / 8 * math.pi * 2
-		local x, z = math.sin(a) * 0.76, 0.5 + math.cos(a) * 0.76
+		local x, z = math.sin(a) * 0.76, 0.56 + math.cos(a) * 0.76
 		if i % 2 == 0 then
-			k:oval(water, 0.24, 0.62, 0.24, at(x, -0.7, z, math.cos(a) * 26, 0, -math.sin(a) * 26))
+			k:oval(water, 0.24, 0.62, 0.24, at(x, -0.8, z, math.cos(a) * 26, 0, -math.sin(a) * 26))
 		else
-			k:ball(foam, 0.34, at(x, -0.84, z))
+			k:ball(foam, 0.34, at(x, -0.94, z))
 		end
 	end
 end

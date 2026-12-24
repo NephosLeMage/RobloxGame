@@ -636,22 +636,22 @@ function Pets.raiecorail(k: Kit, c: Color3)
 	k:sides(function(side)
 		k:swinging(at(side * 0.34, 0, 0.24, 0, side * 90, 0), 17, 3, 0, function()
 			k:group(CFrame.Angles(0, -side * math.pi / 2, 0), function()
-				k:oval(c, 1.08, 0.2, 1.1, at(side * 0.42, 0, 0, 0, side * 16, side * 8))
+				k:oval(c, 1.12, 0.2, 1.1, at(side * 0.4, 0.05, 0, 0, side * 16, side * 20))
 				k:oval(
 					dark(c, 0.14),
 					0.7,
 					0.13,
 					0.54,
-					at(side * 0.92, 0.1, 0.12, 0, side * 40, side * 14)
+					at(side * 0.88, 0.25, 0.12, 0, side * 40, side * 32)
 				)
-				k:oval(belly, 0.86, 0.12, 0.84, at(side * 0.4, -0.07, 0, 0, side * 16, side * 8))
-				for i, p in { { 0.4, 0.11, -0.16 }, { 0.62, 0.15, 0.1 }, { 0.3, 0.1, 0.26 } } do
+				k:oval(belly, 0.9, 0.12, 0.84, at(side * 0.41, -0.025, 0, 0, side * 16, side * 20))
+				for i, p in { { 0.36, 0.14, -0.16 }, { 0.58, 0.22, 0.1 }, { 0.26, 0.11, 0.26 } } do
 					k:oval(
 						rgb(255, 225, 150),
 						0.2 - i * 0.02,
 						0.05,
 						0.2 - i * 0.02,
-						at(side * p[1], p[2], p[3], 0, 0, side * 8)
+						at(side * p[1], p[2], p[3], 0, 0, side * 20)
 					)
 				end
 			end)

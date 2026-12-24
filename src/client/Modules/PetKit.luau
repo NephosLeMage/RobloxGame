@@ -536,11 +536,21 @@ function PetKit.eyes(self: Kit, options: Eyes?)
 				self:oval(iris, 0.23 * e, 0.27 * e, 0.07, at(-side * 0.02, -0.01, -0.02), KEEP)
 				self:oval(INK, 0.15 * e, 0.19 * e, 0.06, at(-side * 0.02, -0.01, -0.035), KEEP)
 			else
-				self:oval(INK, 0.23 * e, 0.32 * e, 0.09, at(0, 0, 0), KEEP)
-				self:oval(iris, 0.17 * e, 0.16 * e, 0.06, at(0, -0.065 * e, -0.02), KEEP)
+				-- Grand iris, pupille, et un croissant clair en bas : le regard brille.
+				self:oval(INK, 0.24 * e, 0.33 * e, 0.09, at(0, 0, 0), KEEP)
+				self:oval(iris, 0.2 * e, 0.24 * e, 0.06, at(0, -0.035 * e, -0.02), KEEP)
+				self:oval(INK, 0.13 * e, 0.17 * e, 0.05, at(0, -0.005 * e, -0.032), KEEP)
+				self:oval(
+					light(iris, 0.5),
+					0.13 * e,
+					0.065 * e,
+					0.05,
+					at(0, -0.112 * e, -0.027),
+					KEEP
+				)
 			end
-			self:oval(WHITE, 0.095 * e, 0.11 * e, 0.04, at(0.045 * e, 0.075 * e, -0.045), GLINT)
-			self:oval(WHITE, 0.05 * e, 0.05 * e, 0.04, at(-0.045 * e, -0.08 * e, -0.045), GLINT)
+			self:oval(WHITE, 0.095 * e, 0.11 * e, 0.04, at(0.045 * e, 0.075 * e, -0.048), GLINT)
+			self:oval(WHITE, 0.045 * e, 0.045 * e, 0.04, at(-0.05 * e, -0.05 * e, -0.048), GLINT)
 			if kind == "sleepy" then
 				self:oval(o.lid or self.color, 0.32 * e, 0.24 * e, 0.17, at(0, 0.11 * e, 0))
 			elseif kind == "angry" then
@@ -582,8 +592,23 @@ function PetKit.mouth(self: Kit, kind: string?, y: number?, size: number?, on: S
 	end
 	self:group(onSkin(self, self:front(shape, 0, my)), function()
 		if kind == "open" or kind == "fangs" then
-			self:oval(MOUTH, 0.2 * e, 0.17 * e, 0.06, at(0, 0, 0), KEEP)
-			self:oval(TONGUE, 0.12 * e, 0.08 * e, 0.05, at(0, -0.045 * e, -0.015), KEEP)
+			-- Bouche en sourire : plate en haut, ronde en bas, les coins qui remontent (24/12 :
+			-- toute ronde, elle donnait un air inquiet).
+			self:oval(MOUTH, 0.23 * e, 0.17 * e, 0.06, at(0, -0.03 * e, 0), KEEP)
+			self:sides(function(side)
+				self:oval(
+					MOUTH,
+					0.14 * e,
+					0.075 * e,
+					0.055,
+					at(side * 0.072 * e, 0.012 * e, 0.002, 0, -side * 6, side * 22),
+					KEEP
+				)
+			end)
+			self:oval(TONGUE, 0.14 * e, 0.075 * e, 0.05, at(0, -0.075 * e, -0.015), KEEP)
+			if kind == "open" then
+				self:oval(WHITE, 0.18 * e, 0.045 * e, 0.045, at(0, 0.022 * e, -0.014), KEEP)
+			end
 			if kind == "fangs" then
 				self:sides(function(side)
 					self:tri(
@@ -597,13 +622,14 @@ function PetKit.mouth(self: Kit, kind: string?, y: number?, size: number?, on: S
 				end)
 			end
 		else
+			self:oval(INK, 0.11 * e, 0.036, 0.05, at(0, -0.012 * e, 0), KEEP)
 			self:sides(function(side)
 				self:oval(
 					INK,
-					0.12 * e,
-					0.038,
+					0.1 * e,
+					0.036,
 					0.05,
-					at(side * 0.045 * e, 0, 0, 0, 0, side * 26),
+					at(side * 0.075 * e, 0.012 * e, 0.003, 0, 0, side * 40),
 					KEEP
 				)
 			end)
@@ -628,6 +654,18 @@ function PetKit.snout(
 	self:oval(TONGUE, sw * 0.27, sh * 0.35, sd * 0.6, at(0, sy - sh * 0.5, z - 0.02), KEEP)
 	self:oval(color, sw, sh, sd, at(0, sy, z))
 	self:oval(nose or INK, 0.16, 0.11, 0.1, at(0, sy + sh * 0.24, z - sd * 0.42), KEEP)
+	-- Le sourire sous la truffe : deux petits traits qui remontent sur les joues du museau.
+	local muzzle: Shape = { cf = at(0, sy, z), size = Vector3.new(sw, sh, sd) }
+	self:sides(function(side)
+		self:oval(
+			INK,
+			sw * 0.32,
+			0.028,
+			0.03,
+			self:front(muzzle, side * sw * 0.15, -sh * 0.13) * at(0, 0, 0, 0, 0, side * 24),
+			KEEP
+		)
+	end)
 end
 
 -- Museau de chat : deux petites joues rondes, le nez et la bouche ouverte.
