@@ -144,7 +144,7 @@ function MenuKit.note(props: { [string]: any }): TextLabel
 	return MenuKit.label(base)
 end
 
--- Image du pack (shared/Icons).
+-- Icône dessinée en 3D (IconModels).
 MenuKit.icon = HudKit.icon
 
 -- Bouton en relief : bas plus foncé, contour, rebond. Icon = petite icône à gauche du texte

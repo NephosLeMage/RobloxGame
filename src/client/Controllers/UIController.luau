@@ -93,8 +93,7 @@ local WHEEL_RADIUS = 5 -- rayon de la roue dans sa scène 3D (studs)
 local WHEEL_HALF_VIEW = 6.3 -- demi-hauteur de la scène vue par la caméra (studs)
 local WHEEL_FOV = 12 -- petit angle : presque pas de perspective, les icônes collent à la roue
 local WHEEL_ICON_RADIUS = WHEEL_RADIUS * 0.64 * (WHEEL_PIXELS / 2) / WHEEL_HALF_VIEW
-local wheelModel: Model? = nil
-local wheelBase = CFrame.new()
+local wheelCamera: Camera? = nil
 local wheelAngle = 0 -- rotation actuelle, en degrés, dans le sens des aiguilles d'une montre
 local wheelIcons: { GuiObject } = {}
 local wheelBusy = false -- un tour est demandé ou la roue tourne
@@ -3043,7 +3042,7 @@ local function buildWheelScene(view: ViewportFrame)
 	end
 	-- Cylindre couché face à la caméra.
 	local flat = CFrame.Angles(0, math.rad(90), 0)
-	local hub = piece({
+	piece({
 		Name = "Moyeu",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.3, 1.5, 1.5),
@@ -3088,17 +3087,18 @@ local function buildWheelScene(view: ViewportFrame)
 			Material = Enum.Material.Neon,
 		})
 	end
-	model.PrimaryPart = hub
 	model.Parent = view
-	wheelModel = model
-	wheelBase = model:GetPivot()
 end
 
 -- Place la roue et ses icônes selon wheelAngle.
+-- C'est la caméra qui se penche, pas la roue : un ViewportFrame ne se redessine à coup sûr que
+-- si sa caméra change (24/12, Nephos : « y a que les images qui tournent et pas la roue »).
 local function placeWheel()
-	local model = wheelModel
-	if model then
-		model:PivotTo(CFrame.Angles(0, 0, -math.rad(wheelAngle)) * wheelBase)
+	if wheelCamera then
+		wheelCamera.CFrame = CFrame.lookAt(
+			Vector3.new(0, 0, WHEEL_HALF_VIEW / math.tan(math.rad(WHEEL_FOV / 2))),
+			Vector3.zero
+		) * CFrame.Angles(0, 0, math.rad(wheelAngle))
 	end
 	local step = 360 / #LuckyWheel.Segments
 	for index, image in wheelIcons do
@@ -3173,26 +3173,33 @@ local function buildWheelPanel()
 		Position = UDim2.new(0.3, 0, 0, 18),
 		Size = UDim2.fromOffset(WHEEL_PIXELS, WHEEL_PIXELS),
 		BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(215, 215, 215),
-		LightColor = Color3.new(1, 1, 1),
-		LightDirection = Vector3.new(0, -0.3, -1),
+		Ambient = Color3.fromRGB(170, 170, 170),
+		LightColor = Color3.fromRGB(90, 90, 90),
+		LightDirection = Vector3.new(0, 0, -1), -- bien en face : la lumière ne tourne pas
 		Parent = holder,
 	})
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = WHEEL_FOV
-	camera.CFrame = CFrame.lookAt(
-		Vector3.new(0, 0, WHEEL_HALF_VIEW / math.tan(math.rad(WHEEL_FOV / 2))),
-		Vector3.zero
-	)
 	camera.Parent = view
+	wheelCamera = camera
 	view.CurrentCamera = camera
 	buildWheelScene(view)
+	-- Les icônes sont devant la roue, dans leur propre cadre (pas dans son ViewportFrame : ce
+	-- sont aussi des images 3D).
+	local front = create("Frame", {
+		AnchorPoint = view.AnchorPoint,
+		Position = view.Position,
+		Size = view.Size,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		Parent = holder,
+	})
 	for index, segment in LuckyWheel.Segments do
 		wheelIcons[index] = icon(segment.icon, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(38, 38),
+			Size = UDim2.fromOffset(44, 44),
 			ZIndex = 3,
-			Parent = view,
+			Parent = front,
 		})
 	end
 	-- Flèche fixe en haut.
@@ -3205,7 +3212,7 @@ local function buildWheelPanel()
 		Rotation = 45,
 		BackgroundColor3 = C.red,
 		ZIndex = 4,
-		Parent = view,
+		Parent = front,
 	}, {
 		create("UICorner", { CornerRadius = UDim.new(0, 4) }),
 		create("UIStroke", { Color = C.ink, Thickness = 3 }),

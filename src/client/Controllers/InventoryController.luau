@@ -60,10 +60,9 @@ local function refreshSelection()
 	end
 end
 
--- L'image de la case : le vrai objet en 3D (23/12 : le pack d'icônes n'a pas de marteau, on
--- voyait un bras). L'icône reste tant que les pièces de l'objet ne sont pas arrivées.
+-- L'image de la case : le vrai objet en 3D. L'icône reste tant que les pièces de l'objet ne sont pas arrivées.
 local function showModel(button: TextButton, tool: Tool)
-	local icon = button:FindFirstChild("Icone") :: ImageLabel?
+	local icon = button:FindFirstChild("Icone") :: ViewportFrame?
 	local handle = tool:WaitForChild("Handle", 10)
 	if not handle or not icon or not button.Parent then
 		return
@@ -102,6 +101,7 @@ local function showModel(button: TextButton, tool: Tool)
 		* CFrame.Angles(math.rad(-12), 0, math.rad(32))
 		* CFrame.new(0, 0, distance)
 	viewport.CurrentCamera = camera
+	HudKit.keepDrawn(viewport)
 	icon.Visible = false
 end
 
@@ -110,7 +110,6 @@ local function addSlot(index: number, tool: Tool)
 	local shortName = tool:GetAttribute("ShortName") -- nom court, lisible dans la case
 	local tile = HudKit.tile({
 		icon = if typeof(iconName) == "string" then iconName else nil,
-		image = if tool.TextureId ~= "" then tool.TextureId else nil,
 		text = if typeof(shortName) == "string" then shortName else tool.Name,
 		order = index,
 		parent = bar,

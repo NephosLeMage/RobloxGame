@@ -42,7 +42,10 @@ local touch = HudKit.touch
 local LEFT_WIDTH = HudKit.span(3)
 local RIGHT_WIDTH = HudKit.span(2)
 local BLOCK_HEIGHT = HudKit.span(3) -- une carte et 2 rangées de boutons
-local TOP_HEIGHT = 88 -- carte des mondes (50), espace et pastilles (28)
+local WORLD_BAR = 84 -- hauteur de la carte des mondes
+local NODE = 44 -- taille du rond d'un monde
+local NODE_STEP = 62 -- distance entre deux mondes sur la barre
+local TOP_HEIGHT = WORLD_BAR + 9 + 28 -- carte des mondes, espace et pastilles
 local AD_TIME = 10 -- secondes entre deux offres
 
 local HudController = {}
@@ -68,9 +71,9 @@ local function refreshVisible()
 	right.Visible = not hatching
 	-- Téléphone, près d'un œuf : les 6 boutons couvraient les boutons « Hatch ».
 	menuGrid.Visible = not (touch and nearEgg)
-	-- Près d'un œuf, le panneau de ses chances prend le haut (EggBoardController). Fenêtre
-	-- ouverte sur téléphone : elle prend toute la hauteur.
-	top.Visible = not (hatching or nearEgg or (touch and windowOpen))
+	-- Près d'un œuf, le panneau de ses chances prend le haut (EggBoardController) ; une fenêtre
+	-- ouverte le prend aussi.
+	top.Visible = not (hatching or nearEgg or windowOpen)
 	bottom.Visible = not (windowOpen or (touch and nearEgg))
 	levelBar.Visible = not hatching
 	objective.Visible = objectiveWanted and not hatching
@@ -416,7 +419,7 @@ local function buildAd(parent: Frame)
 			return
 		end
 		currentKey = pass.key
-		picture.Image = HudKit.imageOf(pass.icon)
+		HudKit.setIcon(picture, pass.icon)
 		name.Text = pass.name
 		price.Text = `R$ {pass.price}`
 		if animate then
@@ -471,6 +474,12 @@ local function makeChip(order: number, iconName: string, width: number): (Frame,
 	return chip, text
 end
 
+-- La barre des mondes (24/12, Nephos : « tu pourrais faire un mini truc par monde sur la barre,
+-- car là c'est juste une barre quasi vide »). Une route qui défile avec le joueur, avec un rond
+-- et un petit dessin par monde : en couleur quand il est ouvert, en ombre avant. Le monde où l'on
+-- est reste au milieu, en plus gros.
+type Node = { frame: Frame, icon: ViewportFrame, scale: UIScale, border: UIStroke }
+
 local function buildWorldBar()
 	top = create("Frame", {
 		Name = "Haut",
@@ -480,44 +489,119 @@ local function buildWorldBar()
 		BackgroundTransparency = 1,
 		Parent = screen,
 	})
-	-- Une carte (23/12 : sans fond, les textes se perdaient dans le décor) avec une case par
-	-- monde, colorée si le monde est ouvert, sombre sinon.
 	local bar = HudKit.card({
 		Name = "Mondes",
-		Size = UDim2.new(1, 0, 0, 50),
+		Size = UDim2.new(1, 0, 0, WORLD_BAR),
+		BackgroundTransparency = 0,
 		Parent = top,
-	}, 16, 3)
-	local track = create("Frame", {
-		Position = UDim2.fromOffset(14, 9),
-		Size = UDim2.new(1, -28, 0, 12),
+	}, 18, 3)
+	local window = create("Frame", {
+		Name = "Route",
+		Position = UDim2.fromOffset(6, 4),
+		Size = UDim2.new(1, -12, 0, NODE + 14),
 		BackgroundTransparency = 1,
+		ClipsDescendants = true,
 		Parent = bar,
 	})
+	-- `strip` glisse : son point 0 est la ville, puis un monde tous les NODE_STEP.
+	local strip = create("Frame", {
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Parent = window,
+	})
 	local count = GameData.WORLD_COUNT
-	local segments: { [number]: Frame } = {}
-	for k = 1, count do
-		segments[k] = create("Frame", {
-			Position = UDim2.new((k - 1) / count, 1, 0, 0),
-			Size = UDim2.new(1 / count, -2, 1, 0),
-			Parent = track,
-		}, { HudKit.corner(4) })
+	local vip: GameData.WorldInfo? = nil
+	for _, world in GameData.Worlds do
+		if world.vip then
+			vip = world
+		end
 	end
-	-- Le joueur : un repère blanc qui avance avec lui.
-	local marker = create("Frame", {
-		Name = "Joueur",
+	local first = if vip then -1 else 0
+	local function line(from: number, to: number, color: Color3, zIndex: number): Frame
+		return create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(from * NODE_STEP, 0),
+			Size = UDim2.fromOffset((to - from) * NODE_STEP, 10),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = zIndex,
+			Parent = strip,
+		}, { HudKit.corner(5) })
+	end
+	line(first, count, Color3.fromRGB(84, 72, 118), 1)
+	local opened = line(first, 0, Color.gold, 2) -- la partie déjà ouverte
+
+	local nodes: { [number]: Node } = {}
+	local function addNode(k: number, world: GameData.WorldInfo)
+		local border = HudKit.border(3)
+		local scale = create("UIScale", {})
+		local frame = create("Frame", {
+			Name = world.id,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(k * NODE_STEP, 0),
+			Size = UDim2.fromOffset(NODE, NODE),
+			BackgroundColor3 = world.portalColor,
+			ZIndex = 3,
+			Parent = strip,
+		}, {
+			create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			create("UIGradient", {
+				Color = ColorSequence.new(Color.white, Color3.fromRGB(190, 180, 215)),
+				Rotation = 90,
+			}),
+			border,
+			scale,
+		})
+		local icon = HudKit.icon(`monde_{world.id}`, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.84, 0.84),
+			Parent = frame,
+		})
+		nodes[k] = { frame = frame, icon = icon, scale = scale, border = border }
+	end
+	if vip then
+		addNode(-1, vip)
+	end
+	addNode(0, GameData.Worlds[1])
+	for k = 1, count do
+		local world = GameData.getRoadWorld(k)
+		if world then
+			addNode(k, world)
+		end
+	end
+	-- Le cadenas du prochain monde à ouvrir.
+	local lock = HudKit.icon("lock", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(10, 20),
-		BackgroundColor3 = Color.white,
-		ZIndex = 3,
-		Parent = track,
-	}, { HudKit.corner(5), HudKit.border(2.5) })
+		Position = UDim2.fromScale(0.86, 0.84),
+		Size = UDim2.fromOffset(20, 20),
+		ZIndex = 4,
+		Visible = false,
+	})
+	-- Les bords s'effacent : la route continue des deux côtés.
+	for _, side in { 0, 1 } do
+		create("Frame", {
+			AnchorPoint = Vector2.new(side, 0),
+			Position = UDim2.fromScale(side, 0),
+			Size = UDim2.new(0, 46, 1, 0),
+			BackgroundColor3 = Color.card,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Parent = window,
+		}, {
+			create("UIGradient", {
+				Transparency = NumberSequence.new(0, 1),
+				Rotation = if side == 0 then 0 else 180,
+			}),
+		})
+	end
 
 	-- Dessous : où l'on est (à gauche) et le prochain monde à ouvrir (à droite).
 	local here = HudKit.text({
 		Name = "Ici",
 		Text = "Base Town",
-		Position = UDim2.fromOffset(14, 25),
+		Position = UDim2.fromOffset(14, WORLD_BAR - 25),
 		Size = UDim2.new(0.42, -16, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Max = 17,
@@ -528,46 +612,108 @@ local function buildWorldBar()
 		Text = "",
 		TextColor3 = Color.soft,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 25),
+		Position = UDim2.new(1, -14, 0, WORLD_BAR - 25),
 		Size = UDim2.new(0.58, -16, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Max = 17,
 		Parent = bar,
 	})
+	local function setOpen(k: number, world: GameData.WorldInfo, open: boolean)
+		local node = nodes[k]
+		if node then
+			node.frame.BackgroundColor3 = if open
+				then world.portalColor
+				else Color3.fromRGB(92, 82, 128)
+			-- Fermé : une ombre, pour donner envie de savoir ce qu'il y a dedans.
+			node.icon.ImageColor3 = if open then Color.white else Color3.fromRGB(52, 42, 84)
+		end
+	end
 	local function refreshWorlds()
 		local worlds = UIController.getState().worlds
 		local nextWorld: GameData.WorldInfo? = nil
+		local last = 0
 		for k = 1, count do
 			local world = GameData.getRoadWorld(k)
 			if world then
 				local open = world.unlockPrice <= 0 or worlds[world.id] == true
-				segments[k].BackgroundColor3 = if open then world.portalColor else Color.soft
-				segments[k].BackgroundTransparency = if open then 0 else 0.8
+				setOpen(k, world, open)
 				if not open and not nextWorld then
 					nextWorld = world
+					local node = nodes[k]
+					lock.Parent = if node then node.frame else nil
+				elseif open and not nextWorld then
+					last = k
 				end
 			end
 		end
+		if vip then
+			setOpen(-1, vip, player:GetAttribute("Pass_vipWorld") == true)
+		end
+		lock.Visible = nextWorld ~= nil
+		opened.Size = UDim2.fromOffset((last - first) * NODE_STEP, 10)
 		goal.Text = if nextWorld
 			then `Next: {nextWorld.name} {Format.number(nextWorld.unlockPrice)}`
 			else "All worlds open!"
 	end
 	UIController.onStateChanged(refreshWorlds)
-	refreshWorlds()
+	onAttribute("Pass_vipWorld", refreshWorlds)
 
-	-- Position du joueur, et un message quand il entre ou sort de la ville (zone sûre).
-	local length = GameData.WORLD_SIZE * count
+	-- Le monde où l'on est : plus gros, contour blanc.
+	local current: number? = nil
+	local function setCurrent(k: number)
+		if k == current then
+			return
+		end
+		for index, node in nodes do
+			local mine = index == k
+			node.border.Color = if mine then Color.white else Color.ink
+			node.frame.ZIndex = if mine then 4 else 3
+			TweenService:Create(node.scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), {
+				Scale = if mine then 1.14 else 0.86,
+			}):Play()
+		end
+		current = k
+	end
+	setCurrent(0)
+
+	-- La route avance avec le joueur, et un message s'affiche quand il entre ou sort de la ville
+	-- (zone sûre).
 	local wasTown: boolean? = nil
+	local place = 0
 	task.spawn(function()
 		while true do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				local distance = math.clamp(root.Position.Z - GameData.CITY_HALF, 0, length)
-				marker.Position = UDim2.fromScale(distance / length, 0.5)
+				local z = root.Position.Z
 				local world = GameData.getZoneAt(root.Position)
+				local wanted = if z < GameData.CITY_HALF
+					then math.max(0, z / GameData.CITY_HALF * 0.5)
+					else math.min(
+						(z - GameData.CITY_HALF) / GameData.WORLD_SIZE + 0.5,
+						count + 0.3
+					)
+				if world and world.vip then
+					wanted = -1
+				end
+				if math.abs(wanted - place) > 0.004 then
+					-- Loin (téléportation) : on y va d'un coup, sinon ça glisse.
+					local far = math.abs(wanted - place) > 3
+					place = wanted
+					local target = UDim2.new(0.5, -place * NODE_STEP, 0.5, 0)
+					if far then
+						strip.Position = target
+					else
+						TweenService:Create(
+							strip,
+							TweenInfo.new(0.22, Enum.EasingStyle.Linear),
+							{ Position = target }
+						):Play()
+					end
+				end
 				if world then
 					here.Text = world.name
+					setCurrent(world.index)
 					local town = world.index == 0
 					if wasTown ~= nil and town ~= wasTown then
 						Toast.show(
@@ -587,7 +733,7 @@ end
 local function buildChips()
 	local row = create("Frame", {
 		Name = "Infos",
-		Position = UDim2.fromOffset(0, 50 + 9),
+		Position = UDim2.fromOffset(0, WORLD_BAR + 9),
 		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundTransparency = 1,
 		Parent = top,
@@ -603,7 +749,7 @@ local function buildChips()
 	local EVENT_ICONS = { luck = "luck", coins = "coins", eggs = "egg" }
 	local event, eventText = makeChip(1, "luck", 184)
 	event.Parent = row
-	local eventIcon = event:FindFirstChild("Icone") :: ImageLabel
+	local eventIcon = event:FindFirstChild("Icone") :: ViewportFrame
 	local boost, boostText = makeChip(2, "boost", 156)
 	boost.Visible = false
 	boost.Parent = row
@@ -611,7 +757,7 @@ local function buildChips()
 		while true do
 			local active = LuckyHour.current()
 			local shown = active or LuckyHour.nextEvent()
-			eventIcon.Image = HudKit.imageOf(EVENT_ICONS[shown.id] or "star")
+			HudKit.setIcon(eventIcon, EVENT_ICONS[shown.id] or "star")
 			local name = if active then shown.effect else shown.name
 			eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
 			event.BackgroundColor3 = if active then shown.color else Color.card
@@ -759,7 +905,7 @@ local function buildObjective(parent: Instance)
 		if message ~= shownText then
 			shownText = message
 			text.Text = message
-			picture.Image = HudKit.imageOf(iconName)
+			HudKit.setIcon(picture, iconName)
 			HudKit.pop(card, 0.9)
 		end
 	end
@@ -925,8 +1071,7 @@ function HudController.start()
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitCenter)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCenter)
 
-	-- Fenêtre ouverte : le bas du HUD se range (elle descend jusqu'en bas). Sur téléphone, le
-	-- haut aussi : la fenêtre prend toute la hauteur.
+	-- Fenêtre ouverte : le haut et le bas du HUD se rangent, elle prend toute la hauteur.
 	UIController.onPanelChanged(function(name: string?)
 		windowOpen = name ~= nil
 		refreshVisible()

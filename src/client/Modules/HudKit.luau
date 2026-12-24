@@ -6,15 +6,14 @@
 --
 --   - tile : bouton carré avec son icône, son nom DEDANS et sa pastille rouge ;
 --   - card : fond sombre arrondi, pour les infos (pièces, objectif, monde...) ;
---   - text / icon : texte avec contour, image du pack.
+--   - text / icon : texte avec contour, icône dessinée en 3D (IconModels).
 
 local GuiService = game:GetService("GuiService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
+local IconModels = require(script.Parent:WaitForChild("IconModels"))
 
 local HudKit = {}
 
@@ -144,23 +143,65 @@ function HudKit.text(props: { [string]: any }): TextLabel
 	})
 end
 
--- Image du pack (shared/Icons). Sans image, rien ne s'affiche (jamais d'emoji).
-function HudKit.icon(name: string, props: { [string]: any }): ImageLabel
-	local base: { [string]: any } = {
-		BackgroundTransparency = 1,
-		ScaleType = Enum.ScaleType.Fit,
-		Image = HudKit.imageOf(name),
-	}
-	for key, value in props do
-		base[key] = value
+-- Un ViewportFrame (image en 3D) ne se redessine à coup sûr que si sa caméra change : un pet qui
+-- danse ou une roue qui tourne peut rester figé. On bouge la caméra d'un cheveu. (L'angle de vue
+-- de la caméra doit être un nombre entier.)
+function HudKit.redraw(viewport: ViewportFrame)
+	local camera = viewport.CurrentCamera
+	if camera then
+		local view = math.floor(camera.FieldOfView + 0.001)
+		camera.FieldOfView = if camera.FieldOfView > view + 0.005 then view else view + 0.01
 	end
-	return create("ImageLabel", base)
 end
 
-function HudKit.imageOf(name: string): string
-	local id = Icons[name]
-	return if id and id ~= 0 then `rbxassetid://{id}` else ""
+-- Les images 3D toujours affichées sont redessinées à tour de rôle, 4 toutes les 0,15 s : si
+-- Roblox en vide une de la mémoire, elle revient toute seule (24/12, Nephos : « des fois les
+-- images partent du HUD »).
+local kept: { [ViewportFrame]: true } = {}
+local keeping = false
+
+function HudKit.keepDrawn(viewport: ViewportFrame)
+	kept[viewport] = true
+	viewport.Destroying:Connect(function()
+		kept[viewport] = nil
+	end)
+	if keeping then
+		return
+	end
+	keeping = true
+	task.spawn(function()
+		while true do
+			local round = table.clone(kept)
+			local count = 0
+			for one in round do
+				if kept[one] and one.Visible then
+					HudKit.redraw(one)
+					count += 1
+					if count % 4 == 0 then
+						task.wait(0.15)
+					end
+				end
+			end
+			task.wait(0.15)
+		end
+	end)
 end
+
+-- Icône dessinée en 3D (voir IconModels). Nom inconnu ou vide = rien ne s'affiche.
+function HudKit.icon(name: string, props: { [string]: any }): ViewportFrame
+	local icon = IconModels.create(name)
+	HudKit.keepDrawn(icon)
+	for key, value in props do
+		if key ~= "Parent" then
+			(icon :: any)[key] = value
+		end
+	end
+	icon.Parent = props.Parent
+	return icon
+end
+
+-- Change le dessin d'une icône.
+HudKit.setIcon = IconModels.show
 
 -- Fond sombre arrondi, un peu transparent. `outline` : même contour que les boutons (23/12 :
 -- sans lui, la carte des pièces paraissait plus petite que les boutons juste en dessous).
@@ -219,8 +260,7 @@ export type Tile = {
 
 function HudKit.tile(
 	info: {
-		icon: string?, -- nom dans shared/Icons
-		image: string?, -- ou une image directe
+		icon: string?, -- nom dans IconModels
 		text: string,
 		color: Color3?,
 		size: number?,
@@ -260,14 +300,11 @@ function HudKit.tile(
 			Rotation = 90,
 		}),
 	})
-	create("ImageLabel", {
+	HudKit.icon(info.icon or "", {
 		Name = "Icone",
-		BackgroundTransparency = 1,
-		ScaleType = Enum.ScaleType.Fit,
-		Image = info.image or HudKit.imageOf(info.icon or ""),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.09),
-		Size = UDim2.fromScale(0.58, 0.58),
+		Position = UDim2.fromScale(0.5, 0.05),
+		Size = UDim2.fromScale(0.66, 0.66),
 		Parent = button,
 	})
 	HudKit.text({

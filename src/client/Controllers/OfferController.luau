@@ -55,7 +55,7 @@ type Pending = {
 local screen: ScreenGui
 local card: Frame
 local cardScale: UIScale
-local picture: ImageLabel
+local picture: ViewportFrame
 local titleLabel: TextLabel
 local reasonLabel: TextLabel
 local descriptionLabel: TextLabel
@@ -127,7 +127,7 @@ local function show(offer: Pending)
 	else
 		shownKeys[offer.key] = true
 	end
-	picture.Image = HudKit.imageOf(info.icon)
+	HudKit.setIcon(picture, info.icon)
 	titleLabel.Text = info.name
 	reasonLabel.Text = offer.reason
 	descriptionLabel.Text = info.description

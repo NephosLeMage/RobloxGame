@@ -306,6 +306,7 @@ local function playOne(
 		end
 		-- L'œuf bascule autour de sa base, comme un culbuto.
 		egg:PivotTo(CFrame.new(0, y - B, 0) * CFrame.Angles(0, 0, tilt) * CFrame.new(0, B, 0))
+		HudKit.redraw(viewport)
 		RunService.RenderStepped:Wait()
 	end
 	egg:Destroy()
@@ -351,6 +352,7 @@ local function playOne(
 			model:PivotTo(
 				CFrame.new(0, jump, 0) * CFrame.Angles(0, math.sin(t * 2.4) * math.rad(25), 0)
 			)
+			HudKit.redraw(viewport)
 		end
 		if t < 0.75 then
 			for _, shard in shards do
