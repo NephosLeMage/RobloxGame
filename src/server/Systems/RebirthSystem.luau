@@ -80,7 +80,16 @@ local function onRebirth(player: Player)
 	local times = if data.rebirths == 1
 		then "for the first time"
 		else `for the {data.rebirths}{Rebirths.ordinal(data.rebirths)} time`
-	Remotes.Announce:FireAllClients(`{player.DisplayName} was reborn {times}!`, ANNOUNCE_COLOR)
+	-- Pour les autres : le joueur a déjà sa fenêtre « You are reborn! » au même endroit.
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			Remotes.Announce:FireClient(
+				other,
+				`{player.DisplayName} was reborn {times}!`,
+				ANNOUNCE_COLOR
+			)
+		end
+	end
 	print(`[RebirthSystem] {player.Name} : Rebirth {data.rebirths}`)
 	-- Un Rebirth ne doit jamais se perdre si le serveur s'arrête.
 	task.spawn(DataSystem.saveNow, player)

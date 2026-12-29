@@ -83,7 +83,7 @@ local function onReborn(who: Player)
 		local side = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 14
 		local up = Vector3.new(0, random:NextNumber(30, 42), 0)
 		local color = FIRE[index % #FIRE + 1]
-		task.spawn(Fireworks.launch, center + side, center + side * 1.4 + up, color)
+		task.spawn(Fireworks.launch, center + side, center + side * 1.4 + up, color, 0.5)
 		task.wait(0.25)
 	end
 end
@@ -95,7 +95,7 @@ local function townRocket()
 	local from = Vector3.new(math.cos(angle) * radius, 4, math.sin(angle) * radius)
 	local to = from + Vector3.new(random:NextNumber(-12, 12), random:NextNumber(70, 105), 0)
 	local color = Fireworks.COLORS[random:NextInteger(1, #Fireworks.COLORS)]
-	task.spawn(Fireworks.launch, from, to, color)
+	task.spawn(Fireworks.launch, from, to, color, 1)
 end
 
 local function newYear()

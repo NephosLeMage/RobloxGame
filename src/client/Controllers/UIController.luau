@@ -210,7 +210,10 @@ local function showReward(reward: Types.Reward)
 		color = GameData.Rarities[deco.rarity].color
 		iconName = "deco"
 	else
-		title = if reward.chest then "Code cracked!" else "Thank you!"
+		title = if reward.chest
+			then "Code cracked!"
+			elseif string.match(source, "^Level %d") then "Level up!"
+			else "Thank you!"
 		detail = `+{Format.number(reward.coins or 0)} coins`
 		color = C.gold
 	end
@@ -390,8 +393,15 @@ local function light(color: Color3): Color3
 	)
 end
 
+-- Les fenêtres de gain passent une par une : avant, deux gains en même temps se cachaient.
+local POPUP_TIME = 2.8 -- secondes à l'écran
+local POPUP_SHORT = 1.6 -- quand une autre attend
+local POPUP_WAITING = 6 -- au plus dans la file : la plus vieille laisse sa place
+local popupQueue: { () -> () } = {}
+local popupBusy = false
+
 -- Fenêtre de gain au milieu de l'écran : l'image du gain, un titre et le détail.
-function showPopup(source: string, title: string, detail: string, color: Color3, prize: Prize)
+local function drawPopup(source: string, title: string, detail: string, color: Color3, prize: Prize)
 	local popup = create("Frame", {
 		Name = "Gain",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -457,11 +467,36 @@ function showPopup(source: string, title: string, detail: string, color: Color3,
 		TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ Scale = 1 }
 	):Play()
-	task.delay(2.8, function()
-		local tween = TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0 })
-		tween:Play()
-		tween.Completed:Wait()
-		popup:Destroy()
+	local shown = 0
+	repeat
+		shown += task.wait(0.1)
+	until shown >= if #popupQueue > 0 then POPUP_SHORT else POPUP_TIME
+	TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0 }):Play()
+	task.wait(0.25)
+	popup:Destroy()
+end
+
+function showPopup(source: string, title: string, detail: string, color: Color3, prize: Prize)
+	table.insert(popupQueue, function()
+		drawPopup(source, title, detail, color, prize)
+	end)
+	if #popupQueue > POPUP_WAITING then
+		table.remove(popupQueue, 1)
+	end
+	if popupBusy then
+		return
+	end
+	popupBusy = true
+	task.spawn(function()
+		while #popupQueue > 0 do
+			local nextPopup = table.remove(popupQueue, 1) :: () -> ()
+			-- Un dessin raté ne doit pas bloquer les suivants.
+			local ok, problem = pcall(nextPopup)
+			if not ok then
+				warn("[UIController] Fenêtre de gain :", problem)
+			end
+		end
+		popupBusy = false
 	end)
 end
 
