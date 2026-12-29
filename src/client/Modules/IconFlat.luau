@@ -172,6 +172,20 @@ local ICONS: { [string]: { Shape } } = {
 		{ ORANGE, 4, -2, 20, 44, 1, true },
 		{ PALE, 0, 28, 28, 30, 1, true },
 	},
+	-- Phénix : deux ailes de flammes et une tête.
+	rebirth = {
+		{ RED, -30, -12, 26, 56, 1 },
+		{ RED, 30, -12, 26, 56, 1 },
+		{ ORANGE, -18, 4, 26, 46, 1 },
+		{ ORANGE, 18, 4, 26, 46, 1 },
+		{ RED, 0, 32, 20, 32, 1 },
+		{ ORANGE, 0, 8, 40, 52, 1 },
+		{ PALE, 0, 14, 22, 30, 1, true },
+		{ ORANGE, 0, -24, 34, 34, 1 },
+		{ OUTLINE, -8, -26, 8, 9, 1, true },
+		{ OUTLINE, 8, -26, 8, 9, 1, true },
+		{ PALE, 0, -17, 9, 10, 0.6, true },
+	},
 	-- Réveil : l'argent gagné pendant qu'on dort.
 	offline = {
 		{ RED, -26, -32, 32, 28, 1 },

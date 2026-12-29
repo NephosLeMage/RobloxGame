@@ -69,6 +69,7 @@ export type PlayerData = {
 	stats: { [string]: number }, -- compteurs pour les titres (coffres ouverts, œufs...)
 	freeChests: { [string]: number }, -- coffres gratuits (shared/FreeChests) : dernière ouverture
 	templeOpen: boolean, -- porte du Temple de Midas ouverte (un coffre Galaxy sacrifié)
+	rebirths: number, -- Rebirths faits (shared/Rebirths)
 }
 
 -- Ce que le client reçoit pour afficher son inventaire et ses améliorations.
@@ -101,6 +102,7 @@ export type ClientState = {
 	stats: { [string]: number },
 	totalEarned: number,
 	templeOpen: boolean,
+	rebirths: number,
 }
 
 -- Récompense d'un coffre ou d'un œuf, pour l'animation côté client.

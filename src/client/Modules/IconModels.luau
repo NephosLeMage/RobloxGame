@@ -441,6 +441,37 @@ function DRAW.fire(k)
 	k:oval(rgb(255, 236, 130), 2.8, 3.6, 4, at(-0.2, -2.3, -1.4), NEON)
 end
 
+-- Rebirth : un petit phénix de face, les ailes en flammes.
+function DRAW.rebirth(k)
+	local red, orange, yellow = rgb(255, 74, 52), rgb(255, 146, 40), rgb(255, 222, 96)
+	for _, side in { -1, 1 } do
+		for i, spec in { { 5.4, 24, red }, { 4.8, 52, orange }, { 3.8, 82, red } } do
+			local place = at(side * 1.2, -0.6, 0.2 + i * 0.1, 0, 0, side * -(spec[2] :: number))
+			k:oval(spec[3] :: Color3, 2.1, spec[1] :: number, 1.3, place * at(0, 2.7, 0))
+		end
+		k:oval(yellow, 1.1, 2.8, 1.3, at(side * 2.7, 1.1, -0.3, 0, 0, side * -46))
+		-- La queue : deux longues plumes.
+		k:oval(orange, 1.5, 4.4, 1, at(side * 1.3, -3.7, 0.4, 0, 0, side * 24))
+	end
+	k:oval(red, 1.5, 4.8, 1, at(0, -4, 0.3))
+	k:oval(orange, 4.2, 5, 3.4, at(0, -0.8, -0.6))
+	k:oval(yellow, 2.6, 3.2, 2, at(0, -1.2, -1.7))
+	k:ball(orange, 3.6, at(0, 2.5, -0.8))
+	for _, x in { -0.9, 0, 0.9 } do
+		k:oval(
+			red,
+			0.9,
+			2.6 - math.abs(x),
+			0.9,
+			at(x, 4.7 - math.abs(x) * 0.5, -0.5, 0, 0, x * -24)
+		)
+	end
+	for _, side in { -1, 1 } do
+		k:ball(INK, 0.75, at(side * 0.85, 2.8, -2.3))
+	end
+	k:cone(yellow, 1.1, 1.3, at(0, 2.1, -2.4, -90, 0, 0), 4)
+end
+
 function DRAW.egg(k)
 	k:oval(CREAM, 7.6, 9.8, 7.6, at(0, 0, 0))
 	for _, spot in

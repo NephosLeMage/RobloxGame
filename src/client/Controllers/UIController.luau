@@ -27,12 +27,14 @@ local Quests = require(Shared:WaitForChild("Quests"))
 local BattlePass = require(Shared:WaitForChild("BattlePass"))
 local PetIndex = require(Shared:WaitForChild("PetIndex"))
 local Titles = require(Shared:WaitForChild("Titles"))
+local Rebirths = require(Shared:WaitForChild("Rebirths"))
 
 local AmbientController = require(script.Parent:WaitForChild("AmbientController"))
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 local Modules = script.Parent.Parent:WaitForChild("Modules")
 local HudKit = require(Modules:WaitForChild("HudKit"))
 local MenuKit = require(Modules:WaitForChild("MenuKit"))
+local RebirthWindow = require(Modules:WaitForChild("RebirthWindow"))
 local SkinPreview = require(Modules:WaitForChild("SkinPreview"))
 local Toast = require(Modules:WaitForChild("Toast"))
 
@@ -75,6 +77,7 @@ local state: Types.ClientState = {
 	stats = {},
 	totalEarned = 0,
 	templeOpen = false,
+	rebirths = 0,
 }
 local synced = false -- premier état reçu du serveur
 local screen: ScreenGui
@@ -498,6 +501,75 @@ local function priceProps(price: number?, props: { [string]: any }): { [string]:
 	return props
 end
 
+-- Prix de revente d'un pet pour ce joueur (voir shared/Rebirths.luau).
+local function sellPrice(petId: string, tier: number?): number
+	return Rebirths.sellPrice(petId, tier, state.rebirths, GameData.getBestWorldIndex(state.worlds))
+end
+
+-- « Quick Sell » : une carte par rareté qu'on peut vendre d'un coup, en 2 appuis.
+local quickSell = false -- les cartes sont affichées
+local quickSellSure = "" -- rareté qui attend le 2e appui
+
+local function renderQuickSell(list: ScrollingFrame, order: number)
+	local height = 10 + MenuKit.NAME + MenuKit.NOTE + 8 + MenuKit.BUTTON + 12
+	local grid = MenuKit.grid(list, order, #GameData.QUICK_SELL, #GameData.QUICK_SELL, height)
+	for index, rarity in GameData.QUICK_SELL do
+		local count, total = 0, 0
+		for _, owned in state.pets do
+			if
+				GameData.Pets[owned.id].rarity == rarity
+				and GameData.canQuickSell(owned.id, owned.tier, owned.equipped)
+			then
+				count += 1
+				total += sellPrice(owned.id, owned.tier)
+			end
+		end
+		local color = GameData.Rarities[rarity].color
+		local sure = quickSellSure == rarity and count > 0
+		local card =
+			MenuKit.card({ LayoutOrder = index, Parent = grid }, if count > 0 then color else nil)
+		label({
+			Text = rarity,
+			TextColor3 = light(color),
+			Position = UDim2.fromOffset(8, 10),
+			Size = UDim2.new(1, -16, 0, MenuKit.NAME),
+			Parent = card,
+		})
+		note({
+			Text = if count == 0
+				then "Nothing to sell"
+				elseif count == 1 then "1 pet"
+				else `{count} pets`,
+			Position = UDim2.fromOffset(8, 10 + MenuKit.NAME),
+			Size = UDim2.new(1, -16, 0, MenuKit.NOTE),
+			Parent = card,
+		})
+		local sell = MenuKit.tileAction(card, {
+			Text = if sure then "Sure?" else Format.number(total),
+			Icon = if sure then nil else "coins",
+			BackgroundColor3 = if count == 0 then C.off elseif sure then C.gold else C.red,
+		})
+		sell.Activated:Connect(function()
+			if count == 0 then
+				return
+			end
+			if sure then
+				quickSellSure = ""
+				Remotes.SellRarity:FireServer(rarity)
+			else
+				quickSellSure = rarity
+			end
+			renderCurrent()
+		end)
+	end
+	MenuKit.line(
+		list,
+		order + 1,
+		"Never sells equipped or fused pets. Keep 10 identical pets to fuse them!",
+		if TOUCH then 2 else 1
+	)
+end
+
 local function renderPets()
 	local list = panelLists.pets
 	if not list then
@@ -515,7 +587,13 @@ local function renderPets()
 	MenuKit.chips(list, 0, {
 		{ icon = "pets", text = `Equipped {equipped}/{state.maxEquipped}` },
 		{ icon = "luck", text = `Luck x{luckText}`, color = C.greenText },
-		{ icon = "inventory", text = `Bag {#state.pets}/{GameData.MAX_INVENTORY}` },
+		{
+			icon = "inventory",
+			text = `Bag {#state.pets}/{GameData.getMaxInventory(state.upgrades.bag or 0)}`,
+			color = if #state.pets >= GameData.getMaxInventory(state.upgrades.bag or 0)
+				then C.goldText
+				else nil,
+		},
 	})
 
 	-- Les équipés d'abord, puis les meilleurs revenus.
@@ -535,6 +613,7 @@ local function renderPets()
 	local fuseShown: { [string]: boolean } = {}
 
 	if #sorted == 0 then
+		quickSell = false
 		MenuKit.empty(
 			list,
 			1,
@@ -545,12 +624,47 @@ local function renderPets()
 		)
 		return
 	end
+	local tools = create("Frame", {
+		Name = "Outils",
+		Size = UDim2.new(1, 0, 0, MenuKit.BUTTON + 8),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+		Parent = list,
+	})
+	local function tool(text: string, color: Color3, x: number, onClick: () -> ())
+		button({
+			Text = text,
+			BackgroundColor3 = color,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x, 0.5),
+			Size = UDim2.new(0.5, -10, 0, MenuKit.BUTTON),
+			Parent = tools,
+		}).Activated:Connect(function()
+			onClick()
+		end)
+	end
+	tool("Equip Best", C.green, 0.25, function()
+		Remotes.EquipBest:FireServer()
+	end)
+	tool(
+		if quickSell then "Close Quick Sell" else "Quick Sell",
+		if quickSell then C.off else C.red,
+		0.75,
+		function()
+			quickSell = not quickSell
+			quickSellSure = ""
+			renderCurrent()
+		end
+	)
+	if quickSell then
+		renderQuickSell(list, 2)
+	end
 	local picture = px(84)
 	local small = px(32) -- bouton Sell, sous Equip
 	local between = 14 -- entre les deux boutons (leurs contours prennent 6)
 	local grid = MenuKit.grid(
 		list,
-		1,
+		4,
 		#sorted,
 		columns(TILE_WIDTH),
 		MenuKit.tileHeight(picture, 1) + small + between
@@ -608,7 +722,7 @@ local function renderPets()
 			Remotes.SetEquipped:FireServer(owned.uid, not owned.equipped)
 		end)
 		local sellButton = MenuKit.tileAction(tile.card, {
-			Text = `Sell {Format.number(GameData.getSellPrice(owned.id, owned.tier))}`,
+			Text = `Sell {Format.number(sellPrice(owned.id, owned.tier))}`,
 			BackgroundColor3 = C.red,
 			Size = UDim2.new(1, -20, 0, small),
 			Max = px(16),
@@ -909,11 +1023,12 @@ local UPGRADE_ICONS: { [string]: string } = {
 	crack = "key",
 	speed = "speed",
 	slots = "slots",
+	bag = "inventory",
 	treasure = "chest",
 	luck = "luck",
 	doubleLoot = "coinStack",
 	strength = "hammer",
-	benches = "inventory",
+	benches = "unlock",
 	expand = "zone",
 	casino = "base",
 }
@@ -2892,8 +3007,33 @@ local function renderTitles()
 	end
 end
 
+local function rebirthReady(): boolean
+	return Rebirths.isReady(state.rebirths, GameData.getBestWorldIndex(state.worlds), coins())
+end
+
+-- Rebirth (carte blanche du 29/12) : recommencer du monde 1, plus fort pour toujours.
+local function renderRebirth()
+	local list = panelLists.rebirth
+	if not list then
+		return
+	end
+	clearList(list)
+	RebirthWindow.render(list, {
+		count = state.rebirths,
+		best = GameData.getBestWorldIndex(state.worlds),
+		coins = coins(),
+		width = listWidth,
+		refresh = function()
+			if currentPanel == "rebirth" then
+				renderCurrent()
+			end
+		end,
+	})
+end
+
 -- Fenêtre « More » : les menus qu'on ouvre moins souvent, pour garder un HUD léger.
 local MORE: { { panel: string, icon: string, text: string } } = {
+	{ panel = "rebirth", icon = "rebirth", text = "Rebirth" },
 	{ panel = "wheel", icon = "wheel", text = "Spin" },
 	{ panel = "skins", icon = "gem", text = "Skins" },
 	{ panel = "trails", icon = "speed", text = "Trails" },
@@ -2908,7 +3048,7 @@ function renderMore()
 	local list = panelLists.more
 	clearList(list)
 	local size, gap = 104, 16
-	local perRow = if TOUCH then 4 else 3
+	local perRow = 4
 	local shown = 0
 	local grid = create("Frame", {
 		BackgroundTransparency = 1,
@@ -2944,6 +3084,8 @@ function renderMore()
 			})
 			if entry.panel == "wheel" then
 				tile.setBadge(state.spins)
+			elseif entry.panel == "rebirth" then
+				tile.setBadge(if rebirthReady() then 1 else 0)
 			end
 		end
 	end
@@ -2964,7 +3106,7 @@ type Window = {
 local WINDOWS: { [string]: Window } = {
 	pets = {
 		render = renderPets,
-		shows = { "pets", "maxEquipped" },
+		shows = { "pets", "maxEquipped", "upgrades", "rebirths", "worlds" },
 		extra = function()
 			return player:GetAttribute("Luck")
 		end,
@@ -3001,7 +3143,16 @@ local WINDOWS: { [string]: Window } = {
 	},
 	gifts = { render = renderGifts, shows = {} }, -- ses boutons changent avec refreshTimers
 	wheel = { render = renderWheel, shows = { "spins" } },
-	more = { render = renderMore, shows = { "spins" } },
+	rebirth = {
+		render = renderRebirth,
+		shows = { "rebirths", "worlds" },
+		extra = function()
+			-- La barre des pièces avance par petits pas.
+			local price = Rebirths.price(state.rebirths)
+			return if price > 0 then math.floor(coins() / price * 40) else 0
+		end,
+	},
+	more = { render = renderMore, shows = { "spins", "rebirths" }, extra = rebirthReady },
 	donate = { render = renderDonate, shows = { "robuxSpent" } },
 	settings = { render = renderSettings, shows = {} },
 	-- On y écrit : refaites, les cases perdraient le clavier.
@@ -3805,6 +3956,8 @@ local function build()
 	panelHint("trails", "A trail follows you everywhere. Half for coins!")
 	makePanel("skins", "Skins & Trails")
 	panelHint("skins", "Change your base and get a cool trail!")
+	makePanel("rebirth", "Rebirth")
+	panelHint("rebirth", "Start again from world 1, stronger forever!")
 	makePanel("more", "More")
 	panelHint("more", "All the other menus")
 	buildWheelPanel()
@@ -3830,11 +3983,9 @@ local function build()
 			settings = top + #Settings.List * (MenuKit.ITEM + MenuKit.GAP) + 18,
 			quests = top + 420,
 			donate = top + (if touch then 380 else 340),
-			-- 2 rangées (3 sur PC pour les admins, qui ont un bouton de plus).
-			more = top
-				+ (if not touch and player:GetAttribute("IsAdmin") == true then 392 else 272),
+			more = top + 272, -- 2 rangées de 4
 		}
-		local narrow: { [string]: number } = { more = if touch then 536 else 420 }
+		local narrow: { [string]: number } = { more = 536 }
 		for name, panel in panels do
 			panel.Size = UDim2.fromOffset(
 				math.min(width, narrow[name] or width),
@@ -3863,7 +4014,6 @@ local function build()
 			or name == "IsAdmin"
 			or name == "RandomItemsRestricted"
 		then
-			fitPanels() -- la fenêtre « More » a une rangée de plus pour les admins
 			if currentPanel == "wheel" then
 				renderWheel()
 			elseif currentPanel == "more" then
@@ -4001,7 +4151,15 @@ end
 -- Ce qui attend le joueur derrière chaque bouton (pastilles rouges du HUD).
 function UIController.getReady(): { [string]: number }
 	if not synced then
-		return { daily = 0, gifts = 0, index = 0, quests = 0, battlepass = 0, spins = 0 }
+		return {
+			daily = 0,
+			gifts = 0,
+			index = 0,
+			quests = 0,
+			battlepass = 0,
+			spins = 0,
+			rebirth = 0,
+		}
 	end
 	return {
 		daily = if dailyStatus() then 1 else 0,
@@ -4010,7 +4168,20 @@ function UIController.getReady(): { [string]: number }
 		quests = questsReady(),
 		battlepass = passReady(),
 		spins = if wheelAllowed() then state.spins else 0,
+		rebirth = if rebirthReady() then 1 else 0,
 	}
+end
+
+-- Prévient une fois quand le prochain Rebirth devient possible (pas à l'arrivée dans le jeu :
+-- la pastille rouge du bouton More suffit).
+local rebirthTold: number? = nil
+local function tellRebirth(first: boolean)
+	if rebirthReady() then
+		if not first and rebirthTold ~= state.rebirths then
+			Toast.show("You can Rebirth! Open More, then Rebirth.")
+		end
+		rebirthTold = state.rebirths
+	end
 end
 
 function UIController.init()
@@ -4021,8 +4192,10 @@ function UIController.init()
 		local boughtSpins = synced
 			and newState.spins > state.spins
 			and (newState.robuxSpent > state.robuxSpent or currentPanel == "shop")
+		local first = not synced
 		state = newState
 		synced = true
+		tellRebirth(first)
 		renderCurrent(true)
 		local worlds = summary(state.worlds)
 		if worlds ~= gateState then
@@ -4040,6 +4213,22 @@ function UIController.init()
 		if typeof(message) == "string" then
 			Toast.show(message)
 		end
+	end)
+	Remotes.Reborn.OnClientEvent:Connect(function(who: Player, count: number)
+		if who ~= player or not screen then
+			return
+		end
+		if currentPanel then
+			openPanel(nil)
+		end
+		showPopup(
+			`Rebirth {count}`,
+			"You are reborn!",
+			`Coins x{Format.multiplier(Rebirths.coinMultiplier(count))}\nLuck +{Rebirths.luck(count)}%`,
+			A.rebirth.from,
+			{ icon = "rebirth" }
+		)
+		AmbientController.burst(A.rebirth.from)
 	end)
 	Remotes.RewardGiven.OnClientEvent:Connect(function(reward: Types.Reward)
 		if screen then

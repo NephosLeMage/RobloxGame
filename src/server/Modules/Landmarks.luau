@@ -107,6 +107,8 @@ local function city(origin: Vector3, folder: Instance)
 	-- Machine de fusion, sur le même cercle que les boutiques (place libre entre SHOP et la
 	-- route du VIP). Le serveur vérifie qu'on est près d'elle pour fusionner (PetSystem).
 	TownModels.fusionMachine(origin + GameData.FUSION_MACHINE, origin, folder)
+	-- Nid du phénix (Rebirth), entre UPGRADES et MY PETS.
+	TownModels.phoenixNest(origin + Vector3.new(-93, 0, 0), origin, folder)
 	-- Boutique des traînées, près du point d'apparition (côté opposé à la fontaine).
 	TownModels.trailStand(origin + Vector3.new(-32, 0, -28), origin, folder)
 	-- Jouets géants autour de la ville, derrière les bases.

@@ -390,6 +390,11 @@ local function teleportToBase(player: Player)
 	end
 end
 
+-- Ramène le joueur chez lui (Rebirth).
+function BaseSystem.sendHome(player: Player)
+	teleportToBase(player)
+end
+
 -- Temps de craquage avec l'amélioration et le pass "Crack rapide".
 local function crackTimeFor(player: Player, data: Types.PlayerData, chestId: string): number
 	local seconds =

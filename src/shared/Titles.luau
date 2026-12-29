@@ -31,6 +31,7 @@ export type Progress = {
 	index: { [string]: boolean },
 	totalEarned: number,
 	titles: { string },
+	rebirths: number,
 }
 
 local rgb = Color3.fromRGB
@@ -95,6 +96,16 @@ Titles.List = table.freeze({
 		goal = 1e9,
 	},
 	{ id = "tycoon", text = "Tycoon", color = rgb(90, 200, 255), stat = "earned", goal = 1e11 },
+	{ id = "reborn", text = "Reborn", color = rgb(255, 170, 90), stat = "rebirths", goal = 1 },
+	{ id = "phoenix", text = "Phoenix", color = rgb(255, 110, 60), stat = "rebirths", goal = 5 },
+	{
+		id = "eternal",
+		text = "Eternal",
+		color = rgb(255, 150, 220),
+		stat = "rebirths",
+		goal = 16, -- le premier Rebirth qui demande le monde 20 est le 16e
+		rainbow = true,
+	},
 	{ id = "supporter", text = "Supporter", color = rgb(120, 255, 140), pass = "starter" },
 	{ id = "vip", text = "VIP", color = rgb(255, 205, 50), pass = "vipWorld" },
 	{ id = "champion", text = "Champion", color = rgb(255, 90, 90), pass = "battlePass" },
@@ -127,6 +138,8 @@ function Titles.statValue(progress: Progress, stat: string): number
 		return PetIndex.count(progress.index)
 	elseif stat == "earned" then
 		return progress.totalEarned
+	elseif stat == "rebirths" then
+		return progress.rebirths
 	end
 	return progress.stats[stat] or 0
 end
@@ -158,6 +171,7 @@ local STAT_TEXT = {
 	index = "Discover %s pets",
 	mythic = "Open a Mythic Chest",
 	earned = "Earn %s coins",
+	rebirths = "Do %s Rebirths",
 }
 
 -- Comment l'avoir, pour la fenêtre des titres. `passName` = nom du Game Pass (client).

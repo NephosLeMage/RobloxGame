@@ -14,6 +14,7 @@
 --   !deco <joueur> <deco|all> [nombre]   donne des décos de base     ex. !deco me pine tree 3
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
+--   !rebirth <joueur> <nombre>  change le nombre de Rebirths   ex. !rebirth me 3
 --   !temple <joueur>            ouvre le Temple de Midas   ex. !temple me
 --   !blunder <joueur> [taille]  donne un coffre Blunder (admins seulement)   ex. !blunder me huge
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
@@ -30,6 +31,7 @@ local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Format = require(Shared:WaitForChild("Format"))
 local GameData = require(Shared:WaitForChild("GameData"))
+local Rebirths = require(Shared:WaitForChild("Rebirths"))
 
 local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
@@ -55,6 +57,7 @@ local COMMANDS = {
 	"level",
 	"temple",
 	"blunder",
+	"rebirth",
 }
 
 local AdminSystem = {}
@@ -392,6 +395,29 @@ local function runCommand(player: Player, message: string)
 				-- Attribut ET classement Roblox (Tab) : avant, le Tab restait à l'ancien niveau.
 				LevelSystem.showLevel(target, data)
 				DataSystem.replicate(target)
+			end
+		end
+		print(`[AdminSystem] {player.Name} : {message}`)
+		return
+	end
+
+	-- Pour tester : change le nombre de Rebirths sans rien effacer.
+	if command == "rebirth" then
+		local count = tonumber(words[3])
+		if not count or count ~= count or count < 0 then
+			Remotes.Notify:FireClient(player, "Usage: !rebirth me 3")
+			return
+		end
+		for _, target in targets do
+			local data = DataSystem.get(target)
+			if data then
+				data.rebirths = math.min(math.floor(count), Rebirths.MAX)
+				DataSystem.applyWalkSpeed(target)
+				DataSystem.replicate(target)
+				Remotes.Notify:FireClient(
+					player,
+					`{target.DisplayName} now has {data.rebirths} Rebirths.`
+				)
 			end
 		end
 		print(`[AdminSystem] {player.Name} : {message}`)

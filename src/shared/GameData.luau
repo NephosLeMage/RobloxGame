@@ -112,8 +112,10 @@ local GameData = {}
 GameData.STARTING_COINS = 150
 -- Nombre de pets équipés au départ (l'amélioration "Pet Slot" en ajoute).
 GameData.BASE_EQUIPPED = 3
--- Taille maximum de l'inventaire de pets.
-GameData.MAX_INVENTORY = 60
+-- Taille de l'inventaire de pets au départ (l'amélioration "Bigger Bag" l'agrandit, voir
+-- getMaxInventory).
+GameData.BASE_INVENTORY = 60
+GameData.BAG_PER_LEVEL = 10
 -- Valeur de revente d'un pet Commun : (prix de son œuf / 120) multiplié par ce nombre.
 GameData.SELL_MULTIPLIER = 20
 -- Vitesse de marche normale d'un personnage Roblox.
@@ -1671,6 +1673,15 @@ GameData.Upgrades = table.freeze({
 		priceGrowth = 25,
 	},
 	{
+		-- 29/12 : un Shiny demande 100 pets identiques, et le sac s'arrêtait à 60.
+		id = "bag",
+		name = "Bigger Bag",
+		description = "+10 pets in your bag",
+		maxLevel = 9,
+		basePrice = 8000,
+		priceGrowth = 9,
+	},
+	{
 		id = "treasure",
 		name = "Shiny Treasure",
 		description = "+25% coins from chests",
@@ -1905,6 +1916,11 @@ function GameData.getMaxEquipped(slotsLevel: number, slotsPass: boolean?): numbe
 	return GameData.BASE_EQUIPPED + slotsLevel + (if slotsPass then 3 else 0)
 end
 
+-- Pets qu'on peut garder dans son sac (niveau de "Bigger Bag").
+function GameData.getMaxInventory(bagLevel: number): number
+	return GameData.BASE_INVENTORY + GameData.BAG_PER_LEVEL * bagLevel
+end
+
 function GameData.getCoinMultiplier(treasureLevel: number): number
 	return 1 + 0.25 * treasureLevel
 end
@@ -1965,11 +1981,31 @@ function GameData.getPetLuck(petId: string, tier: number?): number
 	return if info then math.floor(info.luck * tierInfo.luck + 0.5) else 0
 end
 
--- Prix de revente d'un pet.
-function GameData.getSellPrice(petId: string, tier: number?): number
+-- Prix de revente d'un pet. maxWorld : après un Rebirth, un pet ne se revend pas plus cher
+-- qu'un pet de la même rareté de ce monde (le meilleur ouvert). Sinon, il suffirait de garder
+-- des pets du monde 20 et de les vendre pour rouvrir toute la route d'un coup.
+function GameData.getSellPrice(petId: string, tier: number?, maxWorld: number?): number
 	local info = GameData.Pets[petId]
+	if not info then
+		return 0
+	end
+	local value = info.value
+	if maxWorld then
+		local part = VALUE_PARTS[info.rarity] or VALUE_PARTS.Celestial
+		value = math.min(value, nice(commonValue(math.max(1, maxWorld)) * part))
+	end
 	local tierInfo = GameData.PetTiers[tier or 0] or GameData.PetTiers[0]
-	return if info then info.value * tierInfo.value else 0
+	return value * tierInfo.value
+end
+
+-- Vente rapide (« Quick Sell ») : seulement ces raretés, jamais un pet équipé ou fusionné.
+GameData.QUICK_SELL = table.freeze({ "Common", "Rare", "Epic" })
+function GameData.canQuickSell(petId: string, tier: number?, equipped: boolean): boolean
+	local info = GameData.Pets[petId]
+	return info ~= nil
+		and not equipped
+		and (tier or 0) == 0
+		and table.find(GameData.QUICK_SELL, info.rarity) ~= nil
 end
 
 -- Multiplicateur de chance total : 1 + la somme des chances (en %) des pets équipés / 100.

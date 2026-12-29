@@ -22,6 +22,7 @@ Levels.XP = table.freeze({
 	sell = 1,
 	deco = 10,
 	world = 150, -- monde débloqué
+	rebirth = 500,
 	minute = 6, -- chaque minute de jeu
 	quest = 80, -- quête finie
 	daily = 50, -- cadeau quotidien

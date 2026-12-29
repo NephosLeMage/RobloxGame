@@ -31,6 +31,7 @@ local BattlePass = require(Shared:WaitForChild("BattlePass"))
 local PetIndex = require(Shared:WaitForChild("PetIndex"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
 local Titles = require(Shared:WaitForChild("Titles"))
+local Rebirths = require(Shared:WaitForChild("Rebirths"))
 
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 
@@ -46,9 +47,9 @@ local SESSION_TIMEOUT = 90
 -- Sauvegarde encore ouverte ailleurs : 6 essais, un toutes les 3 s, puis on la prend.
 local SESSION_ATTEMPTS = 6
 local SESSION_WAIT = 3
--- Pets gardés au chargement : plus que MAX_INVENTORY, car un pet acheté en Robux est toujours
--- livré, même quand l'inventaire est plein.
-local MAX_SAVED_PETS = GameData.MAX_INVENTORY + 200
+-- Pets gardés au chargement : plus que la place dans le sac, car un pet acheté en Robux est
+-- toujours livré, même quand il est plein.
+local MAX_SAVED_PETS = GameData.getMaxInventory(9) + 200
 
 local DataSystem = {}
 
@@ -109,6 +110,7 @@ local function defaultData(): PlayerData
 		stats = {},
 		freeChests = {},
 		templeOpen = false,
+		rebirths = 0,
 	}
 end
 
@@ -384,6 +386,9 @@ local function sanitize(raw: any): PlayerData
 		end
 	end
 	data.templeOpen = raw.templeOpen == true
+	if isValidNumber(raw.rebirths) then
+		data.rebirths = math.min(math.floor(raw.rebirths), Rebirths.MAX)
+	end
 	if typeof(raw.title) == "string" then
 		local title = Titles.get(raw.title)
 		if title and Titles.has(title, data.level, data.titles) then
@@ -501,6 +506,9 @@ local function createLeaderstats(player: Player)
 	local coins = Instance.new("StringValue")
 	coins.Name = "Coins"
 	coins.Parent = leaderstats
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name = "Rebirths"
+	rebirths.Parent = leaderstats
 	leaderstats.Parent = player
 end
 
@@ -606,6 +614,7 @@ function DataSystem.getLuck(data: PlayerData): number
 	luck += Levels.LUCK_PER_LEVEL * (data.level - 1)
 	-- Index : +1 % par pet découvert.
 	luck += PetIndex.luck(data.index)
+	luck += Rebirths.luck(data.rebirths)
 	-- Bonus du groupe et des amis dans le serveur (SocialSystem).
 	luck += extraLuck[data] or 0
 	return luck
@@ -650,10 +659,11 @@ function DataSystem.getDecoMultiplier(data: PlayerData): number
 end
 
 -- Tout ce qui multiplie les pièces des coffres : l'amélioration "Shiny Treasure", les décos
--- de la base, le pass x2 et le boost.
+-- de la base, les Rebirths, le pass x2 et le boost.
 function DataSystem.getIncomeMultiplier(player: Player, data: PlayerData): number
 	return GameData.getCoinMultiplier(DataSystem.getUpgradeLevel(data, "treasure"))
 		* DataSystem.getDecoMultiplier(data)
+		* Rebirths.coinMultiplier(data.rebirths)
 		* DataSystem.getCoinMultiplier(player, data)
 		* LuckyHour.coinMultiplier() -- événement Coin Rush
 end
@@ -678,6 +688,7 @@ function DataSystem.applyWalkSpeed(player: Player)
 		return
 	end
 	local speed = GameData.getWalkSpeed(DataSystem.getUpgradeLevel(data, "speed"))
+		+ Rebirths.speed(data.rebirths)
 	-- En portant un coffre : ralenti selon son poids (monde et taille, voir
 	-- GameData.getCarrySpeedFactor ; attribut CarrySpeed posé par ChestSystem), sauf avec
 	-- le pass Porteur VIP.
@@ -698,6 +709,11 @@ function DataSystem.countEquipped(data: PlayerData): number
 	return count
 end
 
+-- Pets qu'il peut garder dans son sac.
+function DataSystem.getMaxInventory(data: PlayerData): number
+	return GameData.getMaxInventory(DataSystem.getUpgradeLevel(data, "bag"))
+end
+
 -- Ajoute un pet à l'inventaire (équipé tout de suite s'il reste une place).
 -- Renvoie false si l'inventaire est plein. silent = pas d'annonce pour tout le serveur
 -- (cadeaux d'un admin).
@@ -707,7 +723,7 @@ function DataSystem.addPet(
 	petId: string,
 	silent: boolean?
 ): boolean
-	if #data.pets >= GameData.MAX_INVENTORY or GameData.Pets[petId] == nil then
+	if #data.pets >= DataSystem.getMaxInventory(data) or GameData.Pets[petId] == nil then
 		return false
 	end
 	-- Le nouveau pet est équipé s'il reste une place, ou s'il donne plus de chance que le
@@ -821,6 +837,7 @@ local function sendState(player: Player)
 		stats = data.stats,
 		totalEarned = data.totalEarned,
 		templeOpen = data.templeOpen,
+		rebirths = data.rebirths,
 	}
 	Remotes.StateUpdated:FireClient(player, state)
 end
@@ -839,6 +856,12 @@ function DataSystem.replicate(player: Player)
 	-- Meilleur monde ouvert : le client s'en sert pour les œufs qui suivent la progression
 	-- (œufs Robux de la ville, œuf du Jardin VIP).
 	player:SetAttribute("BestWorld", DataSystem.getBestWorld(data))
+	player:SetAttribute("Rebirths", data.rebirths)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local rebirths = leaderstats and leaderstats:FindFirstChild("Rebirths")
+	if rebirths and rebirths:IsA("IntValue") then
+		rebirths.Value = data.rebirths
+	end
 	-- Liste des pets équipés, pour les afficher derrière le joueur (visible par tous).
 	local equippedIds = {}
 	for _, owned in data.pets do

@@ -65,6 +65,7 @@ local HINTS: { [string]: string } = {
 	pets = "Equip and sell your pets!",
 	fuse = "Fuse 10 pets into a better one!",
 	trails = "Cool trails behind you!",
+	rebirth = "Start again, stronger forever!",
 }
 
 -- Réglages facultatifs du rond lumineux :
@@ -608,6 +609,153 @@ function TownModels.trailStand(position: Vector3, lookAt: Vector3, parent: Insta
 	-- Au-dessus du sol de la place (à 0,83) : à 0,2, le rond était caché dessous (21/12).
 	panelPad(k, at(0, 0.95, -7.6), violet, "Trail Shop", "trails", "Open", {
 		lighten = 0, -- violet franc : éclairci, il paraissait blanc (21/12)
+	})
+end
+
+------------------------------------------------------------------------
+-- Nid du phénix (carte blanche du 29/12) : un grand phénix qui ouvre ses ailes au-dessus de son
+-- nid en feu. Le rond devant ouvre la fenêtre « Rebirth ».
+------------------------------------------------------------------------
+
+function TownModels.phoenixNest(position: Vector3, lookAt: Vector3, parent: Instance)
+	local k = start("NidDuPhenix", parent, facing(position, lookAt))
+	local rock, ember = rgb(92, 70, 96), rgb(255, 120, 40)
+	local red, orange, yellow = rgb(255, 78, 54), rgb(255, 150, 44), rgb(255, 222, 100)
+	-- Socle rond en pierre, bordé d'or, avec des braises tout autour.
+	k:cyl(dark(rock, 0.2), 24, 1.2, at(0, 0.9, 0), STONE)
+	k:cyl(GOLD, 21.4, 0.7, at(0, 1.7, 0), GOLD_HARD)
+	k:cyl(rock, 19.8, 1.4, at(0, 2.2, 0), STONE)
+	around(10, 11, 1.65, function(cf, i)
+		k:ball(if i % 2 == 0 then ember else yellow, 1, cf, NEON)
+	end, 18)
+	-- Le nid : des branches croisées et des braises qui brillent entre elles.
+	k:cyl(ember, 12.6, 1.6, at(0, 3.6, 0), NEON)
+	around(14, 6.5, 3.9, function(cf, i)
+		local wood = if i % 2 == 0 then rgb(120, 76, 52) else rgb(92, 58, 44)
+		local tilt = if i % 2 == 0 then 16 else -14
+		k:cyl(wood, 1.3, 6.2, cf * at(0, (i % 3) * 0.35, 0, 0, 0, 90 + tilt), WOOD_HARD)
+	end)
+	around(8, 6.1, 5.3, function(cf, i)
+		local wood = if i % 2 == 0 then rgb(146, 96, 62) else rgb(108, 68, 48)
+		k:cyl(wood, 1, 5.4, cf * at(0, 0, 0, 8, 0, 90 - 20 + (i % 2) * 40), WOOD_HARD)
+	end, 11)
+	around(6, 4.6, 4.2, function(cf, i)
+		k:flame(if i % 2 == 0 then 3.4 else 2.6, cf)
+	end, 30)
+
+	-- Le phénix : corps, ventre, tête et bec.
+	k:oval(orange, 7.4, 9.6, 6.8, at(0, 10.4, 0.4), HARD)
+	k:oval(yellow, 5, 6.6, 3, at(0, 9.8, -2.2))
+	for row = 0, 2 do
+		for i = -1, 1 do
+			if row ~= 1 or i ~= 0 then
+				k:oval(
+					rgb(255, 188, 70),
+					1.5,
+					0.9,
+					0.5,
+					at(
+						i * 1.25,
+						11.4 - row * 1.5,
+						-3.62 + math.abs(i) * 0.2 + row * 0.1,
+						0,
+						i * 16,
+						0
+					)
+				)
+			end
+		end
+	end
+	k:oval(orange, 4.4, 4, 4.4, at(0, 15.4, -0.3))
+	k:ball(orange, 6.2, at(0, 18.4, -0.6), HARD)
+	k:oval(yellow, 4.6, 2.6, 1.6, at(0, 17.2, -2.9))
+	k:cone(rgb(255, 196, 40), 1.9, 2.4, at(0, 17.7, -3.4, -98, 0, 0), 5, METAL)
+	k:eyes(1.5, 1.5, at(0, 19, -3.35))
+	for _, side in { -1, 1 } do
+		k:oval(rgb(255, 128, 120), 1.1, 0.7, 0.4, at(side * 2.2, 17.8, -3, 0, side * -34, 0))
+	end
+	-- La crête : trois plumes de feu.
+	for i = -1, 1 do
+		local cf = at(i * 1.1, 21, 0.4, 14, 0, i * -20)
+		k:oval(red, 1.5, 5 - math.abs(i) * 1.2, 1.3, cf * at(0, 1.4, 0), NEON)
+		k:ball(yellow, 0.9, cf * at(0, 3.9 - math.abs(i) * 0.7, -0.1), NEON)
+	end
+
+	-- Les ailes : trois rangées de plumes en éventail, de la plus grande à la plus petite.
+	for _, side in { -1, 1 } do
+		k:group(at(side * 3, 13, 0.8, 0, side * 14, 0), function()
+			for i = 0, 5 do
+				local turn = 14 + i * 21
+				local length = 13.4 - math.abs(i - 1.5) * 1.3
+				local feather = at(0, 0, 0.9 + i * 0.12, 0, 0, side * -turn)
+				k:oval(red, 2.9, length, 1, feather * at(0, length / 2 + 0.6, 0))
+				k:oval(yellow, 1.3, 2.6, 1.14, feather * at(0, length - 0.6, 0), NEON)
+			end
+			for i = 0, 4 do
+				local feather = at(0, 0, 0.1 + i * 0.1, 0, 0, side * -(22 + i * 22))
+				local length = 9 - math.abs(i - 1.5) * 0.9
+				k:oval(orange, 2.6, length, 1, feather * at(0, length / 2 + 0.4, 0))
+			end
+			for i = 0, 3 do
+				local feather = at(0, 0, -0.6 + i * 0.1, 0, 0, side * -(28 + i * 25))
+				k:oval(yellow, 2.2, 5.2, 1, feather * at(0, 2.8, 0))
+			end
+			k:ball(orange, 4, at(0, 0, 0))
+		end)
+	end
+
+	-- La queue : de longues plumes qui retombent derrière le nid, le bout en feu.
+	for i = -2, 2 do
+		local tip = k:tube(
+			{ red, orange },
+			{ 1.1, 1.1, 1, 0.9, 0.8 },
+			12 - math.abs(i) * 1.2,
+			100,
+			at(i * 1.1, 7.6, 3.4, 52, 0, 0) * at(0, 0, 0, 0, 0, i * -17)
+		)
+		k:ball(yellow, 1.8, tip, NEON)
+	end
+
+	-- Des œufs dans le nid, et deux vasques de feu sur les côtés.
+	for _, side in { -1, 1 } do
+		k:oval(rgb(214, 52, 74), 2.4, 3, 2.4, at(side * 3.2, 6, -3.9, 0, 0, side * -12))
+		for i = 0, 2 do
+			k:tri(yellow, 0.9, 0.9, 0.3, at(side * 3.2 + (i - 1) * 0.72, 5.5, -5.05), NEON)
+		end
+		k:group(at(side * 9.8, 2.6, -5.6), function()
+			k:cyl(GOLD, 2.8, 0.8, at(0, 0.6, 0), GOLD_HARD)
+			k:cyl(rock, 1.7, 4.4, at(0, 3, 0), STONE)
+			k:cyl(GOLD, 4.2, 1.1, at(0, 5.6, 0), GOLD_HARD)
+			k:cyl(ember, 3.4, 0.4, at(0, 6.1, 0), NEON)
+			k:flame(4.6, at(0, 6, 0))
+		end)
+	end
+	local fire = ghost(k, at(0, 7, -2))
+	Build.light(fire, ember, 28, 1.6)
+	Build.particles(fire, yellow, {
+		Rate = 9,
+		EmissionDirection = Enum.NormalId.Top,
+		Speed = NumberRange.new(3, 7),
+		Lifetime = NumberRange.new(1.4, 2.4),
+		SpreadAngle = Vector2.new(50, 50),
+	})
+	-- Des petites flammes qui tournent autour de lui.
+	local orbit = Sculpt.model("Flammes", k.parent)
+	k:into(orbit, function()
+		orbit.PrimaryPart = ghost(k, at(0, 14, 0))
+		for i = 0, 4 do
+			local cf = at(0, 0, 0, 0, i * 72, 0) * at(0, 8 + (i % 3) * 2.4, -12.4)
+			k:ball(if i % 2 == 0 then yellow else ember, 1.1, cf, NEON)
+			k:oval(red, 2.2, 0.6, 0.6, cf * at(-1.1, 0, 0.2, 0, 10, 0), NEON)
+		end
+	end)
+	Build.spin(orbit, 0.7)
+	-- La plaque « REBIRTH » au pied du socle.
+	k:box(GOLD, 11.4, 3.2, 0.9, at(0, 3.4, -9.6, 12, 0, 0), METAL)
+	local sign = k:box(rgb(120, 34, 54), 10.6, 2.4, 1.2, at(0, 3.4, -9.6, 12, 0, 0), HARD)
+	Build.label(sign, "REBIRTH", { Enum.NormalId.Front }, rgb(255, 230, 120))
+	panelPad(k, at(0, 0.95, -18.4), rgb(255, 96, 40), "REBIRTH", "rebirth", "Open", {
+		lighten = 0,
 	})
 end
 

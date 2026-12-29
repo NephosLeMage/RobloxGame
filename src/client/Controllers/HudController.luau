@@ -334,7 +334,7 @@ local function buildMenus()
 	local function refreshBadges()
 		local ready = UIController.getReady()
 		index.setBadge(ready.index)
-		more.setBadge(ready.spins)
+		more.setBadge(ready.spins + ready.rebirth)
 		quests.setBadge(ready.quests)
 		pass.setBadge(ready.battlepass)
 		daily.setBadge(ready.daily, "!")
@@ -908,7 +908,10 @@ local function buildObjective(parent: Instance)
 	local function refresh()
 		local state = UIController.getState()
 		local carried = player:GetAttribute("Carrying")
-		local learned = chestOpened or next(state.worlds) ~= nil or #state.pets >= 4
+		local learned = chestOpened
+			or state.rebirths > 0
+			or next(state.worlds) ~= nil
+			or #state.pets >= 4
 		local step, message, iconName = 0, "", "chest"
 		if typeof(carried) == "string" then
 			-- Sans le nom du coffre (écrit au-dessus de la tête) : la phrase tient sur une ligne.

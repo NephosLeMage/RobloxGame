@@ -40,7 +40,10 @@ return {
 	-- Client -> serveur
 	SetEquipped = event("SetEquipped"), -- (uid, équiper ?)
 	SellPet = event("SellPet"), -- (uid)
+	EquipBest = event("EquipBest"), -- () équiper ses meilleurs pets
+	SellRarity = event("SellRarity"), -- (rareté) vendre d'un coup ses pets rangés de cette rareté
 	FusePet = event("FusePet"), -- (petId, niveau) fusionner 10 pets identiques
+	Rebirth = event("Rebirth"), -- () faire un Rebirth (shared/Rebirths)
 	BuyUpgrade = event("BuyUpgrade"), -- (upgradeId)
 	RequestSync = event("RequestSync"), -- () "renvoie-moi mon état"
 	RequestPurchase = event("RequestPurchase"), -- ("pass" | "product", clé) acheter en Robux
@@ -63,6 +66,7 @@ return {
 	StateUpdated = event("StateUpdated"), -- (ClientState)
 	LevelUp = event("LevelUp"), -- (niveau) le joueur vient de monter de niveau
 	Notify = event("Notify"), -- (message)
+	Reborn = event("Reborn"), -- (joueur, nombre) un joueur du serveur vient de faire un Rebirth
 	Offer = event("Offer"), -- ("coins", pièces qui manquent) proposer une offre (OfferController)
 	RewardGiven = event("RewardGiven"), -- (Reward)
 	Knockback = event("Knockback"), -- (vitesse Vector3) le joueur a été frappé

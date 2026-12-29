@@ -7,7 +7,8 @@ local QuestEvents = {}
 
 local event = Instance.new("BindableEvent")
 
--- kind : "hatch", "chest", "fuse", "bonk", "upgrade", "sell", "deco", "world", "minute".
+-- kind : "hatch", "chest", "fuse", "bonk", "upgrade", "sell", "deco", "world", "minute",
+-- "rebirth"...
 function QuestEvents.fire(player: Player, kind: string, amount: number?)
 	event:Fire(player, kind, amount or 1)
 end
