@@ -26,7 +26,6 @@ export type Info = {
 	count: number, -- Rebirths déjà faits
 	best: number, -- meilleur monde ouvert
 	coins: number,
-	width: number, -- largeur de la liste
 	refresh: () -> (), -- redessine la fenêtre
 }
 

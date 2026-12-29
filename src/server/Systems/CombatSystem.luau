@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local GameData = require(Shared:WaitForChild("GameData"))
+local Sounds = require(Shared:WaitForChild("Sounds"))
 local QuestEvents =
 	require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("QuestEvents"))
 
@@ -54,7 +55,26 @@ local function makeHammer(): Tool
 	stars.SpreadAngle = Vector2.new(180, 180)
 	stars.Size = NumberSequence.new(0.6, 0)
 	stars.Parent = head
+	-- Le bruit du coup, entendu par ceux qui sont autour.
+	local bonk = Sounds.make(Sounds.Effects.bonk)
+	bonk.Name = "Bonk"
+	bonk.RollOffMaxDistance = 90
+	bonk.SoundGroup = Sounds.group("Effets")
+	bonk.Parent = head
 	return tool
+end
+
+-- Un coup qui touche : des étoiles et un « toc ».
+local function hitEffect(tool: Tool)
+	local head = tool:FindFirstChild("Tete")
+	local stars = head and head:FindFirstChild("Etoiles")
+	if stars and stars:IsA("ParticleEmitter") then
+		stars:Emit(14)
+	end
+	local bonk = head and head:FindFirstChild("Bonk")
+	if bonk and bonk:IsA("Sound") then
+		bonk:Play()
+	end
 end
 
 local function rootOf(player: Player): BasePart?
@@ -117,13 +137,9 @@ local function swing(tool: Tool, player: Player)
 			end
 		end
 	end
-	local head = tool:FindFirstChild("Tete")
-	local stars = head and head:FindFirstChild("Etoiles")
 	-- Son ennemi (s'il est plus près que le joueur visé) : il est assommé 3 s.
 	if EnemySystem.tryBonk(player, root, if best then bestDistance else HIT_RANGE) then
-		if stars and stars:IsA("ParticleEmitter") then
-			stars:Emit(14)
-		end
+		hitEffect(tool)
 		return
 	end
 
@@ -133,9 +149,7 @@ local function swing(tool: Tool, player: Player)
 		return
 	end
 
-	if stars and stars:IsA("ParticleEmitter") then
-		stars:Emit(14)
-	end
+	hitEffect(tool)
 	local flat = targetRoot.Position - root.Position
 	flat = Vector3.new(flat.X, 0, flat.Z)
 	local direction = if flat.Magnitude > 0.1 then flat.Unit else root.CFrame.LookVector

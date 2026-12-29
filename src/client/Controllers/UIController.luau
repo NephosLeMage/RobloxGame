@@ -2457,6 +2457,8 @@ local function renderCodes()
 end
 
 local SETTING_ICONS: { [string]: string } = {
+	music = "music",
+	sfx = "sound",
 	otherPets = "pets",
 	weather = "zone",
 	announcements = "exclaim",
@@ -3022,7 +3024,6 @@ local function renderRebirth()
 		count = state.rebirths,
 		best = GameData.getBestWorldIndex(state.worlds),
 		coins = coins(),
-		width = listWidth,
 		refresh = function()
 			if currentPanel == "rebirth" then
 				renderCurrent()

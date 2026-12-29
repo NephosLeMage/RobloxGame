@@ -31,8 +31,10 @@ local at = PetKit.at
 local WHITE = PetKit.WHITE
 local NEON = PetKit.NEON
 
--- Taille de la tête en studs, selon l'ordre de la rareté (1 = Common... 7 = Dominus).
-local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7, 2.6 }
+-- Taille de la tête en studs, selon l'ordre de la rareté (1 = Common... 7 = Dominus). Les
+-- Dominus sont hauts (capuche et pointes) : à 2,6, ils faisaient 8,5 studs et cachaient l'écran
+-- (test dans Studio du 29/12). À 1,9, ils font 6 studs, un peu plus que le joueur.
+local SIZES = { 1.6, 1.75, 1.95, 2.15, 2.4, 2.7, 1.9 }
 
 -- Tous les dessins, par id de pet.
 local designs: { [string]: Draw } = {}

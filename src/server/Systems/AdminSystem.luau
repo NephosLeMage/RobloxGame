@@ -15,6 +15,7 @@
 --   !mythic [monde]             fait apparaître le coffre Mythique (monde au hasard sinon)
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
 --   !rebirth <joueur> <nombre>  change le nombre de Rebirths   ex. !rebirth me 3
+--   !newyear                    allume ou éteint les feux d'artifice du Nouvel An
 --   !temple <joueur>            ouvre le Temple de Midas   ex. !temple me
 --   !blunder <joueur> [taille]  donne un coffre Blunder (admins seulement)   ex. !blunder me huge
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
@@ -25,6 +26,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Monetization = require(Shared:WaitForChild("Monetization"))
@@ -58,6 +60,7 @@ local COMMANDS = {
 	"temple",
 	"blunder",
 	"rebirth",
+	"newyear",
 }
 
 local AdminSystem = {}
@@ -318,6 +321,13 @@ local function runCommand(player: Player, message: string)
 			table.insert(keys, pass.key)
 		end
 		Remotes.Notify:FireClient(player, "Passes: " .. table.concat(keys, ", "))
+		return
+	end
+
+	if command == "newyear" then
+		local on = Workspace:GetAttribute("NewYear") ~= true
+		Workspace:SetAttribute("NewYear", on)
+		Remotes.Notify:FireClient(player, `New Year fireworks: {if on then "ON" else "OFF"}`)
 		return
 	end
 

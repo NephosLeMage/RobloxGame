@@ -69,6 +69,7 @@ local windowOpen = false
 local nearEgg = false
 local hatching = false
 local objectiveWanted = false
+local guideStep = 0 -- étape du début où en est un nouveau joueur (0 = il connaît le jeu)
 
 local function refreshVisible()
 	left.Visible = not hatching
@@ -927,6 +928,7 @@ local function buildObjective(parent: Instance)
 		else
 			step, message = 2, "Follow the road and grab a chest!"
 		end
+		guideStep = if learned then 0 else step
 		objectiveWanted = message ~= ""
 		refreshVisible()
 		stepText.Text = if learned then "" else `{step}/4`
@@ -950,6 +952,12 @@ end
 -- devant le fond sombre et sous les pets (test du 23/12 : les noms des pets le couvraient).
 local HATCH_GAP = 12 -- entre le bas de l'écran, le bouton et les pets
 local autoHatchHeight = 0
+
+-- Où en est un nouveau joueur : 1 = premier œuf, 2 = trouver un coffre, 3 = le ramener,
+-- 4 = l'ouvrir, 0 = il n'a plus besoin d'aide (GuideController).
+function HudController.getGuideStep(): number
+	return guideStep
+end
 
 -- Place à laisser en bas de l'écran pendant l'éclosion, en pixels.
 function HudController.autoHatchSpace(): number

@@ -22,6 +22,7 @@ local EggLooks = require(Shared:WaitForChild("EggLooks"))
 local PetFollowController = require(script.Parent:WaitForChild("PetFollowController"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 local HudKit = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("HudKit"))
+local Sfx = require(script.Parent.Parent:WaitForChild("Modules"):WaitForChild("Sfx"))
 
 local player = Players.LocalPlayer
 local create = HudKit.create
@@ -421,11 +422,24 @@ local function play(reward: Types.Reward)
 		end
 		task.spawn(playOne, frame, index, #pets, egg.id, egg.color, petId)
 	end
+	-- Une fissure à chaque secousse, de plus en plus aiguë, puis la coquille saute. Une seule fois
+	-- pour tous les œufs du lot.
+	for number, from in SHAKES do
+		task.delay(from, function()
+			if frame.Parent then
+				Sfx.play("eggCrack", 0.9 + number * 0.1)
+			end
+		end)
+	end
 	-- Éclair au moment où l'œuf s'ouvre (jamais blanc plein écran : il faisait mal aux yeux
 	-- avec Auto Hatch).
 	task.delay(OPEN, function()
 		if not frame.Parent then
 			return
+		end
+		Sfx.play("eggPop")
+		if best.order >= 4 then
+			Sfx.play("rare")
 		end
 		local flash = create("Frame", {
 			Size = UDim2.fromScale(1, 1),

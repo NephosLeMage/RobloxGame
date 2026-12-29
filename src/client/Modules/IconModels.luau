@@ -615,6 +615,43 @@ function DRAW.zone(k)
 	k:disc(rgb(226, 200, 255), 2.6, 1.2, at(0.8, 0.5, 0), NEON)
 end
 
+-- Deux croches reliées.
+function DRAW.music(k)
+	local tint = rgb(255, 112, 178)
+	for _, side in { -1, 1 } do
+		k:oval(tint, 4, 3, 2.4, at(side * 2.6 + 0.9, -3.4 + side * 0.4, 0, 0, 0, -18))
+		k:oval(light(tint, 0.45), 1.4, 0.8, 0.5, at(side * 2.6 + 1.4, -2.9 + side * 0.4, -1.1))
+		bar(
+			k,
+			tint,
+			side * 2.6 - 0.6,
+			-3 + side * 0.4,
+			side * 2.6 - 0.6,
+			3.4 + side * 0.4,
+			0.9,
+			1.3
+		)
+	end
+	bar(k, light(tint, 0.2), -3.5, 3, 2.3, 3.8, 1.9, 1.5)
+end
+
+-- Haut-parleur et ses ondes.
+function DRAW.sound(k)
+	local body = rgb(92, 122, 240)
+	k:box(body, 2.8, 3.6, 3, at(3.6, 0, 0))
+	k:cone(light(body, 0.3), 7.4, 4.8, at(0, 0, 0, 0, 0, -90), 8)
+	for i, r in { 2, 4.2 } do
+		for step = -2, 2 do
+			local a = math.rad(step * (30 - i * 8))
+			k:ball(
+				if i == 1 then PALE_GOLD else GOLD,
+				1.2,
+				at(0.4 - math.cos(a) * r - 0.6, math.sin(a) * r * 1.2, 0)
+			)
+		end
+	end
+end
+
 local function shield(k: Kit, color: Color3)
 	for i, spec in { { color, 1, 1.8 }, { light(color, 0.35), 0.76, 2.4 } } do
 		local tint, s, depth = spec[1] :: Color3, spec[2] :: number, spec[3] :: number

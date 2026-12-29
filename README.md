@@ -117,6 +117,8 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/DataSystem` | Chargement et sauvegarde des joueurs (DataStore) |
 | `server/Systems/EconomySystem` | Les pièces par seconde des coffres qui craquent sur les établis |
 | `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
+| `server/Systems/RebirthSystem`, `shared/Rebirths` | Le Rebirth : ce qu'il demande, ce qu'il donne, ce qu'il remet à zéro |
+| `server/Systems/SoundSystem`, `shared/Sounds` | La liste de tous les sons et musiques |
 | `server/Systems/UpgradeSystem` | Les améliorations |
 | `server/Systems/PassSystem` | Qui possède quel Game Pass |
 | `server/Systems/ShopSystem` | Achats Robux, starter pack, gains hors ligne |
@@ -173,6 +175,10 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `client/Modules/PetModels` | Construit un pet : son dessin, sa couleur de fusion (Golden, Shiny...) et ses effets de rareté |
 | `client/Modules/PetKit`, `client/Modules/PetSpecies` | Les pièces pour dessiner un pet : yeux, oreilles, ailes, queues, et les familles (chien, chat, dragon...) |
 | `client/Controllers/BaseMarkerController` | Le marqueur « TA BASE » visible de loin |
+| `client/Controllers/GuideController` | La flèche au sol des nouveaux joueurs |
+| `client/Controllers/SoundController`, `client/Modules/Sfx` | Joue les musiques et les bruits |
+| `client/Controllers/PartyController`, `client/Modules/Fireworks` | Les feux d'artifice (Rebirth, Nouvel An) |
+| `client/Modules/RebirthWindow` | La fenêtre Rebirth |
 | `client/Controllers/TownController` | « OWNED » sur les plaques des pass qu'on a déjà, rond de la roue éteint là où c'est interdit |
 
 Règle d'or : **le serveur ne fait jamais confiance au client**. Tout ce qui compte (pièces,
@@ -208,6 +214,8 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
 9. **Fusion** : va à la **machine de fusion** (Fusion Machine) sur la place de la ville et appuie sur **E** sur le rond rose.
    10 pets identiques donnent 1 pet qui donne plus de chance : Golden (x1,5), puis Shiny (x2,25), puis God-like (x3,5),
    puis Best Friend (x5), puis Soulbound (x7,5). Midas Cursed (x12) s'obtient seulement au Temple de Midas.
+10. **Rebirth** : une fois le monde 5 ouvert, va au **Nid du phénix** en ville (ou **More > Rebirth**). Tu repars du
+   monde 1, mais avec un bonus **pour toujours** : +50 % de pièces, +10 % de chance et un peu de vitesse à chaque fois.
 
 | Monde | Ouvrir la barrière | Prix de l'œuf | Pets principaux |
 | --- | --- | --- | --- |
@@ -485,6 +493,23 @@ Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization
 - **Fluidité** : une fenêtre ouverte n'est refaite que si son contenu change, les pets d'une longue liste sont dessinés
   petit à petit, les pets lointains ont moins de pièces, et 2 000 pièces du décor ne font plus d'ombre inutile.
 
+### Ce qui a été ajouté le 29/12
+
+- **Rebirth** : recommencer du monde 1, plus fort pour toujours. Le premier demande le monde 5, le deuxième le monde 6,
+  etc. Après le monde 20, il faut aussi payer. On garde les pets, l'Index, le niveau, la base et les achats Robux. On
+  perd les pièces, les mondes, les améliorations rapides et les coffres posés (sauf Légendaire et VIP). Après un
+  Rebirth, un pet ne se revend pas plus cher qu'un pet du meilleur monde ouvert. Chiffres : `src/shared/Rebirths.luau`.
+- **Nid du phénix** en ville, entre UPGRADES et MY PETS, et 3 titres : Reborn, Phoenix et Eternal.
+- **Pets** : **Equip Best**, **Quick Sell** (vend d'un coup les Common, Rare ou Epic rangés, jamais un pet équipé ou
+  fusionné), et l'amélioration **Bigger Bag** (de 60 à 150 pets). Les Dominus sont un peu plus petits : ils cachaient
+  l'écran.
+- **Flèche au sol** : elle guide les nouveaux joueurs jusqu'à leur premier coffre ouvert.
+- **Sons** : une musique par genre de monde, une musique inquiétante quand un ennemi te poursuit, et une vingtaine de
+  bruits. Tout se coupe dans **More > Settings**. La liste est dans `src/shared/Sounds.luau` : pour changer un son,
+  change son numéro. Seulement des sons gratuits des comptes officiels Roblox, ProSoundEffects et APM.
+- **Nouvel An** : feux d'artifice sur la ville du 31 décembre au 2 janvier, et le code `NEWYEAR2027` (Boost x2
+  pendant 1 heure, jusqu'au 15 janvier).
+
 ### Les quêtes
 
 Bouton **Quests** à droite de l'écran : 3 quêtes à la fois (faire éclore des œufs, ouvrir des
@@ -509,6 +534,8 @@ visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseu
 | `!passes` | | Liste des noms de pass |
 | `!skins <joueur>` | `!skins me` | Donne tous les skins de base Robux |
 | `!tp <monde> [joueur]` | `!tp 5`, `!tp town`, `!tp vip` | Téléporte (et débloque le monde) |
+| `!rebirth <joueur> <nombre>` | `!rebirth me 3` | Change le nombre de Rebirths, sans rien effacer |
+| `!newyear` | | Allume ou éteint les feux d'artifice du Nouvel An, pour les voir quand on veut |
 | `!blunder <joueur> [taille]` | `!blunder me huge` | Donne un Blunder Chest (admins seulement) |
 
 ### Les icônes de l'interface

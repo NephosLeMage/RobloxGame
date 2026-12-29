@@ -14,6 +14,18 @@ local Settings = {}
 
 Settings.List = table.freeze({
 	{
+		id = "music",
+		name = "Music",
+		description = "A different music for each kind of world",
+		default = true,
+	},
+	{
+		id = "sfx",
+		name = "Sound effects",
+		description = "Clicks, coins, eggs, chests...",
+		default = true,
+	},
+	{
 		id = "otherPets",
 		name = "Other players' pets",
 		description = "Show the pets that follow other players",

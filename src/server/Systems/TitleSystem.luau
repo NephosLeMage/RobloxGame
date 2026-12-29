@@ -82,7 +82,8 @@ local function refresh(player: Player)
 			tag.title.TextColor3 = title.color
 		end
 	end
-	tag.coins.Text = `{Format.number(data.coins)} coins`
+	local coins = `{Format.number(data.coins)} coins`
+	tag.coins.Text = if data.rebirths > 0 then `Rebirth {data.rebirths} · {coins}` else coins
 end
 
 -- Ajoute à data.titles les titres que le joueur vient de gagner (et le prévient).
