@@ -1,11 +1,12 @@
 --!strict
 -- Classements (liste de Nephos du 15/12) : les plus gros donateurs et le plus de temps de jeu.
+-- Depuis le 29/12, deux de plus, qu'on ne monte qu'en jouant : les Rebirths et les Giant Mimics.
 --
 -- Chaque joueur garde ses chiffres dans sa sauvegarde : robuxSpent (tous les Robux dépensés
--- dans le jeu, dons compris) et timePlayed (secondes). Ils sont recopiés dans deux
--- OrderedDataStore (toutes les 2 minutes et au départ du joueur). Toutes les minutes, le
--- serveur lit les 10 premiers et remplit les deux grands panneaux de la ville, à l'entrée de
--- la route des mondes. Devant le panneau des donateurs, un rond rose ouvre la fenêtre des dons.
+-- dans le jeu, dons compris), timePlayed (secondes), rebirths et stats.mimic. Ils sont recopiés
+-- chacun dans un OrderedDataStore (toutes les 2 minutes et au départ du joueur). Toutes les
+-- minutes, le serveur lit les 10 premiers et remplit les grands panneaux de la ville, à l'entrée
+-- de la route des mondes. Devant le panneau des donateurs, un rond rose ouvre la fenêtre des dons.
 --
 -- Dans Studio : les achats de test ne comptent pas et rien n'est écrit dans les classements
 -- (pour ne pas les fausser). Sans accès aux API, les panneaux montrent les joueurs du serveur.
@@ -19,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
+local MimicModel = require(Shared:WaitForChild("MimicModel"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Types = require(Shared:WaitForChild("Types"))
 local Sculpt = require(Shared:WaitForChild("Sculpt"))
@@ -94,6 +96,34 @@ local BOARDS: { BoardInfo } = {
 			return Format.duration(value * 60)
 		end,
 	},
+	{
+		id = "rebirths",
+		storeName = "TopRebirths_v1",
+		angle = 45,
+		title = "TOP REBIRTHS",
+		subtitle = "Reborn at the Phoenix Nest, again and again",
+		color = rgb(255, 130, 60),
+		valueOf = function(data: Types.PlayerData): number
+			return data.rebirths
+		end,
+		format = function(value: number): string
+			return `x{Format.number(value)}`
+		end,
+	},
+	{
+		id = "mimics",
+		storeName = "TopMimics_v1",
+		angle = -45,
+		title = "TOP MIMIC SLAYERS",
+		subtitle = "Giant Mimics beaten in town, at :15 and :45",
+		color = rgb(176, 84, 232),
+		valueOf = function(data: Types.PlayerData): number
+			return data.stats.mimic or 0
+		end,
+		format = function(value: number): string
+			return `x{Format.number(value)}`
+		end,
+	},
 }
 
 local boards: { Board } = {}
@@ -124,7 +154,8 @@ local function text(props: { [string]: any }, parent: Instance): TextLabel
 	return l
 end
 
--- Cœur rose qui tourne (donateurs) ou horloge (temps de jeu), posé sur le panneau.
+-- Le décor posé sur le panneau : cœur rose qui tourne (donateurs), horloge (temps de jeu), flammes
+-- du phénix (Rebirths) ou tête de Mimic.
 local function topper(info: BoardInfo, at: CFrame, parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Decor"
@@ -138,8 +169,17 @@ local function topper(info: BoardInfo, at: CFrame, parent: Instance)
 		end
 		k:oval(rgb(255, 190, 225), 0.8, 1.2, 0.5, at0(1.2, 1, -0.86, 0, 0, 30), Sculpt.NEON)
 		k:ring({ Sculpt.GOLD }, 3.3, 0.4, 0.4, 14, at0(0, 0, 0, 78, 0, 12), Sculpt.METAL)
-		model.PrimaryPart = k.root
-		model.WorldPivot = at
+	elseif info.id == "rebirths" then
+		-- Trois flammes dans un anneau d'or, sur un petit nid.
+		k:ring({ Sculpt.GOLD }, 3.5, 0.5, 0.5, 16, at0(0, 1.1, 0.5, 90, 0, 0), Sculpt.METAL)
+		k:oval(rgb(150, 96, 54), 5.6, 1.7, 3, at0(0, -2.1, 0))
+		k:oval(rgb(186, 124, 72), 4.6, 1, 2.4, at0(0, -1.5, 0))
+		for _, side in { -1, 1 } do
+			k:flame(3.2, at0(side * 1.5, -1.5, 0.1, 0, 0, side * -24), rgb(255, 120, 40))
+		end
+		k:flame(5.6, at0(0, -1.6, -0.2), rgb(255, 80, 50), rgb(255, 222, 90))
+	elseif info.id == "mimics" then
+		MimicModel.head(k, at0(0, -1.9, 0.2))
 	else
 		-- Réveil : cadran blanc, douze points, deux cloches et deux pieds.
 		k:disc(info.color, 5.4, 1, at0(0, 0, 0.15))
@@ -174,9 +214,9 @@ local function topper(info: BoardInfo, at: CFrame, parent: Instance)
 			)
 		end
 		k:disc(rgb(240, 70, 90), 0.6, 0.2, at0(0, 0, -0.7))
-		model.PrimaryPart = k.root
-		model.WorldPivot = at
 	end
+	model.PrimaryPart = k.root
+	model.WorldPivot = at
 	model.Parent = parent
 	if info.id == "donors" then
 		Build.spin(model, 0.8)

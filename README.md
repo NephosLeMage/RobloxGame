@@ -118,6 +118,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `server/Systems/EconomySystem` | Les pièces par seconde des coffres qui craquent sur les établis |
 | `server/Systems/PetSystem` | Équiper, retirer, vendre des pets |
 | `server/Systems/RebirthSystem`, `shared/Rebirths` | Le Rebirth : ce qu'il demande, ce qu'il donne, ce qu'il remet à zéro |
+| `server/Systems/MimicSystem`, `shared/Mimic`, `shared/MimicModel` | Le Giant Mimic : horaires, sauts, coups, récompenses, et son dessin |
 | `server/Systems/SoundSystem`, `shared/Sounds` | La liste de tous les sons et musiques |
 | `server/Systems/UpgradeSystem` | Les améliorations |
 | `server/Systems/PassSystem` | Qui possède quel Game Pass |
@@ -178,6 +179,7 @@ Redémarre Roblox Studio. Un onglet ou bouton **Rojo** apparaît dans la barre *
 | `client/Controllers/GuideController` | La flèche au sol des nouveaux joueurs |
 | `client/Controllers/SoundController`, `client/Modules/Sfx` | Joue les musiques et les bruits |
 | `client/Controllers/PartyController`, `client/Modules/Fireworks` | Les feux d'artifice (Rebirth, Nouvel An) |
+| `client/Controllers/MimicController` | Dessine et anime le Giant Mimic chez chaque joueur, avec sa barre de vie |
 | `client/Modules/RebirthWindow` | La fenêtre Rebirth |
 | `client/Controllers/TownController` | « OWNED » sur les plaques des pass qu'on a déjà, rond de la roue éteint là où c'est interdit |
 
@@ -216,6 +218,8 @@ Le jeu est en **anglais** (menus, panneaux, noms). Le code et ce README restent 
    puis Best Friend (x5), puis Soulbound (x7,5). Midas Cursed (x12) s'obtient seulement au Temple de Midas.
 10. **Rebirth** : une fois le monde 5 ouvert, va au **Nid du phénix** en ville (ou **More > Rebirth**). Tu repars du
    monde 1, mais avec un bonus **pour toujours** : +50 % de pièces, +10 % de chance et un peu de vitesse à chaque fois.
+11. **Giant Mimic** : à :15 et à :45 de chaque heure, un coffre géant tombe sur la place de la ville. Tape-le avec ton
+    marteau, avec les autres joueurs, avant la fin des 3 minutes. Quand il saute, sors du rond rouge ou saute aussi.
 
 | Monde | Ouvrir la barrière | Prix de l'œuf | Pets principaux |
 | --- | --- | --- | --- |
@@ -289,8 +293,9 @@ gratuitement.
   leurs chances écrites sous la roue : pièces, boost, coffre légendaire, pet d'œuf Robux, le pet
   exclusif **Lucky Cat** (5,5 %), un **Game Pass au hasard** (2 %) et le pet secret **Jackpot Dragon**
   (0,5 %). Les chances se règlent dans `src/shared/LuckyWheel.luau`.
-- **Classements** : deux grands panneaux à l'entrée de la route des mondes. *Top Donators* compte tous les
-  Robux dépensés dans le jeu (dons compris), *Top Playtime* le temps de jeu. Le rond rose devant le
+- **Classements** : quatre grands panneaux à l'entrée de la route des mondes. *Top Donators* compte tous les
+  Robux dépensés dans le jeu (dons compris), *Top Playtime* le temps de jeu, *Top Rebirths* les Rebirths et
+  *Top Mimic Slayers* les Giant Mimics battus. Le rond rose devant le
   panneau des donateurs ouvre la fenêtre des dons. Dans Studio, les achats de test ne comptent pas.
 - **Allée des Game Pass** : sous l'arche « GAME PASSES », sur la route du Jardin VIP, une plaque par
   pass. Marcher dessus propose le pass. Les pass qu'on a déjà affichent « OWNED ».
@@ -509,6 +514,16 @@ Les Developer Products des packs sont créés (IDs dans `src/shared/Monetization
   change son numéro. Seulement des sons gratuits des comptes officiels Roblox, ProSoundEffects et APM.
 - **Nouvel An** : feux d'artifice sur la ville du 31 décembre au 2 janvier, et le code `NEWYEAR2027` (Boost x2
   pendant 1 heure, jusqu'au 15 janvier).
+- **Giant Mimic** : un coffre géant vivant attaque la ville toutes les 30 minutes (à :15 et :45), pendant 3 minutes.
+  Tout le serveur le tape ensemble. Il a plus de vie quand plus de joueurs se battent, donc on peut aussi le battre
+  seul. Avec au moins 5 coups : 8 minutes de pièces, et une chance d'avoir son bébé, **Chompy** (12 %) ou **Royal
+  Chompy** (2 %), deux pets qu'on ne trouve nulle part ailleurs. Le meilleur gagne un Boost x2 de 15 minutes. S'il
+  s'enfuit : 2 minutes de pièces. Titres : Mimic Slayer (10 battus) et Mimic King (50). Chiffres :
+  `src/shared/Mimic.luau`. L'horloge en haut de l'écran annonce le prochain.
+- **Deux classements de plus** en ville : Top Rebirths et Top Mimic Slayers. On n'y monte qu'en jouant.
+- **Début de partie** : le deuxième établi coûte 4K au lieu de 25K, donc on attend moins devant son seul coffre. Le
+  dernier établi coûte toujours 22,5M.
+- **Quête du marteau** : taper un ennemi ou le Giant Mimic compte aussi. Avant, elle était impossible en jouant seul.
 
 ### Les quêtes
 
@@ -536,6 +551,7 @@ visible seulement par les admins). `<joueur>` = `me`, `all` ou le début du pseu
 | `!tp <monde> [joueur]` | `!tp 5`, `!tp town`, `!tp vip` | Téléporte (et débloque le monde) |
 | `!rebirth <joueur> <nombre>` | `!rebirth me 3` | Change le nombre de Rebirths, sans rien effacer |
 | `!newyear` | | Allume ou éteint les feux d'artifice du Nouvel An, pour les voir quand on veut |
+| `!mimic` | | Fait venir le Giant Mimic tout de suite |
 | `!blunder <joueur> [taille]` | `!blunder me huge` | Donne un Blunder Chest (admins seulement) |
 
 ### Les icônes de l'interface

@@ -1,6 +1,7 @@
 --!strict
 -- Les sons du jeu (carte blanche du 29/12) :
---   - la musique change avec le monde, et devient inquiétante quand un ennemi veut ton coffre ;
+--   - la musique change avec le monde, et devient inquiétante quand un ennemi veut ton coffre
+--     ou quand le Giant Mimic est en ville ;
 --   - les bruits qui suivent ce qui arrive au joueur (pièces, coffre, monde ouvert, niveau...).
 -- Les clics des boutons sont dans HudKit.react et les œufs dans HatchController.
 -- La liste des sons est dans shared/Sounds.luau, les boutons ON / OFF dans la fenêtre Settings.
@@ -10,9 +11,11 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
+local Mimic = require(Shared:WaitForChild("Mimic"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
@@ -112,6 +115,12 @@ local function isChased(): boolean
 	return false
 end
 
+-- Le Giant Mimic se bat-il en ce moment ? (MimicSystem)
+local function mimicFights(): boolean
+	local folder = Workspace:FindFirstChild(Mimic.FOLDER)
+	return folder ~= nil and folder:GetAttribute("Phase") == "fight"
+end
+
 local function watchMusic()
 	local place = "town"
 	local waiting: string? = nil -- nouveau monde, où l'on n'est pas encore resté assez
@@ -139,7 +148,8 @@ local function watchMusic()
 		end
 		chased = now
 		if Settings.get(player, "music") then
-			playMood(if chased then "danger" else place)
+			local danger = chased or (place == "town" and mimicFights())
+			playMood(if danger then "danger" else place)
 		else
 			playMood(nil)
 		end

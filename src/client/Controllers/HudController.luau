@@ -25,6 +25,7 @@ local Format = require(Shared:WaitForChild("Format"))
 local GameData = require(Shared:WaitForChild("GameData"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local Mimic = require(Shared:WaitForChild("Mimic"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -756,6 +757,24 @@ local function buildWorldBar()
 	end)
 end
 
+-- Le Giant Mimic dans l'horloge des événements : texte et couleur quand il est là ou quand c'est
+-- lui qui arrive en premier, sinon nil.
+local function mimicEvent(): (string?, Color3)
+	local now = Workspace:GetServerTimeNow()
+	local folder = Workspace:FindFirstChild(Mimic.FOLDER)
+	local phase = folder and folder:GetAttribute("Phase")
+	if folder and (phase == "fight" or phase == "soon") then
+		local at = folder:GetAttribute(if phase == "fight" then "EndsAt" else "Land")
+		local left = if typeof(at) == "number" then at - now else 0
+		return `{if phase == "fight" then "Beat it!" else Mimic.NAME} {clock(left)}`, Mimic.COLOR
+	end
+	local left = Mimic.nextLanding(now) - now
+	if not LuckyHour.current() and left < LuckyHour.secondsLeft() then
+		return `{Mimic.NAME} {clock(left)}`, Color.card
+	end
+	return nil, Color.card
+end
+
 local function buildChips()
 	local row = create("Frame", {
 		Name = "Infos",
@@ -772,6 +791,7 @@ local function buildChips()
 		}),
 	})
 	-- Événement du serveur : « Coin Rush 12:34 » avant, « Coins x2 4:12 » pendant (coloré).
+	-- Le Giant Mimic a la même place quand c'est son tour.
 	local EVENT_ICONS = { luck = "luck", coins = "coins", eggs = "egg" }
 	local event, eventText = makeChip(1, "luck", 184)
 	event.Parent = row
@@ -781,12 +801,19 @@ local function buildChips()
 	boost.Parent = row
 	task.spawn(function()
 		while true do
-			local active = LuckyHour.current()
-			local shown = active or LuckyHour.nextEvent()
-			HudKit.setSmallIcon(eventIcon, EVENT_ICONS[shown.id] or "gift")
-			local name = if active then shown.effect else shown.name
-			eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
-			event.BackgroundColor3 = if active then shown.color else Color.card
+			local mimicText, mimicColor = mimicEvent()
+			if mimicText then
+				HudKit.setSmallIcon(eventIcon, "mimic")
+				eventText.Text = mimicText
+				event.BackgroundColor3 = mimicColor
+			else
+				local active = LuckyHour.current()
+				local shown = active or LuckyHour.nextEvent()
+				HudKit.setSmallIcon(eventIcon, EVENT_ICONS[shown.id] or "gift")
+				local name = if active then shown.effect else shown.name
+				eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
+				event.BackgroundColor3 = if active then shown.color else Color.card
+			end
 
 			local left = attributeNumber("BoostUntil", 0) - Workspace:GetServerTimeNow()
 			boost.Visible = left > 0

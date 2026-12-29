@@ -45,6 +45,7 @@ Sounds.Effects = table.freeze({
 	gate = { id = 9120878120, volume = 0.7, gap = 1 }, -- Wood Gate Hinge
 	alarm = { id = 9113083860, volume = 0.22, max = 1.2, gap = 6 }, -- Alarm Beeps
 	bonk = { id = 9120888980, volume = 0.7, speed = 1.3, vary = 0.1 }, -- Wood Hits Board
+	stomp = { id = 9120871244, volume = 0.9, speed = 0.5, max = 1.4, gap = 0.3 }, -- Giant Mimic
 	-- Grandes fêtes
 	win = { id = 1844584698, volume = 0.4, max = 4, gap = 4 }, -- Winner
 	rebirth = { id = 1845411858, volume = 0.5, gap = 4 }, -- Top Prize

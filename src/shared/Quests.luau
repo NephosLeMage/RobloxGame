@@ -52,9 +52,10 @@ Quests.List = table.freeze({
 	},
 	{
 		id = "bonk",
-		kind = "bonk",
+		-- Joueurs, ennemis ou Giant Mimic : faisable aussi quand on joue seul (29/12).
+		kind = "hit",
 		goal = 5,
-		text = "Bonk players {goal} times with your hammer",
+		text = "Bonk enemies or players {goal} times",
 		icon = "hammer",
 		reward = { kind = "coins", amount = 10 },
 	},

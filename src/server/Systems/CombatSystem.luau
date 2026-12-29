@@ -3,7 +3,7 @@
 -- Un joueur qui porte un coffre le lâche après 3 coups (personne ne meurt).
 -- Tout est vérifié par le serveur : portée, direction, temps entre deux coups.
 -- Depuis le 16/12 (demande de Nephos) : la ville est une zone sûre. On ne frappe et on n'est
--- frappé que dans les mondes.
+-- frappé que dans les mondes (sauf le Giant Mimic, qui se bat en ville : MimicSystem).
 -- Depuis le 20/12 : un coup de marteau assomme aussi l'ennemi qui nous poursuit (EnemySystem).
 
 local Players = game:GetService("Players")
@@ -21,6 +21,7 @@ local ToolModels = require(script.Parent.Parent:WaitForChild("Modules"):WaitForC
 local BaseSystem = require(script.Parent:WaitForChild("BaseSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 local EnemySystem = require(script.Parent:WaitForChild("EnemySystem"))
+local MimicSystem = require(script.Parent:WaitForChild("MimicSystem"))
 
 local HIT_RANGE = 8 -- distance max pour toucher
 local COOLDOWN = 0.7 -- secondes entre deux coups
@@ -88,6 +89,16 @@ local function inTown(root: BasePart): boolean
 	return world ~= nil and world.index == 0
 end
 
+-- Petit mouvement du marteau (vu par tout le monde).
+-- (Grip est l'inverse de la position du marteau : un angle positif le fait basculer
+-- vers l'avant, comme un vrai coup.)
+local function swingHammer(tool: Tool)
+	tool.Grip = CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(80), 0, 0)
+	task.delay(0.2, function()
+		tool.Grip = CFrame.new(0, -1, 0)
+	end)
+end
+
 local function swing(tool: Tool, player: Player)
 	local now = os.clock()
 	if lastSwing[player] and now - lastSwing[player] < COOLDOWN then
@@ -101,6 +112,14 @@ local function swing(tool: Tool, player: Player)
 		return
 	end
 	if inTown(root) then
+		if MimicSystem.isHere() then
+			swingHammer(tool)
+			if MimicSystem.tryBonk(player, root) then
+				hitEffect(tool)
+				QuestEvents.fire(player, "hit")
+			end
+			return
+		end
 		Remotes.Notify:FireClient(
 			player,
 			"The town is a safe zone! Bonk players out in the worlds."
@@ -108,13 +127,7 @@ local function swing(tool: Tool, player: Player)
 		return
 	end
 
-	-- Petit mouvement du marteau (vu par tout le monde).
-	-- (Grip est l'inverse de la position du marteau : un angle positif le fait basculer
-	-- vers l'avant, comme un vrai coup.)
-	tool.Grip = CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(80), 0, 0)
-	task.delay(0.2, function()
-		tool.Grip = CFrame.new(0, -1, 0)
-	end)
+	swingHammer(tool)
 
 	-- Le joueur le plus proche devant soi.
 	local best: Player? = nil
@@ -140,6 +153,7 @@ local function swing(tool: Tool, player: Player)
 	-- Son ennemi (s'il est plus près que le joueur visé) : il est assommé 3 s.
 	if EnemySystem.tryBonk(player, root, if best then bestDistance else HIT_RANGE) then
 		hitEffect(tool)
+		QuestEvents.fire(player, "hit")
 		return
 	end
 
@@ -155,7 +169,8 @@ local function swing(tool: Tool, player: Player)
 	local direction = if flat.Magnitude > 0.1 then flat.Unit else root.CFrame.LookVector
 	-- Le joueur touché contrôle son personnage : c'est son client qui applique le recul.
 	Remotes.Knockback:FireClient(target, direction * KNOCKBACK + Vector3.new(0, 30, 0))
-	QuestEvents.fire(player, "bonk")
+	QuestEvents.fire(player, "bonk") -- XP et titre « Brawler » : seulement les joueurs
+	QuestEvents.fire(player, "hit") -- quête : tout ce qu'on tape
 
 	if ChestSystem.isCarrying(target) then
 		local record = hits[target]

@@ -646,6 +646,22 @@ local pets: { [string]: PetInfo } = {
 		nice(commonValue(12) * VALUE_PARTS.Secret),
 		rgb(255, 190, 60)
 	),
+	-- Bébés du Giant Mimic (shared/Mimic) : ils ne viennent que de lui. Beaucoup de chance, mais
+	-- vendus peu cher : un débutant ne doit pas sauter des mondes en en vendant un.
+	croquecoffre = pet(
+		"Chompy",
+		"Exclusive",
+		luckFor("Exclusive", 5),
+		nice(commonValue(2) * VALUE_PARTS.Exclusive),
+		rgb(150, 78, 190)
+	),
+	croqueroyal = pet(
+		"Royal Chompy",
+		"Secret",
+		luckFor("Secret", 12),
+		nice(commonValue(3) * VALUE_PARTS.Secret),
+		rgb(255, 196, 50)
+	),
 	-- Pet troll de la salle secrète de la pyramide (désert)
 	levy = pet("Levy", "Levy", 1, 20, rgb(250, 210, 185)),
 }
@@ -653,6 +669,8 @@ pets.agneauhalo.exclusive = true
 pets.chatchance.exclusive = true
 pets.chiotpass.exclusive = true
 pets.lionroyal.exclusive = true
+pets.croquecoffre.exclusive = true
+pets.croqueroyal.exclusive = true
 for k, theme in THEMES do
 	local common = commonValue(k)
 	local function make(petTheme: PetTheme, rarity: string): PetInfo
@@ -1719,8 +1737,10 @@ GameData.Upgrades = table.freeze({
 		name = "Workbench",
 		description = "+1 workbench in your house (crack more chests at once)",
 		maxLevel = 3,
-		basePrice = 25000,
-		priceGrowth = 30,
+		-- Le 2e établi dès le monde 1 (29/12) : avant, un débutant attendait la moitié du temps
+		-- devant son seul coffre. Le dernier coûte autant qu'avant (22,5M).
+		basePrice = 4000,
+		priceGrowth = 75,
 	},
 	{
 		id = "expand",

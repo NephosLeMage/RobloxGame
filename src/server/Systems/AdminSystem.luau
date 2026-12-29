@@ -16,6 +16,7 @@
 --   !level <joueur> <niveau>    change le niveau   ex. !level me 30
 --   !rebirth <joueur> <nombre>  change le nombre de Rebirths   ex. !rebirth me 3
 --   !newyear                    allume ou éteint les feux d'artifice du Nouvel An
+--   !mimic                      fait venir le Giant Mimic tout de suite
 --   !temple <joueur>            ouvre le Temple de Midas   ex. !temple me
 --   !blunder <joueur> [taille]  donne un coffre Blunder (admins seulement)   ex. !blunder me huge
 -- <joueur> : me, all, ou le début du pseudo. <pet> : son nom (avec ou sans espaces) ou son id.
@@ -39,6 +40,7 @@ local DataSystem = require(script.Parent:WaitForChild("DataSystem"))
 local PassSystem = require(script.Parent:WaitForChild("PassSystem"))
 local ChestSystem = require(script.Parent:WaitForChild("ChestSystem"))
 local LevelSystem = require(script.Parent:WaitForChild("LevelSystem"))
+local MimicSystem = require(script.Parent:WaitForChild("MimicSystem"))
 local TempleSystem = require(script.Parent:WaitForChild("TempleSystem"))
 
 local HD_ADMIN_MIN_RANK = 3 -- 3 = Admin, 4 = HeadAdmin, 5 = Owner dans HD Admin
@@ -61,6 +63,7 @@ local COMMANDS = {
 	"blunder",
 	"rebirth",
 	"newyear",
+	"mimic",
 }
 
 local AdminSystem = {}
@@ -328,6 +331,16 @@ local function runCommand(player: Player, message: string)
 		local on = Workspace:GetAttribute("NewYear") ~= true
 		Workspace:SetAttribute("NewYear", on)
 		Remotes.Notify:FireClient(player, `New Year fireworks: {if on then "ON" else "OFF"}`)
+		return
+	end
+
+	if command == "mimic" then
+		Remotes.Notify:FireClient(
+			player,
+			if MimicSystem.summon()
+				then "The Giant Mimic is on its way!"
+				else "The Giant Mimic is already here!"
+		)
 		return
 	end
 

@@ -27,6 +27,7 @@ Levels.XP = table.freeze({
 	minute = 6, -- chaque minute de jeu
 	quest = 80, -- quête finie
 	daily = 50, -- cadeau quotidien
+	mimic = 100, -- Giant Mimic battu (toutes les 30 minutes au mieux)
 } :: { [string]: number })
 
 -- XP qu'il faut pour passer du niveau `level` au suivant.

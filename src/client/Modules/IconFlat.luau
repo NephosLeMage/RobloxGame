@@ -112,6 +112,21 @@ local ICONS: { [string]: { Shape } } = {
 		{ rgb(255, 150, 200), 0, -10, 88, 26, 0.35 },
 		{ GOLD, 0, 12, 17, 70, 0, true },
 	},
+	-- Giant Mimic : un coffre violet avec des yeux, des dents et la langue.
+	mimic = {
+		{ PURPLE, 0, -20, 86, 52, 0.7 },
+		{ PURPLE, 0, 28, 82, 40, 0.25 },
+		{ PURPLE, 0, -6, 86, 24, 0.1, true },
+		{ rgb(112, 18, 52), 0, 10, 72, 14, 0.2, true },
+		{ GOLD, 0, 3, 90, 9, 0.5, true },
+		{ WHITE, -26, 12, 13, 13, 0.4, true },
+		{ WHITE, 26, 12, 13, 13, 0.4, true },
+		{ PINK, 0, 22, 26, 30, 1, true },
+		{ PALE, -19, -20, 26, 28, 1, true },
+		{ PALE, 19, -20, 26, 28, 1, true },
+		{ OUTLINE, -15, -18, 12, 17, 1, true },
+		{ OUTLINE, 15, -18, 12, 17, 1, true },
+	},
 	ticket = {
 		{ GOLD, 0, 0, 94, 58, 0.25 },
 		{ PALE, 0, 0, 62, 40, 0.3, true },
