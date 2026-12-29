@@ -251,6 +251,74 @@ function Pets.levy(k: Kit, c: Color3)
 end
 
 ------------------------------------------------------------------------
+-- Bébés du Giant Mimic
+------------------------------------------------------------------------
+
+-- Un petit coffre vivant : le couvercle est sa tête, la caisse son corps, la langue pend.
+local function babyMimic(k: Kit, wood: Color3, lid: Color3, trim: Color3, iris: Color3)
+	local inside, tongue = rgb(112, 18, 52), rgb(255, 115, 145)
+	k.root = k:box(lid, 1.14, 0.46, 0.9, at(0, 0, 0))
+	k.skull = { cf = at(0, 0.08, 0), size = Vector3.new(1.14, 0.8, 0.92), box = true }
+	k:cyl(lid, 0.88, 1.12, at(0, 0.2, 0, 0, 0, 90))
+	k:sides(function(side)
+		k:cyl(trim, 0.94, 0.13, at(side * 0.44, 0.2, 0, 0, 0, 90), METAL)
+		k:box(trim, 0.13, 0.42, 0.96, at(side * 0.44, 0.01, 0), METAL)
+	end)
+	k:box(trim, 1.24, 0.11, 1, at(0, -0.23, 0), METAL)
+	-- Bouche ouverte, dents et langue.
+	k:box(inside, 1.02, 0.26, 0.76, at(0, -0.38, 0.03), { keep = true })
+	for i, x in { -0.42, -0.15, 0.15, 0.42 } do
+		local h = if i == 1 or i == 4 then 0.2 else 0.13
+		k:tri(WHITE, 0.15, h, 0.07, at(x, -0.27, -0.44, 0, 0, 180), { keep = true })
+	end
+	k:oval(tongue, 0.44, 0.12, 0.5, at(0.05, -0.47, -0.36), { keep = true })
+	k:oval(tongue, 0.4, 0.4, 0.12, at(0.05, -0.6, -0.56, -10), { keep = true })
+	-- Caisse.
+	k:box(wood, 1.1, 0.56, 0.84, at(0, -0.8, 0))
+	k:box(trim, 1.2, 0.1, 0.94, at(0, -0.53, 0), METAL)
+	k:box(trim, 1.2, 0.11, 0.94, at(0, -1.045, 0), METAL)
+	k:sides(function(side)
+		k:box(trim, 0.13, 0.5, 0.92, at(side * 0.44, -0.8, 0), METAL)
+		k:ball(light(trim, 0.5), 0.09, at(side * 0.44, -0.8, -0.47), METAL)
+	end)
+	k:feet(dark(wood, 0.2), 0.32, -1.18, 0.3, -0.1)
+	k:eyes({ iris = iris, y = 0.06, x = 0.25, size = 1.15, lid = lid })
+end
+
+-- Chompy : le bébé mimic violet, une pièce qui lui tourne autour.
+function Pets.croquecoffre(k: Kit, c: Color3)
+	babyMimic(k, rgb(118, 62, 150), c, GOLD, rgb(255, 200, 40))
+	-- Petites cornes.
+	k:sides(function(side)
+		k:oval(CREAM, 0.16, 0.34, 0.16, at(side * 0.4, 0.66, 0.05, 0, 0, side * -26))
+		k:oval(WHITE, 0.1, 0.22, 0.1, at(side * 0.5, 0.82, 0.05, 0, 0, side * -40))
+	end)
+	k:turning(1.4, function()
+		coin(k, 0.38, at(0, 0.1, -1.05))
+		coin(k, 0.38, at(0, -0.5, 1.05))
+	end)
+end
+
+-- Royal Chompy : tout en or, velours rouge, couronne et joyaux.
+function Pets.croqueroyal(k: Kit, c: Color3)
+	babyMimic(k, rgb(190, 30, 60), c, rgb(255, 232, 140), rgb(225, 45, 90))
+	k:crown(at(0, 0.62, 0, -4), 0.62, rgb(80, 220, 255), light(c, 0.2))
+	k:gem(rgb(255, 80, 130), 0.2, at(0, 0.42, -0.42), NEON)
+	k:turning(1.6, function()
+		for i = 0, 3 do
+			local a = i * math.pi / 2
+			local place =
+				at(math.sin(a) * 1.08, if i % 2 == 0 then 0.25 else -0.45, math.cos(a) * 1.08)
+			if i % 2 == 0 then
+				coin(k, 0.32, place)
+			else
+				k:gem(if i == 1 then rgb(80, 220, 255) else rgb(110, 240, 130), 0.24, place, NEON)
+			end
+		end
+	end)
+end
+
+------------------------------------------------------------------------
 -- Roue
 ------------------------------------------------------------------------
 

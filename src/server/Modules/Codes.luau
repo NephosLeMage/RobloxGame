@@ -18,4 +18,7 @@ return table.freeze({
 	CASINO = { kind = "deco", amount = 1 },
 	LUCKY = { kind = "boost", amount = 20 },
 	JOURFERIE = { kind = "coins", amount = 60 },
+	-- Nouvel An (29/12) : jusqu'au 15 janvier 2027, minuit (UTC). Le jeu le montre aux joueurs
+	-- pendant la fête (client/Controllers/PartyController).
+	NEWYEAR2027 = { kind = "boost", amount = 60, expires = 1799971200 },
 } :: { [string]: CodeInfo })

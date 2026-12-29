@@ -13,6 +13,8 @@ Levels.MAX_LEVEL = 500
 Levels.LUCK_PER_LEVEL = 1 -- chance en plus (en %) par niveau au-dessus du niveau 1
 
 -- XP gagnée par action (envoyée par les systèmes du serveur avec QuestEvents).
+-- Un Rebirth n'en donne pas : les pièces d'un niveau gagné à ce moment rouvriraient le monde 2
+-- tout de suite (vu dans Studio le 29/12).
 Levels.XP = table.freeze({
 	hatch = 2, -- par œuf
 	chest = 30, -- coffre ouvert à l'établi
@@ -25,6 +27,7 @@ Levels.XP = table.freeze({
 	minute = 6, -- chaque minute de jeu
 	quest = 80, -- quête finie
 	daily = 50, -- cadeau quotidien
+	mimic = 100, -- Giant Mimic battu (toutes les 30 minutes au mieux)
 } :: { [string]: number })
 
 -- XP qu'il faut pour passer du niveau `level` au suivant.

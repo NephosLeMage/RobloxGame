@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local IconFlat = require(script.Parent:WaitForChild("IconFlat"))
 local IconModels = require(script.Parent:WaitForChild("IconModels"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local HudKit = {}
 
@@ -295,6 +296,7 @@ function HudKit.react(target: GuiButton)
 	end)
 	target.Activated:Connect(function()
 		HudKit.pop(target)
+		Sfx.play("click")
 	end)
 end
 

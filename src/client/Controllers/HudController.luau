@@ -25,6 +25,7 @@ local Format = require(Shared:WaitForChild("Format"))
 local GameData = require(Shared:WaitForChild("GameData"))
 local Levels = require(Shared:WaitForChild("Levels"))
 local LuckyHour = require(Shared:WaitForChild("LuckyHour"))
+local Mimic = require(Shared:WaitForChild("Mimic"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -69,6 +70,7 @@ local windowOpen = false
 local nearEgg = false
 local hatching = false
 local objectiveWanted = false
+local guideStep = 0 -- étape du début où en est un nouveau joueur (0 = il connaît le jeu)
 
 local function refreshVisible()
 	left.Visible = not hatching
@@ -334,7 +336,7 @@ local function buildMenus()
 	local function refreshBadges()
 		local ready = UIController.getReady()
 		index.setBadge(ready.index)
-		more.setBadge(ready.spins)
+		more.setBadge(ready.spins + ready.rebirth)
 		quests.setBadge(ready.quests)
 		pass.setBadge(ready.battlepass)
 		daily.setBadge(ready.daily, "!")
@@ -755,6 +757,24 @@ local function buildWorldBar()
 	end)
 end
 
+-- Le Giant Mimic dans l'horloge des événements : texte et couleur quand il est là ou quand c'est
+-- lui qui arrive en premier, sinon nil.
+local function mimicEvent(): (string?, Color3)
+	local now = Workspace:GetServerTimeNow()
+	local folder = Workspace:FindFirstChild(Mimic.FOLDER)
+	local phase = folder and folder:GetAttribute("Phase")
+	if folder and (phase == "fight" or phase == "soon") then
+		local at = folder:GetAttribute(if phase == "fight" then "EndsAt" else "Land")
+		local left = if typeof(at) == "number" then at - now else 0
+		return `{if phase == "fight" then "Beat it!" else Mimic.NAME} {clock(left)}`, Mimic.COLOR
+	end
+	local left = Mimic.nextLanding(now) - now
+	if not LuckyHour.current() and left < LuckyHour.secondsLeft() then
+		return `{Mimic.NAME} {clock(left)}`, Color.card
+	end
+	return nil, Color.card
+end
+
 local function buildChips()
 	local row = create("Frame", {
 		Name = "Infos",
@@ -771,6 +791,7 @@ local function buildChips()
 		}),
 	})
 	-- Événement du serveur : « Coin Rush 12:34 » avant, « Coins x2 4:12 » pendant (coloré).
+	-- Le Giant Mimic a la même place quand c'est son tour.
 	local EVENT_ICONS = { luck = "luck", coins = "coins", eggs = "egg" }
 	local event, eventText = makeChip(1, "luck", 184)
 	event.Parent = row
@@ -780,12 +801,19 @@ local function buildChips()
 	boost.Parent = row
 	task.spawn(function()
 		while true do
-			local active = LuckyHour.current()
-			local shown = active or LuckyHour.nextEvent()
-			HudKit.setSmallIcon(eventIcon, EVENT_ICONS[shown.id] or "gift")
-			local name = if active then shown.effect else shown.name
-			eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
-			event.BackgroundColor3 = if active then shown.color else Color.card
+			local mimicText, mimicColor = mimicEvent()
+			if mimicText then
+				HudKit.setSmallIcon(eventIcon, "mimic")
+				eventText.Text = mimicText
+				event.BackgroundColor3 = mimicColor
+			else
+				local active = LuckyHour.current()
+				local shown = active or LuckyHour.nextEvent()
+				HudKit.setSmallIcon(eventIcon, EVENT_ICONS[shown.id] or "gift")
+				local name = if active then shown.effect else shown.name
+				eventText.Text = `{name} {clock(LuckyHour.secondsLeft())}`
+				event.BackgroundColor3 = if active then shown.color else Color.card
+			end
 
 			local left = attributeNumber("BoostUntil", 0) - Workspace:GetServerTimeNow()
 			boost.Visible = left > 0
@@ -908,7 +936,10 @@ local function buildObjective(parent: Instance)
 	local function refresh()
 		local state = UIController.getState()
 		local carried = player:GetAttribute("Carrying")
-		local learned = chestOpened or next(state.worlds) ~= nil or #state.pets >= 4
+		local learned = chestOpened
+			or state.rebirths > 0
+			or next(state.worlds) ~= nil
+			or #state.pets >= 4
 		local step, message, iconName = 0, "", "chest"
 		if typeof(carried) == "string" then
 			-- Sans le nom du coffre (écrit au-dessus de la tête) : la phrase tient sur une ligne.
@@ -924,6 +955,7 @@ local function buildObjective(parent: Instance)
 		else
 			step, message = 2, "Follow the road and grab a chest!"
 		end
+		guideStep = if learned then 0 else step
 		objectiveWanted = message ~= ""
 		refreshVisible()
 		stepText.Text = if learned then "" else `{step}/4`
@@ -947,6 +979,12 @@ end
 -- devant le fond sombre et sous les pets (test du 23/12 : les noms des pets le couvraient).
 local HATCH_GAP = 12 -- entre le bas de l'écran, le bouton et les pets
 local autoHatchHeight = 0
+
+-- Où en est un nouveau joueur : 1 = premier œuf, 2 = trouver un coffre, 3 = le ramener,
+-- 4 = l'ouvrir, 0 = il n'a plus besoin d'aide (GuideController).
+function HudController.getGuideStep(): number
+	return guideStep
+end
 
 -- Place à laisser en bas de l'écran pendant l'éclosion, en pixels.
 function HudController.autoHatchSpace(): number

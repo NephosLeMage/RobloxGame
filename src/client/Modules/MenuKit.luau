@@ -67,6 +67,7 @@ MenuKit.Accents = table.freeze({
 	admin = accent("admin", rgb(255, 122, 122), rgb(206, 48, 84)),
 	fuse = accent("boost", rgb(186, 128, 255), rgb(255, 106, 180)),
 	temple = accent("crown", rgb(255, 208, 80), rgb(198, 118, 42)),
+	rebirth = accent("rebirth", rgb(255, 176, 62), rgb(240, 70, 74)),
 	donate = accent("gift", rgb(255, 144, 190), rgb(255, 92, 124)),
 	more = accent("more", rgb(148, 162, 255), rgb(128, 98, 236)),
 } :: { [string]: Accent })

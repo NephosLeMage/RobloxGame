@@ -82,6 +82,11 @@ type Base = {
 	owner: Player?,
 	sign: TextLabel,
 	plate: TextLabel, -- nom écrit sur le panneau jaune de la façade
+	-- Les SurfaceGui de ces deux textes. Il faut les garder ici : un texte ne retient pas son
+	-- parent, et un objet que rien ne retient peut disparaître avant d'être posé sur la maison
+	-- (le 29/12, un lancement sur trois n'avait aucune base).
+	plateGui: SurfaceGui,
+	marqueeGui: SurfaceGui,
 	benches: { Bench },
 	extension: Model?, -- agrandissement (sol + établis du jardin)
 	extensionLevel: number,
@@ -238,10 +243,8 @@ local function applySkin(base: Base, skinId: string)
 	base.marquee.Text = skin.sign or "BASE"
 	base.marquee.TextColor3 = skin.signText or SIGN_TEXT
 	base.marqueeStroke.Color = skin.signStroke or SIGN_STROKE
-	local marqueeGui = base.marquee.Parent :: SurfaceGui
-	marqueeGui.Parent = signPart
-	local plateGui = base.plate.Parent :: SurfaceGui
-	plateGui.Parent = platePart
+	base.marqueeGui.Parent = signPart
+	base.plateGui.Parent = platePart
 	base.plate.TextColor3 = if devil then Color3.fromRGB(255, 224, 92) else Color3.new(1, 1, 1)
 	base.house = house
 	if old then
@@ -337,6 +340,8 @@ local function buildBase(index: number, folder: Folder): Base
 		owner = nil,
 		sign = sign,
 		plate = plate,
+		plateGui = plateGui,
+		marqueeGui = marqueeGui,
 		benches = benches,
 		extension = nil,
 		extensionLevel = 0,
@@ -388,6 +393,11 @@ local function teleportToBase(player: Player)
 	if base and character then
 		character:PivotTo(base.center * CFrame.new(0, 5, 0) * CFrame.Angles(0, math.pi, 0))
 	end
+end
+
+-- Ramène le joueur chez lui (Rebirth).
+function BaseSystem.sendHome(player: Player)
+	teleportToBase(player)
 end
 
 -- Temps de craquage avec l'amélioration et le pass "Crack rapide".

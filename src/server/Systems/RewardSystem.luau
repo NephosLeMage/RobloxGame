@@ -50,7 +50,7 @@ end
 -- Faux (et message) si la récompense est un pet et que l'inventaire est plein : le joueur
 -- garde sa récompense et la reprend après avoir vendu un pet.
 local function hasRoom(player: Player, data: Types.PlayerData, info: Rewards.RewardInfo): boolean
-	if info.kind == "pet" and #data.pets >= GameData.MAX_INVENTORY then
+	if info.kind == "pet" and #data.pets >= DataSystem.getMaxInventory(data) then
 		Remotes.Notify:FireClient(player, "Your pet inventory is full! Sell a pet first.")
 		return false
 	end
